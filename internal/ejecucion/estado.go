@@ -201,3 +201,27 @@ func Leer(dir string) (*Ejecucion, error) {
 func NuevaEn(dir, numero string, pasos []*Paso) *Ejecucion {
 	return &Ejecucion{Numero: numero, Pasos: pasos, Guardados: map[string]any{}, Estado: SinEmpezar, dir: dir}
 }
+
+// Cuando escribe una hora como «hoy 10:42», «ayer 18:03» o con su fecha.
+func Cuando(t, ahora time.Time) string {
+	t = t.In(ahora.Location())
+	dia := func(x time.Time) time.Time { return time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, x.Location()) }
+	switch dia(ahora).Sub(dia(t)) {
+	case 0:
+		return "hoy " + t.Format("15:04")
+	case 24 * time.Hour:
+		return "ayer " + t.Format("15:04")
+	}
+	return t.Format("2006-01-02 15:04")
+}
+
+// Hechos cuenta los pasos terminados.
+func (e *Ejecucion) Hechos() int {
+	n := 0
+	for _, p := range e.Pasos {
+		if p.Estado.Terminado() {
+			n++
+		}
+	}
+	return n
+}

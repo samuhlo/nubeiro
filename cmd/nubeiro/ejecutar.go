@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"nubeiro/internal/archivo"
@@ -598,23 +597,10 @@ func (a *app) ejecuciones() int {
 		if e.Estado == ejecucion.Limpiada {
 			estado = string(e.Estado)
 		}
-		filas = append(filas, []string{"", e.Numero, e.Titulo, cuando(e.Inicio, a.ahora()), estado, e.Contexto})
+		filas = append(filas, []string{"", e.Numero, e.Titulo, ejecucion.Cuando(e.Inicio, a.ahora()), estado, e.Contexto})
 	}
 	plano.Tabla(a.sal, filas)
 	return 0
-}
-
-// cuando escribe «hoy 10:42», «ayer 18:03» o la fecha.
-func cuando(t, ahora time.Time) string {
-	t = t.In(ahora.Location())
-	dia := func(x time.Time) time.Time { return time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, x.Location()) }
-	switch dia(ahora).Sub(dia(t)) {
-	case 0:
-		return "hoy " + t.Format("15:04")
-	case 24 * time.Hour:
-		return "ayer " + t.Format("15:04")
-	}
-	return t.Format("2006-01-02 15:04")
 }
 
 // leerLinea lee una línea de la entrada; false si se acabó.

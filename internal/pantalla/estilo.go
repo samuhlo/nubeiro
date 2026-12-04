@@ -90,8 +90,11 @@ type Fila struct {
 	Valor  string
 	Estado string // cuarta columna opcional (contexto: «conectado · 3 h»)
 	Origen string
-	Aviso  bool     // el valor pide atención: va en amarillo
-	Debajo []string // líneas debajo (órdenes, porqué)
+	Aviso  bool // el valor pide atención: va en amarillo
+	// OrigenLibre pinta el origen sin corchetes: es un dato más, no de
+	// dónde sale el valor (el contexto de una ejecución).
+	OrigenLibre bool
+	Debajo      []string // líneas debajo (órdenes, porqué)
 }
 
 // filas pinta filas alineadas; cursor señala una con «▸» (-1: ninguna).
@@ -123,7 +126,10 @@ func filas(fs []Fila, cursor int) []string {
 		if aEstado > 0 {
 			linea += rellenar(texto(f.Estado), aEstado+3)
 		}
-		if f.Origen != "" {
+		switch {
+		case f.Origen != "" && f.OrigenLibre:
+			linea += gris(f.Origen)
+		case f.Origen != "":
 			linea += gris("[" + f.Origen + "]")
 		}
 		out = append(out, strings.TrimRight(linea, " "))

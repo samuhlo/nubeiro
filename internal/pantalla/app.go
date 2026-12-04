@@ -48,6 +48,10 @@ type Fuente interface {
 	// VerSiempre dice si las órdenes salen sin pulsar v (preferencia
 	// «ver_ordenes: siempre»).
 	VerSiempre() bool
+	Ejecuciones() ([]*ejecucion.Ejecucion, error)
+	// RecetaDe abre la receta de una ejecución con sus valores, en su
+	// contexto, para seguirla o limpiarla.
+	RecetaDe(ej *ejecucion.Ejecucion) (Receta, error)
 }
 
 // DatosInicio son los textos de la derecha del menú de inicio.
@@ -98,7 +102,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden de tab.
-var vistas = []string{"inicio", "contexto", "recetas"}
+var vistas = []string{"inicio", "contexto", "recetas", "ejecuciones"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -108,6 +112,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Contextos{}, nil
 	case "recetas":
 		return &Recetas{}, nil
+	case "ejecuciones":
+		return &Ejecuciones{}, nil
 	}
 	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s", nombre, strings.Join(vistas, ", "))
 }

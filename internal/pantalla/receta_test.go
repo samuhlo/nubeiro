@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -381,5 +382,112 @@ func TestExplicaEnLosValoresYOrdenesEnLoHecho(t *testing.T) {
 	teclaTodo(a, "V")
 	if !strings.Contains(pantalla(a), "      $ aws ec2 maquina") {
 		t.Errorf("V en lo hecho:\n%s", pantalla(a))
+	}
+}
+
+// conEjecuciones da dos ejecuciones: una hecha y una a medias.
+type conEjecuciones struct {
+	conReceta
+	ejs     []*ejecucion.Ejecucion
+	limpiar []string
+}
+
+func (f *conEjecuciones) Ejecuciones() ([]*ejecucion.Ejecucion, error) { return f.ejs, nil }
+func (f *conEjecuciones) RecetaDe(*ejecucion.Ejecucion) (Receta, error) {
+	return &recetaLimpia{recetaFalsa: f.r, f: f}, nil
+}
+
+type recetaLimpia struct {
+	*recetaFalsa
+	f *conEjecuciones
+}
+
+func (r *recetaLimpia) Limpiar(_ context.Context, ej *ejecucion.Ejecucion, conf string, avisar func(ejecucion.Evento)) error {
+	r.f.limpiar = append(r.f.limpiar, conf)
+	for _, d := range ej.Deshacer() {
+		avisar(ejecucion.Evento{Tipo: ejecucion.Borrando, Titulo: d.Titulo, Orden: d.Ordenes[0]})
+	}
+	return nil
+}
+
+func ejecucionesDePrueba(t *testing.T) []*ejecucion.Ejecucion {
+	ahora := time.Now()
+	hecha := ejecucion.NuevaEn(t.TempDir(), "0007", []*ejecucion.Paso{
+		{ID: "vpc", Titulo: "vpc", Estado: ejecucion.Hecho, Tramos: []*ejecucion.Tramo{{Estado: ejecucion.Hecho, Resumen: "vpc-0a1b2c3d",
+			Deshacer: []ejecucion.Deshacer{{Titulo: "vpc", Ordenes: []string{"aws ec2 delete-vpc --vpc-id vpc-0a1b2c3d"}}}}}},
+		{ID: "maquina", Titulo: "máquina", Estado: ejecucion.Hecho, Tramos: []*ejecucion.Tramo{{Estado: ejecucion.Hecho, Resumen: "i-0ab1cd2ef",
+			Deshacer: []ejecucion.Deshacer{{Titulo: "máquina", Ordenes: []string{"aws ec2 terminate-instances --instance-ids i-0ab1cd2ef", "aws ec2 wait instance-terminated --instance-ids i-0ab1cd2ef"}}}}}},
+	})
+	hecha.Titulo, hecha.Estado, hecha.Contexto, hecha.Inicio = "red pública y privada", ejecucion.Hecha, "academy", ahora
+	medias := ejecucion.NuevaEn(t.TempDir(), "0006", []*ejecucion.Paso{
+		{ID: "vpc", Titulo: "vpc", Estado: ejecucion.Hecho},
+		{ID: "maquina", Titulo: "máquina", Estado: ejecucion.Fallado, Tramos: []*ejecucion.Tramo{{Estado: ejecucion.Fallado, Error: &ejecucion.ErrorTramo{Claro: "este lab no deja usar t3.large"}}}},
+	})
+	medias.Titulo, medias.Estado, medias.Contexto, medias.Inicio = "servidor web", ejecucion.AMedias, "academy", ahora.Add(-48*time.Hour)
+	return []*ejecucion.Ejecucion{hecha, medias}
+}
+
+func TestEjecucionesUnaVez(t *testing.T) {
+	ejs := ejecucionesDePrueba(t)
+	var b strings.Builder
+	if err := UnaVez(&b, &conEjecuciones{ejs: ejs}, "ejecuciones", 100, false); err != nil {
+		t.Fatal(err)
+	}
+	hoy := ejecucion.Cuando(ejs[0].Inicio, time.Now())
+	otro := ejecucion.Cuando(ejs[1].Inicio, time.Now())
+	for _, trozo := range []string{
+		"  // 010  EJECUCIONES\n",
+		"  ▸ 0007   red pública y privada   " + hoy,
+		"hecha · 2 de 2      academy\n",
+		"    0006   servidor web            " + otro + "   a medias · 1 de 2   academy\n",
+		"enter ver · s seguir · b comprobar · o órdenes · L limpiar · q salir",
+	} {
+		if !strings.Contains(b.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, b.String())
+		}
+	}
+}
+
+func TestLimpiarDesdeEjecuciones(t *testing.T) {
+	f := &conEjecuciones{conReceta: conReceta{r: nuevaRecetaFalsa(t)}, ejs: ejecucionesDePrueba(t)}
+	a := abrir(t, f, "ejecuciones")
+	teclaTodo(a, "L")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		"// 010  LIMPIAR · ejecución 0007 · red pública y privada",
+		"se borra, en este orden\n     1  máquina   i-0ab1cd2ef\n     2  vpc       vpc-0a1b2c3d\n",
+		"no se toca: nada que esta ejecución no haya creado",
+		"escribe 0007 para borrar:",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	for _, l := range []string{"7", "enter"} {
+		teclaTodo(a, l)
+	}
+	if len(f.limpiar) != 0 || !strings.Contains(pantalla(a), "no se ha escrito 0007; no se borra nada") {
+		t.Errorf("con el número mal no se borra: %v\n%s", f.limpiar, pantalla(a))
+	}
+	for _, l := range []string{"0", "0", "0", "7", "enter"} {
+		teclaTodo(a, l)
+	}
+	if len(f.limpiar) != 1 || !strings.Contains(pantalla(a), "✓ limpiada · ejecución 0007") {
+		t.Errorf("limpiar %v\n%s", f.limpiar, pantalla(a))
+	}
+}
+
+func TestVerYSeguirUnaAMedias(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	f := &conEjecuciones{conReceta: conReceta{r: r}, ejs: ejecucionesDePrueba(t)}
+	a := abrir(t, f, "ejecuciones")
+	teclaTodo(a, "j")
+	teclaTodo(a, "enter")
+	if !strings.Contains(pantalla(a), "// 010  EJECUCIÓN 0006 · red pública y privada · a medias · 1 de 2") || !strings.Contains(pantalla(a), "  ✗ máquina   este lab no deja usar t3.large") {
+		t.Errorf("detalle:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "s")
+	if r.vueltas != 1 || !strings.Contains(pantalla(a), "// 006  HECHO") {
+		t.Errorf("seguir: vueltas %d\n%s", r.vueltas, pantalla(a))
 	}
 }

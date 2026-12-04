@@ -220,3 +220,35 @@ func (f *fuente) VerSiempre() bool {
 	h, err := f.a.hogar()
 	return err == nil && h.Preferencias.VerOrdenes == hogar.Siempre
 }
+
+func (f *fuente) Ejecuciones() ([]*ejecucion.Ejecucion, error) {
+	return ejecucion.Ejecuciones(f.a.rutas.Ejecuciones)
+}
+
+func (f *fuente) RecetaDe(ej *ejecucion.Ejecucion) (pantalla.Receta, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	nube := f.a.catalogo().Nubes[ej.Proveedor]
+	if nube == nil {
+		return nil, errors.New("no hay proveedor «" + ej.Proveedor + "»")
+	}
+	entrada, ok := nube.Recetas[ej.Receta]
+	if !ok {
+		return nil, errors.New("la receta «" + ej.Receta + "» de la ejecución " + ej.Numero + " ya no existe")
+	}
+	t, err := f.a.buscarTrabajo(h, nube.Proveedor, ej.Contexto, ej.Region, false)
+	if err != nil {
+		return nil, err
+	}
+	form, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	if err != nil {
+		return nil, err
+	}
+	form.PonerCuenta(t.s.Cuenta)
+	r := &recetaAbierta{a: f.a, nube: nube, entrada: entrada, form: form, t: t}
+	r.m = f.a.motor(nube, t, nil)
+	r.m.Reconectar = nil
+	return r, nil
+}

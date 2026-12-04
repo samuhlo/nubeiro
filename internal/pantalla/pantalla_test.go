@@ -118,7 +118,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, ejecuciones" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -179,6 +179,10 @@ func TestTabYAtajos(t *testing.T) {
 	tecla(a, "tab")
 	if !strings.Contains(pantalla(a), "// 002  RECETAS") {
 		t.Error("tab sigue a recetas")
+	}
+	tecla(a, "tab")
+	if !strings.Contains(pantalla(a), "// 010  EJECUCIONES") {
+		t.Error("tab sigue a ejecuciones")
 	}
 	tecla(a, "tab")
 	if !strings.Contains(pantalla(a), "el que lleva las nubes") {
@@ -285,4 +289,6 @@ func TestSSOEnUnContextoQueNoEsDeSSO(t *testing.T) {
 		t.Errorf("pantalla:\n%s", pantalla(a))
 	}
 }
-func (f *falsa) VerSiempre() bool { return false }
+func (f *falsa) VerSiempre() bool                              { return false }
+func (f *falsa) Ejecuciones() ([]*ejecucion.Ejecucion, error)  { return nil, nil }
+func (f *falsa) RecetaDe(*ejecucion.Ejecucion) (Receta, error) { return nil, errors.New("no") }

@@ -490,6 +490,9 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
   enter ver · s seguir · b comprobar · o órdenes · L limpiar · q salir
 ```
 
+- `enter` en una hecha abre su 006 (para las capturas); en una a medias, sus pasos con el fallo (`s` la sigue desde ahí).
+- `s` sigue con los valores que tenía; `o` abre su `ordenes.sh` en el paginador (`$PAGER`, o `less`).
+
 ```
   // 010  LIMPIAR · ejecución 0007 · red pública y privada
 
@@ -506,6 +509,9 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 
   escribe 0007 para borrar · v ver órdenes · esc volver
 ```
+
+- Al lado de cada cosa salen sus ids, sacados de sus órdenes de borrado; `V` enseña las órdenes enteras.
+- Si no se escribe el número exacto, no se borra nada.
 
 ## Modo plano
 
