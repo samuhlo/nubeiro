@@ -735,3 +735,108 @@ func TestLasOpcionesSeAnadenSegunSusSiNo(t *testing.T) {
 		}
 	}
 }
+
+func TestUnaPiezaLeeSusFicherosYElPlanNoEscribeNada(t *testing.T) {
+	t.Chdir(t.TempDir())
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/web/receta.yaml": {Data: []byte(`receta: web
+titulo: web
+pasos:
+  - id: maquina
+    usa: maq
+    con: { texto: hola }
+`)},
+		"aws/piezas/maq.yaml": {Data: []byte(`pieza: maq
+titulo: maq
+valores:
+  texto: { titulo: texto, defecto: x }
+pasos:
+  - id: maquina
+    orden: aws ec2 run-instances --user-data file://{fichero:ud.sh}
+    deshace: "no"
+`)},
+		"aws/piezas/ud.sh": {Data: []byte("echo {texto}\n")},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("web", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["web"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	plan, err := b.motor.Plan("web", f)
+	if err != nil || !strings.Contains(plan[0].Ordenes[0], "--user-data file://ficheros/ud.sh") {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	if _, err := os.Stat("ficheros"); err == nil {
+		t.Error("el plan escribió ficheros")
+	}
+	ej, _ := b.motor.Nueva("web", f)
+	ruta := filepath.Join(b.dir, ej.Numero, "ficheros", "ud.sh")
+	b.responde("aws ec2 run-instances --user-data file://"+ruta+fin, `{}`)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if datos, _ := os.ReadFile(ruta); string(datos) != "echo hola\n" {
+		t.Errorf("ud.sh = %q", datos)
+	}
+}
+
+func TestUnaPiezaUsaSuConAunqueAlgoGuardadoSeLlameIgual(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/dos/receta.yaml": {Data: []byte(`receta: dos
+titulo: dos
+pasos:
+  - id: publica
+    usa: subred
+    con: { cidr: 10.0.1.0/24 }
+    guarda: { publica_id: subred_id }
+  - id: privada
+    usa: subred
+    con: { cidr: 10.0.2.0/24 }
+    guarda: { privada_id: subred_id }
+  - id: maquina
+    usa: maquina
+    con: { subred_id: "{publica_id}" }
+`)},
+		"aws/piezas/subred.yaml": {Data: []byte(`pieza: subred
+titulo: subred
+valores:
+  cidr: { titulo: cidr }
+pasos:
+  - id: subred
+    orden: aws ec2 create-subnet --cidr-block {cidr}
+    guarda: { subred_id: Subnet.SubnetId }
+    deshace: "no"
+`)},
+		"aws/piezas/maquina.yaml": {Data: []byte(`pieza: maquina
+titulo: maquina
+valores:
+  subred_id: { titulo: subred }
+pasos:
+  - id: maquina
+    orden: aws ec2 run-instances --subnet-id {subred_id}
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("dos", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ec2 create-subnet --cidr-block 10.0.1.0/24"+fin, `{"Subnet":{"SubnetId":"subnet-pub"}}`)
+	b.responde("aws ec2 create-subnet --cidr-block 10.0.2.0/24"+fin, `{"Subnet":{"SubnetId":"subnet-priv"}}`)
+	b.responde("aws ec2 run-instances --subnet-id subnet-pub"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["dos"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("dos", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+}

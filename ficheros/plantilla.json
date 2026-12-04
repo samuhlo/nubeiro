@@ -1,9 +1,0 @@
-{
-  "ImageId": "<ami_id>",
-  "InstanceType": "t3.micro",
-  "KeyName": "vockey",
-  "SecurityGroupIds": ["sg-1"],
-  "IamInstanceProfile": {"Name": "LabInstanceProfile"},
-  "MetadataOptions": {"HttpTokens": "required"},
-  "UserData": "IyEvYmluL2Jhc2gKIyBBcGFjaGUgY29uIHVuYSBww6FnaW5hIHF1ZSBkaWNlIHF1acOpbiBsYSBtb250w7MuIENvcnJlIGFsIGFycmFuY2FyIGxhIG3DoXF1aW5hLgpkbmYgaW5zdGFsbCAteSBodHRwZApzeXN0ZW1jdGwgZW5hYmxlIC0tbm93IGh0dHBkCmVjaG8gIjxoMT5zYW11aDwvaDE+PHA+JChob3N0bmFtZSAtZik8L3A+IiA+IC92YXIvd3d3L2h0bWwvaW5kZXguaHRtbAo="
-}

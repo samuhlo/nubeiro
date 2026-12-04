@@ -226,3 +226,82 @@ func TestLaExpresionLlevaValores(t *testing.T) {
 		t.Errorf("líneas:\n%s", got)
 	}
 }
+
+func TestUnPasoConPiezaSeComprueba(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/red/receta.yaml": {Data: []byte(`receta: red
+titulo: red
+valores:
+  publica_nombre: { titulo: pública, defecto: cloud-publica }
+pasos:
+  - id: publica
+    titulo: subred pública
+    usa: subred
+    con: { subred_nombre: "{publica_nombre}" }
+    guarda: { publica_id: subred_id }
+comprobaciones:
+  - titulo: la pública tiene su cidr
+    orden: aws ec2 describe-subnets --subnet-ids {publica_id}
+    extrae: "Subnets[0].CidrBlock"
+    es: 10.0.1.0/24
+  - titulo: la máquina tiene ip pública
+    orden: aws ec2 describe-addresses --public-ips {ip_publica}
+`)},
+		"aws/piezas/subred.yaml": {Data: []byte(`pieza: subred
+titulo: subred
+valores:
+  subred_nombre: { titulo: nombre }
+  subred_id:     { titulo: otra subred, defecto: no-es-esta }
+pasos:
+  - id: subred
+    titulo: subred
+    existe: aws ec2 describe-subnets --filters Name=tag:Name,Values={subred_nombre}
+    guarda_si_existe: { subred_id: "Subnets[0].SubnetId" }
+    orden: aws ec2 create-subnet
+    guarda: { subred_id: Subnet.SubnetId }
+    deshace: aws ec2 delete-subnet --subnet-id {subred_id}
+  - id: ip
+    titulo: ip pública
+    existe: aws ec2 describe-instances --filters Name=subnet-id,Values={subred_id}
+    guarda_si_existe: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
+    orden: aws ec2 describe-instances --filters Name=subnet-id,Values={subred_id}
+    guarda: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
+    deshace: "no"
+`)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws ec2 describe-subnets --filters Name=tag:Name,Values=cloud-publica" + fin: {Salida: []byte(`{"Subnets":[{"SubnetId":"subnet-pub"}]}`)},
+		"aws ec2 describe-instances --filters Name=subnet-id,Values=subnet-pub" + fin: {Salida: []byte(`{"Reservations":[]}`)},
+		"aws ec2 describe-subnets --subnet-ids subnet-pub" + fin:                      {Salida: []byte(`{"Subnets":[{"CidrBlock":"10.0.1.0/24"}]}`)},
+	}}
+	m := &ejecucion.Motor{Nube: nube, Lanzador: d, Contexto: ejecucion.Contexto{Nombre: "academy", Perfil: "academy", Region: "us-east-1"}}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["red"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	got := lineas((&Comprobador{Motor: m}).Receta(context.Background(), e, f, nil, nil))
+	want := strings.Join([]string{
+		"bien subred pública | subnet-pub",
+		"bien la pública tiene su cidr | 10.0.1.0/24",
+		"no se puede la máquina tiene ip pública | depende de «ip_publica», que no se ha encontrado",
+	}, "\n")
+	if got != want {
+		t.Errorf("líneas:\n%s\nquiero:\n%s", got, want)
+	}
+}
+
+func TestLoQueSeMiraAManoLlevaSusDatos(t *testing.T) {
+	c, _, f, e := montar(t)
+	for i, cp := range e.Valor.Comprobaciones {
+		if cp.Manual != "" && cp.Variante == "" {
+			e.Valor.Comprobaciones[i].Manual = "entra por ssh a {ip}\ny luego a {privada_ip}\n"
+		}
+	}
+	got := lineas(c.Receta(context.Background(), e, f, nil, nil))
+	if !strings.Contains(got, "a mano ssh a la privada desde la pública | entra por ssh a 54.1.2.3 y luego a <privada_ip>\n") {
+		t.Errorf("líneas:\n%s", got)
+	}
+}

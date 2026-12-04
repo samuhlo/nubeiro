@@ -40,14 +40,15 @@ type escritor struct {
 	pre       []string // ficheros que escribir antes de la orden actual
 	region    string   // la expresión de la región del paso actual
 	enRepite  bool
-	leyendo   []string // ficheros que se están escribiendo, para no entrar en bucle
-	opcs      []string // las líneas que llenan OPCIONES antes de la orden actual
+	leyendo   []string                     // ficheros que se están escribiendo, para no entrar en bucle
+	opcs      []string                     // las líneas que llenan OPCIONES antes de la orden actual
+	leer      func(string) ([]byte, error) // los ficheros de quien escribe el paso: la receta o la pieza
 	err       error
 }
 
 // Escribir hace el guion.
 func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.Formulario, op Opciones) (string, error) {
-	w := &escritor{n: n, e: e, f: f, op: op}
+	w := &escritor{n: n, e: e, f: f, op: op, leer: e.Fichero}
 	r := e.Valor
 	cuerpo := w.cuerpo(r.Pasos)
 	if w.err != nil {
@@ -76,6 +77,9 @@ func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.For
 			continue
 		}
 		fmt.Fprintf(&b, "%s=%s\n", nombre, sq(v.Dato.Texto))
+	}
+	if ls := escondidos(f.Valores()); len(ls) > 0 {
+		b.WriteString("# un sí/no que no se pregunta cuenta como no\n" + strings.Join(ls, "\n") + "\n")
 	}
 	b.WriteString("\n# --- preparación ---\n")
 	programas := r.Programas
@@ -201,6 +205,10 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 			w.linea(variable(v.Nombre) + "=" + sq(v.Texto()))
 		}
 	}
+	for _, l := range escondidos(pf.Valores()) {
+		w.linea(l)
+	}
+	w.leer = pz.Fichero
 	for _, sp := range pz.Valor.Pasos {
 		st := sp.Titulo
 		if st == "" {
@@ -208,6 +216,7 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 		}
 		w.tramo(st, sp)
 	}
+	w.leer = w.e.Fichero
 	// «guarda» en un paso con «usa» renombra lo que guardó la pieza.
 	for _, k := range p.Guarda.Claves {
 		if !slices.Contains(w.guardados, k) {
@@ -618,7 +627,7 @@ func (w *escritor) fichero(nombre string) {
 	}
 	w.leyendo = append(w.leyendo, nombre)
 	defer func() { w.leyendo = w.leyendo[:len(w.leyendo)-1] }()
-	datos, err := w.e.Fichero(nombre)
+	datos, err := w.leer(nombre)
 	if err != nil {
 		w.err = fmt.Errorf("no hay ningún fichero «%s» junto a la receta", nombre)
 		return
@@ -669,6 +678,18 @@ func variable(nombre string) string {
 }
 
 // sq cita un texto entre comillas simples.
+// escondidos pone a no, en bash, los sí/no cuyo «cuando» no se cumple: la
+// misma regla que el formulario, también si se editan los valores a mano.
+func escondidos(vs []*valores.Valor) []string {
+	var ls []string
+	for _, v := range vs {
+		if v.Def.Tipo == "si_no" && strings.TrimSpace(v.Def.Cuando) != "" {
+			ls = append(ls, prueba(v.Def.Cuando)+" || "+variable(v.Nombre)+"='no'")
+		}
+	}
+	return ls
+}
+
 // prueba es la condición de bash de un «cuando»: [ "$NAT" = 'sí' ], unidas
 // con && si son varias.
 func prueba(cuando ...string) string {

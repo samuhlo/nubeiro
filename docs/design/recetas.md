@@ -139,7 +139,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
 | `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. Una orden o una lista de órdenes que se lanzan en orden (`[terminate-instances …, wait instance-terminated …]`). `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta) |
 | `consola` | qué página de la consola abre el enlace de este recurso |
-| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces |
+| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces. La pieza solo ve sus valores y lo que guardan sus pasos, no lo guardado por la receta; sus ficheros van junto a la pieza |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
 | `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada; si el dato viene vacío (la contraseña de Windows tarda unos minutos), falla sin escribir nada y se puede volver a intentar. La línea del paso dice dónde quedó |
 | `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
@@ -461,9 +461,9 @@ Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `doc
 
 «Comprobar» (de una ejecución o de una receta contra lo que hay, aunque se montara a mano):
 
-1. Cada paso con `existe` (y sin `repite`, `usa` ni `calcula`) se mira con esa orden, que solo lee. Si está, sale `✓` con su id y lo que guarda en `guarda_si_existe` queda para lo siguiente; si no, `✗ no está`. En una ejecución se parte de lo que guardó, y se vuelve a mirar.
+1. Cada paso con `existe` (y sin `repite` ni `calcula`) se mira con esa orden, que solo lee. Si está, sale `✓` con su id y lo que guarda en `guarda_si_existe` queda para lo siguiente; si no, `✗ no está`. Un paso con `usa` mira así cada paso de la pieza, con lo que le da `con`, y lo encontrado pasa a la receta con los nombres de `guarda`; los pasos de la pieza que no crean nada (`deshace: "no"`, como leer las ips) solo recogen datos y no salen como línea. En una ejecución se parte de lo que guardó, y se vuelve a mirar.
 2. Después, las comprobaciones de la receta, en orden, saltando las de otra variante y las que un sí/no deja fuera:
-   - `manual`: sale «a mano» con su texto;
+   - `manual`: sale «a mano» con su texto, con los datos que se saben puestos (`ssh ec2-user@{publica_ip}`);
    - `orden` (o `usa` una pieza que solo mira): falla → `✗` con el error; si no, se mira lo de `extrae` (o la salida entera) con `contiene`, con `es` (`es: null` quiere decir «que no haya nada») o, sin ninguno, que responda;
    - `total`: el total de ese grupo y escenario del cálculo, con `es` (a medio céntimo).
 3. Lo que depende de algo que no se ha encontrado sale «no se puede» y dice de qué depende. Nunca sale `✓` sin haberlo mirado.

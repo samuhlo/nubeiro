@@ -77,13 +77,15 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 	}
 	var ls []Linea
 	for _, p := range e.Valor.Pasos {
-		if p.Existe == "" || p.Repite != "" || p.Usa != "" || p.Calcula != nil {
+		if p.Repite != "" || p.Calcula != nil || !f.CumpleTodo(p.Cuando) {
 			continue
 		}
-		if !f.CumpleTodo(p.Cuando) {
-			continue
+		switch {
+		case p.Usa != "":
+			ls = append(ls, c.pieza(ctx, p, f, g)...)
+		case p.Existe != "":
+			ls = append(ls, c.paso(ctx, e.Fichero, p, f, g))
 		}
-		ls = append(ls, c.paso(ctx, e, p, f, g))
 	}
 	for _, cp := range e.Valor.Comprobaciones {
 		if cp.Variante != "" && f.Variante != cp.Variante {
@@ -97,9 +99,70 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 	return ls
 }
 
-func (c *Comprobador) entorno(e archivo.Entrada[archivo.Receta], f *valores.Formulario, g map[string]any, region string) *valores.Entorno {
+// pieza mira lo que crea un paso con «usa»: los pasos de la pieza con su
+// formulario, y lo que guardan pasa a la receta con los nombres de «guarda».
+// Los pasos de la pieza que no crean nada (deshace: "no", como leer las ips)
+// solo recogen datos: no salen como línea.
+func (c *Comprobador) pieza(ctx context.Context, p archivo.Paso, f *valores.Formulario, g map[string]any) []Linea {
+	titulo := p.Titulo
+	if titulo == "" {
+		titulo = p.ID
+	}
+	pz, ok := c.Motor.Nube.BuscarPieza(p.Usa)
+	if !ok {
+		return []Linea{{Titulo: titulo, Paso: p.ID, Estado: NoSePuede, Detalle: "no hay ninguna pieza «" + p.Usa + "»"}}
+	}
+	var falta []string
+	for _, k := range p.Con.Claves {
+		for _, x := range faltan(p.Con.Mapa[k].Texto, f, g) {
+			if !slices.Contains(falta, x) {
+				falta = append(falta, x)
+			}
+		}
+	}
+	if len(falta) > 0 {
+		return []Linea{noSePuede(Linea{Titulo: titulo, Paso: p.ID}, falta)}
+	}
+	pf, err := c.Motor.FormDePieza(pz.Valor, p.Con, f, g, "")
+	if err != nil {
+		return []Linea{{Titulo: titulo, Paso: p.ID, Estado: NoSePuede, Detalle: err.Error()}}
+	}
+	var crean int
+	for _, sp := range pz.Valor.Pasos {
+		if sp.Existe != "" && !sp.Deshace.No() {
+			crean++
+		}
+	}
+	local := map[string]any{}
+	var ls []Linea
+	for _, sp := range pz.Valor.Pasos {
+		if sp.Existe == "" || sp.Repite != "" || !pf.CumpleTodo(sp.Cuando) {
+			continue
+		}
+		l := c.paso(ctx, pz.Fichero, sp, pf, local)
+		if sp.Deshace.No() {
+			continue
+		}
+		l.Paso, l.Titulo = p.ID, titulo
+		if crean > 1 && sp.Titulo != "" {
+			l.Titulo = titulo + " · " + sp.Titulo
+		}
+		ls = append(ls, l)
+	}
+	for k, v := range local {
+		g[k] = v
+	}
+	for _, k := range p.Guarda.Claves {
+		if v, ok := local[p.Guarda.Mapa[k]]; ok {
+			g[k] = v
+		}
+	}
+	return ls
+}
+
+func (c *Comprobador) entorno(leer func(string) ([]byte, error), f *valores.Formulario, g map[string]any, region string) *valores.Entorno {
 	return &valores.Entorno{Form: f, Guardados: g, Cuenta: c.Motor.Contexto.Cuenta, Region: region, MiIP: c.Motor.MiIP,
-		LeerFichero: e.Fichero,
+		LeerFichero: leer,
 		EscribirFichero: func(string, []byte) (string, error) {
 			return "", errors.New("una comprobación no escribe ficheros")
 		}}
@@ -169,7 +232,7 @@ func (c *Comprobador) lanzar(ctx context.Context, ent *valores.Entorno, plantill
 }
 
 // paso mira si lo que crea un paso está, y recoge sus ids.
-func (c *Comprobador) paso(ctx context.Context, e archivo.Entrada[archivo.Receta], p archivo.Paso, f *valores.Formulario, g map[string]any) Linea {
+func (c *Comprobador) paso(ctx context.Context, leer func(string) ([]byte, error), p archivo.Paso, f *valores.Formulario, g map[string]any) Linea {
 	l := Linea{Titulo: p.Titulo, Paso: p.ID}
 	if l.Titulo == "" {
 		l.Titulo = p.ID
@@ -177,7 +240,7 @@ func (c *Comprobador) paso(ctx context.Context, e archivo.Entrada[archivo.Receta
 	if falta := faltan(p.Existe, f, g); len(falta) > 0 {
 		return noSePuede(l, falta)
 	}
-	ent := c.entorno(e, f, g, "")
+	ent := c.entorno(leer, f, g, "")
 	region, err := c.region(ent, p.Region)
 	if err != nil {
 		l.Estado, l.Detalle = NoSePuede, err.Error()
@@ -249,13 +312,20 @@ func (c *Comprobador) comprobacion(ctx context.Context, e archivo.Entrada[archiv
 	l := Linea{Titulo: cp.Titulo}
 	switch {
 	case cp.Manual != "":
-		l.Estado, l.Detalle = AMano, cp.Manual
+		// Con los datos que se saben (la ip a la que entrar); lo que no, como «<nombre>».
+		texto := strings.Join(strings.Fields(cp.Manual), " ")
+		ent := c.entorno(e.Fichero, f, g, "")
+		ent.Pendiente = true
+		if t, err := ent.Texto(texto); err == nil {
+			texto = t
+		}
+		l.Estado, l.Detalle = AMano, texto
 		return l
 	case cp.Total != nil:
 		return c.total(e, cp, f, g, calculos, l)
 	}
 
-	ent := c.entorno(e, f, g, "")
+	ent := c.entorno(e.Fichero, f, g, "")
 	region, err := c.region(ent, cp.Region)
 	if err != nil {
 		l.Estado, l.Detalle = NoSePuede, err.Error()
@@ -348,7 +418,7 @@ func (c *Comprobador) total(e archivo.Entrada[archivo.Receta], cp archivo.Compro
 		l.Estado, l.Detalle = NoSePuede, "no hay ningún cálculo"
 		return l
 	}
-	ent := c.entorno(e, f, g, "")
+	ent := c.entorno(e.Fichero, f, g, "")
 	grupo, err1 := ent.Texto(cp.Total.Grupo)
 	escenario, err2 := ent.Texto(cp.Total.Escenario)
 	if err := errors.Join(err1, err2); err != nil {

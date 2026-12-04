@@ -305,7 +305,7 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 	for i, el := range elementos {
 		local := map[string]any{}
 		subpasos := []archivo.Paso{*p}
-		form := r.f
+		form, leer := r.f, r.entrada.Fichero
 		if p.Usa != "" {
 			pieza, ok := r.m.Nube.BuscarPieza(p.Usa)
 			if !ok {
@@ -315,14 +315,20 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 			if err != nil {
 				return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
 			}
-			subpasos, form = pieza.Valor.Pasos, pf
+			subpasos, form, leer = pieza.Valor.Pasos, pf, pieza.Fichero
 		}
 		for _, sp := range subpasos {
 			clave := claveTramo(p, i, sp.ID)
 			t := pe.tramo(clave, titulo(sp))
 			if !t.Estado.Terminado() {
+				// GUARD -> Una pieza ve sus valores y lo que guardan sus pasos,
+				// no lo guardado por la receta: un «subred_id» de otra pieza
+				// anterior taparía el que le da el «con».
 				guardados := unir(r.ej.Guardados, local)
-				ent := r.entornoCon(form, guardados, region)
+				if p.Usa != "" {
+					guardados = local
+				}
+				ent := r.entornoCon(form, leer, guardados, region)
 				if p.Repite != "" {
 					ent.Elemento, ent.HayElemento = el, true
 				}
@@ -468,14 +474,26 @@ func (r *corrida) formPieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato]
 	return pf, nil
 }
 
-func (r *corrida) entorno(guardados map[string]any, region string) *valores.Entorno {
-	return r.entornoCon(r.f, guardados, region)
+// FormDePieza monta el formulario de una pieza con lo que le da «con»,
+// sustituido con el formulario y lo guardado de quien la llama.
+func (m *Motor) FormDePieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato], f *valores.Formulario, guardados map[string]any, region string) (*valores.Formulario, error) {
+	if region == "" {
+		region = m.Contexto.Region
+	}
+	r := &corrida{m: m, f: f, ej: &Ejecucion{Guardados: guardados}}
+	return r.formPieza(pz, con, nil, false, region)
 }
 
-func (r *corrida) entornoCon(f *valores.Formulario, guardados map[string]any, region string) *valores.Entorno {
+func (r *corrida) entorno(guardados map[string]any, region string) *valores.Entorno {
+	return r.entornoCon(r.f, r.entrada.Fichero, guardados, region)
+}
+
+// entornoCon monta las sustituciones de un paso. leer da los ficheros de
+// quien escribe el paso: la receta, o la pieza si va por «usa».
+func (r *corrida) entornoCon(f *valores.Formulario, leer func(string) ([]byte, error), guardados map[string]any, region string) *valores.Entorno {
 	return &valores.Entorno{
 		Form: f, Guardados: guardados, Cuenta: r.m.Contexto.Cuenta, Region: region, MiIP: r.m.MiIP,
-		LeerFichero: r.entrada.Fichero,
+		LeerFichero: leer,
 		EscribirFichero: func(nombre string, datos []byte) (string, error) {
 			dir := filepath.Join(r.ej.dir, "ficheros")
 			if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -821,17 +839,20 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 		if p.Repite != "" {
 			ent.Elemento, ent.HayElemento = "<"+p.Repite+">", true
 		}
-		subpasos, form := []archivo.Paso{p}, f
+		subpasos, form, leer := []archivo.Paso{p}, f, entrada.Fichero
 		if p.Usa != "" {
 			if pz, ok := m.Nube.BuscarPieza(p.Usa); ok {
 				if pf, err := r.formPiezaPendiente(pz.Valor, p.Con, ent); err == nil {
-					subpasos, form = pz.Valor.Pasos, pf
+					subpasos, form, leer = pz.Valor.Pasos, pf, pz.Fichero
 				}
 			}
 		}
 		for _, sp := range subpasos {
-			e := r.entornoCon(form, ent.Guardados, pp.Region)
+			e := r.entornoCon(form, leer, ent.Guardados, pp.Region)
 			e.Pendiente, e.Elemento, e.HayElemento = true, ent.Elemento, ent.HayElemento
+			// GUARD -> El plan no escribe nada: el fichero se prepara (así
+			// salen sus errores) y se enseña dónde iría.
+			e.EscribirFichero = func(nombre string, _ []byte) (string, error) { return "ficheros/" + nombre, nil }
 			for _, plantilla := range []string{sp.Existe, sp.OrdenCon(e.Form.Cumple), ordenEspera(sp.Espera)} {
 				if plantilla == "" {
 					continue
@@ -1014,7 +1035,7 @@ func (m *Motor) EjecutarPieza(ctx context.Context, ref string, con archivo.Orden
 	for i := range pz.Valor.Pasos {
 		sp := pz.Valor.Pasos[i]
 		t := &Tramo{Titulo: titulo(sp), Guardados: map[string]any{}}
-		ent := r.entornoCon(pf, unir(ej.Guardados, local), region)
+		ent := r.entornoCon(pf, pz.Fichero, local, region)
 		if err := r.tramo(ctx, pz.Nombre, &sp, t, ent, region); err != nil {
 			return local, err
 		}

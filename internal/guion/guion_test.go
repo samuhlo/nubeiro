@@ -300,3 +300,74 @@ func TestCuandoConVariosSiNo(t *testing.T) {
 		t.Errorf("prueba = %s", got)
 	}
 }
+
+func TestUnaPiezaLlevaSusFicheros(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/web/receta.yaml": {Data: []byte(`receta: web
+titulo: web
+pasos:
+  - id: maquina
+    usa: maq
+    con: { texto: hola }
+`)},
+		"aws/piezas/maq.yaml": {Data: []byte(`pieza: maq
+titulo: maq
+valores:
+  texto: { titulo: texto, defecto: x }
+pasos:
+  - id: maquina
+    orden: aws ec2 run-instances --user-data file://{fichero:ud.sh}
+    deshace: "no"
+`)},
+		"aws/piezas/ud.sh": {Data: []byte("echo {texto}\n")},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["web"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(g, "cat > \"${DIR_FICHEROS}/ud.sh\" <<NUBEIRO_UD\necho ${TEXTO}\nNUBEIRO_UD\n") {
+		t.Errorf("guion:\n%s", g)
+	}
+}
+
+func TestUnSiNoEscondidoCuentaComoNoEnElGuion(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/red/receta.yaml": {Data: []byte(`receta: red
+titulo: red
+valores:
+  privada: { titulo: privada, tipo: si_no, defecto: no }
+  nat:     { titulo: nat, tipo: si_no, defecto: sí, cuando: privada }
+pasos:
+  - id: nat
+    cuando: nat
+    orden: aws ec2 create-nat-gateway
+    deshace: "no"
+`)},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["red"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(g, "PRIVADA='no'\nNAT='sí'\n# un sí/no que no se pregunta cuenta como no\n[ \"$PRIVADA\" = 'sí' ] || NAT='no'\n") {
+		t.Errorf("guion:\n%s", g)
+	}
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "aws"), []byte("#!/usr/bin/env bash\necho \"$*\" >> \"$LLAMADAS\"\n"), 0o755)
+	os.WriteFile(filepath.Join(dir, "red.sh"), []byte(g), 0o755)
+	cmd := exec.Command("bash", filepath.Join(dir, "red.sh"))
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "LLAMADAS="+filepath.Join(dir, "llamadas"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if datos, _ := os.ReadFile(filepath.Join(dir, "llamadas")); strings.Contains(string(datos), "create-nat-gateway") {
+		t.Errorf("hizo el nat sin privada:\n%s", datos)
+	}
+}
