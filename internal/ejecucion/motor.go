@@ -870,7 +870,7 @@ func (r *corrida) calcula(p *archivo.Paso, pe *Paso) error {
 	for _, esc := range escenarios {
 		ent.Escenario = esc
 		for _, l := range p.Calcula.Lineas {
-			if l.Cuando != "" && !r.f.Si(l.Cuando) {
+			if !todasSi(r.f, l.Cuando) {
 				continue
 			}
 			var campos [4]string
@@ -895,4 +895,18 @@ func (r *corrida) calcula(p *archivo.Paso, pe *Paso) error {
 	pe.Estado, pe.Fin = Hecho, r.m.ahora()
 	r.evento(Evento{Tipo: HechoTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: t.Resumen})
 	return r.ej.Guardar()
+}
+
+// todasSi dice si todos los sí/no de un «cuando» (uno o una lista) están a sí.
+func todasSi(f *valores.Formulario, cuando archivo.Dato) bool {
+	nombres := cuando.Lista
+	if !cuando.EsLista && cuando.Texto != "" {
+		nombres = []string{cuando.Texto}
+	}
+	for _, n := range nombres {
+		if !f.Si(n) {
+			return false
+		}
+	}
+	return true
 }

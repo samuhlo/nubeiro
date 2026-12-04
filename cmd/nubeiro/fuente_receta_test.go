@@ -15,7 +15,7 @@ func TestFuenteRecetaDeLaListaALoHecho(t *testing.T) {
 	f := &fuente{a: p.app}
 
 	fs, err := f.Recetas()
-	if err != nil || len(fs) != 1 || fs[0].Titulo != "red de prueba" || fs[0].Resumen != "vpc, máquina" || fs[0].Origen != "MP5163" || fs[0].Variantes != 1 {
+	if err != nil || len(fs) != 2 || fs[0].Titulo != "red de prueba" || fs[0].Resumen != "vpc, máquina" || fs[0].Origen != "MP5163" || fs[0].Variantes != 1 || fs[1].Grupo != "costes" {
 		t.Fatalf("recetas = %+v, %v", fs, err)
 	}
 	r, err := f.Receta("red")
@@ -79,7 +79,7 @@ func TestOnceVistaRecetas(t *testing.T) {
 	if codigo := p.correr("-once", "-vista", "recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	if !strings.Contains(p.sal.String(), "  // 002  RECETAS\n\n    redes\n  ▸ red de prueba   vpc, máquina   MP5163\n") {
+	if !strings.Contains(p.sal.String(), "  // 002  RECETAS\n\n    redes\n  ▸ red de prueba   vpc, máquina ") || !strings.Contains(p.sal.String(), "    costes\n    coste de s3     cálculo, no crea nada   MP5162\n") {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }

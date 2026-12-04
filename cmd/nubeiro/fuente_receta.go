@@ -85,10 +85,15 @@ func (f *fuente) Receta(nombre string) (pantalla.Receta, error) {
 	if !ok {
 		return nil, errors.New("no hay ninguna receta «" + nombre + "»")
 	}
+	solo := ejecucion.SoloCalcula(entrada.Valor)
 	t, err := f.a.buscarTrabajo(h, nube.Proveedor, "", "", false)
-	if err != nil {
+	switch {
+	case err != nil && solo:
+		t = trabajo{c: contexto.Contexto{Nombre: "sin contexto", Guardado: contexto.Guardado{Region: h.Perfil.Region}}, p: nube.Proveedor}
+	case err != nil:
 		return nil, err
 	}
+	t.calculo = solo
 	form, err := valores.Nuevo(&entrada.Valor.Cabecera, h.Perfil, nube.Proveedor)
 	if err != nil {
 		return nil, err
@@ -124,12 +129,34 @@ type recetaAbierta struct {
 func (r *recetaAbierta) Nombre() string            { return r.entrada.Nombre }
 func (r *recetaAbierta) Titulo() string            { return r.entrada.Valor.Titulo }
 func (r *recetaAbierta) Form() *valores.Formulario { return r.form }
-func (r *recetaAbierta) Linea() (string, bool)     { return contexto.Linea(r.t.c, r.t.s), bool(r.t.c.Real) }
+func (r *recetaAbierta) Linea() (string, bool)     { return r.t.linea(), bool(r.t.c.Real) && !r.t.calculo }
+func (r *recetaAbierta) SoloCalcula() bool         { return r.t.calculo }
+
+func (r *recetaAbierta) Informe(ej *ejecucion.Ejecucion) (string, error) {
+	ruta, err := escribirInforme(ej)
+	return r.a.conTilde(ruta), err
+}
+
+// Tarifa es el archivo de la primera tarifa que usa la receta.
+func (r *recetaAbierta) Tarifa() (string, []byte, error) {
+	for _, p := range r.entrada.Valor.Pasos {
+		if p.Calcula == nil {
+			continue
+		}
+		e, ok := r.nube.BuscarTarifa(p.Calcula.Tarifa)
+		if !ok {
+			return "", nil, errors.New("no hay ninguna tarifa «" + p.Calcula.Tarifa + "»")
+		}
+		datos, err := e.Datos()
+		return e.Ruta, datos, err
+	}
+	return "", nil, errors.New("esta receta no usa tarifas")
+}
 func (r *recetaAbierta) Plan() ([]ejecucion.PasoPlan, error) {
 	return r.m.Plan(r.entrada.Nombre, r.form)
 }
 func (r *recetaAbierta) Nueva() (*ejecucion.Ejecucion, error) {
-	if r.t.s.Estado != contexto.Conectado {
+	if r.t.s.Estado != contexto.Conectado && !r.t.calculo {
 		return nil, errors.New(r.t.c.Nombre + ": " + r.t.s.Texto() + "; conéctate en la vista de contexto")
 	}
 	return r.m.Nueva(r.entrada.Nombre, r.form)
@@ -251,4 +278,20 @@ func (f *fuente) RecetaDe(ej *ejecucion.Ejecucion) (pantalla.Receta, error) {
 	r.m = f.a.motor(nube, t, nil)
 	r.m.Reconectar = nil
 	return r, nil
+}
+
+func (f *fuente) VerTexto(nombre string, datos []byte) tea.Cmd {
+	dir := filepath.Join(f.a.rutas.Estado, "vistos")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil
+	}
+	ruta := filepath.Join(dir, filepath.Base(nombre))
+	if err := os.WriteFile(ruta, datos, 0o600); err != nil {
+		return nil
+	}
+	visor := os.Getenv("PAGER")
+	if visor == "" {
+		visor = "less"
+	}
+	return tea.ExecProcess(exec.Command(visor, ruta), nil)
 }

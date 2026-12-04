@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/calculo"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
@@ -32,6 +34,7 @@ type opcionesEjecutar struct {
 	variante, contexto, region, confirmar string
 	valores                               []string
 	si, ordenes, explica, enSeco, json    bool
+	informe                               bool
 }
 
 func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
@@ -45,6 +48,7 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 	fs.BoolVar(&o.explica, "explica", false, "enseña el porqué")
 	fs.BoolVar(&o.enSeco, "en-seco", false, "no lanza nada")
 	fs.BoolVar(&o.json, "json", false, "una línea json por evento")
+	fs.BoolVar(&o.informe, "informe", false, "escribe informe.md en la ejecución")
 }
 
 // -----------------------------------------------------------------------------
@@ -131,9 +135,18 @@ func buscarReceta(cat *archivo.Catalogo, nombre string) (*archivo.Nube, archivo.
 
 // trabajo es dónde va a caer una ejecución.
 type trabajo struct {
-	c contexto.Contexto
-	s contexto.Sesion
-	p archivo.Proveedor
+	c       contexto.Contexto
+	s       contexto.Sesion
+	p       archivo.Proveedor
+	calculo bool // solo calcula: la nube da igual
+}
+
+// linea es la línea de cabecera de una ejecución.
+func (t trabajo) linea() string {
+	if t.calculo {
+		return "cálculo"
+	}
+	return contexto.Linea(t.c, t.s)
 }
 
 // contextoDeTrabajo elige el contexto (el forzado o el actual), mira que sea
@@ -238,10 +251,17 @@ func (a *app) recetaEjecutar(args []string) int {
 		return a.fallo(1, "NO_EXISTE", "receta", nombre, "reason", "no hay ninguna receta «"+nombre+"»; mira «nubeiro recetas»")
 	}
 	o.ordenes = o.ordenes || h.Preferencias.VerOrdenes == hogar.Siempre
-	t, codigo := a.contextoDeTrabajoSi(h, nube.Proveedor, o.contexto, o.region, !o.enSeco)
-	if codigo != 0 {
-		return codigo
+	solo := ejecucion.SoloCalcula(entrada.Valor)
+	t, err := a.buscarTrabajo(h, nube.Proveedor, o.contexto, o.region, !o.enSeco && !solo)
+	switch {
+	case err != nil && solo:
+		// MOTIVO -> Un cálculo no toca la nube: vale sin conectar y hasta sin
+		// ningún perfil de aws.
+		t = trabajo{c: contexto.Contexto{Nombre: "sin contexto", Guardado: contexto.Guardado{Region: h.Perfil.Region}}, p: nube.Proveedor}
+	case err != nil:
+		return a.informar(err)
 	}
+	t.calculo = solo
 
 	f, err := valores.Nuevo(&entrada.Valor.Cabecera, h.Perfil, nube.Proveedor)
 	if err != nil {
@@ -277,7 +297,7 @@ func (a *app) recetaEjecutar(args []string) int {
 		a.pintarPlan(plan, true, o.explica)
 		return 0
 	}
-	if !o.si {
+	if !o.si && !solo {
 		fmt.Fprintf(a.sal, "va a crear en %s · cuenta %s · %s\n", t.c.Nombre, contexto.CuentaCorta(t.s.Cuenta), contar(len(plan), "paso", "pasos"))
 		a.pintarPlan(plan, o.ordenes, o.explica)
 		fmt.Fprint(a.sal, "¿crear? [s/N]: ")
@@ -287,7 +307,7 @@ func (a *app) recetaEjecutar(args []string) int {
 			return 1
 		}
 	}
-	if bool(t.c.Real) && !a.confirmarReal(t.c.Nombre, o.confirmar) {
+	if !solo && bool(t.c.Real) && !a.confirmarReal(t.c.Nombre, o.confirmar) {
 		fmt.Fprintln(a.sal, "no se crea nada")
 		return 1
 	}
@@ -298,7 +318,7 @@ func (a *app) recetaEjecutar(args []string) int {
 	if err != nil {
 		return a.fallo(1, "EJECUCION_ROTA", "reason", err.Error())
 	}
-	return a.correrEjecucion(m, ej, f, t, im)
+	return a.correrEjecucionCon(m, ej, f, t, im, o)
 }
 
 // ponerValores aplica los --valor clave=dato.
@@ -373,12 +393,63 @@ func (a *app) confirmarReal(nombre, confirmar string) bool {
 	return strings.TrimSpace(r) == nombre
 }
 
+// correrEjecucionCon es correrEjecucion y, si la receta calcula, la tabla
+// (con sus cuentas si se piden las órdenes) y el informe si se pide.
+func (a *app) correrEjecucionCon(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *valores.Formulario, t trabajo, im *impresora, o opcionesEjecutar) int {
+	codigo := a.correrEjecucion(m, ej, f, t, im)
+	if im.json {
+		return codigo
+	}
+	for _, p := range ej.Pasos {
+		for _, tr := range p.Tramos {
+			r := tr.Calculo
+			if r == nil {
+				continue
+			}
+			fmt.Fprintf(a.sal, "\n%s · al mes · tarifas del %s\n", ej.Titulo, r.Fecha)
+			for _, l := range calculo.Tabla(*r, o.ordenes) {
+				fmt.Fprintln(a.sal, l)
+			}
+			for _, n := range r.Notas {
+				fmt.Fprintln(a.sal, n)
+			}
+		}
+	}
+	if o.informe {
+		ruta, err := escribirInforme(ej)
+		if err != nil {
+			return a.fallo(1, "INFORME_FALLA", "reason", err.Error())
+		}
+		fmt.Fprintln(a.sal, "informe: "+a.conTilde(ruta))
+	}
+	return codigo
+}
+
+// escribirInforme deja informe.md en la carpeta de la ejecución: las tablas
+// de sus cálculos, o su estado si no calcula.
+func escribirInforme(ej *ejecucion.Ejecucion) (string, error) {
+	var md strings.Builder
+	for _, p := range ej.Pasos {
+		for _, tr := range p.Tramos {
+			if tr.Calculo != nil {
+				md.WriteString(calculo.Markdown(*tr.Calculo, ej.Titulo+" · "+p.Titulo))
+			}
+		}
+	}
+	texto := md.String()
+	if texto == "" {
+		texto = "# " + ej.Titulo + "\n\nEjecución " + ej.Numero + ": " + string(ej.Estado) + ".\n"
+	}
+	ruta := filepath.Join(ej.Dir(), "informe.md")
+	return ruta, os.WriteFile(ruta, []byte(texto), 0o600)
+}
+
 // correrEjecucion ejecuta y pinta el final: hecha, o el fallo con su arreglo.
 func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *valores.Formulario, t trabajo, im *impresora) int {
 	if im.json {
 		im.escribirJSON(map[string]any{"tipo": "inicio", "ejecucion": ej.Numero, "receta": ej.Receta, "contexto": t.c.Nombre, "region": t.c.Region})
 	} else {
-		fmt.Fprintln(a.sal, "nubeiro · "+contexto.Linea(t.c, t.s)+" · ejecución "+ej.Numero)
+		fmt.Fprintln(a.sal, "nubeiro · "+t.linea()+" · ejecución "+ej.Numero)
 	}
 	err := m.Ejecutar(context.Background(), ej, f)
 	hechos := 0
@@ -502,7 +573,7 @@ func (a *app) seguir(args []string) int {
 	entrada := nube.Recetas[ej.Receta]
 	im := nuevaImpresora(a.sal, entrada.Valor.Pasos, o.ordenes, o.explica, o.json)
 	m := a.motor(nube, t, im.evento)
-	return a.correrEjecucion(m, ej, f, t, im)
+	return a.correrEjecucionCon(m, ej, f, t, im, o)
 }
 
 // limpiar borra lo que creó una ejecución, tras escribir su número.

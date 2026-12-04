@@ -491,3 +491,6 @@ func TestVerYSeguirUnaAMedias(t *testing.T) {
 		t.Errorf("seguir: vueltas %d\n%s", r.vueltas, pantalla(a))
 	}
 }
+func (r *recetaFalsa) SoloCalcula() bool                            { return false }
+func (r *recetaFalsa) Tarifa() (string, []byte, error)              { return "", nil, errors.New("no") }
+func (r *recetaFalsa) Informe(*ejecucion.Ejecucion) (string, error) { return "", errors.New("no") }

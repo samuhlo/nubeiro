@@ -66,11 +66,10 @@ func TestRecetasLista(t *testing.T) {
 	if codigo := p.correr("recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	want := "nubeiro · recetas\n" +
-		"  redes\n" +
-		"  red   red de prueba   1 variante   MP5163 · prueba   [propia]\n"
-	if p.sal.String() != want {
-		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
+	for _, trozo := range []string{"nubeiro · recetas\n  redes\n  red ", "red de prueba   1 variante", "MP5163 · prueba", "[propia]\n  costes\n  coste-s3 ", "3 variantes", "[serie]\n"} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
 	}
 }
 
@@ -354,5 +353,46 @@ func TestVerOrdenesSiemprePorPreferencia(t *testing.T) {
 	}
 	if !strings.Contains(p.sal.String(), "       $ aws ec2 create-vpc --cidr-block 10.0.0.0/16"+awsAcademy) {
 		t.Errorf("salida:\n%s", p.sal)
+	}
+}
+
+func TestCosteDeS3EnModoPlano(t *testing.T) {
+	p := nuevaPrueba(t)
+	// Sin perfiles de aws ni sesión: un cálculo no los necesita.
+	p.falla("aws configure list-profiles", 255, "")
+	if codigo := p.correr("receta", "coste-s3", "--variante", "ud2-costes", "--si", "--informe"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, trozo := range []string{
+		"[ok]   coste al mes   2 grupos · 2 escenarios\n",
+		"coste de s3 · al mes · tarifas del 2026-12-04\n",
+		"                                     standard     standard-ia\n",
+		"nubeiro · cálculo · ejecución 0001\n",
+		"bucket 2 · us-west-2\n",
+		"  total                            1.039,36 $        985,60 $\n",
+		"los 100 gb gratis de salida son de la cuenta: se gastaron en bucket 1\n",
+		"hecha · 1 de 1 · ejecución 0001\n",
+		"informe: ~/.local/state/nubeiro/ejecuciones/0001/informe.md\n",
+	} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
+	}
+	if strings.Contains(p.sal.String(), "¿crear?") {
+		t.Error("un cálculo no pide confirmación")
+	}
+	informe, err := os.ReadFile(filepath.Join(p.rutas.Ejecuciones, "0001", "informe.md"))
+	if err != nil || !strings.Contains(string(informe), "| **total** | | **1.039,36 $** | **985,60 $** |") {
+		t.Errorf("informe:\n%s (%v)", informe, err)
+	}
+	if len(p.doble.Pedidas) > 1 {
+		t.Errorf("no llama a aws más que para mirar perfiles: %q", p.doble.Pedidas)
+	}
+
+	if codigo := p.correr("receta", "coste-s3", "--variante", "ud2-costes", "--si", "--ordenes"); codigo != 0 {
+		t.Fatal(codigo)
+	}
+	if !strings.Contains(p.sal.String(), "      standard: 10 TB = 10.240 GB · 10.240 × 0,09 = 921,60\n") {
+		t.Errorf("--ordenes enseña las cuentas:\n%s", p.sal)
 	}
 }

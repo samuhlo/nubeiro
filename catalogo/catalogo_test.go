@@ -3,11 +3,14 @@ package catalogo
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/orden"
+	"nubeiro/internal/valores"
 )
 
 func TestElCatalogoTraeProveedoresValidos(t *testing.T) {
@@ -98,6 +101,46 @@ func TestTodoElCatalogoPasaComprobar(t *testing.T) {
 	for _, nombre := range cat.Nombres() {
 		for _, a := range cat.Nubes[nombre].ValidarTodo(op) {
 			t.Errorf("%s", a)
+		}
+	}
+}
+
+// GUARD -> La receta 12 da las cifras del ejercicio de MP5162 con sus tres
+// variantes: base, con recuperación y con franquicia por bucket.
+func TestCosteDeS3DaLasCifrasDelEjercicio(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS})
+	nube := cat.Nubes["aws"]
+	entrada := nube.Recetas["coste-s3"]
+	casos := map[string]map[[2]string]float64{
+		"ud2-costes": {
+			{"bucket 1", "standard"}: 11.50, {"bucket 1", "standard-ia"}: 6.25,
+			{"bucket 2", "standard"}: 1039.36, {"bucket 2", "standard-ia"}: 985.60,
+		},
+		"ud2-costes-recuperacion": {{"bucket 1", "standard-ia"}: 7.25, {"bucket 2", "standard-ia"}: 1088.00},
+		"ud2-costes-franquicia":   {{"bucket 2", "standard"}: 1030.36, {"bucket 2", "standard-ia"}: 976.60},
+	}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuh\nregion: eu-west-1\n"))
+	for variante, totales := range casos {
+		f, err := valores.Nuevo(&entrada.Valor.Cabecera, perfil, nube.Proveedor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.ElegirVariante(variante); err != nil {
+			t.Fatal(err)
+		}
+		m := &ejecucion.Motor{Nube: nube, Lanzador: &orden.Doble{}, Dir: t.TempDir(), Hay: func(string) bool { return false }}
+		ej, err := m.Nueva("coste-s3", f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Ejecutar(context.Background(), ej, f); err != nil {
+			t.Fatalf("%s: %v", variante, err)
+		}
+		r := ej.Paso("coste").Tramos[0].Calculo
+		for k, want := range totales {
+			if got, ok := r.Total(k[0], k[1]); !ok || math.Abs(got-want) > 0.001 {
+				t.Errorf("%s · %s · %s = %.2f, quiero %.2f", variante, k[0], k[1], got, want)
+			}
 		}
 	}
 }

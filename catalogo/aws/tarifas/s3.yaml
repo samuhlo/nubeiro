@@ -1,0 +1,26 @@
+# Precios de lista de S3, al mes. Iguales en Virginia y en Oregón.
+# Sacados de la nota del ejercicio de MP5162; se editan a mano o los refresca
+# la pieza «actualizar tarifas».
+tarifa: s3
+titulo: precios de s3
+moneda: USD
+fecha: 2026-12-04
+fuente: https://aws.amazon.com/s3/pricing/
+tb_en_gb: 1024
+regiones: [us-east-1, us-west-2]
+conceptos:
+  almacenamiento.standard:
+    unidad: GB-mes
+    tramos: [{ gb: 51200, precio: 0.023 }]      # los primeros 50 TB
+  almacenamiento.standard-ia: { unidad: GB-mes, precio: 0.0125 }
+  almacenamiento.deep-archive: { unidad: GB-mes, precio: 0.00099 }
+  entrada: { unidad: GB, precio: 0 }
+  salida:
+    unidad: GB
+    de_la_cuenta: sí                            # los 100 GB gratis son de toda la cuenta
+    tramos:
+      - { gb: 100,   precio: 0 }
+      - { gb: 10240, precio: 0.09 }               # los 10 TB siguientes
+      - { gb: 40960, precio: 0.085 }              # los 40 TB siguientes
+  recuperacion.standard:    { unidad: GB, precio: 0 }
+  recuperacion.standard-ia: { unidad: GB, precio: 0.01 }

@@ -337,7 +337,9 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   r con recuperación · v ver cuentas · ? explica · t tarifas · m informe · esc inicio
 ```
 
+- Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `cálculo` en lugar del contexto, porque no toca la nube.
 - `v` aquí enseña las cuentas en vez de órdenes: `5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`.
+- En modo plano, `nubeiro receta coste-s3 --variante ud2-costes --si` pinta la misma tabla al terminar; `--ordenes` añade las cuentas y `--informe` escribe `informe.md` en la ejecución.
 - `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas.
 - Las columnas son alternativas; no hay total de totales entre clases.
 - Si las tarifas tienen más de unos meses, la fecha de la cabecera va en amarillo.

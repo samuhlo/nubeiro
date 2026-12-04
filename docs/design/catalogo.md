@@ -116,6 +116,9 @@ No sale en la memoria y falta por saber: el grupo de seguridad de las máquinas 
 No crea nada: calcula. Pide, por bucket, la región y cuánto se guarda, cuánto entra y cuánto sale al mes; y qué clases comparar. Enseña la tabla por bucket y clase, con el total. No necesita estar conectado.
 Sí/no: segundo bucket · contar la recuperación de Standard-IA (lo leído se paga aparte) · cada bucket con su propia franquicia, como si fueran cuentas distintas · añadir Glacier Deep Archive como referencia.
 - `ud2-costes`: bucket 1 en us-east-1 con 500 GB guardados, 50 GB de entrada y 100 GB de salida · bucket 2 en us-west-2 con 5 TB, 3 TB y 10 TB · clases Standard y Standard-IA · 1 TB = 1.024 GB · tarifas del 2026-12-04.
+- `ud2-costes-recuperacion` y `ud2-costes-franquicia`: lo mismo con la recuperación contada, o con 100 GB gratis por bucket. Son los otros dos casos del ejercicio; así cada variante lleva sus cifras esperadas.
+
+Glacier Deep Archive no es un sí/no: se escribe `deep-archive` en las clases que se comparan (la tarifa no trae precio de recuperación de Deep Archive; con la recuperación a sí, nubeiro lo dice en vez de inventarlo).
 
 Comprobaciones (los resultados del ejercicio, que sirven de prueba de la calculadora): bucket 1, 11,50 $ en Standard y 6,25 $ en Standard-IA · bucket 2, 1.039,36 $ y 985,60 $ · con recuperación, 7,25 $ y 1.088,00 $ · con franquicia propia, el bucket 2 baja a 1.030,36 $ y 976,60 $.
 

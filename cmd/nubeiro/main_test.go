@@ -113,7 +113,7 @@ func TestSinOrdenPintaElInicioUnaVezSinTerminal(t *testing.T) {
 	if codigo := p.correr(); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Contexto", "academy · conectado", "0 · 0 variantes", "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
+	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Contexto", "academy · conectado", "1 · 3 variantes", "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
 		}

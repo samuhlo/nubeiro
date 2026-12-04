@@ -336,7 +336,10 @@ conceptos:
         - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: entrada, cantidad: "{b1_entrada}" }
         - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: salida,  cantidad: "{b1_salida}" }
         - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: "recuperacion.{escenario}", cantidad: "{b1_salida}", cuando: recuperacion }
+        - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: "recuperacion.{escenario}", cantidad: "{b2_salida}", cuando: [segundo, recuperacion] }
 ```
+
+Solo en las líneas de un `calcula`, `cuando` puede ser una lista: la línea cuenta si todos están a sí (el bucket 2, si lo hay, con recuperación).
 
 Cómo calcula: por cada escenario, cada línea se resuelve (`{escenario}`, valores), su cantidad pasa a GB con `tb_en_gb` y se le aplica su concepto. Con precio fijo, cantidad × precio. Con tramos, se gastan en orden; si el concepto es `de_la_cuenta`, lo gastado sigue de una línea a la siguiente (de un bucket al siguiente), y con `cuenta_por_grupo` a sí cada grupo empieza de cero. Cada escenario se calcula aparte: las columnas no se suman. Los importes se redondean a céntimos en cada cuenta. La tabla, con las cuentas de cada celda (`5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`), queda guardada en la ejecución. Una receta en la que todos los pasos calculan no necesita ni AWS CLI ni sesión.
 

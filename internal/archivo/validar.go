@@ -449,8 +449,10 @@ func (v *validador) calcula(donde string, linea int, c *Calcula, a ambito) {
 	dentro := a.con()
 	dentro.escenario = true
 	for _, l := range c.Lineas {
-		if l.Cuando != "" && !v.esValorDeTipo(l.Cuando, "si_no") {
-			v.error(linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, l.Cuando))
+		for _, c := range listaDe(l.Cuando) {
+			if !v.esValorDeTipo(c, "si_no") {
+				v.error(linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, c))
+			}
 		}
 		for _, t := range []string{l.Grupo, l.Region, l.Concepto, l.Cantidad} {
 			v.textos(donde, linea, dentro, t)

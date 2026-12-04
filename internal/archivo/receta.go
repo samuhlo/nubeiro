@@ -268,7 +268,9 @@ type LineaCalculo struct {
 	Region   string `yaml:"region"`
 	Concepto string `yaml:"concepto"`
 	Cantidad string `yaml:"cantidad"`
-	Cuando   string `yaml:"cuando"`
+	// Cuando es un sí/no o una lista de ellos que tienen que estar todos a
+	// sí (el bucket 2 con recuperación). Solo en líneas de cálculo.
+	Cuando Dato `yaml:"cuando"`
 }
 
 // Comprobacion es una pregunta a la nube con una respuesta esperada, o algo

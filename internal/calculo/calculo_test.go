@@ -134,7 +134,7 @@ func TestLaTablaPorGrupoYConcepto(t *testing.T) {
 	if strings.Join(sal1.Cuentas, " · ") != "100 × 0 = 0,00 (franquicia de la cuenta)" {
 		t.Errorf("cuentas de la salida 1 = %q", sal1.Cuentas)
 	}
-	if len(r.Notas) != 1 || r.Notas[0] != "los 100 gb a 0 de salida son de la cuenta: se gastaron en bucket 1" {
+	if len(r.Notas) != 1 || r.Notas[0] != "los 100 gb gratis de salida son de la cuenta: se gastaron en bucket 1" {
 		t.Errorf("notas = %q", r.Notas)
 	}
 }
@@ -171,6 +171,45 @@ func TestDinero(t *testing.T) {
 	for v, want := range casos {
 		if got := Dinero(v, "USD"); got != want {
 			t.Errorf("Dinero(%v) = %q, quiero %q", v, got, want)
+		}
+	}
+}
+
+func TestTablaComoEnTerminalMd(t *testing.T) {
+	r := calcular(t, false, false)
+	got := strings.Join(Tabla(r, false), "\n")
+	want := `                                     standard     standard-ia
+bucket 1 · us-east-1
+  almacenamiento     500 GB           11,50 $          6,25 $
+  entrada             50 GB            0,00 $          0,00 $
+  salida             100 GB            0,00 $          0,00 $
+  total                               11,50 $          6,25 $
+bucket 2 · us-west-2
+  almacenamiento       5 TB          117,76 $         64,00 $
+  entrada              3 TB            0,00 $          0,00 $
+  salida              10 TB          921,60 $        921,60 $
+  total                            1.039,36 $        985,60 $`
+	if got != want {
+		t.Errorf("tabla:\n%s\nquiero:\n%s", got, want)
+	}
+	conCuentas := strings.Join(Tabla(r, true), "\n")
+	if !strings.Contains(conCuentas, "  almacenamiento       5 TB          117,76 $         64,00 $\n      standard: 5 TB = 5.120 GB · 5.120 × 0,023 = 117,76\n      standard-ia: 5 TB = 5.120 GB · 5.120 × 0,0125 = 64,00") {
+		t.Errorf("con cuentas:\n%s", conCuentas)
+	}
+}
+
+func TestMarkdown(t *testing.T) {
+	r := calcular(t, false, false)
+	md := Markdown(r, "coste de s3")
+	for _, trozo := range []string{
+		"# coste de s3\n",
+		"Tarifa «s3» del 2026-12-04, en USD. Las columnas son alternativas: no se suman.",
+		"## bucket 1 · us-east-1\n\n| concepto | cantidad | standard | standard-ia |\n|---|---:|---:|---:|\n| almacenamiento | 500 GB | 11,50 $ | 6,25 $ |",
+		"| **total** | | **1.039,36 $** | **985,60 $** |",
+		"- los 100 gb gratis de salida son de la cuenta: se gastaron en bucket 1",
+	} {
+		if !strings.Contains(md, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, md)
 		}
 	}
 }

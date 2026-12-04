@@ -56,6 +56,13 @@ type Receta interface {
 	Limpiar(ctx context.Context, ej *ejecucion.Ejecucion, confirmacion string, avisar func(ejecucion.Evento)) error
 	// Enlace es la página de la consola de lo que creó un paso; vacío si no hay.
 	Enlace(ej *ejecucion.Ejecucion, paso string) string
+	// SoloCalcula dice si la receta no toca la nube (pasa de los valores al
+	// resultado).
+	SoloCalcula() bool
+	// Tarifa es el archivo de tarifas que usa, para enseñarlo.
+	Tarifa() (nombre string, datos []byte, err error)
+	// Informe escribe informe.md de la ejecución y da su ruta.
+	Informe(ej *ejecucion.Ejecucion) (string, error)
 }
 
 // -----------------------------------------------------------------------------
@@ -319,6 +326,9 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		if errs := f.Validar(); len(errs) > 0 {
 			a.Aviso = errs[0].Error()
 			return nil
+		}
+		if v.r.SoloCalcula() {
+			return a.Abrir(&Calculado{r: v.r})
 		}
 		return a.Abrir(&Plan{r: v.r})
 	case "enter":

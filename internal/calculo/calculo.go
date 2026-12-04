@@ -122,7 +122,7 @@ func Calcular(t archivo.Tarifa, escenarios []string, lineas map[string][]Linea, 
 					ya.primero = l.Grupo
 				}
 				if !porGrupo {
-					nota := fmt.Sprintf("los %s gb a 0 de %s son de la cuenta: se gastaron en %s", numero(c.Tramos[0].GB, 0), base(l.Concepto), ya.primero)
+					nota := fmt.Sprintf("los %s gb gratis de %s son de la cuenta: se gastaron en %s", numero(c.Tramos[0].GB, 0), base(l.Concepto), ya.primero)
 					if !notas[nota] {
 						notas[nota] = true
 						r.Notas = append(r.Notas, nota)

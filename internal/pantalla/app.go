@@ -48,6 +48,8 @@ type Fuente interface {
 	// VerSiempre dice si las órdenes salen sin pulsar v (preferencia
 	// «ver_ordenes: siempre»).
 	VerSiempre() bool
+	// VerTexto enseña un texto en el paginador (suelta la terminal).
+	VerTexto(nombre string, datos []byte) tea.Cmd
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.

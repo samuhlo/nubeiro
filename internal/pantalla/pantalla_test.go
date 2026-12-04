@@ -292,3 +292,4 @@ func TestSSOEnUnContextoQueNoEsDeSSO(t *testing.T) {
 func (f *falsa) VerSiempre() bool                              { return false }
 func (f *falsa) Ejecuciones() ([]*ejecucion.Ejecucion, error)  { return nil, nil }
 func (f *falsa) RecetaDe(*ejecucion.Ejecucion) (Receta, error) { return nil, errors.New("no") }
+func (f *falsa) VerTexto(string, []byte) tea.Cmd               { return nil }
