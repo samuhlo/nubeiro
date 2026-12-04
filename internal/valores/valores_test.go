@@ -222,3 +222,56 @@ func TestCambiados(t *testing.T) {
 		t.Errorf("cambiados = %d", n)
 	}
 }
+
+func TestUnSiNoQueNoSePreguntaNoActivaNada(t *testing.T) {
+	r, err := archivo.LeerReceta([]byte(`receta: red
+titulo: red
+valores:
+  privada: { titulo: privada, tipo: si_no, defecto: no }
+  nat:     { titulo: nat, tipo: si_no, defecto: sí, cuando: privada }
+pasos:
+  - id: x
+    orden: aws x
+    deshace: "no"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Nuevo(&r.Cabecera, perfil(t), aws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Si("nat") || f.Cumple("nat") || !f.Cumple("no nat") {
+		t.Error("nat no se pregunta sin privada: no está a sí")
+	}
+	f.Cambiar("privada", "sí")
+	if !f.Si("nat") || !f.CumpleTodo(archivo.Cuando{"privada", "nat"}) || f.CumpleTodo(archivo.Cuando{"privada", "no nat"}) {
+		t.Error("con privada, nat está a sí")
+	}
+	if !f.CumpleTodo(nil) {
+		t.Error("sin cuando, se cumple")
+	}
+}
+
+func TestDosSiNoQueDependenElUnoDelOtroNoCuelgan(t *testing.T) {
+	r, err := archivo.LeerReceta([]byte(`receta: red
+titulo: red
+valores:
+  a: { titulo: a, tipo: si_no, defecto: sí, cuando: b }
+  b: { titulo: b, tipo: si_no, defecto: sí, cuando: a }
+pasos:
+  - id: x
+    orden: aws x
+    deshace: "no"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Nuevo(&r.Cabecera, perfil(t), aws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Si("a") || f.Visible("b") {
+		t.Error("un cuando en bucle no se cumple")
+	}
+}

@@ -56,3 +56,34 @@ func Condicion(cuando string) (valor string, negada bool) {
 	}
 	return c, false
 }
+
+// Cuando son los sí/no de los que depende un paso o una comprobación: uno
+// («cuando: nat») o una lista que tiene que cumplirse entera
+// («cuando: [privada, maquinas]»). Vacío se cumple siempre.
+type Cuando []string
+
+func (c *Cuando) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		if strings.TrimSpace(n.Value) != "" {
+			*c = Cuando{n.Value}
+		}
+		return nil
+	case yaml.SequenceNode:
+		var l []string
+		if err := n.Decode(&l); err != nil {
+			return fmt.Errorf("línea %d: «cuando» es un sí/no o una lista de ellos", n.Line)
+		}
+		*c = l
+		return nil
+	}
+	return fmt.Errorf("línea %d: «cuando» es un sí/no o una lista de ellos", n.Line)
+}
+
+// String escribe el cuando como en el archivo.
+func (c Cuando) String() string {
+	if len(c) == 1 {
+		return c[0]
+	}
+	return "[" + strings.Join(c, ", ") + "]"
+}

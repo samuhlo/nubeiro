@@ -142,8 +142,8 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 		return
 	}
 	antes := w.sangria
-	if p.Cuando != "" {
-		w.linea("if " + prueba(p.Cuando) + "; then")
+	if len(p.Cuando) > 0 {
+		w.linea("if " + prueba(p.Cuando...) + "; then")
 		w.sangria += "  "
 	}
 	w.region = "\"${REGION}\""
@@ -174,7 +174,7 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 }
 
 func (w *escritor) cerrar(p archivo.Paso, antes string) {
-	if p.Cuando != "" {
+	if len(p.Cuando) > 0 {
 		w.sangria = antes
 		w.linea("fi")
 	}
@@ -669,14 +669,19 @@ func variable(nombre string) string {
 }
 
 // sq cita un texto entre comillas simples.
-// prueba es la condición de bash de un «cuando»: [ "$NAT" = 'sí' ].
-func prueba(cuando string) string {
-	valor, negada := archivo.Condicion(cuando)
-	op := "="
-	if negada {
-		op = "!="
+// prueba es la condición de bash de un «cuando»: [ "$NAT" = 'sí' ], unidas
+// con && si son varias.
+func prueba(cuando ...string) string {
+	var ps []string
+	for _, c := range cuando {
+		valor, negada := archivo.Condicion(c)
+		op := "="
+		if negada {
+			op = "!="
+		}
+		ps = append(ps, fmt.Sprintf("[ \"$%s\" %s 'sí' ]", variable(valor), op))
 	}
-	return fmt.Sprintf("[ \"$%s\" %s 'sí' ]", variable(valor), op)
+	return strings.Join(ps, " && ")
 }
 
 // opciones prepara el array OPCIONES con las opciones de un paso según sus

@@ -128,7 +128,7 @@ func TestLeerRecetaEntera(t *testing.T) {
 	if mrap.Region != "us-west-2" || mrap.Espera.EsWait || mrap.Espera.Hasta != "READY" || mrap.Espera.Cada != 30*time.Second || mrap.Espera.Maximo != 40*time.Minute || mrap.Espera.Guarda.Mapa["mrap_alias"] != "AccessPoint.Alias" {
 		t.Errorf("mrap espera = %+v", mrap.Espera)
 	}
-	if nat := r.Pasos[2]; nat.Usa != "aws/piezas/nat-crear" || nat.Con.Mapa["subred_id"].Texto != "{vpc_id}" || nat.Cuando != "nat" {
+	if nat := r.Pasos[2]; nat.Usa != "aws/piezas/nat-crear" || nat.Con.Mapa["subred_id"].Texto != "{vpc_id}" || nat.Cuando.String() != "nat" {
 		t.Errorf("nat = %+v", nat)
 	}
 

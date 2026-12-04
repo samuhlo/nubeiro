@@ -80,7 +80,7 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 		if p.Existe == "" || p.Repite != "" || p.Usa != "" || p.Calcula != nil {
 			continue
 		}
-		if !f.Cumple(p.Cuando) {
+		if !f.CumpleTodo(p.Cuando) {
 			continue
 		}
 		ls = append(ls, c.paso(ctx, e, p, f, g))
@@ -89,7 +89,7 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 		if cp.Variante != "" && f.Variante != cp.Variante {
 			continue
 		}
-		if !f.Cumple(cp.Cuando) {
+		if !f.CumpleTodo(cp.Cuando) {
 			continue
 		}
 		ls = append(ls, c.comprobacion(ctx, e, cp, f, g, calculos))

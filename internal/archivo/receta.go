@@ -183,7 +183,7 @@ type Paso struct {
 	ID             string           `yaml:"id"`
 	Titulo         string           `yaml:"titulo"`
 	Explica        string           `yaml:"explica"`
-	Cuando         string           `yaml:"cuando"`
+	Cuando         Cuando           `yaml:"cuando"`
 	Region         string           `yaml:"region"`
 	Repite         string           `yaml:"repite"`
 	Existe         string           `yaml:"existe"`
@@ -308,7 +308,7 @@ type Comprobacion struct {
 	Manual   string         `yaml:"manual"`
 	Usa      string         `yaml:"usa"`
 	Con      Ordenado[Dato] `yaml:"con"`
-	Cuando   string         `yaml:"cuando"`
+	Cuando   Cuando         `yaml:"cuando"`
 	Variante string         `yaml:"variante"` // solo se pasa con esa variante (las cifras de un ejercicio)
 	Total    *TotalCalculo  `yaml:"total"`
 	Es       any            `yaml:"-"`

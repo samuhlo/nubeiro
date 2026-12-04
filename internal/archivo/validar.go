@@ -352,9 +352,7 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	case hace > 1:
 		v.error(p.Linea, donde+": tiene más de una de orden, usa y calcula; es una sola")
 	}
-	if p.Cuando != "" && !v.esCondicion(p.Cuando) {
-		v.error(p.Linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, p.Cuando))
-	}
+	v.cuando(donde, p.Linea, p.Cuando)
 	v.region(donde, p.Linea, p.Region)
 
 	antes := base.con(claves(guardados)...)
@@ -517,9 +515,7 @@ func (v *validador) comprobacion(c Comprobacion, a ambito) {
 	case n > 1:
 		v.error(c.Linea, donde+": tiene más de una de orden, manual, usa y total; es una sola")
 	}
-	if c.Cuando != "" && !v.esCondicion(c.Cuando) {
-		v.error(c.Linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, c.Cuando))
-	}
+	v.cuando(donde, c.Linea, c.Cuando)
 	if _, ok := v.cab.Variantes.Mapa[c.Variante]; c.Variante != "" && !ok {
 		v.error(c.Linea, fmt.Sprintf("%s: la receta no tiene ninguna variante «%s»", donde, c.Variante))
 	}
@@ -682,6 +678,15 @@ func listaDe(d Dato) []string {
 func textosDe(d Dato) []string { return listaDe(d) }
 
 // esCondicion dice si un «cuando» nombra un valor sí/no (con «no » delante o sin él).
+// cuando revisa que cada sí/no de un cuando sea un valor de tipo si_no.
+func (v *validador) cuando(donde string, linea int, c Cuando) {
+	for _, x := range c {
+		if !v.esCondicion(x) {
+			v.error(linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, x))
+		}
+	}
+}
+
 func (v *validador) esCondicion(cuando string) bool {
 	valor, _ := Condicion(cuando)
 	return v.esValorDeTipo(valor, "si_no")

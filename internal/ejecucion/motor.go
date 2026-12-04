@@ -272,7 +272,7 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 	if pe.Inicio.IsZero() {
 		pe.Inicio = r.m.ahora()
 	}
-	if !r.f.Cumple(p.Cuando) {
+	if !r.f.CumpleTodo(p.Cuando) {
 		pe.Estado, pe.Fin = Saltado, r.m.ahora()
 		r.evento(Evento{Tipo: Salta, Paso: p.ID, Titulo: pe.Titulo})
 		return r.ej.Guardar()
@@ -809,7 +809,7 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 	var plan []PasoPlan
 	for i, p := range entrada.Valor.Pasos {
 		pp := PasoPlan{Numero: i + 1, ID: p.ID, Titulo: titulo(p), Explica: p.Explica, Region: m.Contexto.Region,
-			Hace: f.Cumple(p.Cuando)}
+			Hace: f.CumpleTodo(p.Cuando)}
 		ent := r.entorno(map[string]any{}, m.Contexto.Region)
 		ent.Pendiente = true
 		if p.Region != "" {

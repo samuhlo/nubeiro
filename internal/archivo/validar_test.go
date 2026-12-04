@@ -279,3 +279,17 @@ func TestLasOpcionesSeRevisan(t *testing.T) {
 		}
 	}
 }
+
+func TestCuandoPuedeSerUnaLista(t *testing.T) {
+	n := nubeCon(strings.Replace(recetaBuena, "    guarda: { vpc_id: Vpc.VpcId }", "    cuando: [nat, no nat]\n    guarda: { vpc_id: Vpc.VpcId }", 1))
+	if avisos := n.ValidarReceta("red", opciones); len(avisos) > 0 {
+		t.Errorf("avisos = %v", avisos)
+	}
+	if got := n.Recetas["red"].Valor.Pasos[0].Cuando; len(got) != 2 || got[1] != "no nat" {
+		t.Errorf("cuando = %v", got)
+	}
+	n = nubeCon(strings.Replace(recetaBuena, "    guarda: { vpc_id: Vpc.VpcId }", "    cuando: [nat, vpc_nombre]\n    guarda: { vpc_id: Vpc.VpcId }", 1))
+	if avisos := n.ValidarReceta("red", opciones); len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "«cuando: vpc_nombre» tiene que ser un valor de tipo si_no") {
+		t.Errorf("avisos = %v", avisos)
+	}
+}

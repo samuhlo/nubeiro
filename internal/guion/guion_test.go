@@ -294,3 +294,9 @@ pasos:
 		t.Errorf("llamadas:\n%s", datos)
 	}
 }
+
+func TestCuandoConVariosSiNo(t *testing.T) {
+	if got := prueba(archivo.Cuando{"privada", "no nat"}...); got != `[ "$PRIVADA" = 'sí' ] && [ "$NAT" != 'sí' ]` {
+		t.Errorf("prueba = %s", got)
+	}
+}

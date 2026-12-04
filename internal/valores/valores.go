@@ -63,6 +63,7 @@ type Formulario struct {
 	orden    []*Valor
 	por      map[string]*Valor
 	cuenta   string
+	mirando  map[string]bool // los «cuando» que se están mirando, para no entrar en bucle
 }
 
 // Nuevo monta el formulario con los valores por defecto.
@@ -119,6 +120,11 @@ func (f *Formulario) Si(nombre string) bool {
 	if v == nil {
 		return false
 	}
+	// MOTIVO -> Un sí/no que no se pregunta (su «cuando» no se cumple) no
+	// activa nada: el nat sin subred privada no está a sí.
+	if !f.Visible(nombre) {
+		return false
+	}
 	s, err := archivo.LeerSiNo(v.Dato.Texto)
 	return err == nil && bool(s)
 }
@@ -130,6 +136,15 @@ func (f *Formulario) Visible(nombre string) bool {
 	if v == nil {
 		return false
 	}
+	// GUARD -> «a cuando b, b cuando a» no se cumple nunca, y no cuelga.
+	if f.mirando[nombre] {
+		return false
+	}
+	if f.mirando == nil {
+		f.mirando = map[string]bool{}
+	}
+	f.mirando[nombre] = true
+	defer delete(f.mirando, nombre)
 	return f.Cumple(v.Def.Cuando)
 }
 
@@ -141,6 +156,16 @@ func (f *Formulario) Cumple(cuando string) bool {
 	}
 	valor, negada := archivo.Condicion(cuando)
 	return f.Si(valor) != negada
+}
+
+// CumpleTodo dice si se cumplen todos los sí/no de un cuando.
+func (f *Formulario) CumpleTodo(c archivo.Cuando) bool {
+	for _, x := range c {
+		if !f.Cumple(x) {
+			return false
+		}
+	}
+	return true
 }
 
 // PonerCuenta da la cuenta del contexto, para los valores que la usan.

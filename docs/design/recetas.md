@@ -117,7 +117,7 @@ Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas 
 
 ### Claves de un valor
 
-`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
@@ -129,7 +129,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 |---|---|
 | `id`, `titulo` | nombre del paso |
 | `explica` | el porqué, para el modo instructivo |
-| `cuando` | solo se hace si ese valor está a sí; `cuando: no nat`, si está a no |
+| `cuando` | solo se hace si ese valor está a sí; `cuando: no nat`, si está a no. Una lista (`cuando: [privada, maquinas]`) tiene que cumplirse entera. Vale igual en las comprobaciones |
 | `region` | en qué región cae este paso, si no es la del contexto. Un valor (`"{region_b}"`) o una región fija |
 | `repite` | se hace una vez por cada elemento de un valor de tipo lista, o de una lista guardada por un paso anterior (`{elemento}`, `{elemento.Key}`) |
 | `existe` + `guarda_si_existe` | cómo saber si ya está hecho; si lo está, se reutiliza y se salta |
@@ -357,7 +357,7 @@ conceptos:
         - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: "recuperacion.{escenario}", cantidad: "{b2_salida}", cuando: [segundo, recuperacion] }
 ```
 
-Solo en las líneas de un `calcula`, `cuando` puede ser una lista: la línea cuenta si todos están a sí (el bucket 2, si lo hay, con recuperación).
+En las líneas de un `calcula`, como en los pasos, `cuando` puede ser una lista: la línea cuenta si todos están a sí (el bucket 2, si lo hay, con recuperación).
 
 Cómo calcula: por cada escenario, cada línea se resuelve (`{escenario}`, valores), su cantidad pasa a GB con `tb_en_gb` y se le aplica su concepto. Con precio fijo, cantidad × precio. Con tramos, se gastan en orden; si el concepto es `de_la_cuenta`, lo gastado sigue de una línea a la siguiente (de un bucket al siguiente), y con `cuenta_por_grupo` a sí cada grupo empieza de cero. Cada escenario se calcula aparte: las columnas no se suman. Los importes se redondean a céntimos en cada cuenta. La tabla, con las cuentas de cada celda (`5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`), queda guardada en la ejecución. Una receta en la que todos los pasos calculan no necesita ni AWS CLI ni sesión.
 
