@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/contexto"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/orden"
 	"nubeiro/internal/valores"
@@ -83,7 +85,12 @@ func (m *Motor) Limpiar(ctx context.Context, ej *Ejecucion, confirmacion string)
 				mostrada = orden.Mostrar(args, nil)
 			}
 			m.avisar(Evento{Tipo: Borrando, Paso: d.Paso, Titulo: d.Titulo, Orden: mostrada, Region: d.Region})
-			_, err := e.Lanzar(ctx, o)
+			var err error
+			if p, ok := d.Preguntas[d.Hechas]; ok {
+				err = m.preguntarHasta(ctx, e, o, p)
+			} else {
+				_, err = e.Lanzar(ctx, o)
+			}
 			var f *orden.Fallo
 			if err != nil && !(errors.As(err, &f) && m.Nube.Proveedor.Errores.EsNoExiste(f.Codigo)) {
 				ej.Guardar()
@@ -119,4 +126,37 @@ func (e *Ejecucion) SaltarPaso(id string) error {
 		}
 	}
 	return e.Guardar()
+}
+
+// preguntarHasta repite una orden hasta que lo que saca es Hasta. Que ya no
+// exista también vale: lo que se esperaba que se borrara, se ha borrado.
+func (m *Motor) preguntarHasta(ctx context.Context, e *orden.Ejecutor, o orden.Orden, p Pregunta) error {
+	cada, maximo := p.Cada, p.Maximo
+	if cada <= 0 {
+		cada = 15 * time.Second
+	}
+	if maximo <= 0 {
+		maximo = 10 * time.Minute
+	}
+	var esperado time.Duration
+	for {
+		res, err := e.Lanzar(ctx, o)
+		if err != nil {
+			return err
+		}
+		v, _ := orden.Extraer(res.JSON, p.Extrae)
+		estado := orden.Texto(v)
+		switch {
+		case estado == p.Hasta:
+			return nil
+		case p.FallaSi != "" && estado == p.FallaSi:
+			return fmt.Errorf("la espera terminó en «%s»", estado)
+		case esperado >= maximo:
+			return fmt.Errorf("tras %s sigue en «%s» y se buscaba «%s»", contexto.Duracion(maximo), estado, p.Hasta)
+		}
+		if err := m.dormir(ctx, cada); err != nil {
+			return err
+		}
+		esperado += cada
+	}
 }

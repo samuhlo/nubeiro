@@ -108,6 +108,18 @@ type Deshacer struct {
 	Ordenes []string `json:"ordenes"`
 	Region  string   `json:"region"`
 	Hechas  int      `json:"hechas,omitempty"`
+	// Preguntas son las órdenes (por su índice) que se repiten hasta una
+	// respuesta: deshabilitar y esperar antes de borrar.
+	Preguntas map[int]Pregunta `json:"preguntas,omitempty"`
+}
+
+// Pregunta es cómo se repite una orden de borrado hasta que responde Hasta.
+type Pregunta struct {
+	Extrae  string        `json:"extrae"`
+	Hasta   string        `json:"hasta"`
+	FallaSi string        `json:"falla_si,omitempty"`
+	Cada    time.Duration `json:"cada,omitempty"`
+	Maximo  time.Duration `json:"maximo,omitempty"`
 }
 
 // Hecho dice si ya se borró.

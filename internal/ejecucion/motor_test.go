@@ -888,3 +888,59 @@ pasos:
 		t.Fatal(err)
 	}
 }
+
+func TestAlLimpiarSePreguntaHastaQueEsta(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/cola/receta.yaml": {Data: []byte(`receta: cola
+titulo: cola
+pasos:
+  - id: cola
+    orden: aws batch create-job-queue --job-queue-name q
+    guarda: { cola: jobQueueArn }
+    deshace:
+      - aws batch update-job-queue --job-queue {cola} --state DISABLED
+      - orden: aws batch describe-job-queues --job-queues {cola}
+        extrae: "jobQueues[0].state"
+        hasta: DISABLED
+        cada: 1s
+        maximo: 1m
+      - aws batch delete-job-queue --job-queue {cola}
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("cola", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws batch create-job-queue --job-queue-name q"+fin, `{"jobQueueArn":"arn:q"}`)
+	b.responde("aws batch update-job-queue --job-queue arn:q --state DISABLED"+fin, `{}`)
+	b.responde("aws batch delete-job-queue --job-queue arn:q"+fin, `{}`)
+	b.doble.Secuencias = map[string][]orden.Respuesta{
+		"aws batch describe-job-queues --job-queues arn:q" + fin: {
+			{Salida: []byte(`{"jobQueues":[{"state":"ENABLED"}]}`)},
+			{Salida: []byte(`{"jobQueues":[{"state":"DISABLED"}]}`)},
+		},
+	}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["cola"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("cola", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.motor.Limpiar(context.Background(), ej, ej.Numero); err != nil {
+		t.Fatal(err)
+	}
+	var lanzadas []string
+	for _, l := range b.doble.Pedidas {
+		lanzadas = append(lanzadas, strings.Fields(l)[2])
+	}
+	if got := strings.Join(lanzadas, " "); got != "create-job-queue update-job-queue describe-job-queues describe-job-queues delete-job-queue" {
+		t.Errorf("lanzadas: %s", got)
+	}
+	if len(b.dormir) != 1 || b.dormir[0] != time.Second {
+		t.Errorf("dormir = %v", b.dormir)
+	}
+}

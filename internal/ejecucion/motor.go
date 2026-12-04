@@ -673,8 +673,13 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 			ent.Guardados = unir(ent.Guardados, t.Guardados)
 			if len(sp.Deshace) > 0 && !sp.Deshace.No() {
 				d := Deshacer{Paso: paso, Titulo: t.Titulo, Region: region}
-				for _, plantilla := range sp.Deshace {
+				for i, plantilla := range sp.Deshace {
 					o, err := ent.Sustituir(plantilla)
+					if err == nil {
+						if pr := sp.DeshacePreguntas[i]; pr != nil {
+							err = d.ponerPregunta(i, pr, ent)
+						}
+					}
 					if err != nil {
 						return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: "no se puede saber cómo se borra: " + err.Error()})
 					}
@@ -1113,4 +1118,25 @@ func escribirSecreto(ruta, datos string) error {
 		datos += "\n"
 	}
 	return os.WriteFile(ruta, []byte(datos), 0o600)
+}
+
+// ponerPregunta apunta, ya sustituida, la pregunta del elemento i de deshace.
+func (d *Deshacer) ponerPregunta(i int, e *archivo.Espera, ent *valores.Entorno) error {
+	x, err := Expresion(e.Extrae, ent)
+	if err != nil {
+		return err
+	}
+	hasta, err := ent.Texto(e.Hasta)
+	if err != nil {
+		return err
+	}
+	falla, err := ent.Texto(e.FallaSi)
+	if err != nil {
+		return err
+	}
+	if d.Preguntas == nil {
+		d.Preguntas = map[int]Pregunta{}
+	}
+	d.Preguntas[i] = Pregunta{Extrae: x, Hasta: hasta, FallaSi: falla, Cada: e.Cada, Maximo: e.Maximo}
+	return nil
 }

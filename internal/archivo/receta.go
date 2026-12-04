@@ -194,15 +194,19 @@ type Paso struct {
 	Opciones Ordenado[string] `yaml:"opciones"`
 	// Etiquetas de este paso, además de las del perfil y la receta
 	// («funcion: web»).
-	Etiquetas Ordenado[string]   `yaml:"etiquetas"`
-	Guarda    Ordenado[string]   `yaml:"guarda"`
-	Espera    *Espera            `yaml:"espera"`
-	Deshace   Lineas             `yaml:"deshace"`
-	Consola   string             `yaml:"consola"`
-	Usa       string             `yaml:"usa"`
-	Con       Ordenado[Dato]     `yaml:"con"`
-	Calcula   *Calcula           `yaml:"calcula"`
-	SiFalla   map[string]Arreglo `yaml:"si_falla"`
+	Etiquetas Ordenado[string] `yaml:"etiquetas"`
+	Guarda    Ordenado[string] `yaml:"guarda"`
+	Espera    *Espera          `yaml:"espera"`
+	Deshace   Lineas           `yaml:"deshace"`
+	// DeshacePreguntas son los elementos de «deshace» que no son una orden
+	// sino una pregunta que se repite hasta una respuesta (por su índice);
+	// en Deshace queda su orden.
+	DeshacePreguntas map[int]*Espera    `yaml:"-"`
+	Consola          string             `yaml:"consola"`
+	Usa              string             `yaml:"usa"`
+	Con              Ordenado[Dato]     `yaml:"con"`
+	Calcula          *Calcula           `yaml:"calcula"`
+	SiFalla          map[string]Arreglo `yaml:"si_falla"`
 	// GuardaEnFichero escribe un dato secreto de la respuesta (una clave
 	// privada) en un fichero 0600 en vez de guardarlo: solo queda la ruta.
 	GuardaEnFichero *GuardaFichero `yaml:"guarda_en_fichero"`
@@ -244,11 +248,48 @@ func (p *Paso) OrdenCon(cumple func(cuando string) bool) string {
 
 func (p *Paso) UnmarshalYAML(n *yaml.Node) error {
 	type alias Paso
+	preguntas, err := sacarPreguntas(n)
+	if err != nil {
+		return err
+	}
 	if err := DecodificarNodo(n, (*alias)(p)); err != nil {
 		return err
 	}
+	p.DeshacePreguntas = preguntas
 	p.Linea = n.Line
 	return nil
+}
+
+// sacarPreguntas cambia cada pregunta de «deshace» (un mapa con orden,
+// extrae y hasta, como una espera) por su orden, y las devuelve por índice.
+func sacarPreguntas(n *yaml.Node) (map[int]*Espera, error) {
+	if n.Kind != yaml.MappingNode {
+		return nil, nil
+	}
+	var out map[int]*Espera
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value != "deshace" || n.Content[i+1].Kind != yaml.SequenceNode {
+			continue
+		}
+		for j, e := range n.Content[i+1].Content {
+			if e.Kind != yaml.MappingNode {
+				continue
+			}
+			var esp Espera
+			if err := esp.UnmarshalYAML(e); err != nil {
+				return nil, err
+			}
+			if esp.Hasta == "" {
+				return nil, fmt.Errorf("línea %d: una pregunta de «deshace» dice «hasta» qué respuesta", e.Line)
+			}
+			if out == nil {
+				out = map[int]*Espera{}
+			}
+			out[j] = &esp
+			n.Content[i+1].Content[j] = &yaml.Node{Kind: yaml.ScalarNode, Value: esp.Orden, Line: e.Line}
+		}
+	}
+	return out, nil
 }
 
 // Arreglo es lo que se propone cuando un paso falla con un código.

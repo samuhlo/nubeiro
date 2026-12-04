@@ -313,8 +313,12 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 		w.espera(t, p.Espera)
 	}
 	if len(p.Deshace) > 0 && !p.Deshace.No() {
-		for _, d := range p.Deshace {
-			w.borrar = append(w.borrar, w.orden(d, nil, archivo.Ordenado[string]{}))
+		for i, d := range p.Deshace {
+			b := w.orden(d, nil, archivo.Ordenado[string]{})
+			if pr := p.DeshacePreguntas[i]; pr != nil {
+				b += "   # se repite hasta que «" + pr.Extrae + "» sea «" + pr.Hasta + "»"
+			}
+			w.borrar = append(w.borrar, b)
 		}
 	}
 }

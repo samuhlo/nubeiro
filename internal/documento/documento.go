@@ -173,8 +173,11 @@ func ordenes(ls *[]Linea, p archivo.Paso, titulos map[string]string) {
 		}
 	}
 	if len(p.Deshace) > 0 && !p.Deshace.No() {
-		for _, d := range p.Deshace {
+		for i, d := range p.Deshace {
 			add(Aparte, 4, "para borrarlo: "+una(d))
+			if pr := p.DeshacePreguntas[i]; pr != nil {
+				add(Aparte, 6, "(se repite hasta que «"+pr.Extrae+"» sea «"+pr.Hasta+"»)")
+			}
 		}
 	}
 }
