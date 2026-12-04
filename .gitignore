@@ -1,0 +1,10 @@
+# construcción
+/dist/
+
+# nunca en el repositorio: claves, entornos y credenciales
+*.pem
+*.key
+*.ppk
+.env
+.env.*
+credentials

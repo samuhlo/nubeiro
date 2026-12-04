@@ -1,0 +1,29 @@
+# Glosario
+
+Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la pantalla y en los documentos.
+
+- **proveedor** — una nube vista por nubeiro: su programa oficial (`aws`) y la carpeta con sus archivos. Ver ADR 0005.
+- **contexto** — dónde caen las operaciones: un perfil de AWS CLI con su región, y si es real o no. `academy`, `instituto`, `emulador`.
+- **región** — la del contexto, salvo en los pasos que dicen otra. Una receta puede usar varias, cada una con su **apodo** para los nombres (`Virginia`, `Oregon`).
+- **real** — marca de un contexto que cuesta dinero o es de trabajo. Avisa en amarillo y pide confirmación también al crear.
+- **perfil** — `perfil.yaml`: quién eres, patrones de nombres, etiquetas y valores por defecto. No confundir con el perfil de AWS CLI, que aquí se llama siempre «perfil de AWS CLI».
+- **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`.
+- **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o como acción del explorador.
+- **receta** — archivo que describe una práctica entera como secuencia de pasos.
+- **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`.
+- **valor** — un dato que la receta necesita. Siempre tiene valor por defecto y origen.
+- **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`.
+- **patrón** — plantilla de nombre por tipo de recurso, por ejemplo `VPC-{alumno}`.
+- **variante** — juego de valores con nombre dentro de una receta; normalmente los de una práctica concreta.
+- **tipo de recurso** — archivo que dice cómo listar, ver y manejar una clase de recurso en el explorador.
+- **acción** — una pieza aplicada a un recurso desde el explorador.
+- **ejecución** — una pasada de una receta, con número. Guarda valores, ids creados y órdenes lanzadas.
+- **seguir** — retomar una ejecución desde el paso que falló.
+- **limpiar** — borrar, en orden inverso, lo que creó una ejecución y nada más.
+- **comprobación** — una pregunta a la nube con una respuesta esperada. Si nubeiro no puede hacerla, es «a mano».
+- **tarifa** — archivo con precios de lista de un servicio, con fecha y fuente. Se edita o se refresca.
+- **cálculo** — paso que multiplica cantidades por una tarifa. No toca la nube. Sus **escenarios** son alternativas que se comparan (clases de almacenamiento), no se suman.
+- **explica** — el texto de un paso que dice qué es y por qué se hace.
+- **guion** — una receta exportada como bash con AWS CLI, que corre sin nubeiro.
+- **mías** — recursos creados en una ejecución de nubeiro.
+- **modo plano** — lo mismo sin pantalla completa, línea a línea.

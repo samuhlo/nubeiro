@@ -1,0 +1,544 @@
+# nubeiro · diseño de la terminal
+
+Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mirado con `nein -once -view …`).
+
+## Reglas heredadas de n_ein
+
+- **Idioma y tono.** Español, minúsculas, frases cortas.
+- **Cuatro colores**, los de `brand.json` de n_ein, y ninguno más:
+
+  | Nombre | Hex | Uso |
+  |---|---|---|
+  | carbon | `#0B0B0B` | fondo |
+  | concrete | `#FAF3F0` | texto |
+  | structure | `#737373` | origen `[…]`, ayudas del pie, pasos pendientes, órdenes mostradas |
+  | yellow | `#FFCA40` | cursor `▸`, marcas `//`, logo, y lo que pide atención (fallos, cuenta real) |
+
+  No hay verde ni rojo. Un fallo se distingue por `✗` y por el amarillo.
+- **Cabecera de vista:** `  nubeiro   <vista>   <contexto>` y debajo `  // 00N  TÍTULO`.
+- **Filas de tres columnas:** `clave   valor   [origen]`. El origen dice de dónde sale el dato: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`, o el servicio que lo dio (`[STS]`, `[EC2]`).
+- **Pie con las teclas**, separadas por ` · `. Las de n_ein: `tab` vistas, `j/k` mover, `g/G` extremos, `f` buscar, `enter` abrir, `q` salir.
+- **Estados sin dramatismo:** `ninguno`, `desconocido`, `no disponible`. Lo que nubeiro no sabe, lo dice.
+- **Errores en modo plano:** `[ERR] :: CODIGO :: reason: …`.
+- **Sin TTY** pinta una vez y sale (`-once`).
+
+## Dos teclas que valen en todas partes
+
+- **`v` · ver órdenes.** Enseña, debajo de la fila en la que estás, la orden exacta de `aws` que hay detrás, con los valores ya puestos. Otra vez `v` la esconde. `V` las enseña todas. Vale en una receta antes de ejecutar, durante, después, y en cualquier acción del explorador.
+- **`?` · explica.** Enseña el texto `explica` de ese paso: qué es y por qué se hace.
+
+Por defecto nubeiro no enseña ni una cosa ni la otra. Si prefieres verlas siempre, se fija en preferencias (`ver_ordenes: siempre`).
+
+## La línea de contexto
+
+Va en la cabecera de todas las vistas. Dice dónde va a caer lo que hagas.
+
+```
+academy · us-east-1 · 4712…8830 · 3 h 12 min
+```
+
+Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. En un contexto marcado como real, toda la línea va en amarillo.
+
+## 000 · inicio
+
+```
+
+                           █                ▀
+           █▀▀▀▄   █   █   █▀▀▀▄   ▄▀▀▀▄   ▀█    █▄▀▀▀   ▄▀▀▀▄
+           █   █   █   █   █   █   █▀▀▀▀    █    █       █   █
+           ▀   ▀    ▀▀▀    ▀▀▀▀     ▀▀▀    ▀▀▀   ▀        ▀▀▀
+
+
+                         el que lleva las nubes
+              academy · us-east-1 · 4712…8830 · 3 h 12 min
+
+              ▸ Contexto            academy · conectado     c
+                Recetas             12 · 17 variantes       r
+                Piezas              una sola cosa           p
+                Explorar            lo que hay              x
+                Comprobar           ¿está bien?             b
+                Ejecuciones         1 a medias              e
+
+           tab vistas · j/k mover · enter abrir · q salir
+                         nubeiro 0.1.0
+```
+
+- La letra de la derecha es el atajo, como en n_ein.
+- El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas.
+- El lema es una propuesta.
+
+## 001 · contexto
+
+```
+  nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
+
+  // 001  CONTEXTO
+
+  ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
+    instituto     sso · eu-north-1              sesión caducada          [~/.aws]
+    personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
+    emulador      local · us-east-1             parado                   [contextos]
+
+  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · q salir
+```
+
+### Pegar las credenciales del lab
+
+```
+  // 001  CONTEXTO · academy · pegar credenciales
+
+  pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
+
+  │ [default]
+  │ aws_access_key_id=ASIA············
+  │ aws_secret_access_key=············
+  │ aws_session_token=············
+
+  ✓ credenciales      guardadas en el perfil «academy»     [~/.aws/credentials]
+  ✓ identidad         voclabs/user3141592                  [STS]
+  ✓ cuenta            4712 0000 8830                       [STS]
+  ✓ región            us-east-1                            [perfil]
+  ✓ LabRole           existe                               [IAM]
+  ✓ vockey            existe                               [EC2]
+  · caduca            en unas 4 h, contadas desde ahora
+
+  enter seguir · r pegar otra vez · v ver órdenes · q salir
+```
+
+Con `v` en «identidad»:
+
+```
+  ✓ identidad         voclabs/user3141592                  [STS]
+      $ aws sts get-caller-identity --profile academy
+```
+
+- Lo pegado se enmascara al instante. Se escribe en el perfil de AWS CLI, que es donde lo pondría `aws configure`.
+- Las claves no salen nunca en «ver órdenes», ni en el registro, ni en los guiones.
+
+## 002 · recetas
+
+```
+  nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
+
+  // 002  RECETAS
+
+    redes
+  ▸ red pública y privada          vpc, subredes, igw, máquinas      MP5163
+    peering entre dos vpc          conexión, rutas, reglas           MP5163
+    cómputo
+    servidor web                   ec2, disco, ami, copia            MP5161
+    web balanceada                 alb, plantilla, auto scaling      MP5161
+    windows con rdp                ec2 windows, contraseña           MP5164
+    contenedores y lotes
+    contenedor en fargate          ecr, ecs, efs                     MP5161
+    trabajos por lotes             batch, cola, programación         MP5164
+    almacenamiento
+    bucket en dos regiones         s3, replicación, mrap             MP5162
+    costes
+    coste de s3                    cálculo, no crea nada             MP5162
+    …
+
+  enter abrir · l leer · e editar · n nueva · f buscar · q salir
+```
+
+- `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor.
+
+## 003 · receta: los valores
+
+```
+  nubeiro   receta          academy · us-east-1 · 4712…8830 · 3 h 10 min
+
+  // 003  RECETA · red pública y privada
+
+    variante          lab en 9 pasos (MP5163)           [receta]
+    alumno            samuel_l                          [perfil]
+  ▸ vpc · nombre      cloud-samu                        [variante]
+    vpc · cidr        10.0.0.0/16                       [receta]
+    pública · nombre  cloud-publica                     [variante]
+    pública · cidr    10.0.1.0/24                       [receta]
+    privada · nombre  cloud-privada                     [variante]
+    privada · cidr    10.0.2.0/24                       [receta]
+    zona              us-east-1a                        [detectado]
+    máquinas          pública y privada                 [receta]
+    ip fija           10.0.1.10 · 10.0.2.10             [variante]
+    tipo              t3.micro                          [perfil]
+    ami               Amazon Linux 2023, la última      [detectado]
+    clave             vockey                            [detectado]
+    nat gateway       no                                [receta]
+    nacl propias      no                                [receta]
+    bucket y endpoint no                                [receta]
+    etiquetas         Owner=samuel_l                    [perfil]
+
+  18 valores · 0 cambiados
+  enter cambiar · a avanzado · g guardar variante · x seguir · esc volver
+```
+
+- Todo viene relleno. Si el enunciado coincide, `x`.
+- La primera fila elige una **variante**: los valores de una práctica anterior. Sin variante, los nombres salen de los patrones del perfil (`VPC-samuel_l`…).
+- `enter` edita en el sitio. Si el valor es una elección (zona, AMI, tipo, una VPC que ya existe) abre una lista con lo que hay en la cuenta. Lo que cambias pasa a `[tú]`.
+- Cambiar `alumno` recalcula los nombres que salen de `[patrón]` y no has tocado.
+- Los CIDR se validan al escribir: válidos, la subred dentro de la VPC, sin pisarse entre sí ni con lo que ya hay.
+- Los «sí/no» abren o cierran sus propios valores: poner `nat gateway` a sí añade las filas del NAT.
+- `g` guarda los valores actuales como variante nueva, con nombre.
+
+## 004 · receta: lo que va a pasar
+
+```
+  // 004  VA A CREAR · en academy · cuenta 4712…8830
+
+    1  vpc                  cloud-samu · 10.0.0.0/16
+    2  subred pública       cloud-publica · 10.0.1.0/24 · us-east-1a
+    3  subred privada       cloud-privada · 10.0.2.0/24 · us-east-1a
+    4  internet gateway     IGW-samuel_l → vpc
+    5  tabla de rutas       RT-Publica-samuel_l · 0.0.0.0/0 → igw
+    6  grupos de seguridad  SG-cloud-publica · Sg-cloud-privada
+    7  máquina pública      EC2-Publica-samuel_l · t3.micro · 10.0.1.10
+    8  máquina privada      EC2-Privada-samuel_l · t3.micro · 10.0.2.10
+    9  comprobaciones       3
+
+  ya existe: nada · 9 pasos · unos 2 min
+
+  x crear · v ver órdenes · ? explica · s exportar guion · esc cambiar valores
+```
+
+Con `v` y `?` sobre el paso 1:
+
+```
+  ▸ 1  vpc                  cloud-samu · 10.0.0.0/16
+
+       una vpc es tu red privada dentro de aws. el bloque cidr dice cuántas
+       direcciones tiene; de él salen después las subredes.
+
+       $ aws ec2 create-vpc --cidr-block 10.0.0.0/16 \
+           --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=cloud-samu},{Key=Owner,Value=samuel_l}]'
+       $ aws ec2 wait vpc-available --vpc-ids <vpc>
+```
+
+- Lo que todavía no se sabe (un id que saldrá del paso anterior) se enseña como `<vpc>`.
+- Si algo con ese nombre ya existe, la fila dice `ya existe · se reutiliza`.
+- `s` escribe la receta entera, con estos valores, como guion de bash.
+- Si la receta trabaja en más de una región, la cabecera dice `en academy · us-east-1 y us-west-2` y cada fila termina con la suya:
+
+```
+    9  bucket               virginia-samuel-l-4822 · versionado       us-east-1
+   10  bucket               oregon-samuel-l-4822 · versionado         us-west-2
+   11  replicación          datos/ → oregon-samuel-l-4822             us-east-1
+   12  punto multirregión   mrap-virginia-oregon-samuel-l · unos min  us-west-2
+```
+
+## 005 · receta: ejecutando
+
+```
+  // 005  EJECUTANDO · red pública y privada · ejecución 0007
+
+  ✓ vpc                  vpc-0a1b2c3d                           1 s
+  ✓ subred pública       subnet-0c4d5e6f                        1 s
+  ✓ subred privada       subnet-0d7e8f9a                        1 s
+  ✓ internet gateway     igw-07a8b9c0 · asociado                2 s
+  ✓ tabla de rutas       rtb-0e1f2a3b · 0.0.0.0/0 → igw         1 s
+  ✓ grupos de seguridad  sg-0f4a5b6c · sg-0a7b8c9d              2 s
+  ⠹ máquina pública      i-0ab1cd2ef · esperando «running»     38 s
+  · máquina privada
+  · comprobaciones
+
+  7 de 9 · si algo falla no se borra nada · v ver órdenes · ctrl+c pausa
+```
+
+Con las órdenes a la vista (`V`), cada paso enseña lo que se lanzó de verdad:
+
+```
+  ✓ internet gateway     igw-07a8b9c0 · asociado                2 s
+      $ aws ec2 create-internet-gateway --tag-specifications '…'
+      $ aws ec2 attach-internet-gateway --internet-gateway-id igw-07a8b9c0 --vpc-id vpc-0a1b2c3d
+```
+
+Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa; al seguir, se retoma la espera sin repetir la orden.
+
+### Cuando falla un paso
+
+```
+  ✗ máquina pública      este lab no deja usar t3.large
+                         UnauthorizedOperation · aws ec2 run-instances
+
+  lo creado se queda como está · ejecución 0007 guardada
+
+  ▸ cambiar el tipo y reintentar      t
+    reintentar igual                  r
+    saltar este paso                  s
+    ver la orden y el error entero    v
+    guardar y salir                   q
+    deshacer lo creado                d
+```
+
+- Primera línea: qué pasó, en claro. Segunda: el código de AWS y la orden.
+- La primera opción es el arreglo más probable para ese error.
+- `d` pide escribir el número de ejecución antes de borrar nada.
+
+## 006 · receta: hecho
+
+```
+  // 006  HECHO · 9 de 9 · 1 min 52 s
+
+  para las capturas
+  ▸ vpc                  cloud-samu              vpc-0a1b2c3d    ↗
+    subred pública       cloud-publica           subnet-0c4d5e6f ↗
+    subred privada       cloud-privada           subnet-0d7e8f9a ↗
+    tabla de rutas       RT-Publica-samuel_l     rtb-0e1f2a3b    ↗
+    grupo de seguridad   SG-cloud-publica        sg-0f4a5b6c     ↗
+    máquina pública      EC2-Publica-samuel_l    54.211.9.14     ↗
+    máquina privada      EC2-Privada-samuel_l    10.0.2.10       ↗
+
+  comprobado
+  ✓ la pública responde por http con «samuel_l»
+  ✓ la privada no tiene ip pública
+  · ssh a la privada desde la pública: a mano
+
+  enter abrir en la consola · x explorar · c copiar ids · m informe · o órdenes · esc inicio
+```
+
+- `↗` abre la página de ese recurso en la consola de AWS.
+- `x` salta al explorador sobre ese recurso, para cambiarle algo.
+- `o` abre `ordenes.sh` de la ejecución: todo lo que se lanzó, en orden.
+- `m` escribe un informe en Markdown con nombres, ids, comprobaciones y hora.
+
+### Una receta que solo calcula
+
+No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. Vale sin conectar.
+
+```
+  // 006  CALCULADO · coste de s3 · al mes · tarifas del 2026-12-04
+
+                                          standard     standard-ia
+    bucket 1 · us-east-1
+      almacenamiento      500 GB           11,50 $          6,25 $
+      entrada              50 GB            0,00 $          0,00 $
+      salida              100 GB            0,00 $          0,00 $
+      total                                11,50 $          6,25 $
+    bucket 2 · us-west-2
+      almacenamiento        5 TB          117,76 $         64,00 $
+      entrada               3 TB            0,00 $          0,00 $
+      salida               10 TB          921,60 $        921,60 $
+      total                             1.039,36 $        985,60 $
+
+  los 100 gb gratis de salida son de la cuenta: se gastaron en el bucket 1
+  sin contar: recuperación de standard-ia · peticiones · impuestos
+
+  r con recuperación · v ver cuentas · ? explica · t tarifas · m informe · esc inicio
+```
+
+- `v` aquí enseña las cuentas en vez de órdenes: `5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`.
+- `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas.
+- Las columnas son alternativas; no hay total de totales entre clases.
+- Si las tarifas tienen más de unos meses, la fecha de la cabecera va en amarillo.
+
+## 007 · explorar
+
+### Tipos de recurso
+
+```
+  nubeiro   explorar        academy · us-east-1 · 4712…8830 · 2 h 58 min
+
+  // 007  EXPLORAR
+
+    redes
+  ▸ vpc                  2     cloud-samu · default               [EC2]
+    subredes             8     2 mías · 6 por defecto             [EC2]
+    tablas de rutas      3     …                                  [EC2]
+    grupos de seguridad  3     SG-cloud-publica · …               [EC2]
+    cómputo
+    máquinas             2     2 en marcha                        [EC2]
+    volúmenes            2     2 en uso                           [EC2]
+    imágenes             0     ninguna                            [EC2]
+    balanceo
+    balanceadores        0     ninguno                            [ELB]
+    …
+
+  mías = creadas en una ejecución de nubeiro
+  enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · q salir
+```
+
+- `R` cambia la región que se mira, sin cambiar de contexto. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre, con su región en una columna.
+
+### Un recurso
+
+```
+  // 007  EXPLORAR · grupo de seguridad · SG-cloud-publica
+
+    id                sg-0f4a5b6c                              [EC2]
+    vpc               cloud-samu  →                            [EC2]
+    creado por        ejecución 0007  →                        [nubeiro]
+    etiquetas         Name · Owner=samuel_l                    [EC2]
+
+    entrada
+  ▸ tcp 22            desde 83.44.12.7/32 (mi ip)
+    tcp 80            desde todos
+    salida
+    todo              hacia todos
+
+    lo usan
+    EC2-Publica-samuel_l  →
+
+  a añadir regla · d quitar regla · t etiquetas · → ir · ↗ consola · v ver órdenes
+  B borrar · esc volver
+```
+
+- `→` salta al recurso relacionado. Así se recorre una infraestructura sin copiar ids.
+- Las acciones son las piezas que actúan sobre ese tipo de recurso. Cada tipo tiene las suyas:
+
+  | Recurso | Acciones |
+  |---|---|
+  | máquina | parar, arrancar, reiniciar, cambiar tipo, añadir disco, crear imagen, cambiar grupos, ver user-data |
+  | volumen | ampliar, adjuntar, soltar |
+  | grupo de seguridad | añadir y quitar reglas |
+  | tabla de rutas | añadir y quitar rutas, asociar subred |
+  | subred | ip pública automática, cambiar tabla |
+  | auto scaling | cambiar mínimo, deseado y máximo; política |
+  | definición de tarea | nueva revisión cambiando variables |
+  | bucket | versionado, subir fichero, regla de replicación, vaciar |
+  | punto de acceso multirregión | copiar el ARN, leer un objeto por él |
+  | todos | etiquetas, abrir en consola, borrar |
+
+### Una acción
+
+Una acción es un formulario corto, igual que una receta de un paso:
+
+```
+  // 007  EXPLORAR · SG-cloud-publica · añadir regla de entrada
+
+    protocolo         tcp                               [pieza]
+  ▸ puerto            443                               [tú]
+    origen            todos                             [pieza]
+
+  x hacerlo · v ver órdenes · ? explica · esc volver
+      $ aws ec2 authorize-security-group-ingress --group-id sg-0f4a5b6c \
+          --protocol tcp --port 443 --cidr 0.0.0.0/0
+```
+
+Borrar pide escribir el nombre del recurso. Si otros lo usan, lo dice antes.
+
+## 008 · leer una receta
+
+La receta como documento, para estudiar. Con `l` desde la lista de recetas.
+
+```
+  // 008  RECETA · red pública y privada · MP5163, laboratorio en 9 pasos
+
+  una vpc con una subred que sale a internet y otra que no,
+  y una máquina en cada una.
+
+  1 · vpc
+      una vpc es tu red privada dentro de aws. el bloque cidr dice cuántas
+      direcciones tiene; de él salen después las subredes.
+
+      $ aws ec2 create-vpc --cidr-block {vpc_cidr} --tag-specifications …
+      $ aws ec2 wait vpc-available --vpc-ids {vpc_id}
+
+  2 · subred pública
+      …
+
+  j/k mover · e editar · s exportar guion · x ejecutar · esc volver
+```
+
+- Aquí las órdenes van con los valores sin sustituir, para ver la forma general.
+- `s` exporta un guion con variables arriba, al estilo de `crear_infra.sh`.
+
+## 009 · comprobar
+
+```
+  nubeiro   comprobar       academy · us-east-1 · 4712…8830 · 2 h 40 min
+
+  // 009  COMPROBAR · red pública y privada · contra lo que hay en la cuenta
+
+  ✓ vpc cloud-samu                    10.0.0.0/16
+  ✓ subred cloud-publica              10.0.1.0/24 · us-east-1a
+  ✓ subred cloud-privada              10.0.2.0/24 · us-east-1a
+  ✓ internet gateway                  asociado a la vpc
+  ✓ ruta pública                      0.0.0.0/0 → igw
+  ✗ ruta privada                      tiene salida a internet y no debería
+  ✓ la pública responde por http
+  · ssh a la privada desde la pública   a mano
+
+  6 bien · 1 mal · 1 a mano
+
+  enter ver el recurso · v ver órdenes · r repetir · m informe · esc volver
+```
+
+- Se puede comprobar una ejecución, o una receta con unos valores contra una infraestructura hecha a mano.
+- Solo sale `✓` en lo que nubeiro ha mirado. Lo que no puede mirar sale como «a mano».
+- `enter` sobre un `✗` lleva al recurso en el explorador, para arreglarlo.
+
+## 010 · ejecuciones y limpiar
+
+```
+  // 010  EJECUCIONES
+
+  ▸ 0007   red pública y privada    hoy 10:42    hecha · 9 de 9        academy
+    0006   servidor web             ayer 18:03   a medias · 4 de 7     academy
+    0005   web balanceada           ayer 16:20   limpiada              academy
+
+  enter ver · s seguir · b comprobar · o órdenes · L limpiar · q salir
+```
+
+```
+  // 010  LIMPIAR · ejecución 0007 · red pública y privada
+
+  se borra, en este orden
+    1  máquina privada      i-0cd3ef4ab
+    2  máquina pública      i-0ab1cd2ef
+    3  grupos de seguridad  sg-0f4a5b6c · sg-0a7b8c9d
+    4  tabla de rutas       rtb-0e1f2a3b
+    5  internet gateway     igw-07a8b9c0
+    6  subredes             2
+    7  vpc                  vpc-0a1b2c3d
+
+  no se toca: nada que esta ejecución no haya creado
+
+  escribe 0007 para borrar · v ver órdenes · esc volver
+```
+
+## Modo plano
+
+El mismo motor, línea a línea. Para scripts, para agentes y para cuando no apetece pantalla completa.
+
+```
+$ nubeiro receta red-publica-privada --variante lab-9-pasos --si
+nubeiro · academy · us-east-1 · 4712…8830 · ejecución 0007
+[ok]   vpc                  vpc-0a1b2c3d   cloud-samu
+[ok]   subred pública       subnet-0c4d5e6f
+[..]   máquina pública      esperando «running»
+[ERR] :: PASO_FALLO :: paso: máquina pública · reason: UnauthorizedOperation (aws ec2 run-instances)
+lo creado se queda como está · sigue con: nubeiro seguir 0007
+```
+
+Con `--ordenes`:
+
+```
+[ok]   vpc                  vpc-0a1b2c3d   cloud-samu
+       $ aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications '…'
+```
+
+- Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes.
+- `--valor clave=dato` cambia un valor. `--explica` añade el porqué de cada paso. `--json` saca una línea JSON por paso.
+- `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada.
+
+## Órdenes
+
+Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
+
+| Orden | Qué hace |
+|---|---|
+| `nubeiro` | abre el inicio |
+| `nubeiro contexto [nombre]` | lista o cambia de contexto |
+| `nubeiro conectar [contexto]` | pega credenciales o inicia SSO, y comprueba |
+| `nubeiro recetas` | lista las recetas |
+| `nubeiro receta <nombre>` | valores, confirmación y ejecución |
+| `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
+| `nubeiro pieza <nombre>` | una sola operación |
+| `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
+| `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
+| `nubeiro ejecuciones` | lista las ejecuciones |
+| `nubeiro seguir <n>` | retoma una a medias |
+| `nubeiro limpiar <n>` | borra lo que creó |
+| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
+
+Opciones comunes: `--si`, `--valor k=v`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

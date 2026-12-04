@@ -1,0 +1,309 @@
+# nubeiro · formato de los archivos
+
+Lo que nubeiro sabe hacer está en cinco tipos de archivo. Este documento fija su forma. Es una propuesta de partida: los nombres de las claves pueden afinarse al implementar, la estructura no.
+
+```
+aws/
+  proveedor.yaml               qué programa es, cómo saber quién soy, enlaces a la consola
+  recursos/vpc.yaml            cómo listar, ver y qué se le puede hacer a un tipo de recurso
+  piezas/vpc-crear.yaml        una operación
+  tarifas/s3.yaml              precios de lista, con fecha y fuente
+  recetas/red-publica-privada/
+    receta.yaml                una práctica entera
+    user-data.sh               ficheros que la receta usa
+```
+
+## Sustituciones
+
+Dentro de cualquier orden o fichero, `{…}` se sustituye antes de ejecutar:
+
+| Forma | Qué pone |
+|---|---|
+| `{vpc_cidr}` | un valor de la receta o algo guardado por un paso anterior |
+| `{perfil.alumno}` | un dato de `perfil.yaml` |
+| `{patron:vpc}` | el nombre que sale del patrón de ese tipo de recurso |
+| `{etiquetas:vpc}` | el `--tag-specifications` completo: `Name`, las etiquetas del perfil y las de la receta |
+| `{fichero:user-data.sh}` | la ruta a ese fichero, ya con sus propias sustituciones hechas |
+| `{mi_ip}` | la IP pública desde la que se trabaja, con `/32` |
+| `{cuenta}` | el número de cuenta del contexto; `{cuenta.fin}` son sus cuatro últimas cifras |
+
+nubeiro añade por su cuenta `--profile`, `--region`, `--output json` y `--no-cli-pager`. La región es la del contexto, salvo que el paso diga otra (ver «Varias regiones»).
+
+Las llaves son de nubeiro. Cuando una orden necesita JSON o la forma abreviada de AWS con llaves propias (`Regions=[{Bucket=…}]`), ese trozo va en un fichero de la receta y se pasa con `file://{fichero:…}`.
+
+## Receta
+
+```yaml
+receta: red-publica-privada
+titulo: red pública y privada
+proveedor: aws
+origen: MP5163 · laboratorio VPC en 9 pasos
+programas: [aws, curl]
+describe: >
+  Una VPC con una subred que sale a internet y otra que no,
+  y una máquina en cada una.
+
+valores:
+  vpc_nombre:   { titulo: vpc · nombre,    defecto: "{patron:vpc}" }
+  vpc_cidr:     { titulo: vpc · cidr,      tipo: cidr, defecto: 10.0.0.0/16 }
+  publica_cidr: { titulo: pública · cidr,  tipo: cidr, dentro_de: vpc_cidr, defecto: 10.0.1.0/24 }
+  zona:         { titulo: zona,            tipo: eleccion, de: aws/zonas }
+  nat:          { titulo: nat gateway,     tipo: si_no, defecto: no }
+  tipo:         { titulo: tipo,            tipo: eleccion, de: aws/tipos-instancia, defecto: "{perfil.defecto.tipo}" }
+  dns_nombres:  { titulo: nombres dns,     tipo: si_no, defecto: sí, avanzado: sí }
+
+variantes:
+  lab-9-pasos:
+    describe: los valores del laboratorio de MP5163
+    vpc_nombre: cloud-samu
+    publica_nombre: cloud-publica
+    ip_fija_publica: 10.0.1.10
+  practica-2.5:
+    describe: la VPC de la práctica por CLI
+    vpc_nombre: Cloud-Samuel-2
+    vpc_cidr: 192.168.0.0/16
+
+pasos:
+  - id: vpc
+    titulo: vpc
+    explica: >
+      Una VPC es tu red privada dentro de AWS. El bloque CIDR dice cuántas
+      direcciones tiene; de él salen después las subredes.
+    existe: >
+      aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: >
+      aws ec2 create-vpc --cidr-block {vpc_cidr} {etiquetas:vpc}
+    guarda: { vpc_id: Vpc.VpcId }
+    espera: aws ec2 wait vpc-available --vpc-ids {vpc_id}
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+    consola: vpc
+
+  - id: nat
+    titulo: nat gateway
+    cuando: nat
+    usa: aws/piezas/nat-crear
+    con: { subred_id: "{publica_id}" }
+
+comprobaciones:
+  - titulo: la pública responde por http
+    orden: curl -s -m 5 http://{publica_ip}
+    contiene: "{perfil.alumno}"
+  - titulo: la privada no tiene ip pública
+    orden: aws ec2 describe-instances --instance-ids {privada_id}
+    extrae: "Reservations[0].Instances[0].PublicIpAddress"
+    es: null
+  - titulo: ssh a la privada desde la pública
+    manual: entra por ssh a la pública y desde ahí a la privada
+```
+
+### Claves de un valor
+
+`titulo`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+
+Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
+
+Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por nombre, más «crear uno nuevo».
+
+### Claves de un paso
+
+| Clave | Para qué |
+|---|---|
+| `id`, `titulo` | nombre del paso |
+| `explica` | el porqué, para el modo instructivo |
+| `cuando` | solo se hace si ese valor está a sí |
+| `region` | en qué región cae este paso, si no es la del contexto. Un valor (`"{region_b}"`) o una región fija |
+| `repite` | se hace una vez por cada elemento de un valor de tipo lista, o de una lista guardada por un paso anterior (`{elemento}`, `{elemento.Key}`) |
+| `existe` + `guarda_si_existe` | cómo saber si ya está hecho; si lo está, se reutiliza y se salta |
+| `orden` | lo que se ejecuta |
+| `guarda` | qué se saca de la respuesta para pasos posteriores |
+| `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
+| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso |
+| `consola` | qué página de la consola abre el enlace de este recurso |
+| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores |
+| `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
+| `si_falla` | arreglos propuestos por código de error (por ejemplo, cambiar el tipo) |
+
+### Varias regiones
+
+Una receta puede trabajar en más de una región (la 11, «bucket en dos regiones»). Las regiones son valores de tipo `region` y cada paso que no cae en la del contexto lo dice con `region`. Las piezas llamadas con `usa` heredan la región del paso. No hay bucles nuevos: lo que se hace en las dos regiones se escribe dos veces, una por región, y así se lee igual que se ejecuta.
+
+```yaml
+valores:
+  region_a: { titulo: región a, tipo: region, defecto: "{perfil.region}" }
+  region_b: { titulo: región b, tipo: region, defecto: us-west-2 }
+  apodo_b:  { titulo: región b · apodo, defecto: Oregon }
+
+pasos:
+  - id: bucket_b
+    titulo: bucket de la región b
+    region: "{region_b}"
+    existe: aws s3api head-bucket --bucket {bucket_b}
+    orden: >
+      aws s3api create-bucket --bucket {bucket_b}
+      --create-bucket-configuration LocationConstraint={region_b}
+    deshace: aws s3api delete-bucket --bucket {bucket_b}
+```
+
+Las comprobaciones admiten `region` igual que los pasos, y también `usa` + `con` para lanzar una pieza (por ejemplo «orden por ssm» dentro de una máquina) y mirar su respuesta.
+
+### Esperas sin `wait`
+
+Hay servicios sin subórdenes `wait` (S3 Control, Batch). Para esos, `espera` es una pregunta que se repite hasta la respuesta buscada:
+
+```yaml
+  - id: mrap
+    titulo: punto de acceso multirregión
+    region: us-west-2          # las órdenes del MRAP van siempre a esta región
+    explica: >
+      Un punto de acceso multirregión es una sola dirección para varios buckets.
+      Manda cada petición al bucket más cercano; no copia nada, de eso se
+      encarga la replicación.
+    existe: >
+      aws s3control get-multi-region-access-point
+      --account-id {cuenta} --name {mrap_nombre}
+    guarda_si_existe: { mrap_alias: AccessPoint.Alias }
+    orden: >
+      aws s3control create-multi-region-access-point --account-id {cuenta}
+      --details file://{fichero:mrap.json}
+    espera:
+      orden: >
+        aws s3control get-multi-region-access-point
+        --account-id {cuenta} --name {mrap_nombre}
+      extrae: AccessPoint.Status
+      hasta: READY
+      cada: 30s
+      maximo: 40m
+      guarda: { mrap_alias: AccessPoint.Alias }
+    deshace: >
+      aws s3control delete-multi-region-access-point --account-id {cuenta}
+      --details Name={mrap_nombre}
+```
+
+`hasta` es el valor que se busca; `falla_si`, opcional, uno que corta la espera con error. Si se pausa o se cae la sesión, `seguir` retoma la espera sin repetir la orden.
+
+### Variantes
+
+Un juego de valores con nombre. Sirve para guardar «lo que me pidieron en la práctica X»: se elige la variante y el formulario sale relleno con esos valores, que se pueden seguir cambiando. Samu puede guardar una variante nueva desde la pantalla de valores.
+
+## Pieza
+
+Una operación suelta. Misma forma que una receta, normalmente con un solo paso. Declara además sobre qué tipo de recurso actúa, para que aparezca como acción en el explorador.
+
+```yaml
+pieza: grupo-regla-anadir
+titulo: añadir regla de entrada
+sobre: grupo-seguridad
+valores:
+  grupo_id: { tipo: recurso, de: grupo-seguridad }
+  puerto:   { tipo: numero, defecto: 80 }
+  origen:   { tipo: eleccion, de: [todos, mi ip, otro grupo, una ip] }
+pasos:
+  - id: regla
+    explica: Los grupos de seguridad tienen estado, así que la respuesta sale sola.
+    orden: >
+      aws ec2 authorize-security-group-ingress --group-id {grupo_id}
+      --protocol tcp --port {puerto} --cidr {origen_cidr}
+    deshace: >
+      aws ec2 revoke-security-group-ingress --group-id {grupo_id}
+      --protocol tcp --port {puerto} --cidr {origen_cidr}
+```
+
+## Tipo de recurso
+
+Lo que necesita el explorador para enseñar y manejar una clase de recurso.
+
+```yaml
+recurso: vpc
+titulo: vpc
+plural: vpc
+lista:
+  orden: aws ec2 describe-vpcs
+  elementos: "Vpcs[]"
+  id: VpcId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    cidr: CidrBlock
+    por defecto: IsDefault
+detalle:
+  - titulo: subredes
+    recurso: subred
+    filtro: "Name=vpc-id,Values={id}"
+  - titulo: tablas de rutas
+    recurso: tabla-rutas
+    filtro: "Name=vpc-id,Values={id}"
+consola: "vpcconsole/home?region={region}#VpcDetails:VpcId={id}"
+borrar: aws ec2 delete-vpc --vpc-id {id}
+```
+
+Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
+
+## Tarifa y cálculo
+
+Para estimar costes. Una tarifa es un archivo con precios de lista; un paso `calcula` multiplica cantidades por esos precios. No hay fórmulas en las recetas: lo único que el motor sabe hacer es cantidad × precio por tramos, y sumar.
+
+```yaml
+tarifa: s3
+titulo: precios de s3
+moneda: USD
+fecha: 2026-12-04
+fuente: https://aws.amazon.com/s3/pricing/
+tb_en_gb: 1024
+regiones: [us-east-1, us-west-2]        # las mismas cifras en las dos
+conceptos:
+  almacenamiento.standard:
+    unidad: GB-mes
+    tramos: [{ gb: 51200, precio: 0.023 }]
+  almacenamiento.standard-ia: { unidad: GB-mes, precio: 0.0125 }
+  almacenamiento.deep-archive: { unidad: GB-mes, precio: 0.00099 }
+  entrada: { unidad: GB, precio: 0 }
+  salida:
+    unidad: GB
+    de_la_cuenta: sí                    # los tramos se gastan entre todas las líneas, no en cada una
+    tramos:
+      - { gb: 100,   precio: 0 }
+      - { gb: 10240, precio: 0.09 }
+      - { gb: 40960, precio: 0.085 }
+  recuperacion.standard:    { unidad: GB, precio: 0 }
+  recuperacion.standard-ia: { unidad: GB, precio: 0.01 }
+```
+
+- Los tramos van en orden y cada uno dice cuántos GB abarca. Si una cantidad se sale del último tramo escrito, nubeiro no inventa el precio: lo dice.
+- `de_la_cuenta` es para franquicias y tramos compartidos (los 100 GB gratis de salida): se van gastando en el orden de las líneas.
+- Un `calcula` puede llevar `cuenta_por_grupo: "{valor}"`: con sí, cada grupo gasta sus propios tramos, como si fueran cuentas distintas.
+- La fecha sale siempre junto al resultado. Los precios cambian; el archivo se edita como cualquier otro, o lo refresca la pieza «actualizar tarifas».
+
+```yaml
+  - id: coste
+    titulo: coste al mes
+    explica: >
+      En S3 se paga por tener los datos guardados y por sacarlos a internet.
+      Meterlos es gratis. En Standard-IA guardar cuesta menos, pero leer se paga.
+    calcula:
+      tarifa: aws/tarifas/s3
+      escenarios: "{clases}"            # una columna por clase; son alternativas, no se suman
+      lineas:
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: "almacenamiento.{escenario}", cantidad: "{b1_almacenado}" }
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: entrada, cantidad: "{b1_entrada}" }
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: salida,  cantidad: "{b1_salida}" }
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: "recuperacion.{escenario}", cantidad: "{b1_salida}", cuando: recuperacion }
+```
+
+En una receta de cálculo, las comprobaciones comparan un total con una cifra esperada (`total: { grupo: …, escenario: … }` + `es:`). Así los resultados de un ejercicio ya corregido sirven de prueba.
+
+## Proveedor
+
+```yaml
+proveedor: aws
+programa: aws
+version_minima: "2.15"
+quien_soy:
+  orden: aws sts get-caller-identity
+  cuenta: Account
+  identidad: Arn
+consola: "https://{region}.console.aws.amazon.com/"
+```
+
+## Comprobar un archivo
+
+`nubeiro receta comprobar <nombre>` lee el archivo y avisa de: claves desconocidas, sustituciones que no existen, pasos que usan algo que ningún paso anterior guarda, pasos sin `deshace`, regiones que no son un valor ni una región conocida, llaves sueltas en una orden, y programas no declarados. No llama a AWS.
