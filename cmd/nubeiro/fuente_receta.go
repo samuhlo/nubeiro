@@ -14,6 +14,7 @@ import (
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/comprobar"
 	"nubeiro/internal/contexto"
+	"nubeiro/internal/documento"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/pantalla"
@@ -319,4 +320,8 @@ func (r *recetaAbierta) InformeComprobar(ls []comprobar.Linea) (string, error) {
 	}
 	ruta, err := r.comprobado.informe(ls)
 	return r.a.conTilde(ruta), err
+}
+
+func (r *recetaAbierta) Documento() (string, []documento.Linea) {
+	return r.entrada.Valor.Origen, documento.Receta(r.nube, r.entrada)
 }

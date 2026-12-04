@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"nubeiro/internal/documento"
+
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/plano"
 )
@@ -18,7 +20,9 @@ func (a *app) receta(args []string) int {
 	switch args[0] {
 	case "comprobar":
 		return a.recetaComprobar(args[1:])
-	case "leer", "editar", "nueva", "guion":
+	case "leer":
+		return a.recetaLeer(args[1:])
+	case "editar", "nueva", "guion":
 		return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", "receta "+args[0], "reason", "todavía no está; mira «nubeiro ayuda»")
 	}
 	if strings.HasPrefix(args[0], "-") {
@@ -122,4 +126,23 @@ func (a *app) conTilde(ruta string) string {
 		return "~" + strings.TrimPrefix(ruta, a.home)
 	}
 	return ruta
+}
+
+// recetaLeer escribe una receta como documento, para estudiarla.
+func (a *app) recetaLeer(args []string) int {
+	if len(args) == 0 {
+		return a.fallo(2, "FALTA_RECETA", "reason", "di qué receta: nubeiro receta leer <nombre>")
+	}
+	nube, e, ok := buscarReceta(a.catalogo(), args[0])
+	if !ok {
+		return a.fallo(1, "NO_EXISTE", "receta", args[0], "reason", "no hay ninguna receta «"+args[0]+"»; mira «nubeiro recetas»")
+	}
+	cab := "nubeiro · receta · " + e.Valor.Titulo
+	if e.Valor.Origen != "" {
+		cab += " · " + e.Valor.Origen
+	}
+	fmt.Fprintln(a.sal, cab)
+	fmt.Fprintln(a.sal)
+	fmt.Fprint(a.sal, documento.Texto(documento.Receta(nube, e)))
+	return 0
 }

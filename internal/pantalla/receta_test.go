@@ -12,6 +12,7 @@ import (
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/comprobar"
+	"nubeiro/internal/documento"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/valores"
@@ -549,5 +550,33 @@ func TestComprobarUnaEjecucionDesde010(t *testing.T) {
 	teclaTodo(a, "b")
 	if !strings.Contains(pantalla(a), "// 009  COMPROBAR · red pública y privada · ejecución 0007") || r.comprobada == nil {
 		t.Errorf("pantalla:\n%s", pantalla(a))
+	}
+}
+func (r *recetaFalsa) Documento() (string, []documento.Linea) {
+	return "MP5163", []documento.Linea{
+		{Tipo: documento.Parrafo, Texto: "una vpc con dos subredes."},
+		{Tipo: documento.Blanco},
+		{Tipo: documento.Paso, Texto: "1 · vpc"},
+		{Tipo: documento.Orden, Sangria: 4, Texto: "$ aws ec2 create-vpc --cidr-block {vpc_cidr}"},
+	}
+}
+
+func TestLeerUnaReceta(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	a := abrir(t, &conReceta{r: r}, "recetas")
+	teclaTodo(a, "l")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		"// 008  RECETA · red pública y privada · MP5163",
+		"  una vpc con dos subredes.\n\n  1 · vpc\n      $ aws ec2 create-vpc --cidr-block {vpc_cidr}\n",
+		"j/k mover · e editar · s exportar guion · x ejecutar · esc volver",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	teclaTodo(a, "x")
+	if !strings.Contains(pantalla(a), "// 003  RECETA · red pública y privada") {
+		t.Errorf("x pasa a los valores:\n%s", pantalla(a))
 	}
 }

@@ -453,6 +453,9 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 ```
 
 - Aquí las órdenes van con los valores sin sustituir, para ver la forma general.
+- Cada paso dice, si los tiene, cuándo se hace (`solo si «nat gateway» está a sí`), cuántas veces (`una vez por cada uno de «puertos»`), en qué región y qué pieza usa; debajo, su `existe` (`mira si ya existe; si existe, se reutiliza`), su orden, su espera y `para borrarlo: …`. De una pieza se ven sus órdenes. Al final, las comprobaciones.
+- `j/k` recorren, `espacio` avanza una página, `x` pasa a los valores para ejecutarla.
+- En modo plano: `nubeiro receta leer <nombre>` escribe el mismo documento, sin colores.
 - `s` exporta un guion con variables arriba, al estilo de `crear_infra.sh`.
 
 ## 009 · comprobar

@@ -13,6 +13,7 @@ import (
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/comprobar"
 	"nubeiro/internal/contexto"
+	"nubeiro/internal/documento"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/valores"
 )
@@ -69,6 +70,8 @@ type Receta interface {
 	Comprobar(ctx context.Context, ej *ejecucion.Ejecucion) ([]comprobar.Linea, error)
 	// InformeComprobar escribe el informe de la última comprobación.
 	InformeComprobar(ls []comprobar.Linea) (string, error)
+	// Documento es la receta para leer (008).
+	Documento() (origen string, ls []documento.Linea)
 }
 
 // -----------------------------------------------------------------------------
@@ -155,7 +158,17 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return a.Cambiar("inicio")
 		case "f", "/":
 			v.buscando = true
-		case "l", "e", "n":
+		case "l":
+			if len(fs) == 0 {
+				return nil
+			}
+			r, err := a.F.Receta(fs[v.cursor].Nombre)
+			if err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			return a.Abrir(&Leer{r: r})
+		case "e", "n":
 			a.Aviso = "todavía no está"
 		case "enter":
 			if len(fs) == 0 {
