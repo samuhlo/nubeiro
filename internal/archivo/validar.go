@@ -344,6 +344,10 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.error(p.Linea, donde+": hay otro paso con ese id")
 	}
 	ids[p.ID] = true
+	// GUARD -> El título se enseña tal cual: unas llaves ahí saldrían en pantalla.
+	if ms, err := Marcas(p.Titulo); err == nil && len(ms) > 0 {
+		v.aviso(p.Linea, fmt.Sprintf("%s: el título no se sustituye: «{%s}» saldría tal cual", donde, ms[0].Texto))
+	}
 
 	hace := 0
 	for _, s := range []bool{p.Orden != "", p.Usa != "", p.Calcula != nil} {

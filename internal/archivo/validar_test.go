@@ -339,3 +339,11 @@ func TestGuardaDeUnaPiezaRenombraLoQueGuarda(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestUnTituloNoSeSustituye(t *testing.T) {
+	n := nubeCon(strings.Replace(recetaBuena, "    titulo: vpc\n", "    titulo: vpc de {vpc_nombre}\n", 1))
+	avisos := n.ValidarReceta("red", opciones)
+	if len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "el título no se sustituye: «{vpc_nombre}» saldría tal cual") {
+		t.Errorf("avisos = %v", avisos)
+	}
+}

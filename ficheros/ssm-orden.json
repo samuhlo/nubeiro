@@ -1,0 +1,1 @@
+{"commands": ["aws s3 cp s3://arn:aws:s3::471200004822:accesspoint/m1abc.mrap/info.txt - --region us-west-2"]}
