@@ -20,6 +20,8 @@ type Proveedor struct {
 	QuienSoy      QuienSoyOrden `yaml:"quien_soy"`
 	Consola       string        `yaml:"consola"`
 	Regiones      []string      `yaml:"regiones"` // las que se pueden escribir tal cual en un paso
+	Etiquetas     Etiquetas     `yaml:"etiquetas"`
+	MiIP          string        `yaml:"mi_ip"` // orden que contesta la ip pública desde la que se trabaja
 	Anade         Anade         `yaml:"anade"`
 	Errores       Errores       `yaml:"errores"`
 	Contextos     Contextos     `yaml:"contextos"`
@@ -115,4 +117,13 @@ type QuienSoyOrden struct {
 	Identidad string `yaml:"identidad"`
 	Corta     string `yaml:"corta"`  // expresión regular: su primer grupo es la identidad para enseñar
 	Origen    string `yaml:"origen"` // el servicio que contesta, para la columna de origen
+}
+
+// Etiquetas dice cómo se escribe {etiquetas:<tipo>} en una orden: la opción y
+// su argumento. En Forma, «{tipo}» y «{lista}» se cambian por el tipo y las
+// etiquetas, cada una escrita con Una («{clave}», «{valor}») y separadas por comas.
+type Etiquetas struct {
+	Opcion string `yaml:"opcion"`
+	Forma  string `yaml:"forma"`
+	Una    string `yaml:"una"`
 }

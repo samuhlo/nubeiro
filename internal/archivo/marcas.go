@@ -2,6 +2,7 @@ package archivo
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -66,4 +67,38 @@ func recortar(s string) string {
 		return string(r[:40]) + "…"
 	}
 	return s
+}
+
+var reMarcaLaxa = regexp.MustCompile(`\$?\{([A-Za-z_][A-Za-z0-9_]*(?:[.:][A-Za-z0-9_.:-]+)?)\}`)
+
+// MarcasLaxas saca las sustituciones de un fichero (user-data, JSON): solo
+// cuenta como sustitución «{nombre}» con un nombre limpio; el resto de llaves
+// es del fichero, y «${…}» es de bash.
+func MarcasLaxas(texto string) []Marca {
+	var ms []Marca
+	for _, m := range reMarcaLaxa.FindAllStringSubmatch(texto, -1) {
+		if strings.HasPrefix(m[0], "$") {
+			continue
+		}
+		ms = append(ms, leerMarca(m[1]))
+	}
+	return ms
+}
+
+// ReemplazarLaxas cambia las sustituciones de un fichero, con la regla de
+// MarcasLaxas.
+func ReemplazarLaxas(texto string, cambiar func(Marca) (string, error)) (string, error) {
+	var primerErr error
+	r := reMarcaLaxa.ReplaceAllStringFunc(texto, func(s string) string {
+		if strings.HasPrefix(s, "$") || primerErr != nil {
+			return s
+		}
+		v, err := cambiar(leerMarca(s[1 : len(s)-1]))
+		if err != nil {
+			primerErr = err
+			return s
+		}
+		return v
+	})
+	return r, primerErr
 }

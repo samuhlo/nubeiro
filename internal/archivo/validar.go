@@ -288,7 +288,12 @@ func (v *validador) cabecera() {
 		va := v.cab.Variantes.Mapa[k]
 		for _, vk := range va.Valores.Claves {
 			if _, ok := v.valor(vk); !ok {
-				v.error(va.Linea, fmt.Sprintf("variante «%s»: «%s» no es un valor de la receta", k, vk))
+				texto := fmt.Sprintf("variante «%s»: «%s» no es un valor de la receta", k, vk)
+				if va.Ruta != "" {
+					v.avisos = append(v.avisos, Aviso{Nivel: NivelError, Ruta: va.Ruta, Linea: va.Linea, Texto: texto})
+				} else {
+					v.error(va.Linea, texto)
+				}
 			}
 			for _, t := range textosDe(va.Valores.Mapa[vk]) {
 				v.textos("variante «"+k+"»", va.Linea, base, t)
@@ -526,6 +531,11 @@ func (v *validador) textos(donde string, linea int, a ambito, texto string) {
 		v.error(linea, donde+": "+err.Error())
 		return
 	}
+	v.marcas(donde, linea, a, ms)
+}
+
+// marcas comprueba que cada sustitución se pueda hacer en ese sitio.
+func (v *validador) marcas(donde string, linea int, a ambito, ms []Marca) {
 	for _, m := range ms {
 		switch m.Clase {
 		case "patron":
@@ -533,6 +543,9 @@ func (v *validador) textos(donde string, linea int, a ambito, texto string) {
 				v.error(linea, fmt.Sprintf("%s: no hay ningún patrón «%s» en el perfil ni en la receta", donde, m.Nombre))
 			}
 		case "etiquetas":
+			if m.Papel != "" && !a.nombres[m.Papel] {
+				v.error(linea, fmt.Sprintf("%s: «{%s}» toma el nombre de «%s», que no es un valor ni algo guardado antes", donde, m.Texto, m.Papel))
+			}
 		case "fichero":
 			v.ficheroUsado(donde, linea, a, m.Nombre)
 		case "":
@@ -568,7 +581,7 @@ func (v *validador) ficheroUsado(donde string, linea int, a ambito, nombre strin
 		return
 	}
 	v.vistos[nombre] = true
-	v.textos(donde+", fichero «"+nombre+"»", linea, a, string(datos))
+	v.marcas(donde+", fichero «"+nombre+"»", linea, a, MarcasLaxas(string(datos)))
 }
 
 func listaDe(d Dato) []string {

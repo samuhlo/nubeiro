@@ -20,6 +20,16 @@ regiones: [af-south-1, ap-east-1, ap-east-2, ap-northeast-1, ap-northeast-2, ap-
   il-central-1, me-central-1, me-south-1, mx-central-1, sa-east-1, us-east-1, us-east-2,
   us-west-1, us-west-2]
 
+# cómo se escribe {etiquetas:<tipo>} en una orden; «{tipo}», «{lista}»,
+# «{clave}» y «{valor}» los pone nubeiro (aquí no son sustituciones de receta)
+etiquetas:
+  opcion: --tag-specifications
+  forma: "ResourceType={tipo},Tags=[{lista}]"
+  una: "{Key={clave},Value={valor}}"
+
+# la ip pública desde la que se trabaja, para {mi_ip}
+mi_ip: curl -s -m 5 https://checkip.amazonaws.com
+
 # lo que nubeiro pone al final de cada orden de aws (ADR 0002)
 anade:
   perfil: [--profile, "{perfil}"]

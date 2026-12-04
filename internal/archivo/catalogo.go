@@ -129,6 +129,11 @@ func Cargar(fuentes ...Fuente) *Catalogo {
 			leerSueltos(n.Listas, n, f, nombre, "listas", LeerLista)
 			leerSueltos(n.Tarifas, n, f, nombre, "tarifas", LeerTarifa)
 		}
+		// GUARD -> Las variantes, cuando ya están todas las recetas: una
+		// guardada vale también para la receta de serie.
+		for _, f := range fuentes {
+			leerVariantes(n, f, nombre)
+		}
 	}
 	return c
 }

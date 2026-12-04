@@ -1,0 +1,224 @@
+package valores
+
+import (
+	"strings"
+	"testing"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/hogar"
+)
+
+const receta = `receta: red
+titulo: red
+valores:
+  alumno:          { titulo: alumno, defecto: "{perfil.alumno}" }
+  vpc_nombre:      { titulo: vpc · nombre, defecto: "{patron:vpc}" }
+  vpc_cidr:        { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
+  publica_nombre:  { titulo: pública · nombre, defecto: "{patron:subred:Publica}" }
+  publica_cidr:    { titulo: pública · cidr, tipo: cidr, dentro_de: vpc_cidr, defecto: 10.0.1.0/24 }
+  privada_cidr:    { titulo: privada · cidr, tipo: cidr, dentro_de: vpc_cidr, sin_solape: publica_cidr, defecto: 10.0.2.0/24 }
+  sg_nombre:       { titulo: grupo, defecto: "SG-{vpc_nombre}" }
+  tipo:            { titulo: tipo, defecto: "{perfil.defecto.tipo}" }
+  nat:             { titulo: nat gateway, tipo: si_no, defecto: no }
+  nat_nombre:      { titulo: nat · nombre, cuando: nat, defecto: "ng-{alumno}" }
+  puertos:         { titulo: puertos, tipo: lista, defecto: [22, 80] }
+  disco:           { titulo: disco, tipo: numero, defecto: 8 }
+  region_b:        { titulo: región b, tipo: region, defecto: us-west-2 }
+  origen:          { titulo: origen, tipo: eleccion, de: [todos, mi ip], defecto: todos }
+  guardado:        { titulo: guardado, tipo: tamaño, defecto: 500 GB }
+variantes:
+  lab-9-pasos:
+    describe: el lab de MP5163
+    vpc_nombre: cloud-samu
+    publica_nombre: cloud-publica
+    nat: sí
+`
+
+func perfil(t *testing.T) hogar.Perfil {
+	t.Helper()
+	p, err := hogar.LeerPerfilDe([]byte(`alumno: samuel_l
+region: us-east-1
+etiquetas:
+  Owner: "{alumno}"
+patrones:
+  vpc: "VPC-{alumno}"
+  subred: "Subred-{papel}-{alumno}"
+defecto:
+  tipo: t3.micro
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+var aws = archivo.Proveedor{Proveedor: "aws", Programa: "aws", Regiones: []string{"us-east-1", "us-west-2"}}
+
+func nuevo(t *testing.T) *Formulario {
+	t.Helper()
+	r, err := archivo.LeerReceta([]byte(receta))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Nuevo(&r.Cabecera, perfil(t), aws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func comprobar(t *testing.T, f *Formulario, nombre, texto string, origen Origen) {
+	t.Helper()
+	v := f.Valor(nombre)
+	if v == nil {
+		t.Fatalf("no hay valor %q", nombre)
+	}
+	if v.Texto() != texto || v.Origen != origen {
+		t.Errorf("%s = %q [%s], quiero %q [%s]", nombre, v.Texto(), v.Origen, texto, origen)
+	}
+}
+
+func TestValoresPorDefectoConSuOrigen(t *testing.T) {
+	f := nuevo(t)
+	comprobar(t, f, "alumno", "samuel_l", Perfil)
+	comprobar(t, f, "vpc_nombre", "VPC-samuel_l", Patron)
+	comprobar(t, f, "publica_nombre", "Subred-Publica-samuel_l", Patron)
+	comprobar(t, f, "vpc_cidr", "10.0.0.0/16", Receta)
+	comprobar(t, f, "sg_nombre", "SG-VPC-samuel_l", Receta)
+	comprobar(t, f, "tipo", "t3.micro", Perfil)
+	comprobar(t, f, "nat", "no", Receta)
+	comprobar(t, f, "puertos", "22, 80", Receta)
+	if errs := f.Validar(); len(errs) > 0 {
+		t.Errorf("con los valores por defecto no debería haber errores: %v", errs)
+	}
+}
+
+func TestElegirVariante(t *testing.T) {
+	f := nuevo(t)
+	if err := f.ElegirVariante("lab-9-pasos"); err != nil {
+		t.Fatal(err)
+	}
+	comprobar(t, f, "vpc_nombre", "cloud-samu", Variante)
+	comprobar(t, f, "publica_nombre", "cloud-publica", Variante)
+	comprobar(t, f, "nat", "sí", Variante)
+	comprobar(t, f, "sg_nombre", "SG-cloud-samu", Receta)
+	comprobar(t, f, "vpc_cidr", "10.0.0.0/16", Receta)
+	if f.Variante != "lab-9-pasos" {
+		t.Errorf("variante = %q", f.Variante)
+	}
+	if err := f.ElegirVariante("nada"); err == nil {
+		t.Error("una variante que no existe no vale")
+	}
+}
+
+func TestCambiarAlumnoRecalculaLoQueNoHasTocado(t *testing.T) {
+	f := nuevo(t)
+	if err := f.Cambiar("publica_nombre", "mi-publica"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Cambiar("alumno", "samu"); err != nil {
+		t.Fatal(err)
+	}
+	comprobar(t, f, "alumno", "samu", Tu)
+	comprobar(t, f, "vpc_nombre", "VPC-samu", Patron)
+	comprobar(t, f, "sg_nombre", "SG-VPC-samu", Receta)
+	comprobar(t, f, "publica_nombre", "mi-publica", Tu)
+}
+
+func TestCambiarUnValorQueNoExiste(t *testing.T) {
+	if err := nuevo(t).Cambiar("nada", "x"); err == nil || err.Error() != "la receta no tiene ningún valor «nada»" {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestValidacionDeCadaTipo(t *testing.T) {
+	casos := []struct{ valor, texto, error string }{
+		{"vpc_cidr", "10.0.0.0/33", "vpc · cidr: «10.0.0.0/33» no es un cidr"},
+		{"vpc_cidr", "10.0.0.5/16", "vpc · cidr: «10.0.0.5/16» no empieza la red; sería 10.0.0.0/16"},
+		{"publica_cidr", "192.168.1.0/24", "pública · cidr: 192.168.1.0/24 no cabe en vpc · cidr (10.0.0.0/16)"},
+		{"privada_cidr", "10.0.1.128/25", "privada · cidr: 10.0.1.128/25 pisa a pública · cidr (10.0.1.0/24)"},
+		{"disco", "ocho", "disco: «ocho» no es un número"},
+		{"nat", "quizá", "nat gateway: «quizá» no es sí ni no"},
+		{"region_b", "marte-1", "región b: «marte-1» no es una región de aws"},
+		{"origen", "un amigo", "origen: «un amigo» no es una de: todos, mi ip"},
+		{"guardado", "mucho", "guardado: «mucho» no es un tamaño; escribe por ejemplo 500 GB o 5 TB"},
+	}
+	for _, c := range casos {
+		f := nuevo(t)
+		err := f.Cambiar(c.valor, c.texto)
+		if err == nil || err.Error() != c.error {
+			t.Errorf("%s = %q: error = %v, quiero %q", c.valor, c.texto, err, c.error)
+		}
+		if f.Valor(c.valor).Origen == Tu {
+			t.Errorf("%s: un valor que no vale no se queda", c.valor)
+		}
+	}
+}
+
+func TestUnCambioQueRompeAOtroSeVeAlValidar(t *testing.T) {
+	f := nuevo(t)
+	if err := f.Cambiar("vpc_cidr", "172.16.0.0/16"); err != nil {
+		t.Fatal(err)
+	}
+	errs := f.Validar()
+	if len(errs) != 2 || !strings.Contains(errs[0].Error(), "pública · cidr: 10.0.1.0/24 no cabe en vpc · cidr (172.16.0.0/16)") {
+		t.Errorf("errores = %v", errs)
+	}
+}
+
+func TestTamañosYListas(t *testing.T) {
+	f := nuevo(t)
+	if err := f.Cambiar("guardado", "5 tb"); err != nil {
+		t.Fatal(err)
+	}
+	comprobar(t, f, "guardado", "5 TB", Tu)
+	if err := f.Cambiar("puertos", "22, 80 ,443"); err != nil {
+		t.Fatal(err)
+	}
+	if l := f.Valor("puertos").Dato; !l.EsLista || strings.Join(l.Lista, "|") != "22|80|443" {
+		t.Errorf("puertos = %+v", l)
+	}
+}
+
+func TestCuandoEscondeYEnseña(t *testing.T) {
+	f := nuevo(t)
+	if f.Visible("nat_nombre") {
+		t.Error("nat_nombre solo se ve con nat a sí")
+	}
+	f.Cambiar("nat", "sí")
+	if !f.Visible("nat_nombre") {
+		t.Error("con nat a sí se ve nat_nombre")
+	}
+}
+
+func TestDetectadoNoSeRecalculaPeroTuGana(t *testing.T) {
+	f := nuevo(t)
+	f.Detectar("tipo", "t2.micro")
+	comprobar(t, f, "tipo", "t2.micro", Detectado)
+	f.Cambiar("alumno", "otro")
+	comprobar(t, f, "tipo", "t2.micro", Detectado)
+	f.Cambiar("tipo", "t3.small")
+	comprobar(t, f, "tipo", "t3.small", Tu)
+	f.Detectar("tipo", "t2.micro")
+	comprobar(t, f, "tipo", "t3.small", Tu)
+}
+
+func TestCambiados(t *testing.T) {
+	f := nuevo(t)
+	f.ElegirVariante("lab-9-pasos")
+	f.Cambiar("vpc_cidr", "10.1.0.0/16")
+	f.Cambiar("publica_cidr", "10.1.1.0/24")
+	f.Cambiar("privada_cidr", "10.1.2.0/24")
+	got := f.ParaVariante()
+	want := []string{"vpc_nombre=cloud-samu", "vpc_cidr=10.1.0.0/16", "publica_nombre=cloud-publica", "publica_cidr=10.1.1.0/24", "privada_cidr=10.1.2.0/24", "nat=sí"}
+	var gotS []string
+	for _, k := range got.Claves {
+		gotS = append(gotS, k+"="+got.Mapa[k].Texto)
+	}
+	if strings.Join(gotS, ",") != strings.Join(want, ",") {
+		t.Errorf("para variante = %v", gotS)
+	}
+	if n := f.CuantosCambiados(); n != 3 {
+		t.Errorf("cambiados = %d", n)
+	}
+}

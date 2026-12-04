@@ -27,14 +27,20 @@ Dentro de cualquier orden o fichero, `{…}` se sustituye antes de ejecutar:
 | `{vpc_cidr}` | un valor de la receta o algo guardado por un paso anterior |
 | `{perfil.alumno}` | un dato de `perfil.yaml` |
 | `{patron:vpc}` | el nombre que sale del patrón de ese tipo de recurso |
-| `{etiquetas:vpc}` | el `--tag-specifications` completo: `Name`, las etiquetas del perfil y las de la receta |
+| `{etiquetas:vpc}` | el `--tag-specifications` completo: `Name`, las etiquetas del perfil y las de la receta. `Name` sale del valor `vpc_nombre`; `{etiquetas:subnet:publica_nombre}` dice de qué valor sale. La forma la pone `proveedor.yaml` (`etiquetas`) |
 | `{fichero:user-data.sh}` | la ruta a ese fichero, ya con sus propias sustituciones hechas |
-| `{mi_ip}` | la IP pública desde la que se trabaja, con `/32` |
+| `{mi_ip}` | la IP pública desde la que se trabaja, con `/32`. Se pregunta una vez, con la orden `mi_ip` de `proveedor.yaml`, y solo si hace falta |
 | `{cuenta}` | el número de cuenta del contexto; `{cuenta.fin}` son sus cuatro últimas cifras |
 | `{region}` | la región en la que cae el paso |
 | `{patron:subred:Publica}` | el patrón con su `{papel}` puesto |
 | `{elemento}`, `{elemento.Key}` | solo en un paso con `repite` |
 | `{escenario}` | solo en las líneas de un `calcula` |
+
+Lo sustituido se escribe como en bash según dónde caiga: fuera de comillas, citado si lleva espacios o símbolos (`Values='cloud samu'`); dentro de comillas, solo escapado. Un valor de tipo lista da varios argumentos fuera de comillas y va separado por comas dentro. Mientras se enseña lo que va a pasar, lo que un paso todavía no ha guardado sale como `<vpc_id>`.
+
+En los ficheros (user-data, JSON) la regla es más laxa: solo es sustitución `{nombre}` con un nombre limpio (letras, cifras, `_`, y `.` o `:` para las partes); las demás llaves son del fichero y `${…}` es de bash.
+
+Un valor por defecto puede usar otros valores (`"SG-{vpc_nombre}"`), el perfil, los patrones y `{cuenta}`. Si cambias un valor, se recalculan los que salen de él y no has tocado tú; lo que has escrito tú y lo detectado no se recalculan.
 
 nubeiro añade por su cuenta `--profile`, `--region`, `--output json` y `--no-cli-pager`. La región es la del contexto, salvo que el paso diga otra (ver «Varias regiones»).
 
@@ -196,6 +202,22 @@ Hay servicios sin subórdenes `wait` (S3 Control, Batch). Para esos, `espera` es
 ### Variantes
 
 Un juego de valores con nombre. Sirve para guardar «lo que me pidieron en la práctica X»: se elige la variante y el formulario sale relleno con esos valores, que se pueden seguir cambiando. Samu puede guardar una variante nueva desde la pantalla de valores.
+
+Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/variantes/<receta>.yaml`, con la misma forma (`nombre: { describe, valor: dato… }`). Así no se toca el archivo de la receta, que puede ser de serie. Se juntan con las de la receta al cargar; una guardada con el mismo nombre gana. Se guardan los valores de la variante elegida y los que has escrito tú.
+
+### Tipos de valor
+
+| Tipo | Qué vale |
+|---|---|
+| `texto` | cualquier cosa |
+| `cidr` | IPv4 con su máscara, empezando la red (`10.0.1.5/24` no vale: sería `10.0.1.0/24`); `dentro_de` y `sin_solape` |
+| `numero` | un número (`8`, `0,5`) |
+| `si_no` | `sí`, `si`, `s`, `no`, `n` |
+| `eleccion` | si `de` es una lista fija, uno de ellos; si es una lista o un tipo de recurso, lo que haya en la cuenta |
+| `recurso` | un recurso que ya existe, o crear uno nuevo |
+| `lista` | varios separados por comas |
+| `region` | una de las `regiones` del proveedor |
+| `tamaño` | un número con `MB`, `GB` o `TB` (`500 GB`, `5 TB`) |
 
 ## Pieza
 

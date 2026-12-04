@@ -133,6 +133,7 @@ type Variante struct {
 	Describe string
 	Valores  Ordenado[Dato]
 	Linea    int
+	Ruta     string // si está guardada aparte de la receta, en qué archivo
 }
 
 func (v *Variante) UnmarshalYAML(n *yaml.Node) error {

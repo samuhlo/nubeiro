@@ -17,7 +17,7 @@ func TestElCatalogoTraeProveedoresValidos(t *testing.T) {
 	}
 	for _, nombre := range cat.Nombres() {
 		p := cat.Nubes[nombre].Proveedor
-		if p.Programa == "" || p.Version.Orden == "" || p.Version.Patron == "" {
+		if p.Programa == "" || p.Version.Orden == "" || p.Version.Patron == "" || p.Etiquetas.Opcion == "" || p.MiIP == "" {
 			t.Errorf("proveedor %q incompleto: %+v", p.Proveedor, p)
 		}
 	}

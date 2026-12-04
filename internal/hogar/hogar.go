@@ -99,16 +99,25 @@ type Perfil struct {
 // LeerPerfil lee perfil.yaml sin crear nada. Si no existe, el error cumple
 // os.IsNotExist.
 func LeerPerfil(r Rutas) (Perfil, error) {
-	var p Perfil
 	datos, err := os.ReadFile(r.ArchivoPerfil())
 	if err != nil {
-		return p, err
+		return Perfil{}, err
 	}
-	if err := archivo.Decodificar(datos, &p); err != nil {
+	p, err := LeerPerfilDe(datos)
+	if err != nil {
 		return p, fmt.Errorf("%s: %w", r.ArchivoPerfil(), err)
 	}
+	return p, nil
+}
+
+// LeerPerfilDe lee un perfil ya cargado en memoria.
+func LeerPerfilDe(datos []byte) (Perfil, error) {
+	var p Perfil
+	if err := archivo.Decodificar(datos, &p); err != nil {
+		return p, err
+	}
 	if strings.TrimSpace(p.Alumno) == "" {
-		return p, fmt.Errorf("%s: falta «alumno», que es la base de los nombres", r.ArchivoPerfil())
+		return p, fmt.Errorf("falta «alumno», que es la base de los nombres")
 	}
 	if err := yaml.Unmarshal(datos, &p.datos); err != nil {
 		return p, err

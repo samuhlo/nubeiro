@@ -2,6 +2,7 @@ package archivo
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -26,5 +27,16 @@ func TestMarcasConLlavesSueltas(t *testing.T) {
 		if _, err := Marcas(texto); err == nil {
 			t.Errorf("%q: esperaba error", texto)
 		}
+	}
+}
+
+func TestMarcasLaxasDejanElJSONYBash(t *testing.T) {
+	ms := MarcasLaxas(`{"Name": "{mrap_nombre}", "R": [{"Bucket": "{bucket_a}"}]} ${HOME} {perfil.alumno} { espacio }`)
+	var nombres []string
+	for _, m := range ms {
+		nombres = append(nombres, m.Texto)
+	}
+	if strings.Join(nombres, ",") != "mrap_nombre,bucket_a,perfil.alumno" {
+		t.Errorf("marcas = %v", nombres)
 	}
 }
