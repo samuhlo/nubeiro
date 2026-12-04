@@ -9,6 +9,7 @@ En construcción: la v1 se hace tarea a tarea según el documento de trabajo.
 ```
 make          # construye dist/nubeiro (necesita Go: mise use --global go@latest)
 make test     # go test ./...
+go test -tags aws ./catalogo   # el catálogo contra el AWS CLI instalado, sin red
 dist/nubeiro doctor
 ```
 
