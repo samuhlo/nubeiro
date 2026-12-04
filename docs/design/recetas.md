@@ -113,7 +113,7 @@ comprobaciones:
     manual: entra por ssh a la pública y desde ahí a la privada
 ```
 
-Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas palabras: «vpc, subredes, igw, máquinas», para la lista), `grupo` (el apartado en la lista de recetas: redes, cómputo…), `patrones` propios que se suman a los del perfil y `etiquetas` propias.
+Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas palabras: «vpc, subredes, igw, máquinas», para la lista), `grupo` (el apartado en la lista de recetas: redes, cómputo…), `orden` (su sitio dentro del grupo: el número del catálogo; sin él, detrás y por nombre), `patrones` propios que se suman a los del perfil y `etiquetas` propias.
 
 ### Claves de un valor
 

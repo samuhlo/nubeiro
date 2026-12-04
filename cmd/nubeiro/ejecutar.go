@@ -58,7 +58,10 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 // recetas lista las recetas por grupos.
 func (a *app) recetas() int {
 	cat := a.catalogo()
-	type fila struct{ grupo, nombre, titulo, variantes, origen, fuente string }
+	type fila struct {
+		grupo, nombre, titulo, variantes, origen, fuente string
+		orden                                            int
+	}
 	var filas []fila
 	var grupos []string
 	for _, prov := range cat.Nombres() {
@@ -69,7 +72,7 @@ func (a *app) recetas() int {
 			if grupo == "" {
 				grupo = "sin grupo"
 			}
-			filas = append(filas, fila{grupo, nombre, r.Titulo, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente})
+			filas = append(filas, fila{grupo, nombre, r.Titulo, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente, r.Orden})
 		}
 		grupos = append(grupos, n.Proveedor.Grupos...)
 	}
@@ -89,7 +92,7 @@ func (a *app) recetas() int {
 		if filas[i].grupo != filas[j].grupo {
 			return filas[i].grupo < filas[j].grupo
 		}
-		return filas[i].nombre < filas[j].nombre
+		return archivo.AntesEnSuGrupo(filas[i].orden, filas[i].nombre, filas[j].orden, filas[j].nombre)
 	})
 	fmt.Fprintln(a.sal, "nubeiro · recetas")
 	if len(filas) == 0 {

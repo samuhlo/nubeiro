@@ -1,9 +1,10 @@
 receta: bucket
 titulo: bucket con ficheros
 grupo: almacenamiento
+orden: 8
 proveedor: aws
-origen: MP5162 y MP5163 (parte de las recetas 1 y 11)
-resumen: bucket privado, ficheros y versionado
+origen: MP5162 · MP5163 · parte de las recetas 1 y 11
+resumen: s3, ficheros, versionado
 programas: [aws]
 describe: >
   Un bucket privado con unos ficheros de prueba y, si se quiere,

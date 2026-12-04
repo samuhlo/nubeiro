@@ -1,9 +1,10 @@
 receta: etiquetar
 titulo: etiquetar y verificar
 grupo: varios
+orden: 10
 proveedor: aws
 origen: MP5160 · UD4 lab puntuable (etiquetas en una VPC)
-resumen: poner, cambiar y quitar una etiqueta
+resumen: poner, cambiar, quitar
 programas: [aws]
 describe: >
   Sobre una VPC que ya existe: comprobar con qué identidad se trabaja,

@@ -1,7 +1,7 @@
 pieza: batch-enviar
 titulo: enviar un trabajo a batch
 sobre: cola-batch
-grupo: lotes
+grupo: contenedores y lotes
 valores:
   trabajo_nombre: { titulo: trabajo · nombre, defecto: "pedidos-{perfil.alumno}" }
   cola_arn:       { titulo: cola, tipo: recurso, de: cola-batch }

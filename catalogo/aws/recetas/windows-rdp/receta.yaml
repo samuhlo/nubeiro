@@ -1,9 +1,10 @@
 receta: windows-rdp
 titulo: windows con rdp
 grupo: cómputo
+orden: 5
 proveedor: aws
 origen: MP5164 · Windows Server desde Marketplace
-resumen: windows server, rdp desde mi ip y su contraseña
+resumen: ec2 windows, contraseña
 programas: [aws]
 describe: >
   Una máquina Windows Server en la VPC por defecto, con escritorio remoto

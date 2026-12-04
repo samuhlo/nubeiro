@@ -1,6 +1,6 @@
 pieza: rol-tarea-crear
 titulo: crear un rol para tareas de ecs
-grupo: contenedores
+grupo: contenedores y lotes
 resumen: no en learner lab
 valores:
   rol_nombre: { titulo: rol · nombre, defecto: "task-role-{perfil.alumno}" }

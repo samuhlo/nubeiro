@@ -1,7 +1,7 @@
 pieza: imagen-subir
 titulo: construir y subir una imagen a ecr
 sobre: repositorio-ecr
-grupo: contenedores
+grupo: contenedores y lotes
 resumen: necesita docker
 programas: [aws, docker, cat]
 valores:

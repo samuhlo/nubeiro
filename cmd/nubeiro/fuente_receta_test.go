@@ -90,3 +90,32 @@ func TestOnceVistaRecetas(t *testing.T) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }
+
+func TestLasRecetasDeUnGrupoVanPorSuOrden(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	for nombre, orden := range map[string]string{"zeta": "1", "alfa": "2", "media": ""} {
+		cuerpo := "receta: " + nombre + "\ntitulo: " + nombre + "\ngrupo: pruebas\n"
+		if orden != "" {
+			cuerpo += "orden: " + orden + "\n"
+		}
+		escribirPropia(t, p, "aws/recetas/"+nombre+"/receta.yaml", cuerpo+"pasos:\n  - id: x\n    orden: aws sts get-caller-identity\n    deshace: \"no\"\n")
+	}
+	fs, err := (&fuente{a: p.app}).Recetas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nombres []string
+	for _, f := range fs {
+		if f.Grupo == "pruebas" {
+			nombres = append(nombres, f.Nombre)
+		}
+	}
+	if strings.Join(nombres, " ") != "zeta alfa media" {
+		t.Errorf("orden = %v", nombres)
+	}
+	p.correr("recetas")
+	if !regexp.MustCompile(`(?s)pruebas\n  zeta .*\n  alfa .*\n  media `).MatchString(p.sal.String()) {
+		t.Errorf("recetas:\n%s", p.sal)
+	}
+}

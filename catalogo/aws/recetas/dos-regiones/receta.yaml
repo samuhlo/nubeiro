@@ -1,9 +1,10 @@
 receta: dos-regiones
 titulo: bucket en dos regiones
 grupo: almacenamiento
+orden: 11
 proveedor: aws
 origen: MP5162 · UD2 puntuable (replicación y punto de acceso multirregión)
-resumen: dos buckets, replicación y mrap, con red y máquina en cada región
+resumen: s3, replicación, mrap
 programas: [aws]
 describe: >
   Dos buckets privados con versionado, uno en cada región, una regla que

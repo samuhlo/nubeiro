@@ -1,6 +1,7 @@
 receta: coste-s3
 titulo: coste de s3
 grupo: costes
+orden: 12
 proveedor: aws
 origen: MP5162 · estimación de costes de S3
 resumen: cálculo, no crea nada

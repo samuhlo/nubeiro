@@ -1,6 +1,6 @@
 pieza: ecr-repositorio
 titulo: crear un repositorio de ecr
-grupo: contenedores
+grupo: contenedores y lotes
 resumen: donde se suben las imágenes, con etiquetas inmutables
 valores:
   repo_nombre: { titulo: repositorio · nombre, defecto: "web-{perfil.alumno}", explica: "Minúsculas, cifras, guiones y barras." }

@@ -1,9 +1,10 @@
 receta: lotes
 titulo: trabajos por lotes
-grupo: lotes
+grupo: contenedores y lotes
+orden: 7
 proveedor: aws
 origen: MP5164 · U02 T01–T03 Batch
-resumen: entorno fargate, cola, definición y trabajos
+resumen: batch, cola, programación
 programas: [aws]
 describe: >
   AWS Batch con Fargate: un entorno de cómputo, una cola y una definición

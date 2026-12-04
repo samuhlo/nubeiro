@@ -1,9 +1,10 @@
 receta: presupuesto
 titulo: presupuesto
 grupo: varios
+orden: 9
 proveedor: aws
 origen: MP5164 · presupuesto de 1 USD
-resumen: presupuesto mensual con aviso por correo
+resumen: budgets, aviso por correo
 programas: [aws]
 describe: >
   Un presupuesto mensual de la cuenta que avisa por correo al pasar un

@@ -1,9 +1,10 @@
 receta: fargate
 titulo: contenedor en fargate
-grupo: contenedores
+grupo: contenedores y lotes
+orden: 6
 proveedor: aws
 origen: MP5161 · UD3 puntuable (ECS, ECR, EFS)
-resumen: ecr, imagen, clúster, tarea y efs
+resumen: ecr, ecs, efs
 programas: [aws, docker, cat, curl]
 describe: >
   Una web en un contenedor: repositorio de ECR, la imagen construida y

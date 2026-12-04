@@ -1,7 +1,7 @@
 pieza: batch-cola
 titulo: crear una cola de trabajos de batch
 sobre: entorno-batch
-grupo: lotes
+grupo: contenedores y lotes
 valores:
   cola_nombre: { titulo: cola · nombre, defecto: "{perfil.alumno}-batch-queue" }
   entorno_arn: { titulo: entorno de cómputo, tipo: recurso, de: entorno-batch }

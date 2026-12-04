@@ -1,6 +1,6 @@
 pieza: batch-definicion
 titulo: registrar una definición de trabajo de batch
-grupo: lotes
+grupo: contenedores y lotes
 valores:
   definicion_nombre: { titulo: definición · nombre, defecto: "{perfil.alumno}-procesar-pedidos" }
   imagen:            { titulo: imagen, defecto: "public.ecr.aws/amazonlinux/amazonlinux:latest" }

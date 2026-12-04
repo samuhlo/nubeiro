@@ -108,6 +108,7 @@ type Cabecera struct {
 	Programas      []string           `yaml:"programas"`
 	Describe       string             `yaml:"describe"`
 	Resumen        string             `yaml:"resumen"` // lo que lleva, en pocas palabras, para la lista
+	Orden          int                `yaml:"orden"`   // posición dentro de su grupo en la lista (el número del catálogo)
 	Patrones       map[string]string  `yaml:"patrones"`
 	Etiquetas      Ordenado[string]   `yaml:"etiquetas"`
 	Valores        Ordenado[Valor]    `yaml:"valores"`
@@ -532,4 +533,19 @@ func leer[T any](datos []byte) (T, error) {
 	var v T
 	err := Decodificar(datos, &v)
 	return v, err
+}
+
+// AntesEnSuGrupo dice si una receta va antes que otra dentro de su grupo: por
+// «orden», las que no lo tienen detrás, y luego por nombre.
+func AntesEnSuGrupo(ordenA int, nombreA string, ordenB int, nombreB string) bool {
+	if ordenA <= 0 {
+		ordenA = 1 << 30
+	}
+	if ordenB <= 0 {
+		ordenB = 1 << 30
+	}
+	if ordenA != ordenB {
+		return ordenA < ordenB
+	}
+	return nombreA < nombreB
 }

@@ -34,11 +34,13 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 	cat := f.a.catalogo()
 	var fs []pantalla.FilaReceta
 	var grupos []string
+	ordenes := map[string]int{}
 	for _, prov := range cat.Nombres() {
 		n := cat.Nubes[prov]
 		grupos = append(grupos, n.Proveedor.Grupos...)
 		for nombre, e := range n.Recetas {
 			r := e.Valor
+			ordenes[nombre] = r.Orden
 			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
 				Resumen: resumenReceta(r), Origen: strings.SplitN(r.Origen, " · ", 2)[0], Variantes: len(r.Variantes.Claves)})
 		}
@@ -58,7 +60,7 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 		if fs[i].Grupo != fs[j].Grupo {
 			return fs[i].Grupo < fs[j].Grupo
 		}
-		return fs[i].Titulo < fs[j].Titulo
+		return archivo.AntesEnSuGrupo(ordenes[fs[i].Nombre], fs[i].Nombre, ordenes[fs[j].Nombre], fs[j].Nombre)
 	})
 	return fs, nil
 }

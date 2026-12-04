@@ -1,7 +1,7 @@
 pieza: batch-programacion
 titulo: programar un trabajo de batch
 sobre: cola-batch
-grupo: lotes
+grupo: contenedores y lotes
 resumen: eventbridge scheduler
 valores:
   programacion_nombre: { titulo: programación · nombre, defecto: "{perfil.alumno}-pedidos-cada-5-min" }

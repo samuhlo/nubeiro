@@ -1,9 +1,10 @@
 receta: servidor-web
 titulo: servidor web
 grupo: cómputo
+orden: 3
 proveedor: aws
 origen: MP5161 · práctica 02 y A1
-resumen: máquina con apache, disco, ami y su copia
+resumen: ec2, disco, ami, copia
 programas: [aws, curl]
 describe: >
   Una máquina con Apache por user-data en la VPC por defecto, con su grupo

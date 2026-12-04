@@ -1,9 +1,10 @@
 receta: web-balanceada
 titulo: web balanceada
-grupo: balanceo
+grupo: cómputo
+orden: 4
 proveedor: aws
 origen: MP5161 · prácticas 03 y 05 y A2
-resumen: dos subredes, alb, plantilla, máquinas o auto scaling
+resumen: alb, plantilla, auto scaling
 programas: [aws, curl]
 describe: >
   Un balanceador de aplicación en dos zonas que reparte entre servidores

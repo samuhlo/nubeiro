@@ -1,7 +1,7 @@
 pieza: ecs-tarea
 titulo: ejecutar una tarea en fargate
 sobre: cluster-ecs
-grupo: contenedores
+grupo: contenedores y lotes
 valores:
   cluster_nombre: { titulo: clúster, tipo: recurso, de: cluster-ecs }
   tarea_def_arn:  { titulo: definición de tarea, tipo: recurso, de: definicion-tarea }

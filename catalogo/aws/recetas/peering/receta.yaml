@@ -1,9 +1,10 @@
 receta: peering
 titulo: peering entre dos vpc
 grupo: redes
+orden: 2
 proveedor: aws
 origen: MP5163 · práctica 2.6
-resumen: peering, rutas, grupos y nacl
+resumen: conexión, rutas, reglas
 programas: [aws]
 describe: >
   Une dos VPC que ya existen para que sus máquinas se hablen por IP

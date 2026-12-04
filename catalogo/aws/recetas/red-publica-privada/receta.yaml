@@ -1,9 +1,10 @@
 receta: red-publica-privada
 titulo: red pública y privada
 grupo: redes
+orden: 1
 proveedor: aws
 origen: MP5163 · laboratorio VPC en 9 pasos · práctica 2.5
-resumen: vpc, subredes, igw, nat, grupos, máquinas
+resumen: vpc, subredes, igw, máquinas
 programas: [aws, curl]
 describe: >
   Una VPC con una subred que sale a internet y otra que no, y una máquina

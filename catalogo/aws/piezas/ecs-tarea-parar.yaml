@@ -1,7 +1,7 @@
 pieza: ecs-tarea-parar
 titulo: parar una tarea
 sobre: tarea
-grupo: contenedores
+grupo: contenedores y lotes
 valores:
   cluster_nombre: { titulo: clúster, tipo: recurso, de: cluster-ecs }
   tarea_arn:      { titulo: tarea, tipo: recurso, de: tarea }
