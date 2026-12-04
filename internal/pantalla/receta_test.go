@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/comprobar"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/valores"
@@ -39,12 +40,13 @@ pasos:
 `
 
 type recetaFalsa struct {
-	form     *valores.Formulario
-	variants archivo.Ordenado[archivo.Variante]
-	real     bool
-	falla    bool // la primera vez, la máquina falla con un arreglo
-	vueltas  int
-	guardada string
+	form       *valores.Formulario
+	variants   archivo.Ordenado[archivo.Variante]
+	real       bool
+	falla      bool // la primera vez, la máquina falla con un arreglo
+	vueltas    int
+	guardada   string
+	comprobada *ejecucion.Ejecucion
 }
 
 func nuevaRecetaFalsa(t *testing.T) *recetaFalsa {
@@ -494,3 +496,58 @@ func TestVerYSeguirUnaAMedias(t *testing.T) {
 func (r *recetaFalsa) SoloCalcula() bool                            { return false }
 func (r *recetaFalsa) Tarifa() (string, []byte, error)              { return "", nil, errors.New("no") }
 func (r *recetaFalsa) Informe(*ejecucion.Ejecucion) (string, error) { return "", errors.New("no") }
+func (r *recetaFalsa) Comprobar(_ context.Context, ej *ejecucion.Ejecucion) ([]comprobar.Linea, error) {
+	r.comprobada = ej
+	return []comprobar.Linea{
+		{Estado: comprobar.Bien, Titulo: "vpc cloud-samu", Detalle: "10.0.0.0/16", Ordenes: []string{"aws ec2 describe-vpcs"}},
+		{Estado: comprobar.Mal, Titulo: "ruta privada", Detalle: "tiene salida a internet y no debería"},
+		{Estado: comprobar.AMano, Titulo: "ssh a la privada desde la pública", Detalle: "entra por ssh"},
+	}, nil
+}
+func (r *recetaFalsa) InformeComprobar([]comprobar.Linea) (string, error) { return "~/informe.md", nil }
+
+func TestComprobarDesdeElInicio(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	a := abrir(t, &conReceta{r: r}, "inicio")
+	teclaTodo(a, "b")
+	if !strings.Contains(pantalla(a), "// 009  COMPROBAR · elige la receta") {
+		t.Fatalf("lista:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "enter")
+	teclaTodo(a, "x")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		"  nubeiro   comprobar       academy",
+		"// 009  COMPROBAR · red pública y privada · contra lo que hay en la cuenta",
+		"▸ ✓ vpc cloud-samu                      10.0.0.0/16",
+		"  ✗ ruta privada                        tiene salida a internet y no debería",
+		"  · ssh a la privada desde la pública   a mano · entra por ssh",
+		"1 bien · 1 mal · 1 a mano",
+		"enter ver el recurso · v ver órdenes · r repetir · m informe · esc volver",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	teclaTodo(a, "v")
+	if !strings.Contains(pantalla(a), "      $ aws ec2 describe-vpcs") {
+		t.Errorf("v:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "m")
+	if !strings.Contains(pantalla(a), "informe en ~/informe.md") {
+		t.Errorf("m:\n%s", pantalla(a))
+	}
+	if r.comprobada != nil {
+		t.Error("desde la lista se comprueba la receta, no una ejecución")
+	}
+}
+
+func TestComprobarUnaEjecucionDesde010(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	f := &conEjecuciones{conReceta: conReceta{r: r}, ejs: ejecucionesDePrueba(t)}
+	a := abrir(t, f, "ejecuciones")
+	teclaTodo(a, "b")
+	if !strings.Contains(pantalla(a), "// 009  COMPROBAR · red pública y privada · ejecución 0007") || r.comprobada == nil {
+		t.Errorf("pantalla:\n%s", pantalla(a))
+	}
+}

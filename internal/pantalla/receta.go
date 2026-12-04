@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/comprobar"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/valores"
@@ -63,6 +64,11 @@ type Receta interface {
 	Tarifa() (nombre string, datos []byte, err error)
 	// Informe escribe informe.md de la ejecución y da su ruta.
 	Informe(ej *ejecucion.Ejecucion) (string, error)
+	// Comprobar pasa las comprobaciones contra lo que hay (ej nil) o contra
+	// lo que hizo una ejecución.
+	Comprobar(ctx context.Context, ej *ejecucion.Ejecucion) ([]comprobar.Linea, error)
+	// InformeComprobar escribe el informe de la última comprobación.
+	InformeComprobar(ls []comprobar.Linea) (string, error)
 }
 
 // -----------------------------------------------------------------------------
@@ -71,14 +77,15 @@ type Receta interface {
 
 // Recetas es la vista 002.
 type Recetas struct {
-	cursor   int
-	filas    []FilaReceta
-	err      error
-	buscar   string
-	buscando bool
-	cargado  bool
-	linea    string
-	real     bool
+	comprobar bool // la lista de 009: abrir una receta es para comprobarla
+	cursor    int
+	filas     []FilaReceta
+	err       error
+	buscar    string
+	buscando  bool
+	cargado   bool
+	linea     string
+	real      bool
 }
 
 type recetasCargadas struct {
@@ -88,7 +95,12 @@ type recetasCargadas struct {
 	real  bool
 }
 
-func (v *Recetas) Nombre() string { return "recetas" }
+func (v *Recetas) Nombre() string {
+	if v.comprobar {
+		return "comprobar"
+	}
+	return "recetas"
+}
 
 func (v *Recetas) Cargar(a *App) tea.Msg {
 	fs, err := a.F.Recetas()
@@ -154,7 +166,7 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				a.Aviso = err.Error()
 				return nil
 			}
-			return a.Abrir(&Valores{r: r})
+			return a.Abrir(&Valores{r: r, comprobar: v.comprobar})
 		}
 	}
 	return nil
@@ -164,8 +176,13 @@ func (v *Recetas) escribiendo() bool { return v.buscando }
 
 func (v *Recetas) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("recetas", v.linea, v.real) + "\n\n")
-	b.WriteString(titulo("002", "recetas", "") + "\n\n")
+	if v.comprobar {
+		b.WriteString(cabecera("comprobar", v.linea, v.real) + "\n\n")
+		b.WriteString(titulo("009", "comprobar", "elige la receta") + "\n\n")
+	} else {
+		b.WriteString(cabecera("recetas", v.linea, v.real) + "\n\n")
+		b.WriteString(titulo("002", "recetas", "") + "\n\n")
+	}
 	fs := v.visibles()
 	switch {
 	case !v.cargado:
@@ -208,15 +225,16 @@ func (v *Recetas) Pintar(a *App) string {
 
 // Valores es la vista 003: el formulario de la receta.
 type Valores struct {
-	r        Receta
-	cursor   int
-	avanzado bool
-	editando bool
-	entrada  string
-	opciones []string // si se está eligiendo de una lista
-	opcion   int
-	guardar  bool // pidiendo el nombre de la variante
-	explica  map[int]bool
+	comprobar bool // x comprueba en vez de seguir a crear
+	r         Receta
+	cursor    int
+	avanzado  bool
+	editando  bool
+	entrada   string
+	opciones  []string // si se está eligiendo de una lista
+	opcion    int
+	guardar   bool // pidiendo el nombre de la variante
+	explica   map[int]bool
 }
 
 func (v *Valores) Nombre() string        { return "receta" }
@@ -327,7 +345,10 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			a.Aviso = errs[0].Error()
 			return nil
 		}
-		if v.r.SoloCalcula() {
+		switch {
+		case v.comprobar:
+			return a.Abrir(&Comprobando{r: v.r})
+		case v.r.SoloCalcula():
 			return a.Abrir(&Calculado{r: v.r})
 		}
 		return a.Abrir(&Plan{r: v.r})

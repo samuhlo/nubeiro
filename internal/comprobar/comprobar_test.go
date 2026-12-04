@@ -195,3 +195,24 @@ func TestUnaOrdenQueFalla(t *testing.T) {
 		t.Errorf("líneas:\n%s", got)
 	}
 }
+
+func TestResumenYMarkdown(t *testing.T) {
+	ls := []Linea{
+		{Estado: Bien, Titulo: "vpc", Detalle: "vpc-1", Ordenes: []string{"aws ec2 describe-vpcs"}},
+		{Estado: Mal, Titulo: "ruta privada", Detalle: "tiene salida | y no debería"},
+		{Estado: AMano, Titulo: "ssh", Detalle: "entra por ssh"},
+	}
+	if got := Resumen(ls); got != "1 bien · 1 mal · 1 a mano" {
+		t.Errorf("resumen = %q", got)
+	}
+	md := Markdown("red", "academy · us-east-1", "2026-12-04 18:00", ls)
+	for _, trozo := range []string{
+		"# Comprobar · red\n\nacademy · us-east-1 · 2026-12-04 18:00 · 1 bien · 1 mal · 1 a mano\n",
+		"| ✓ | vpc | vpc-1 |\n| ✗ | ruta privada | tiene salida \\| y no debería |\n| · | ssh | entra por ssh |\n",
+		"## Órdenes\n\n```bash\n# vpc\naws ec2 describe-vpcs\n```",
+	} {
+		if !strings.Contains(md, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, md)
+		}
+	}
+}

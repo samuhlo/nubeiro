@@ -118,7 +118,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, ejecuciones" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, comprobar, ejecuciones" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -179,6 +179,10 @@ func TestTabYAtajos(t *testing.T) {
 	tecla(a, "tab")
 	if !strings.Contains(pantalla(a), "// 002  RECETAS") {
 		t.Error("tab sigue a recetas")
+	}
+	tecla(a, "tab")
+	if !strings.Contains(pantalla(a), "// 009  COMPROBAR") {
+		t.Error("tab sigue a comprobar")
 	}
 	tecla(a, "tab")
 	if !strings.Contains(pantalla(a), "// 010  EJECUCIONES") {

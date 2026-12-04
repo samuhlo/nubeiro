@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/comprobar"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
@@ -124,6 +125,8 @@ type recetaAbierta struct {
 	form    *valores.Formulario
 	t       trabajo
 	m       *ejecucion.Motor
+
+	comprobado *aComprobar
 }
 
 func (r *recetaAbierta) Nombre() string            { return r.entrada.Nombre }
@@ -294,4 +297,26 @@ func (f *fuente) VerTexto(nombre string, datos []byte) tea.Cmd {
 		visor = "less"
 	}
 	return tea.ExecProcess(exec.Command(visor, ruta), nil)
+}
+
+// Comprobar pasa las comprobaciones de la receta con sus valores: contra lo
+// que hay, o contra lo que hizo una ejecución si se da.
+func (r *recetaAbierta) Comprobar(ctx context.Context, ej *ejecucion.Ejecucion) ([]comprobar.Linea, error) {
+	q := &aComprobar{a: r.a, t: r.t, nube: r.nube, entrada: r.entrada, form: r.form}
+	if ej != nil {
+		q.deEjecucion(ej)
+	} else if err := q.deReceta(); err != nil {
+		return nil, err
+	}
+	r.comprobado = q
+	return q.lanzar(ctx), nil
+}
+
+// InformeComprobar escribe el informe de la última comprobación.
+func (r *recetaAbierta) InformeComprobar(ls []comprobar.Linea) (string, error) {
+	if r.comprobado == nil {
+		return "", errors.New("todavía no se ha comprobado nada")
+	}
+	ruta, err := r.comprobado.informe(ls)
+	return r.a.conTilde(ruta), err
 }

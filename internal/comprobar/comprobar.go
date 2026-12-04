@@ -363,3 +363,53 @@ func (c *Comprobador) total(e archivo.Entrada[archivo.Receta], cp archivo.Compro
 	l.Estado, l.Detalle = NoSePuede, "el cálculo no tiene «"+grupo+"» en «"+escenario+"»"
 	return l
 }
+
+// Marca es el signo de una línea: ✓, ✗ o ·.
+func (l Linea) Marca() string {
+	switch l.Estado {
+	case Bien:
+		return "✓"
+	case Mal:
+		return "✗"
+	}
+	return "·"
+}
+
+// Resumen es «6 bien · 1 mal · 1 a mano · 1 no se puede», sin los ceros.
+func Resumen(ls []Linea) string {
+	b, m, am, ns := Cuenta(ls)
+	var partes []string
+	for _, x := range []struct {
+		n int
+		t string
+	}{{b, "bien"}, {m, "mal"}, {am, "a mano"}, {ns, "no se puede"}} {
+		if x.n > 0 {
+			partes = append(partes, fmt.Sprintf("%d %s", x.n, x.t))
+		}
+	}
+	if len(partes) == 0 {
+		return "nada que comprobar"
+	}
+	return strings.Join(partes, " · ")
+}
+
+// Markdown escribe las líneas como informe.
+func Markdown(titulo, donde, cuando string, ls []Linea) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# Comprobar · %s\n\n", titulo)
+	fmt.Fprintf(&b, "%s · %s · %s\n\n", donde, cuando, Resumen(ls))
+	b.WriteString("| | comprobación | resultado |\n|---|---|---|\n")
+	for _, l := range ls {
+		fmt.Fprintf(&b, "| %s | %s | %s |\n", l.Marca(), l.Titulo, strings.ReplaceAll(l.Detalle, "|", "\\|"))
+	}
+	var ordenes []string
+	for _, l := range ls {
+		for _, o := range l.Ordenes {
+			ordenes = append(ordenes, "# "+l.Titulo+"\n"+o)
+		}
+	}
+	if len(ordenes) > 0 {
+		b.WriteString("\n## Órdenes\n\n```bash\n" + strings.Join(ordenes, "\n\n") + "\n```\n")
+	}
+	return b.String()
+}

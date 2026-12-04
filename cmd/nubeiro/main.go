@@ -108,6 +108,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.limpiar(args[1:])
 	case "ejecuciones":
 		return a.ejecuciones()
+	case "comprobar":
+		return a.comprobar(args[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -134,6 +136,8 @@ func (a *app) ayuda() int {
       --json                  una línea json por paso
       --contexto c · --region r · --confirmar <contexto real>
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
+  nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
+      --variante · --valor · --ordenes · --informe
   nubeiro ejecuciones         lista las ejecuciones
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)

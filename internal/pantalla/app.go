@@ -104,7 +104,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden de tab.
-var vistas = []string{"inicio", "contexto", "recetas", "ejecuciones"}
+var vistas = []string{"inicio", "contexto", "recetas", "comprobar", "ejecuciones"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -116,6 +116,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Recetas{}, nil
 	case "ejecuciones":
 		return &Ejecuciones{}, nil
+	case "comprobar":
+		return &Recetas{comprobar: true}, nil
 	}
 	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s", nombre, strings.Join(vistas, ", "))
 }

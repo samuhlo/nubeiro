@@ -100,7 +100,12 @@ func (v *Ejecuciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			}
 			return a.Abrir(&Limpiar{r: r, ej: ej})
 		case "b":
-			a.Aviso = "todavía no está"
+			r, err := a.F.RecetaDe(ej)
+			if err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			return a.Abrir(&Comprobando{r: r, ej: ej})
 		}
 	}
 	return nil

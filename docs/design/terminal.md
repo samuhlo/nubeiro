@@ -477,6 +477,11 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 ```
 
 - Se puede comprobar una ejecución, o una receta con unos valores contra una infraestructura hecha a mano.
+- Desde el inicio (`b`) sale la lista de recetas; al elegir una se ven sus valores y `x` comprueba con ellos. Desde las ejecuciones (010), `b` comprueba esa ejecución.
+- El cursor va en el sangrado (`▸ ✓ vpc …`) para no tapar la marca.
+- `m` escribe el informe: en la carpeta de la ejecución (`comprobar.md`) o en `~/.local/state/nubeiro/comprobaciones/`.
+
+En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ordenes] [--informe]`. Lo que cumple sale `[ok]`; lo que no, `[ERR] :: NO_CUMPLE :: comprobación: … · reason: …`; lo que es a mano o no se puede, `[--]`. Sale con 1 si algo no cumple.
 - Solo sale `✓` en lo que nubeiro ha mirado. Lo que no puede mirar sale como «a mano».
 - `enter` sobre un `✗` lleva al recurso en el explorador, para arreglarlo.
 
