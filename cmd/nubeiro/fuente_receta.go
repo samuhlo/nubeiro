@@ -103,7 +103,7 @@ func (f *fuente) Receta(nombre string) (pantalla.Receta, error) {
 	if err != nil {
 		return nil, err
 	}
-	form.PonerCuenta(t.s.Cuenta)
+	form.PonerContexto(t.s.Cuenta, t.c.Region)
 	r := &recetaAbierta{a: f.a, nube: nube, entrada: entrada, form: form, t: t}
 	r.m = f.a.motor(nube, t, nil)
 	r.m.Reconectar = nil
@@ -280,7 +280,7 @@ func (f *fuente) RecetaDe(ej *ejecucion.Ejecucion) (pantalla.Receta, error) {
 	if err != nil {
 		return nil, err
 	}
-	form.PonerCuenta(t.s.Cuenta)
+	form.PonerContexto(t.s.Cuenta, t.c.Region)
 	r := &recetaAbierta{a: f.a, nube: nube, entrada: entrada, form: form, t: t}
 	r.m = f.a.motor(nube, t, nil)
 	r.m.Reconectar = nil

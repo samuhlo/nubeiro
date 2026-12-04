@@ -41,7 +41,7 @@ Lo sustituido se escribe como en bash según dónde caiga: fuera de comillas, ci
 
 En los ficheros (user-data, JSON) la regla es más laxa: solo es sustitución `{nombre}` con un nombre limpio (letras, cifras, `_`, y `.` o `:` para las partes); las demás llaves son del fichero y `${…}` es de bash.
 
-Un valor por defecto puede usar otros valores (`"SG-{vpc_nombre}"`), el perfil, los patrones y `{cuenta}`. Si cambias un valor, se recalculan los que salen de él y no has tocado tú; lo que has escrito tú y lo detectado no se recalculan.
+Un valor por defecto puede usar otros valores (`"SG-{vpc_nombre}"`), el perfil, los patrones, `{cuenta}` y `{region}` (la del contexto: `"proba-{cuenta}-{region}"`); `{mi_ip}` no, que se pregunta al lanzar la orden. Si cambias un valor, se recalculan los que salen de él y no has tocado tú; lo que has escrito tú y lo detectado no se recalculan.
 
 nubeiro añade por su cuenta `--profile`, `--region`, `--output json` y `--no-cli-pager`. La región es la del contexto, salvo que el paso diga otra (ver «Varias regiones»).
 

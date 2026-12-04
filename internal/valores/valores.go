@@ -63,6 +63,7 @@ type Formulario struct {
 	orden    []*Valor
 	por      map[string]*Valor
 	cuenta   string
+	region   string
 	mirando  map[string]bool // los «cuando» que se están mirando, para no entrar en bucle
 }
 
@@ -168,9 +169,10 @@ func (f *Formulario) CumpleTodo(c archivo.Cuando) bool {
 	return true
 }
 
-// PonerCuenta da la cuenta del contexto, para los valores que la usan.
-func (f *Formulario) PonerCuenta(cuenta string) error {
-	f.cuenta = cuenta
+// PonerContexto da la cuenta y la región del contexto, para los valores que
+// las usan («proba-{cuenta}-{region}»).
+func (f *Formulario) PonerContexto(cuenta, region string) error {
+	f.cuenta, f.region = cuenta, region
 	return f.recalcular()
 }
 
@@ -383,6 +385,11 @@ func (f *Formulario) marcaDeValor(m archivo.Marca, hechos, visitando map[string]
 			return f.cuenta[len(f.cuenta)-4:], nil
 		}
 		return f.cuenta, nil
+	case "region":
+		if f.region == "" {
+			return "<region>", nil
+		}
+		return f.region, nil
 	}
 	otro := f.por[m.Nombre]
 	if otro == nil {

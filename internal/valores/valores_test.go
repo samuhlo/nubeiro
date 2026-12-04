@@ -275,3 +275,22 @@ pasos:
 		t.Error("un cuando en bucle no se cumple")
 	}
 }
+
+func TestLaRegionEnUnValorPorDefecto(t *testing.T) {
+	r, err := archivo.LeerReceta([]byte(`receta: b
+titulo: b
+valores:
+  bucket: { titulo: bucket, defecto: "proba-{cuenta}-{region}" }
+pasos:
+  - id: x
+    orden: aws x {bucket}
+    deshace: "no"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := Nuevo(&r.Cabecera, perfil(t), aws)
+	comprobar(t, f, "bucket", "proba-<cuenta>-<region>", Receta)
+	f.PonerContexto("471200008830", "us-west-2")
+	comprobar(t, f, "bucket", "proba-471200008830-us-west-2", Receta)
+}

@@ -267,7 +267,7 @@ func (a *app) recetaEjecutar(args []string) int {
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "receta", nombre, "reason", err.Error())
 	}
-	f.PonerCuenta(t.s.Cuenta)
+	f.PonerContexto(t.s.Cuenta, t.c.Region)
 	if o.variante != "" {
 		if err := f.ElegirVariante(o.variante); err != nil {
 			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
@@ -565,7 +565,7 @@ func (a *app) seguir(args []string) int {
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}
-	f.PonerCuenta(t.s.Cuenta)
+	f.PonerContexto(t.s.Cuenta, t.c.Region)
 	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
 		return codigo
 	}

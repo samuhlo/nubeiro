@@ -291,6 +291,11 @@ func (v *validador) cabecera() {
 		}
 		for _, t := range textosDe(val.Defecto) {
 			v.textos(donde, val.Linea, base, t)
+			// MOTIVO -> La ip se pregunta al lanzar la orden; en un defecto
+			// quedaría escrita tal cual.
+			if ms, err := Marcas(t); err == nil && slices.ContainsFunc(ms, func(m Marca) bool { return m.Clase == "" && m.Nombre == "mi_ip" }) {
+				v.error(val.Linea, donde+": «{mi_ip}» no vale en un valor por defecto; ponlo en la orden")
+			}
 		}
 	}
 

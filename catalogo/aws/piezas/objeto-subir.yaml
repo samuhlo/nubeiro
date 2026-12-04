@@ -1,0 +1,19 @@
+pieza: objeto-subir
+titulo: subir un fichero a un bucket
+sobre: bucket
+grupo: almacenamiento
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+  objeto_clave:  { titulo: nombre en el bucket, defecto: proba.txt }
+  texto:         { titulo: qué dice, defecto: "proba de {perfil.alumno}" }
+pasos:
+  - id: objeto
+    titulo: fichero en el bucket
+    explica: >
+      Un objeto es un fichero dentro del bucket; su «clave» es el nombre,
+      que puede llevar barras como si fueran carpetas.
+    existe: aws s3api head-object --bucket {bucket_nombre} --key {objeto_clave}
+    guarda_si_existe: { objeto_etag: ETag }
+    orden: aws s3api put-object --bucket {bucket_nombre} --key {objeto_clave} --body {fichero:objeto.txt}
+    guarda: { objeto_etag: ETag }
+    deshace: aws s3api delete-object --bucket {bucket_nombre} --key {objeto_clave}

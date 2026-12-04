@@ -6,7 +6,7 @@ valores:
   nacl_id:   { titulo: nacl, tipo: recurso, de: nacl }
   numero:    { titulo: número de regla, tipo: numero, defecto: 100, explica: Se miran de menor a mayor; la primera que encaja decide. }
   accion:    { titulo: acción, tipo: eleccion, de: [allow, deny], defecto: allow }
-  protocolo: { titulo: protocolo, tipo: eleccion, de: [tcp, udp, icmp, all], defecto: tcp }
+  protocolo: { titulo: protocolo, tipo: eleccion, de: [tcp, udp, "-1"], defecto: tcp, explica: "-1 es todo el tráfico (también el ping); los puertos entonces no cuentan." }
   desde:     { titulo: puerto desde, tipo: numero, defecto: 80 }
   hasta:     { titulo: puerto hasta, tipo: numero, defecto: 80 }
   cidr:      { titulo: cidr, tipo: cidr, defecto: 0.0.0.0/0 }

@@ -115,7 +115,7 @@ func (a *app) prepararComprobar(h *hogar.Hogar, que string, o opcionesEjecutar) 
 		if err != nil {
 			return nil, &errorOrden{1, "RECETA_ROTA", []string{"reason", err.Error()}}
 		}
-		f.PonerCuenta(q.t.s.Cuenta)
+		f.PonerContexto(q.t.s.Cuenta, q.t.c.Region)
 		q.form = f
 		q.deEjecucion(ej)
 		return q, nil
@@ -133,7 +133,7 @@ func (a *app) prepararComprobar(h *hogar.Hogar, que string, o opcionesEjecutar) 
 	if err != nil {
 		return nil, &errorOrden{1, "RECETA_ROTA", []string{"reason", err.Error()}}
 	}
-	f.PonerCuenta(q.t.s.Cuenta)
+	f.PonerContexto(q.t.s.Cuenta, q.t.c.Region)
 	if o.variante != "" {
 		if err := f.ElegirVariante(o.variante); err != nil {
 			return nil, &errorOrden{2, "VARIANTE_NO_EXISTE", []string{"variante", o.variante, "reason", err.Error()}}

@@ -293,3 +293,10 @@ func TestCuandoPuedeSerUnaLista(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestEnUnValorPorDefectoNoValeMiIP(t *testing.T) {
+	n := nubeCon(strings.Replace(recetaBuena, "valores:\n", "valores:\n  origen: { titulo: origen, defecto: \"{mi_ip}\" }\n", 1))
+	if avisos := n.ValidarReceta("red", opciones); len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "«{mi_ip}» no vale en un valor por defecto") {
+		t.Errorf("avisos = %v", avisos)
+	}
+}
