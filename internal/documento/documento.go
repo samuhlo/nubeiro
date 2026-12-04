@@ -152,6 +152,9 @@ func ordenes(ls *[]Linea, p archivo.Paso, titulos map[string]string) {
 		add(Aparte, 6, "(mira si ya existe; si existe, se reutiliza)")
 	}
 	if p.Orden != "" {
+		if p.Entrada != "" {
+			add(Orden, 4, "$ "+una(p.Entrada)+" |")
+		}
 		add(Orden, 4, "$ "+una(p.Orden))
 		for _, c := range p.Opciones.Claves {
 			var partes []string

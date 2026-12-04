@@ -134,6 +134,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `repite` | se hace una vez por cada elemento de un valor de tipo lista, o de una lista guardada por un paso anterior (`{elemento}`, `{elemento.Key}`) |
 | `existe` + `guarda_si_existe` | cómo saber si ya está hecho; si lo está, se reutiliza y se salta |
 | `orden` | lo que se ejecuta |
+| `entrada` | otra orden cuya salida le llega a `orden` por la entrada estándar, sin enseñarse ni apuntarse: `entrada: aws ecr get-login-password` con `orden: docker login --password-stdin …`. En el guion es una tubería |
 | `opciones` | trozos que se añaden a la orden según un sí/no: `ip_fija: --private-ip-address {ip_privada}`, o `no perfil_lab: …` si está a no; varios separados por comas tienen que cumplirse todos (`"con_clave, no perfil_lab": …`). Así una orden no se escribe una vez por combinación. En el guion van a un array de bash que se llena con `if` |
 | `guarda` | qué se saca de la respuesta para pasos posteriores, con expresiones JMESPath (el dialecto de `aws --query`). Una expresión puede llevar un valor o algo guardado entre llaves, que entra como texto de un literal: `"NetworkAcls[0].Associations[?SubnetId=='{subred_id}'].NetworkAclAssociationId \| [0]"`. Vale igual en `guarda_si_existe`, en la espera y en `extrae`; `comprobar` mira que compilen y que lo de entre llaves se sepa ahí |
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |

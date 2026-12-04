@@ -1,6 +1,7 @@
 package ejecucion
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -552,6 +553,11 @@ func (r *corrida) ejecutor(region string, registrar bool) *orden.Ejecutor {
 
 // lanzar sustituye, comprueba el programa, lanza y apunta la orden en el tramo.
 func (r *corrida) lanzar(ctx context.Context, paso string, t *Tramo, ent *valores.Entorno, plantilla, region string, registrar bool) (orden.Resultado, error) {
+	return r.lanzarCon(ctx, paso, t, ent, plantilla, region, registrar, nil)
+}
+
+// lanzarCon lanza con algo por la entrada estándar: es secreto, no se enseña.
+func (r *corrida) lanzarCon(ctx context.Context, paso string, t *Tramo, ent *valores.Entorno, plantilla, region string, registrar bool, entrada []byte) (orden.Resultado, error) {
 	linea, err := ent.Sustituir(plantilla)
 	if err != nil {
 		return orden.Resultado{}, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
@@ -560,7 +566,10 @@ func (r *corrida) lanzar(ctx context.Context, paso string, t *Tramo, ent *valore
 		return orden.Resultado{}, &ErrorTramo{Codigo: "PROGRAMA", Claro: "la receta no declara «" + campos[0] + "» en «programas»"}
 	}
 	e := r.ejecutor(region, registrar)
-	o := orden.Orden{Titulo: t.Titulo, Linea: linea}
+	o := orden.Orden{Titulo: t.Titulo, Linea: linea, Entrada: entrada}
+	if len(entrada) > 0 {
+		o.Secretos = []string{string(entrada)}
+	}
 	mostrada := linea
 	if args, err := e.Preparar(o); err == nil {
 		mostrada = orden.Mostrar(args, nil)
@@ -649,7 +658,15 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				}
 				rutaSecreto = ruta
 			}
-			res, err := r.lanzar(ctx, paso, t, ent, sp.OrdenCon(ent.Form.Cumple), region, true)
+			var entrada []byte
+			if sp.Entrada != "" {
+				re, err := r.lanzar(ctx, paso, t, ent, sp.Entrada, region, true)
+				if err != nil {
+					return fallo(comoError(err))
+				}
+				entrada = bytes.TrimSpace(re.Salida)
+			}
+			res, err := r.lanzarCon(ctx, paso, t, ent, sp.OrdenCon(ent.Form.Cumple), region, true, entrada)
 			if err != nil {
 				return fallo(comoError(err))
 			}

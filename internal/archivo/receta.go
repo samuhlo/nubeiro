@@ -192,6 +192,9 @@ type Paso struct {
 	// Opciones se añaden a Orden según un sí/no: «ip_fija: --private-ip-address
 	// {ip_privada}» (o «no ip_fija: …»).
 	Opciones Ordenado[string] `yaml:"opciones"`
+	// Entrada es otra orden cuya salida le llega a Orden por la entrada
+	// estándar, sin enseñarse ni apuntarse (una contraseña para docker login).
+	Entrada string `yaml:"entrada"`
 	// Etiquetas de este paso, además de las del perfil y la receta
 	// («funcion: web»).
 	Etiquetas Ordenado[string] `yaml:"etiquetas"`

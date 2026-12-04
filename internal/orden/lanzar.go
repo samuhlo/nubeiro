@@ -94,6 +94,7 @@ type Doble struct {
 	Respuestas map[string]Respuesta
 	Secuencias map[string][]Respuesta
 	Pedidas    []string
+	Entradas   map[string]string // lo que recibió cada orden por la entrada estándar
 	mu         sync.Mutex
 }
 
@@ -102,6 +103,12 @@ func (d *Doble) Lanzar(_ context.Context, p Peticion) (Respuesta, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.Pedidas = append(d.Pedidas, linea)
+	if len(p.Entrada) > 0 {
+		if d.Entradas == nil {
+			d.Entradas = map[string]string{}
+		}
+		d.Entradas[linea] = string(p.Entrada)
+	}
 	if turno := d.Secuencias[linea]; len(turno) > 0 {
 		d.Secuencias[linea] = turno[1:]
 		return turno[0], nil

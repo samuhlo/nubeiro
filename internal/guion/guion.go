@@ -265,6 +265,9 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 			return
 		}
 		orden := w.orden(p.Orden, guarda.Claves, guarda) + w.opciones(p)
+		if p.Entrada != "" {
+			orden = w.orden(p.Entrada, nil, archivo.Ordenado[string]{}) + " | " + orden
+		}
 		w.ficheros()
 		w.ponerOpciones()
 		if len(guarda.Claves) > 0 {

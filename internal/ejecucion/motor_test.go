@@ -976,3 +976,46 @@ pasos:
 		t.Fatal(err)
 	}
 }
+
+func TestLaEntradaDeUnaOrdenSaleDeOtraYNoSeEnsena(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/ecr/receta.yaml": {Data: []byte(`receta: ecr
+titulo: ecr
+programas: [aws, docker]
+pasos:
+  - id: login
+    entrada: aws ecr get-login-password
+    orden: docker login --username AWS --password-stdin r.example
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("ecr", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ecr get-login-password"+fin, "TOKEN-SECRETO\n")
+	b.responde("docker login --username AWS --password-stdin r.example", "Login Succeeded\n")
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["ecr"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("ecr", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.doble.Entradas["docker login --username AWS --password-stdin r.example"]; got != "TOKEN-SECRETO" {
+		t.Errorf("entrada = %q", got)
+	}
+	for _, ev := range b.eventos {
+		if strings.Contains(ev.Texto+ev.Orden, "TOKEN") {
+			t.Errorf("el secreto sale en un evento: %+v", ev)
+		}
+	}
+	for _, ruta := range []string{"ejecucion.json", "ordenes.sh"} {
+		if datos, _ := os.ReadFile(filepath.Join(b.dir, ej.Numero, ruta)); strings.Contains(string(datos), "TOKEN") {
+			t.Errorf("el secreto está en %s", ruta)
+		}
+	}
+}
