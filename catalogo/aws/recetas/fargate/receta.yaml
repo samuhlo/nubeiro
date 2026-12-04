@@ -1,0 +1,201 @@
+receta: fargate
+titulo: contenedor en fargate
+grupo: contenedores
+proveedor: aws
+origen: MP5161 · UD3 puntuable (ECS, ECR, EFS)
+resumen: ecr, imagen, clúster, tarea y efs
+programas: [aws, docker, cat, curl]
+describe: >
+  Una web en un contenedor: repositorio de ECR, la imagen construida y
+  subida, un clúster de ECS y la tarea corriendo en Fargate con IP pública.
+  Lo demás se elige: una revisión con otras variables, EFS para que los
+  datos sobrevivan, y parar y relanzar para verlo.
+
+valores:
+  prefijo:        { titulo: prefijo de los nombres, defecto: "web-{perfil.alumno}", explica: "Minúsculas, cifras y guiones." }
+  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  repo_nombre:    { titulo: repositorio · nombre, defecto: "{prefijo}-web" }
+  etiqueta:       { titulo: etiqueta de la imagen, defecto: v1 }
+  cpu:            { titulo: cpu (unidades), tipo: eleccion, de: ["256", "512", "1024"], defecto: "256" }
+  memoria:        { titulo: memoria (mib), tipo: eleccion, de: ["512", "1024", "2048"], defecto: "512" }
+  app_titulo:     { titulo: APP_TITULO, defecto: "web de {perfil.alumno}" }
+  app_version:    { titulo: APP_VERSION, defecto: config-A }
+  rol_propio:     { titulo: crear el rol de la tarea, tipo: si_no, defecto: no, explica: "En Learner Lab no se pueden crear roles: se usa LabRole." }
+  rol:            { titulo: rol · nombre, defecto: LabRole, explica: "LabRole en Learner Lab; si se crea, el nombre del nuevo." }
+
+  revision:       { titulo: revisión nueva con otra APP_VERSION, tipo: si_no, defecto: no }
+  app_version_2:  { titulo: APP_VERSION nueva, defecto: config-B, cuando: revision }
+  efs:            { titulo: efs en /datos, tipo: si_no, defecto: no, explica: "Las visitas se cuentan en /datos: con EFS sobreviven a parar la tarea." }
+  efs_uid:        { titulo: uid y gid del access point, tipo: numero, defecto: 1000, cuando: efs }
+  efs_permisos:   { titulo: permisos de /datos, defecto: "0755", cuando: efs }
+  relanzar:       { titulo: parar la tarea y lanzar otra, tipo: si_no, defecto: no, explica: "Con la revisión nueva si la hay; con EFS, las visitas siguen." }
+
+variantes:
+  ud3-pi:
+    describe: la UD3 puntuable de MP5161
+    prefijo: "ud3-pi-{perfil.alumno}"
+    repo_nombre: ud3-pi-web
+    etiqueta: pi-v1
+    cpu: "256"
+    memoria: "512"
+    app_version: config-A
+    revision: sí
+    app_version_2: config-B
+    efs: sí
+    efs_uid: 1000
+    efs_permisos: "0755"
+    relanzar: sí
+
+pasos:
+  # --- dónde ---
+  - id: vpc
+    titulo: vpc por defecto
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: subred
+    titulo: subred por defecto de la zona
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
+    guarda: { subred_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+  - id: grupo
+    titulo: grupo de la tarea
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{prefijo}-sg", descripcion: "web de la tarea desde mi ip" }
+    guarda: { grupo_tarea_id: grupo_id }
+  - id: grupo_80
+    titulo: la tarea abre el 80 a mi ip
+    usa: regla-mi-ip
+    con: { grupo_id: "{grupo_tarea_id}", puerto: "80" }
+
+  # --- rol, repositorio e imagen ---
+  - id: rol
+    titulo: rol de la tarea
+    cuando: rol_propio
+    usa: rol-tarea-crear
+    con: { rol_nombre: "{rol}" }
+  - id: repositorio
+    titulo: repositorio de ecr
+    usa: ecr-repositorio
+    con: { repo_nombre: "{repo_nombre}", inmutable: IMMUTABLE }
+  - id: imagen
+    titulo: imagen
+    usa: imagen-subir
+    con: { repo_nombre: "{repo_nombre}", repo_uri: "{repo_uri}", etiqueta: "{etiqueta}" }
+  - id: cluster
+    titulo: clúster
+    usa: ecs-cluster
+    con: { cluster_nombre: "{prefijo}-cluster" }
+
+  # --- efs ---
+  - id: efs
+    titulo: sistema de ficheros
+    cuando: efs
+    usa: efs-crear
+    con: { efs_nombre: "{prefijo}-efs" }
+  - id: grupo_efs
+    titulo: grupo del efs
+    cuando: efs
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{prefijo}-efs-sg", descripcion: "nfs solo desde la tarea" }
+    guarda: { grupo_efs_id: grupo_id }
+  - id: grupo_efs_2049
+    titulo: el efs abre el 2049 solo a la tarea
+    cuando: efs
+    usa: regla-desde-grupo
+    con: { grupo_id: "{grupo_efs_id}", desde_id: "{grupo_tarea_id}", protocolo: tcp, puerto: "2049" }
+  - id: montaje
+    titulo: destino de montaje
+    cuando: efs
+    usa: efs-montaje
+    con: { efs_id: "{efs_id}", subred_id: "{subred_id}", grupo_id: "{grupo_efs_id}" }
+  - id: access_point
+    titulo: access point en /datos
+    cuando: efs
+    usa: efs-access-point
+    con: { efs_id: "{efs_id}", ap_nombre: "{prefijo}-ap", ruta: /datos, uid: "{efs_uid}", gid: "{efs_uid}", permisos: "{efs_permisos}" }
+
+  # --- la tarea ---
+  - id: definicion
+    titulo: definición de tarea
+    usa: ecs-definicion
+    con:
+      familia: "{prefijo}-web"
+      imagen: "{repo_uri}:{etiqueta}"
+      cpu: "{cpu}"
+      memoria: "{memoria}"
+      rol_arn: "arn:aws:iam::{cuenta}:role/{rol}"
+      app_titulo: "{app_titulo}"
+      app_version: "{app_version}"
+      con_efs: "{efs}"
+      efs_id: "{efs_id}"
+      ap_id: "{ap_id}"
+  - id: tarea
+    titulo: tarea
+    usa: ecs-tarea
+    con: { cluster_nombre: "{prefijo}-cluster", tarea_def_arn: "{tarea_def_arn}", familia: "{prefijo}-web", subred_id: "{subred_id}", grupo_id: "{grupo_tarea_id}" }
+
+  # --- revisión y relanzar ---
+  - id: revision
+    titulo: revisión con la versión nueva
+    cuando: revision
+    usa: ecs-revision
+    con:
+      familia: "{prefijo}-web"
+      imagen: "{repo_uri}:{etiqueta}"
+      cpu: "{cpu}"
+      memoria: "{memoria}"
+      rol_arn: "arn:aws:iam::{cuenta}:role/{rol}"
+      app_titulo: "{app_titulo}"
+      app_version: "{app_version_2}"
+      con_efs: "{efs}"
+      efs_id: "{efs_id}"
+      ap_id: "{ap_id}"
+    guarda: { tarea_def_2: tarea_def_arn }
+  - id: parar
+    titulo: parar la tarea
+    cuando: relanzar
+    usa: ecs-tarea-parar
+    con: { cluster_nombre: "{prefijo}-cluster", tarea_arn: "{tarea_arn}" }
+  - id: tarea_2
+    titulo: otra tarea con la revisión nueva
+    cuando: [relanzar, revision]
+    usa: ecs-tarea
+    con: { cluster_nombre: "{prefijo}-cluster", tarea_def_arn: "{tarea_def_2}", familia: "{prefijo}-web", subred_id: "{subred_id}", grupo_id: "{grupo_tarea_id}" }
+    guarda: { tarea_2_arn: tarea_arn, tarea_2_ip: tarea_ip }
+  - id: tarea_2_igual
+    titulo: otra tarea igual
+    cuando: [relanzar, no revision]
+    usa: ecs-tarea
+    con: { cluster_nombre: "{prefijo}-cluster", tarea_def_arn: "{tarea_def_arn}", familia: "{prefijo}-web", subred_id: "{subred_id}", grupo_id: "{grupo_tarea_id}" }
+    guarda: { tarea_2_arn: tarea_arn, tarea_2_ip: tarea_ip }
+
+comprobaciones:
+  - titulo: el repositorio tiene etiquetas inmutables
+    orden: aws ecr describe-repositories --repository-names {repo_nombre}
+    extrae: "repositories[0].imageTagMutability"
+    es: IMMUTABLE
+  - titulo: la tarea responde
+    cuando: no relanzar
+    orden: curl -s -m 5 http://{tarea_ip}
+    contiene: "{app_titulo}"
+  - titulo: la tarea nueva responde con la versión nueva
+    cuando: [relanzar, revision]
+    orden: curl -s -m 5 http://{tarea_2_ip}
+    contiene: "{app_version_2}"
+  - titulo: el efs solo recibe nfs del grupo de la tarea
+    cuando: efs
+    orden: aws ec2 describe-security-group-rules --filters Name=group-id,Values={grupo_efs_id}
+    extrae: "length(SecurityGroupRules[?!IsEgress && CidrIpv4])"
+    es: 0
+  - titulo: la tarea monta el efs con tls
+    cuando: efs
+    orden: aws ecs describe-task-definition --task-definition {prefijo}-web
+    extrae: "taskDefinition.volumes[0].efsVolumeConfiguration.transitEncryption"
+    es: ENABLED
+  - titulo: las visitas sobreviven a relanzar
+    cuando: [relanzar, efs]
+    manual: >
+      antes de parar, recarga la web varias veces y apunta las visitas; en
+      la tarea nueva (http://{tarea_2_ip}) siguen contando desde ahí. Sin
+      efs empezarían de 1
