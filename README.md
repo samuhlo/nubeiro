@@ -4,7 +4,13 @@
 
 Herramienta de terminal para trabajar en la nube. Monta infraestructura pidiendo solo lo que cambia, deja ver y cambiar lo que hay, comprueba que está bien, y enseña las órdenes de AWS CLI que usa cuando se le pide. Go, sobre AWS CLI, con el estilo de n_ein.
 
-Todavía no hay código. Esto es la documentación para empezar.
+En construcción: la v1 se hace tarea a tarea según el documento de trabajo.
+
+```
+make          # construye dist/nubeiro (necesita Go: mise use --global go@latest)
+make test     # go test ./...
+dist/nubeiro doctor
+```
 
 | Documento | Para qué |
 |---|---|
@@ -16,4 +22,4 @@ Todavía no hay código. Esto es la documentación para empezar.
 | [docs/work/2026-12-04-nubeiro-v1.md](docs/work/2026-12-04-nubeiro-v1.md) | Las tareas, por bloques |
 | [GLOSSARY.md](GLOSSARY.md) · [AGENTS.md](AGENTS.md) | Vocabulario y reglas para n_ein |
 
-Para empezar con n_ein: abrirlo en esta carpeta (con `git init` hecho) y decirle «continúa donde lo dejamos, empieza por T1».
+Para seguir con n_ein: abrirlo en esta carpeta y decirle «continúa donde lo dejamos».

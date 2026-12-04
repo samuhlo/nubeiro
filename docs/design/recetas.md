@@ -297,12 +297,17 @@ En una receta de cálculo, las comprobaciones comparan un total con una cifra es
 proveedor: aws
 programa: aws
 version_minima: "2.15"
+version:
+  orden: aws --version
+  patron: 'aws-cli/([0-9.]+)'      # el primer grupo es la versión
 quien_soy:
   orden: aws sts get-caller-identity
   cuenta: Account
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
 ```
+
+`nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
 
 ## Comprobar un archivo
 
