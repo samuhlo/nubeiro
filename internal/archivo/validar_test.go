@@ -307,3 +307,15 @@ func TestLasEtiquetasDeUnPasoSeRevisan(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestUnValorConCuandoNoHaceFaltaEnElCon(t *testing.T) {
+	n := nubeCon(recetaBuena)
+	e := n.Recetas["red"]
+	pz := n.Piezas["nat-crear"]
+	pz.Valor.Valores.Claves = append(pz.Valor.Valores.Claves, "eip_ip")
+	pz.Valor.Valores.Mapa["eip_ip"] = Valor{Titulo: "ip", Cuando: "eip"}
+	n.Piezas["nat-crear"] = pz
+	if avisos := n.ValidarReceta(e.Nombre, opciones); len(avisos) > 0 {
+		t.Errorf("avisos = %v", avisos)
+	}
+}

@@ -1,5 +1,5 @@
 {
-  "ImageId": "{ami_id}",
+  "ImageId": "{ami}",
   "InstanceType": "{tipo}",
   "KeyName": "{clave}",
   "SecurityGroupIds": ["{grupo_id}"],

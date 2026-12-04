@@ -7,6 +7,8 @@ valores:
   plantilla_id:  { titulo: plantilla, tipo: recurso, de: plantilla-lanzamiento }
   tipo:          { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
   web_texto:     { titulo: texto de la página, defecto: "{perfil.alumno} · versión nueva" }
+  montar_disco:  { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí }
+  disco_punto:   { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
   version_base:  { titulo: versión de partida, defecto: $Latest, avanzado: sí, explica: "Lo que no se cambia se copia de esta versión." }
 pasos:
   - id: antes

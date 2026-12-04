@@ -16,13 +16,10 @@ valores:
   perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: sí, explica: "Para que la máquina hable con AWS (SSM, S3) sin claves. En Learner Lab no se crean roles: se usa LabInstanceProfile." }
   perfil_instancia: { titulo: perfil de instancia · nombre, defecto: LabInstanceProfile, avanzado: sí, cuando: perfil_lab }
   web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
-  ami_parametro:    { titulo: parámetro de la ami, defecto: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64, avanzado: sí }
+  ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público: AWS lo cambia por la última Amazon Linux 2023 de la región." }
+  montar_disco:     { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí, explica: "El user-data espera a que se adjunte, lo formatea si está vacío y lo monta." }
+  disco_punto:      { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
 pasos:
-  - id: ami
-    titulo: ami de amazon linux 2023
-    orden: aws ssm get-parameter --name {ami_parametro}
-    guarda: { ami_id: Parameter.Value }
-    deshace: "no"
   - id: maquina
     titulo: máquina
     explica: >
@@ -32,7 +29,7 @@ pasos:
     existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped
     guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
     orden: >
-      aws ec2 run-instances --image-id {ami_id} --instance-type {tipo}
+      aws ec2 run-instances --image-id {ami} --instance-type {tipo}
       --subnet-id {subred_id} --security-group-ids {grupo_id} --key-name {clave}
       --metadata-options HttpTokens=required
       --block-device-mappings file://{fichero:disco-raiz.json}

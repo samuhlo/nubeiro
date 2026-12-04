@@ -468,7 +468,8 @@ func (v *validador) usa(donde string, linea int, ref string, con Ordenado[Dato],
 		}
 	}
 	for _, k := range pz.Valores.Claves {
-		if _, dado := con.Mapa[k]; !dado && !pz.Valores.Mapa[k].Defecto.Hay {
+		// Uno con «cuando» solo hace falta si se pregunta (la ip fija, con ip_fija a sí).
+		if _, dado := con.Mapa[k]; !dado && !pz.Valores.Mapa[k].Defecto.Hay && pz.Valores.Mapa[k].Cuando == "" {
 			v.error(linea, fmt.Sprintf("%s: la pieza «%s» necesita «%s» y el paso no se lo da", donde, e.Nombre, k))
 		}
 	}

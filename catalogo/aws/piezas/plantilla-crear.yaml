@@ -8,13 +8,10 @@ valores:
   clave:            { titulo: clave, defecto: "{perfil.defecto.clave}" }
   perfil_instancia: { titulo: perfil de instancia, defecto: LabInstanceProfile, avanzado: sí }
   web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
-  ami_parametro:    { titulo: parámetro de la ami, defecto: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64, avanzado: sí }
+  ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público que AWS resuelve al lanzar." }
+  montar_disco:     { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí }
+  disco_punto:      { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
 pasos:
-  - id: ami
-    titulo: ami de amazon linux 2023
-    orden: aws ssm get-parameter --name {ami_parametro}
-    guarda: { ami_id: Parameter.Value }
-    deshace: "no"
   - id: plantilla
     titulo: plantilla de lanzamiento
     explica: >
