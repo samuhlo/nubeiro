@@ -38,12 +38,38 @@ type Contextos struct {
 	Region   string           `yaml:"region"`   // contesta la región del perfil, o nada
 	SSO      []string         `yaml:"sso"`      // si alguna contesta algo, el perfil es de sso
 	Clases   map[string]Clase `yaml:"clases"`
+	Conectar Conectar         `yaml:"conectar"`
+}
+
+// Conectar dice cómo se guardan en un perfil unas credenciales pegadas. En
+// Escribe, «{perfil}», «{region}» y «{<clave>}» se cambian por lo suyo; los
+// valores de las claves son secretos.
+type Conectar struct {
+	Donde   string            `yaml:"donde"` // dónde quedan, para enseñarlo
+	Claves  []ClaveCredencial `yaml:"claves"`
+	Escribe []string          `yaml:"escribe"`
+}
+
+// ClaveCredencial es una línea «clave=valor» del bloque que se pega.
+type ClaveCredencial struct {
+	Nombre  string `yaml:"nombre"`
+	Muestra int    `yaml:"muestra"` // cuántos caracteres del principio se pueden enseñar
+}
+
+// ComprobacionClase es algo que tiene que existir en un contexto de esa clase.
+type ComprobacionClase struct {
+	Titulo string `yaml:"titulo"`
+	Orden  string `yaml:"orden"`
+	Origen string `yaml:"origen"`
 }
 
 // Clase es un tipo de contexto con reglas propias (por ejemplo, un laboratorio
 // cuya sesión dura unas horas desde que se pegan las credenciales).
 type Clase struct {
-	Dura time.Duration `yaml:"dura"` // cuánto dura la sesión desde que se conecta
+	Dura      time.Duration       `yaml:"dura"`      // cuánto dura la sesión desde que se conecta
+	Pega      SiNo                `yaml:"pega"`      // se conecta pegando un bloque de credenciales
+	Como      string              `yaml:"como"`      // de dónde se copia ese bloque
+	Comprueba []ComprobacionClase `yaml:"comprueba"` // lo que se mira al conectar
 }
 
 // Anade es lo que nubeiro pone al final de cada orden del programa: el perfil
@@ -90,6 +116,8 @@ type QuienSoyOrden struct {
 	Orden     string `yaml:"orden"`
 	Cuenta    string `yaml:"cuenta"`
 	Identidad string `yaml:"identidad"`
+	Corta     string `yaml:"corta"`  // expresión regular: su primer grupo es la identidad para enseñar
+	Origen    string `yaml:"origen"` // el servicio que contesta, para la columna de origen
 }
 
 // LeerProveedores lee el proveedor.yaml de cada carpeta de primer nivel de

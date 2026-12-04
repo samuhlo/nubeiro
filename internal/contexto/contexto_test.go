@@ -80,10 +80,10 @@ func TestListarJuntaPerfilesDeLaNubeYContextosGuardados(t *testing.T) {
 	if strings.Join(nombres, ",") != "academy,personal,ud4" {
 		t.Fatalf("contextos = %v; «default» lo usa «personal» y no sale suelto", nombres)
 	}
-	if c := porNombre(t, cs, "academy"); c.Clase != "learner lab" || c.Region != "us-east-1" || c.Origen != "~/.aws" || bool(c.Real) {
+	if c := porNombre(t, cs, "academy"); c.Clase != "learner lab" || c.Region != "us-east-1" || c.RegionOrigen != "~/.aws" || c.Origen != "~/.aws" || bool(c.Real) {
 		t.Errorf("academy = %+v", c)
 	}
-	if c := porNombre(t, cs, "personal"); c.Clase != "perfil" || c.Region != "eu-west-1" || !bool(c.Real) || c.Perfil != "default" {
+	if c := porNombre(t, cs, "personal"); c.Clase != "perfil" || c.Region != "eu-west-1" || c.RegionOrigen != "contextos" || !bool(c.Real) || c.Perfil != "default" {
 		t.Errorf("personal = %+v", c)
 	}
 	if c := porNombre(t, cs, "ud4"); c.Clase != "sso" || c.Region != "eu-north-1" || c.Proveedor != "aws" {
@@ -96,7 +96,7 @@ func TestListarUsaLaRegionDelPerfilDeNubeiroSiNoHayOtra(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := porNombre(t, cs, "default"); c.Region != "eu-south-2" {
+	if c := porNombre(t, cs, "default"); c.Region != "eu-south-2" || c.RegionOrigen != "perfil" {
 		t.Errorf("default = %+v", c)
 	}
 }

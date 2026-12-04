@@ -29,11 +29,12 @@ type Error struct {
 
 // Fila es una línea de salida: una fila normal o, si Error no es nil, un fallo.
 type Fila struct {
-	Marca  string
-	Clave  string
-	Valor  string
-	Origen string
-	Error  *Error
+	Marca   string
+	Clave   string
+	Valor   string
+	Origen  string
+	Error   *Error
+	Ordenes []string // se escriben debajo como «       $ orden» (--ordenes)
 }
 
 // Escribir saca las filas alineando clave y valor entre todas las normales.
@@ -42,21 +43,26 @@ func Escribir(w io.Writer, filas []Fila) {
 	for _, f := range filas {
 		if f.Error == nil {
 			anchoClave = max(anchoClave, ancho(f.Clave))
-			anchoValor = max(anchoValor, ancho(f.Valor))
+			if f.Origen != "" {
+				anchoValor = max(anchoValor, ancho(f.Valor))
+			}
 		}
 	}
 	for _, f := range filas {
 		if f.Error != nil {
 			fmt.Fprintln(w, LineaError(*f.Error))
-			continue
-		}
-		linea := relleno(f.Marca, 7) + relleno(f.Clave, anchoClave+3)
-		if f.Origen == "" {
-			linea += f.Valor
 		} else {
-			linea += relleno(f.Valor, anchoValor+3) + "[" + f.Origen + "]"
+			linea := relleno(f.Marca, 7) + relleno(f.Clave, anchoClave+3)
+			if f.Origen == "" {
+				linea += f.Valor
+			} else {
+				linea += relleno(f.Valor, anchoValor+3) + "[" + f.Origen + "]"
+			}
+			fmt.Fprintln(w, strings.TrimRight(linea, " "))
 		}
-		fmt.Fprintln(w, linea)
+		for _, o := range f.Ordenes {
+			fmt.Fprintln(w, "       $ "+o)
+		}
 	}
 }
 

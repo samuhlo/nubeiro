@@ -14,6 +14,8 @@ import (
 	"os/user"
 	"time"
 
+	"github.com/charmbracelet/x/term"
+
 	"nubeiro/catalogo"
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/hogar"
@@ -26,12 +28,15 @@ const version = "0.1.0"
 // app es todo lo que una subórden toca fuera de sí: salida, programas,
 // carpetas y reloj. Las pruebas lo montan con un doble y carpetas temporales.
 type app struct {
+	ent       io.Reader
 	sal, errs io.Writer
-	lanzador  orden.Lanzador
-	rutas     hogar.Rutas
-	home      string
-	usuario   string
-	ahora     func() time.Time
+	// leerOculto lee una línea sin eco; solo existe si la entrada es una terminal.
+	leerOculto func() (string, error)
+	lanzador   orden.Lanzador
+	rutas      hogar.Rutas
+	home       string
+	usuario    string
+	ahora      func() time.Time
 }
 
 func main() {
@@ -41,12 +46,18 @@ func main() {
 		usuario = u.Username
 	}
 	a := &app{
-		sal: os.Stdout, errs: os.Stderr,
+		ent: os.Stdin, sal: os.Stdout, errs: os.Stderr,
 		lanzador: orden.Sistema{},
 		rutas:    hogar.RutasDelSistema(),
 		home:     home,
 		usuario:  usuario,
 		ahora:    time.Now,
+	}
+	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
+		a.leerOculto = func() (string, error) {
+			b, err := term.ReadPassword(fd)
+			return string(b), err
+		}
 	}
 	os.Exit(a.ejecutar(os.Args[1:]))
 }
@@ -67,6 +78,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.doctor()
 	case "contexto":
 		return a.contexto(args[1:])
+	case "conectar":
+		return a.conectar(args[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -77,6 +90,9 @@ func (a *app) ayuda() int {
   nubeiro contexto [nombre]   lista los contextos o cambia al que digas
       --real sí|no            marca el contexto como real (avisa y pide confirmación)
       --region <región>       fija la región del contexto
+  nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
+      --region <región>       la región del contexto
+      --ordenes               enseña las órdenes lanzadas (sin secretos)
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto

@@ -529,7 +529,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 |---|---|
 | `nubeiro` | abre el inicio |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
-| `nubeiro conectar [contexto]` | pega credenciales o inicia SSO, y comprueba |
+| `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro recetas` | lista las recetas |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |

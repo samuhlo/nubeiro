@@ -25,6 +25,7 @@ func nuevaPrueba(t *testing.T) *prueba {
 	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{}}
 	return &prueba{
 		app: &app{
+			ent: strings.NewReader(""),
 			sal: &sal, errs: &errs,
 			lanzador: d,
 			rutas: hogar.RutasDe(func(k string) string {

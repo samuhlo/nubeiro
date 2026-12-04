@@ -9,6 +9,8 @@ quien_soy:
   orden: aws sts get-caller-identity
   cuenta: Account
   identidad: Arn
+  corta: ':(?:assumed-role|user|federated-user)/(.+)$'   # «voclabs/user3141592»
+  origen: STS
 consola: "https://{region}.console.aws.amazon.com/"
 
 # lo que nubeiro pone al final de cada orden de aws (ADR 0002)
@@ -67,3 +69,20 @@ contextos:
   clases:
     learner lab:
       dura: 4h          # la sesión del lab, contada desde que se pegan las credenciales
+      pega: sí
+      como: pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
+      comprueba:
+        - { titulo: LabRole, orden: aws iam get-role --role-name LabRole, origen: IAM }
+        - { titulo: vockey, orden: aws ec2 describe-key-pairs --key-names vockey, origen: EC2 }
+  # cómo se guardan unas credenciales pegadas: donde las pondría «aws configure»
+  conectar:
+    donde: ~/.aws/credentials
+    claves:
+      - { nombre: aws_access_key_id, muestra: 4 }
+      - { nombre: aws_secret_access_key }
+      - { nombre: aws_session_token }
+    escribe:
+      - aws configure set aws_access_key_id {aws_access_key_id} --profile {perfil}
+      - aws configure set aws_secret_access_key {aws_secret_access_key} --profile {perfil}
+      - aws configure set aws_session_token {aws_session_token} --profile {perfil}
+      - aws configure set region {region} --profile {perfil}

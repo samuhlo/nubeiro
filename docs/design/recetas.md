@@ -333,6 +333,34 @@ errores:
   sin_conectar: [NoCredentials, PerfilNoExiste]   # el perfil no tiene credenciales que valgan
 ```
 
+Conectar pegando credenciales (Learner Lab) también se declara en el proveedor: qué claves trae el bloque, cuántos caracteres de cada una se pueden enseñar, cómo se escriben en el perfil y qué se comprueba según la clase.
+
+```yaml
+quien_soy:
+  corta: ':(?:assumed-role|user|federated-user)/(.+)$'   # «voclabs/user3141592»
+  origen: STS
+contextos:
+  clases:
+    learner lab:
+      dura: 4h
+      pega: sí
+      como: pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
+      comprueba:
+        - { titulo: LabRole, orden: aws iam get-role --role-name LabRole, origen: IAM }
+        - { titulo: vockey, orden: aws ec2 describe-key-pairs --key-names vockey, origen: EC2 }
+  conectar:
+    donde: ~/.aws/credentials
+    claves:
+      - { nombre: aws_access_key_id, muestra: 4 }
+      - { nombre: aws_secret_access_key }
+      - { nombre: aws_session_token }
+    escribe:
+      - aws configure set aws_access_key_id {aws_access_key_id} --profile {perfil}
+      - aws configure set region {region} --profile {perfil}
+```
+
+Las órdenes de `escribe` se lanzan tal cual (sin `anade`). Los valores pegados son secretos: en pantalla salen como `ASIA············` y en «ver órdenes» como `<oculto>`; no se apuntan en ningún registro. Si quién soy no contesta, se para ahí y el contexto no queda conectado. Si falta LabRole o vockey, queda conectado y lo dice.
+
 `contextos.yaml` (en `~/.config/nubeiro`) solo guarda lo que nubeiro sabe de más: el contexto actual y, de cada uno, perfil, región elegida, clase, si es real, cuándo se conectó y la última cuenta. Un perfil que no está ahí sale igual, con clase `perfil` o `sso` y la región que tenga el perfil o, si no tiene, la de `perfil.yaml`.
 
 Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.

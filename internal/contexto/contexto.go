@@ -49,8 +49,9 @@ type Guardado struct {
 type Contexto struct {
 	Nombre string
 	Guardado
-	Origen    string // de dónde sale: dónde guarda el programa sus perfiles, o «contextos»
-	SinPerfil bool   // está en contextos.yaml pero el programa ya no tiene ese perfil
+	Origen       string // de dónde sale: dónde guarda el programa sus perfiles, o «contextos»
+	RegionOrigen string // de dónde sale la región: «contextos», el programa o «perfil»
+	SinPerfil    bool   // está en contextos.yaml pero el programa ya no tiene ese perfil
 }
 
 // =============================================================================
@@ -197,26 +198,28 @@ func Listar(ctx context.Context, l orden.Lanzador, provs []archivo.Proveedor, a 
 			if !existe {
 				c.Origen, c.SinPerfil = "contextos", true
 			}
-			cs = append(cs, resolver(c, d, regionPerfil))
+			cs = append(cs, resolver(c, d, p.Contextos.Donde, regionPerfil))
 		}
 		for _, perfil := range perfiles {
 			if usados[perfil] {
 				continue
 			}
 			c := Contexto{Nombre: perfil, Guardado: Guardado{Proveedor: p.Proveedor, Perfil: perfil}, Origen: p.Contextos.Donde}
-			cs = append(cs, resolver(c, datos[perfil], regionPerfil))
+			cs = append(cs, resolver(c, datos[perfil], p.Contextos.Donde, regionPerfil))
 		}
 	}
 	sort.Slice(cs, func(i, j int) bool { return cs[i].Nombre < cs[j].Nombre })
 	return cs, nil
 }
 
-func resolver(c Contexto, d datosPerfil, regionPerfil string) Contexto {
-	if c.Region == "" {
-		c.Region = d.region
-	}
-	if c.Region == "" {
-		c.Region = regionPerfil
+func resolver(c Contexto, d datosPerfil, donde, regionPerfil string) Contexto {
+	switch {
+	case c.Region != "":
+		c.RegionOrigen = "contextos"
+	case d.region != "":
+		c.Region, c.RegionOrigen = d.region, donde
+	default:
+		c.Region, c.RegionOrigen = regionPerfil, "perfil"
 	}
 	if c.Clase == "" {
 		c.Clase = ClasePerfil
@@ -303,7 +306,7 @@ type Sesion struct {
 	Cuenta    string
 	Identidad string
 	Queda     time.Duration // solo si la clase dice cuánto dura y se sabe cuándo se conectó
-	Motivo    string        // por qué es desconocida
+	Motivo    string        // por qué no está conectado, en claro
 	Orden     string        // la orden que se lanzó, para «ver órdenes»
 }
 
@@ -319,10 +322,10 @@ func MirarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c C
 	var f *orden.Fallo
 	switch {
 	case errors.As(err, &f) && f.Caducada:
-		s.Estado = Caducada
+		s.Estado, s.Motivo = Caducada, f.Claro
 		return s
 	case errors.As(err, &f) && slices.Contains(p.Errores.SinConectar, f.Codigo):
-		s.Estado = SinConectar
+		s.Estado, s.Motivo = SinConectar, f.Claro
 		return s
 	case errors.As(err, &f):
 		s.Motivo = f.Claro
@@ -362,7 +365,7 @@ func (s Sesion) Texto() string {
 	case SinConectar:
 		return "sin conectar"
 	}
-	if s.Motivo != "" {
+	if s.Estado == Desconocida && s.Motivo != "" {
 		return "desconocido · " + s.Motivo
 	}
 	return "desconocido"
