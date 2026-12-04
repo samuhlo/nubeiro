@@ -128,7 +128,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 |---|---|
 | `id`, `titulo` | nombre del paso |
 | `explica` | el porqué, para el modo instructivo |
-| `cuando` | solo se hace si ese valor está a sí |
+| `cuando` | solo se hace si ese valor está a sí; `cuando: no nat`, si está a no |
 | `region` | en qué región cae este paso, si no es la del contexto. Un valor (`"{region_b}"`) o una región fija |
 | `repite` | se hace una vez por cada elemento de un valor de tipo lista, o de una lista guardada por un paso anterior (`{elemento}`, `{elemento.Key}`) |
 | `existe` + `guarda_si_existe` | cómo saber si ya está hecho; si lo está, se reutiliza y se salta |
@@ -137,7 +137,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
 | `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. Una orden o una lista de órdenes que se lanzan en orden (`[terminate-instances …, wait instance-terminated …]`). `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta) |
 | `consola` | qué página de la consola abre el enlace de este recurso |
-| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores |
+| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
 | `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
 

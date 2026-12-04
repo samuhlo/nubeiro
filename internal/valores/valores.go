@@ -130,7 +130,17 @@ func (f *Formulario) Visible(nombre string) bool {
 	if v == nil {
 		return false
 	}
-	return v.Def.Cuando == "" || f.Si(v.Def.Cuando)
+	return f.Cumple(v.Def.Cuando)
+}
+
+// Cumple dice si se cumple un «cuando»: vacío siempre; «nat» si nat está a
+// sí; «no nat» si está a no.
+func (f *Formulario) Cumple(cuando string) bool {
+	if strings.TrimSpace(cuando) == "" {
+		return true
+	}
+	valor, negada := archivo.Condicion(cuando)
+	return f.Si(valor) != negada
 }
 
 // PonerCuenta da la cuenta del contexto, para los valores que la usan.

@@ -46,3 +46,13 @@ func (s SiNo) String() string {
 	}
 	return "no"
 }
+
+// Condicion lee un «cuando»: el valor sí/no del que depende y si va negado
+// («no nat» se cumple con nat a no).
+func Condicion(cuando string) (valor string, negada bool) {
+	c := strings.TrimSpace(cuando)
+	if v, ok := strings.CutPrefix(c, "no "); ok {
+		return strings.TrimSpace(v), true
+	}
+	return c, false
+}

@@ -496,3 +496,59 @@ func TestUnaSesionCaducadaSinReconectarQuedaAMedias(t *testing.T) {
 		}
 	}
 }
+
+func TestUnaPiezaDosVecesConSusNombresYCuandoNegado(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/piezas/subred.yaml": {Data: []byte(`pieza: subred
+titulo: subred
+valores:
+  cidr: { titulo: cidr, tipo: cidr }
+pasos:
+  - id: subred
+    orden: aws ec2 create-subnet --cidr-block {cidr}
+    guarda: { subred_id: Subnet.SubnetId }
+    deshace: aws ec2 delete-subnet --subnet-id {subred_id}
+`)},
+		"aws/recetas/dos/receta.yaml": {Data: []byte(`receta: dos
+titulo: dos subredes
+valores:
+  nat: { titulo: nat, tipo: si_no, defecto: no }
+pasos:
+  - id: publica
+    usa: subred
+    con: { cidr: 10.0.1.0/24 }
+    guarda: { publica_id: subred_id }
+  - id: privada
+    usa: subred
+    con: { cidr: 10.0.2.0/24 }
+    guarda: { privada_id: subred_id }
+  - id: sin_nat
+    cuando: no nat
+    orden: aws ec2 ruta --a {privada_id} --desde {publica_id}
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("dos", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatalf("avisos = %v", avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ec2 create-subnet --cidr-block 10.0.1.0/24"+fin, `{"Subnet":{"SubnetId":"subnet-pub"}}`)
+	b.responde("aws ec2 create-subnet --cidr-block 10.0.2.0/24"+fin, `{"Subnet":{"SubnetId":"subnet-priv"}}`)
+	b.responde("aws ec2 ruta --a subnet-priv --desde subnet-pub"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["dos"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("dos", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatalf("%v\n%q", err, b.doble.Pedidas)
+	}
+	if ej.Guardados["publica_id"] != "subnet-pub" || ej.Guardados["privada_id"] != "subnet-priv" {
+		t.Errorf("guardados = %v", ej.Guardados)
+	}
+	if ej.Paso("sin_nat").Estado != Hecho {
+		t.Errorf("con nat a no, el paso «no nat» se hace: %s", ej.Paso("sin_nat").Estado)
+	}
+}

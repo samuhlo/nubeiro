@@ -282,7 +282,7 @@ func (v *validador) cabecera() {
 				v.error(val.Linea, fmt.Sprintf("%s: «sin_solape: %s» tiene que ser un valor de tipo cidr", donde, s))
 			}
 		}
-		if val.Cuando != "" && !v.esValorDeTipo(val.Cuando, "si_no") {
+		if val.Cuando != "" && !v.esCondicion(val.Cuando) {
 			v.error(val.Linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, val.Cuando))
 		}
 		if val.De.Hay && !val.De.EsLista && !v.n.HayOrigenDeOpciones(val.De.Texto) {
@@ -351,7 +351,7 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	case hace > 1:
 		v.error(p.Linea, donde+": tiene más de una de orden, usa y calcula; es una sola")
 	}
-	if p.Cuando != "" && !v.esValorDeTipo(p.Cuando, "si_no") {
+	if p.Cuando != "" && !v.esCondicion(p.Cuando) {
 		v.error(p.Linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, p.Cuando))
 	}
 	v.region(donde, p.Linea, p.Region)
@@ -459,7 +459,7 @@ func (v *validador) calcula(donde string, linea int, c *Calcula, a ambito) {
 	dentro.escenario = true
 	for _, l := range c.Lineas {
 		for _, c := range listaDe(l.Cuando) {
-			if !v.esValorDeTipo(c, "si_no") {
+			if !v.esCondicion(c) {
 				v.error(linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, c))
 			}
 		}
@@ -488,7 +488,7 @@ func (v *validador) comprobacion(c Comprobacion, a ambito) {
 	case n > 1:
 		v.error(c.Linea, donde+": tiene más de una de orden, manual, usa y total; es una sola")
 	}
-	if c.Cuando != "" && !v.esValorDeTipo(c.Cuando, "si_no") {
+	if c.Cuando != "" && !v.esCondicion(c.Cuando) {
 		v.error(c.Linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, c.Cuando))
 	}
 	if _, ok := v.cab.Variantes.Mapa[c.Variante]; c.Variante != "" && !ok {
@@ -620,3 +620,9 @@ func listaDe(d Dato) []string {
 }
 
 func textosDe(d Dato) []string { return listaDe(d) }
+
+// esCondicion dice si un «cuando» nombra un valor sí/no (con «no » delante o sin él).
+func (v *validador) esCondicion(cuando string) bool {
+	valor, _ := Condicion(cuando)
+	return v.esValorDeTipo(valor, "si_no")
+}

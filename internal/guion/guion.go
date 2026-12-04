@@ -141,7 +141,12 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 	}
 	antes := w.sangria
 	if p.Cuando != "" {
-		w.linea(fmt.Sprintf("if [ \"$%s\" = 'sí' ]; then", variable(p.Cuando)))
+		valor, negada := archivo.Condicion(p.Cuando)
+		op := "="
+		if negada {
+			op = "!="
+		}
+		w.linea(fmt.Sprintf("if [ \"$%s\" %s 'sí' ]; then", variable(valor), op))
 		w.sangria += "  "
 	}
 	w.region = "\"${REGION}\""
@@ -205,6 +210,13 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 			st = t
 		}
 		w.tramo(st, sp)
+	}
+	// «guarda» en un paso con «usa» renombra lo que guardó la pieza.
+	for _, k := range p.Guarda.Claves {
+		if !slices.Contains(w.guardados, k) {
+			w.guardados = append(w.guardados, k)
+		}
+		w.linea(variable(k) + "=\"${" + variable(p.Guarda.Mapa[k]) + "}\"")
 	}
 }
 

@@ -64,7 +64,12 @@ func Receta(n *archivo.Nube, e archivo.Entrada[archivo.Receta]) []Linea {
 		add(Paso, 0, strconv.Itoa(i+1)+" · "+t)
 		var notas []string
 		if p.Cuando != "" {
-			notas = append(notas, "solo si «"+tituloDe(titulos, p.Cuando)+"» está a sí")
+			valor, negada := archivo.Condicion(p.Cuando)
+			estado := "sí"
+			if negada {
+				estado = "no"
+			}
+			notas = append(notas, "solo si «"+tituloDe(titulos, valor)+"» está a "+estado)
 		}
 		if p.Repite != "" {
 			notas = append(notas, "una vez por cada uno de «"+tituloDe(titulos, p.Repite)+"»")

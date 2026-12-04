@@ -272,7 +272,7 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 	if pe.Inicio.IsZero() {
 		pe.Inicio = r.m.ahora()
 	}
-	if p.Cuando != "" && !r.f.Si(p.Cuando) {
+	if !r.f.Cumple(p.Cuando) {
 		pe.Estado, pe.Fin = Saltado, r.m.ahora()
 		r.evento(Evento{Tipo: Salta, Paso: p.ID, Titulo: pe.Titulo})
 		return r.ej.Guardar()
@@ -333,6 +333,15 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 			}
 			for k, v := range t.Guardados {
 				local[k] = v
+			}
+		}
+		// En un paso con «usa», «guarda» renombra lo que guardó la pieza
+		// («publica_id: subred_id»): va en el último tramo del elemento.
+		if p.Usa != "" && len(p.Guarda.Claves) > 0 && len(pe.Tramos) > 0 {
+			ultimo := pe.Tramos[len(pe.Tramos)-1]
+			g, _ := extraerTodo(local, p.Guarda)
+			for k, v := range g {
+				ultimo.Guardados[k] = v
 			}
 		}
 	}
@@ -738,7 +747,7 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 	var plan []PasoPlan
 	for i, p := range entrada.Valor.Pasos {
 		pp := PasoPlan{Numero: i + 1, ID: p.ID, Titulo: titulo(p), Explica: p.Explica, Region: m.Contexto.Region,
-			Hace: p.Cuando == "" || f.Si(p.Cuando)}
+			Hace: f.Cumple(p.Cuando)}
 		ent := r.entorno(map[string]any{}, m.Contexto.Region)
 		ent.Pendiente = true
 		if p.Region != "" {
@@ -904,7 +913,7 @@ func todasSi(f *valores.Formulario, cuando archivo.Dato) bool {
 		nombres = []string{cuando.Texto}
 	}
 	for _, n := range nombres {
-		if !f.Si(n) {
+		if !f.Cumple(n) {
 			return false
 		}
 	}
