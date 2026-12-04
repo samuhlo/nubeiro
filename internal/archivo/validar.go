@@ -412,6 +412,8 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 			v.error(p.Espera.Linea, donde+": la espera pregunta pero no dice «hasta» qué respuesta")
 		}
 		v.expresiones(donde, p.Espera.Linea, despues, p.Espera.Guarda)
+		v.textos(donde, p.Espera.Linea, despues, p.Espera.Hasta)
+		v.textos(donde, p.Espera.Linea, despues, p.Espera.FallaSi)
 		if p.Espera.Extrae != "" {
 			v.expresion(donde, p.Espera.Linea, despues, p.Espera.Extrae)
 		}

@@ -344,13 +344,14 @@ func (w *escritor) espera(t string, e *archivo.Espera) {
 	w.linea("ESTADO=''")
 	w.linea(fmt.Sprintf("for _ in $(seq 1 %d); do", vueltas))
 	w.linea("  ESTADO=\"$(" + consulta + ")\"")
-	w.linea("  [ \"$ESTADO\" = " + sq(e.Hasta) + " ] && break")
+	hasta := "\"" + w.convertir(e.Hasta, dentroDobles, false) + "\""
+	w.linea("  [ \"$ESTADO\" = " + hasta + " ] && break")
 	if e.FallaSi != "" {
-		w.linea("  if [ \"$ESTADO\" = " + sq(e.FallaSi) + " ]; then echo \"" + t + ": la espera terminó en «$ESTADO»\" >&2; exit 1; fi")
+		w.linea("  if [ \"$ESTADO\" = \"" + w.convertir(e.FallaSi, dentroDobles, false) + "\" ]; then echo \"" + t + ": la espera terminó en «$ESTADO»\" >&2; exit 1; fi")
 	}
 	w.linea(fmt.Sprintf("  sleep %d", cada))
 	w.linea("done")
-	w.linea("[ \"$ESTADO\" = " + sq(e.Hasta) + " ] || { echo \"" + t + ": se acabó el tiempo y sigue en «$ESTADO»\" >&2; exit 1; }")
+	w.linea("[ \"$ESTADO\" = " + hasta + " ] || { echo \"" + t + ": se acabó el tiempo y sigue en «$ESTADO»\" >&2; exit 1; }")
 	if len(e.Guarda.Claves) > 0 {
 		antes, despues := leerEn(e.Guarda.Claves)
 		w.linea(antes + w.orden(e.Orden, e.Guarda.Claves, e.Guarda) + despues)

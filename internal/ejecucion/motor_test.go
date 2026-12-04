@@ -1019,3 +1019,41 @@ pasos:
 		}
 	}
 }
+
+func TestLaEsperaPuedeBuscarUnValor(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/job/receta.yaml": {Data: []byte(`receta: job
+titulo: job
+valores:
+  final:  { titulo: final, tipo: eleccion, de: [SUCCEEDED, FAILED], defecto: FAILED }
+  contra: { titulo: contra, defecto: SUCCEEDED }
+pasos:
+  - id: job
+    orden: aws batch submit-job --job-name j
+    guarda: { job_id: jobId }
+    espera:
+      orden: aws batch describe-jobs --jobs {job_id}
+      extrae: "jobs[0].status"
+      hasta: "{final}"
+      falla_si: "{contra}"
+      cada: 1s
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("job", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws batch submit-job --job-name j"+fin, `{"jobId":"j-1"}`)
+	b.responde("aws batch describe-jobs --jobs j-1"+fin, `{"jobs":[{"status":"FAILED"}]}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["job"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("job", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+}

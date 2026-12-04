@@ -805,7 +805,16 @@ func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t
 	if maximo <= 0 {
 		maximo = 10 * time.Minute
 	}
-	r.evento(Evento{Tipo: Esperando, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: "esperando «" + e.Hasta + "»", Region: region})
+	// Lo que se busca puede ser un valor («{final}»: SUCCEEDED o FAILED).
+	hasta, err := ent.Texto(e.Hasta)
+	if err != nil {
+		return &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
+	}
+	fallaSi, err := ent.Texto(e.FallaSi)
+	if err != nil {
+		return &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
+	}
+	r.evento(Evento{Tipo: Esperando, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: "esperando «" + hasta + "»", Region: region})
 	var llevado time.Duration
 	for primera := true; ; primera = false {
 		// MOTIVO -> Se apunta la primera pregunta; las demás son la misma.
@@ -823,22 +832,22 @@ func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t
 		v, _ := orden.Extraer(res.JSON, x)
 		estado := orden.Texto(v)
 		switch {
-		case estado == e.Hasta:
+		case estado == hasta:
 			g, _ := extraerTodo(res.JSON, e.Guarda, ent)
 			for k, x := range g {
 				t.Guardados[k] = x
 			}
 			return nil
-		case e.FallaSi != "" && estado == e.FallaSi:
+		case fallaSi != "" && estado == fallaSi:
 			return &ErrorTramo{Codigo: "ESPERA_FALLA", Claro: "la espera terminó en «" + estado + "»"}
 		case llevado+cada > maximo:
-			return &ErrorTramo{Codigo: "ESPERA_AGOTADA", Claro: fmt.Sprintf("tras %s sigue en «%s» y se buscaba «%s»", contexto.Duracion(maximo), estado, e.Hasta)}
+			return &ErrorTramo{Codigo: "ESPERA_AGOTADA", Claro: fmt.Sprintf("tras %s sigue en «%s» y se buscaba «%s»", contexto.Duracion(maximo), estado, hasta)}
 		}
 		if r.m.pausada() {
 			return ErrPausa
 		}
 		if err := r.m.dormir(ctx, cada); err != nil {
-			return &ErrorTramo{Codigo: "PAUSA", Claro: "se paró mientras esperaba «" + e.Hasta + "»"}
+			return &ErrorTramo{Codigo: "PAUSA", Claro: "se paró mientras esperaba «" + hasta + "»"}
 		}
 		llevado += cada
 	}
