@@ -52,6 +52,9 @@ var reMayus = regexp.MustCompile(`([a-z0-9])([A-Z])|([A-Z]+)([A-Z][a-z])`)
 
 // guiones pasa CreateVpc a create-vpc, como hace botocore.
 func guiones(s string) string {
+	// MOTIVO -> botocore trata «ARNs» como una palabra (TargetGroupARNs →
+	// target-group-arns).
+	s = strings.ReplaceAll(s, "ARNs", "Arns")
 	s = reMayus.ReplaceAllStringFunc(s, func(m string) string {
 		r := []rune(m)
 		for i := 1; i < len(r); i++ {
@@ -253,7 +256,8 @@ func TestElCatalogoCuadraConElAwsCliInstalado(t *testing.T) {
 func TestGuiones(t *testing.T) {
 	for in, want := range map[string]string{"CreateVpc": "create-vpc", "DescribeVpcs": "describe-vpcs", "CreateDBInstance": "create-db-instance",
 		"GetCallerIdentity": "get-caller-identity", "CreateMultiRegionAccessPoint": "create-multi-region-access-point", "CidrBlock": "cidr-block",
-		"TagSpecifications": "tag-specifications", "DryRun": "dry-run", "VpcIds": "vpc-ids", "MapPublicIpOnLaunch": "map-public-ip-on-launch"} {
+		"TagSpecifications": "tag-specifications", "DryRun": "dry-run", "VpcIds": "vpc-ids", "MapPublicIpOnLaunch": "map-public-ip-on-launch",
+		"TargetGroupARNs": "target-group-arns", "VPCZoneIdentifier": "vpc-zone-identifier"} {
 		if got := guiones(in); got != want {
 			t.Errorf("guiones(%q) = %q, quiero %q", in, got, want)
 		}

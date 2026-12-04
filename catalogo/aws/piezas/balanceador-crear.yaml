@@ -1,0 +1,28 @@
+pieza: balanceador-crear
+titulo: crear un balanceador de aplicación
+grupo: balanceo
+resumen: alb público en dos o más zonas
+valores:
+  alb_nombre: { titulo: balanceador · nombre, defecto: "ALB-Web-{perfil.alumno}", explica: "Hasta 32 letras, cifras y guiones." }
+  subredes:   { titulo: subredes (dos zonas al menos), tipo: lista, de: subred }
+  grupo_id:   { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+pasos:
+  - id: balanceador
+    titulo: balanceador
+    explica: >
+      Un balanceador de aplicación (ALB) recibe las peticiones en un nombre
+      DNS y las reparte entre las máquinas sanas. AWS exige subredes en dos
+      zonas distintas por lo menos. Tarda unos minutos en estar listo y
+      cuesta por hora.
+    existe: aws elbv2 describe-load-balancers --names {alb_nombre}
+    guarda_si_existe: { alb_arn: "LoadBalancers[0].LoadBalancerArn", alb_dns: "LoadBalancers[0].DNSName" }
+    orden: >
+      aws elbv2 create-load-balancer --name {alb_nombre} --type application
+      --scheme internet-facing --subnets {subredes} --security-groups {grupo_id}
+      --tags Key=Name,Value={alb_nombre}
+    guarda: { alb_arn: "LoadBalancers[0].LoadBalancerArn", alb_dns: "LoadBalancers[0].DNSName" }
+    espera: aws elbv2 wait load-balancer-available --load-balancer-arns {alb_arn}
+    deshace:
+      - aws elbv2 delete-load-balancer --load-balancer-arn {alb_arn}
+      - aws elbv2 wait load-balancers-deleted --load-balancer-arns {alb_arn}
+    consola: balanceador

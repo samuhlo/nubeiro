@@ -1,0 +1,26 @@
+pieza: grupo-destino-crear
+titulo: crear un grupo de destino
+sobre: vpc
+grupo: balanceo
+resumen: a dónde manda el balanceador, con su chequeo de salud
+valores:
+  vpc_id:       { titulo: vpc, tipo: recurso, de: vpc }
+  tg_nombre:    { titulo: grupo de destino · nombre, defecto: "TG-Web-{perfil.alumno}", explica: "Hasta 32 letras, cifras y guiones." }
+  puerto:       { titulo: puerto, tipo: numero, defecto: 80 }
+  salud_ruta:   { titulo: ruta del chequeo de salud, defecto: /, avanzado: sí }
+pasos:
+  - id: grupo_destino
+    titulo: grupo de destino
+    explica: >
+      Un grupo de destino es la lista de máquinas a las que el balanceador
+      reparte. Cada pocos segundos les pide la ruta del chequeo; la que no
+      responde bien deja de recibir tráfico.
+    existe: aws elbv2 describe-target-groups --names {tg_nombre}
+    guarda_si_existe: { tg_arn: "TargetGroups[0].TargetGroupArn" }
+    orden: >
+      aws elbv2 create-target-group --name {tg_nombre} --protocol HTTP --port {puerto}
+      --vpc-id {vpc_id} --target-type instance --health-check-path {salud_ruta}
+      --tags Key=Name,Value={tg_nombre}
+    guarda: { tg_arn: "TargetGroups[0].TargetGroupArn" }
+    deshace: aws elbv2 delete-target-group --target-group-arn {tg_arn}
+    consola: grupo-destino

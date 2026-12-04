@@ -639,7 +639,8 @@ func (v *validador) expresiones(donde string, linea int, a ambito, g Ordenado[st
 // entre llaves («{subred_id}») se sepa en ese sitio.
 func (v *validador) expresion(donde string, linea int, a ambito, x string) {
 	v.marcas(donde, linea, a, MarcasLaxas(x))
-	limpia, _ := ReemplazarLaxas(x, func(Marca) (string, error) { return "x", nil })
+	// MOTIVO -> «0» vale como texto entre comillas y como literal entre acentos graves.
+	limpia, _ := ReemplazarLaxas(x, func(Marca) (string, error) { return "0", nil })
 	if _, err := jmespath.Compile(limpia); err != nil {
 		v.error(linea, fmt.Sprintf("%s: «%s» no es una expresión válida", donde, x))
 	}

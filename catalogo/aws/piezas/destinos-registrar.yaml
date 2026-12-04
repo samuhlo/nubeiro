@@ -1,0 +1,17 @@
+pieza: destinos-registrar
+titulo: registrar máquinas en un grupo de destino
+sobre: grupo-destino
+grupo: balanceo
+valores:
+  tg_arn:   { titulo: grupo de destino, tipo: recurso, de: grupo-destino }
+  maquinas: { titulo: máquinas, tipo: lista, de: maquina }
+pasos:
+  - id: registrar
+    titulo: registrar máquina
+    repite: maquinas
+    explica: >
+      Con máquinas fijas se registran a mano. Con auto scaling no hace
+      falta: el grupo registra las que lanza.
+    orden: aws elbv2 register-targets --target-group-arn {tg_arn} --targets Id={elemento}
+    espera: aws elbv2 wait target-in-service --target-group-arn {tg_arn} --targets Id={elemento}
+    deshace: aws elbv2 deregister-targets --target-group-arn {tg_arn} --targets Id={elemento}
