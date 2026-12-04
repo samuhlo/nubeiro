@@ -533,6 +533,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro recetas` | lista las recetas |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
+| `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
 | `nubeiro pieza <nombre>` | una sola operación |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |

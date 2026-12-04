@@ -6,12 +6,17 @@ Lo que nubeiro sabe hacer está en cinco tipos de archivo. Este documento fija s
 aws/
   proveedor.yaml               qué programa es, cómo saber quién soy, enlaces a la consola
   recursos/vpc.yaml            cómo listar, ver y qué se le puede hacer a un tipo de recurso
+  listas/zonas.yaml            de dónde salen las opciones de un valor «eleccion»
   piezas/vpc-crear.yaml        una operación
   tarifas/s3.yaml              precios de lista, con fecha y fuente
   recetas/red-publica-privada/
     receta.yaml                una práctica entera
     user-data.sh               ficheros que la receta usa
 ```
+
+Los de serie van dentro del ejecutable (`catalogo/`); los propios, con la misma forma, en `~/.config/nubeiro/`. Uno propio con el mismo nombre gana al de serie; si el propio está roto, no se usa ninguno de los dos y `receta comprobar` lo dice. Dentro de un archivo, otro se nombra entero (`aws/piezas/nat-crear`) o solo por su nombre (`nat-crear`).
+
+Las claves que el formato no conoce son un error con su línea, también dentro de pasos, valores y esperas.
 
 ## Sustituciones
 
@@ -26,6 +31,10 @@ Dentro de cualquier orden o fichero, `{…}` se sustituye antes de ejecutar:
 | `{fichero:user-data.sh}` | la ruta a ese fichero, ya con sus propias sustituciones hechas |
 | `{mi_ip}` | la IP pública desde la que se trabaja, con `/32` |
 | `{cuenta}` | el número de cuenta del contexto; `{cuenta.fin}` son sus cuatro últimas cifras |
+| `{region}` | la región en la que cae el paso |
+| `{patron:subred:Publica}` | el patrón con su `{papel}` puesto |
+| `{elemento}`, `{elemento.Key}` | solo en un paso con `repite` |
+| `{escenario}` | solo en las líneas de un `calcula` |
 
 nubeiro añade por su cuenta `--profile`, `--region`, `--output json` y `--no-cli-pager`. La región es la del contexto, salvo que el paso diga otra (ver «Varias regiones»).
 
@@ -97,9 +106,11 @@ comprobaciones:
     manual: entra por ssh a la pública y desde ahí a la privada
 ```
 
+Una receta (y una pieza) puede llevar además `grupo` (el apartado en la lista de recetas: redes, cómputo…), `patrones` propios que se suman a los del perfil y `etiquetas` propias.
+
 ### Claves de un valor
 
-`titulo`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
@@ -118,11 +129,11 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `orden` | lo que se ejecuta |
 | `guarda` | qué se saca de la respuesta para pasos posteriores |
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
-| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso |
+| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta) |
 | `consola` | qué página de la consola abre el enlace de este recurso |
 | `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
-| `si_falla` | arreglos propuestos por código de error (por ejemplo, cambiar el tipo) |
+| `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
 
 ### Varias regiones
 
@@ -305,6 +316,7 @@ quien_soy:
   cuenta: Account
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
+regiones: [us-east-1, us-west-2, …]   # las que un paso puede escribir tal cual
 anade:                                # lo que se pone al final de cada orden de este programa
   perfil: [--profile, "{perfil}"]     # si el contexto tiene perfil
   region: [--region, "{region}"]      # la del contexto, o la del paso
@@ -379,3 +391,21 @@ Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `doc
 ## Comprobar un archivo
 
 `nubeiro receta comprobar <nombre>` lee el archivo y avisa de: claves desconocidas, sustituciones que no existen, pasos que usan algo que ningún paso anterior guarda, pasos sin `deshace`, regiones que no son un valor ni una región conocida, llaves sueltas en una orden, y programas no declarados. No llama a AWS.
+
+Además: el nombre del archivo y el de dentro no coinciden; ids de paso vacíos o repetidos; un paso sin orden, usa, calcula ni espera, o con más de uno; `cuando` que no es un valor sí/no; `repite` que no es una lista ni algo guardado; `{elemento}` fuera de un `repite`; tipos de valor que no existen; `dentro_de` o `sin_solape` que no son cidr; `de` que no es una lista ni un tipo de recurso; variantes con valores que la receta no tiene; patrones que no están ni en el perfil ni en la receta; ficheros que no existen (y las sustituciones de dentro de cada fichero); `consola` que no es un tipo de recurso; piezas que no existen, `con` que la pieza no tiene o que le falta un valor sin defecto; tarifas y conceptos que no existen; comprobaciones sin orden, manual, usa ni total. Lo que impide usar el archivo es `[ERR]`; lo demás (un paso sin `deshace`, una tarifa sin fecha) es un aviso `[--]`.
+
+Sin nombre, `nubeiro receta comprobar` revisa todo el catálogo, de serie y propio, incluidos los archivos que no se pudieron leer.
+
+## Lista
+
+De dónde salen las opciones de un valor `eleccion` cuando no son fijas:
+
+```yaml
+lista: zonas
+titulo: zonas de la región
+orden: aws ec2 describe-availability-zones
+elementos: "AvailabilityZones[]"
+valor: ZoneName
+```
+
+`de: aws/zonas` busca primero una lista y después un tipo de recurso con ese nombre.

@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/user"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -80,6 +81,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.contexto(args[1:])
 	case "conectar":
 		return a.conectar(args[1:])
+	case "receta":
+		return a.receta(args[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -93,6 +96,7 @@ func (a *app) ayuda() int {
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)
+  nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto
@@ -110,9 +114,29 @@ func (a *app) fallo(codigo int, cod string, pares ...string) int {
 	return codigo
 }
 
-// proveedores lee los proveedores del catálogo.
+// catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,
+// que ganan si se llaman igual.
+func (a *app) catalogo() *archivo.Catalogo {
+	return archivo.Cargar(
+		archivo.Fuente{Nombre: "serie", FS: catalogo.FS, Raiz: "catalogo"},
+		archivo.Fuente{Nombre: "propia", FS: os.DirFS(a.rutas.Config), Raiz: a.conTilde(a.rutas.Config)},
+	)
+}
+
+// proveedores son los proveedores del catálogo, en orden.
 func (a *app) proveedores() ([]archivo.Proveedor, error) {
-	return archivo.LeerProveedores(catalogo.FS)
+	cat := a.catalogo()
+	var provs []archivo.Proveedor
+	for _, nombre := range cat.Nombres() {
+		n := cat.Nubes[nombre]
+		for _, e := range n.Errores {
+			if strings.HasSuffix(e.Ruta, "/proveedor.yaml") {
+				return nil, e
+			}
+		}
+		provs = append(provs, n.Proveedor)
+	}
+	return provs, nil
 }
 
 // hogar abre el hogar, creándolo la primera vez.

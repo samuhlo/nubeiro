@@ -2,17 +2,12 @@
 // [DATA] PROVEEDOR
 // Una nube vista por nubeiro: su programa oficial, cómo se sabe su versión,
 // quién eres en ella y dónde está su consola (ADR 0005). Cada carpeta de primer
-// nivel con un proveedor.yaml es un proveedor.
+// nivel con un proveedor.yaml es un proveedor (ver Cargar).
 // =============================================================================
 
 package archivo
 
 import (
-	"errors"
-	"fmt"
-	"io/fs"
-	"path"
-	"sort"
 	"time"
 )
 
@@ -24,6 +19,7 @@ type Proveedor struct {
 	Version       VersionOrden  `yaml:"version"`
 	QuienSoy      QuienSoyOrden `yaml:"quien_soy"`
 	Consola       string        `yaml:"consola"`
+	Regiones      []string      `yaml:"regiones"` // las que se pueden escribir tal cual en un paso
 	Anade         Anade         `yaml:"anade"`
 	Errores       Errores       `yaml:"errores"`
 	Contextos     Contextos     `yaml:"contextos"`
@@ -119,34 +115,4 @@ type QuienSoyOrden struct {
 	Identidad string `yaml:"identidad"`
 	Corta     string `yaml:"corta"`  // expresión regular: su primer grupo es la identidad para enseñar
 	Origen    string `yaml:"origen"` // el servicio que contesta, para la columna de origen
-}
-
-// LeerProveedores lee el proveedor.yaml de cada carpeta de primer nivel de
-// fsys, en orden alfabético. Una carpeta sin proveedor.yaml no es un proveedor.
-func LeerProveedores(fsys fs.FS) ([]Proveedor, error) {
-	entradas, err := fs.ReadDir(fsys, ".")
-	if err != nil {
-		return nil, err
-	}
-	var provs []Proveedor
-	for _, e := range entradas {
-		if !e.IsDir() {
-			continue
-		}
-		ruta := path.Join(e.Name(), "proveedor.yaml")
-		datos, err := fs.ReadFile(fsys, ruta)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		var p Proveedor
-		if err := Decodificar(datos, &p); err != nil {
-			return nil, fmt.Errorf("%s: %w", ruta, err)
-		}
-		provs = append(provs, p)
-	}
-	sort.Slice(provs, func(i, j int) bool { return provs[i].Proveedor < provs[j].Proveedor })
-	return provs, nil
 }

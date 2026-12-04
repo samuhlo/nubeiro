@@ -1,0 +1,388 @@
+// =============================================================================
+// [DATA] RECETAS, PIEZAS, TIPOS DE RECURSO, LISTAS Y TARIFAS
+// La forma de los archivos de docs/design/recetas.md. Aquí solo se leen; qué
+// significa cada cosa lo deciden el validador y el motor.
+// =============================================================================
+
+package archivo
+
+import (
+	"fmt"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// -----------------------------------------------------------------------------
+// TIPOS PEQUEÑOS
+// -----------------------------------------------------------------------------
+
+// Dato es un valor escrito en un archivo: un texto o una lista de textos.
+type Dato struct {
+	Texto   string
+	Lista   []string
+	EsLista bool
+	Hay     bool // estaba escrito (aunque fuera vacío)
+}
+
+func (d *Dato) UnmarshalYAML(n *yaml.Node) error {
+	d.Hay = true
+	switch n.Kind {
+	case yaml.ScalarNode:
+		d.Texto = n.Value
+		return nil
+	case yaml.SequenceNode:
+		d.EsLista = true
+		for _, e := range n.Content {
+			if e.Kind != yaml.ScalarNode {
+				return fmt.Errorf("línea %d: en esta lista solo van textos", e.Line)
+			}
+			d.Lista = append(d.Lista, e.Value)
+		}
+		return nil
+	}
+	return fmt.Errorf("línea %d: aquí va un texto o una lista", n.Line)
+}
+
+// Ordenado es un mapa de YAML que conserva el orden en que está escrito.
+type Ordenado[T any] struct {
+	Claves []string
+	Mapa   map[string]T
+}
+
+func (o *Ordenado[T]) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("línea %d: aquí van pares «clave: valor»", n.Line)
+	}
+	o.Mapa = map[string]T{}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k := n.Content[i].Value
+		var v T
+		if err := DecodificarNodo(n.Content[i+1], &v); err != nil {
+			return err
+		}
+		if _, repetida := o.Mapa[k]; repetida {
+			return fmt.Errorf("línea %d: «%s» está dos veces", n.Content[i].Line, k)
+		}
+		o.Claves = append(o.Claves, k)
+		o.Mapa[k] = v
+	}
+	return nil
+}
+
+// -----------------------------------------------------------------------------
+// RECETA Y PIEZA
+// -----------------------------------------------------------------------------
+
+// Cabecera es lo común a recetas y piezas.
+type Cabecera struct {
+	Titulo         string             `yaml:"titulo"`
+	Grupo          string             `yaml:"grupo"`
+	Proveedor      string             `yaml:"proveedor"`
+	Origen         string             `yaml:"origen"`
+	Programas      []string           `yaml:"programas"`
+	Describe       string             `yaml:"describe"`
+	Patrones       map[string]string  `yaml:"patrones"`
+	Etiquetas      Ordenado[string]   `yaml:"etiquetas"`
+	Valores        Ordenado[Valor]    `yaml:"valores"`
+	Variantes      Ordenado[Variante] `yaml:"variantes"`
+	Pasos          []Paso             `yaml:"pasos"`
+	Comprobaciones []Comprobacion     `yaml:"comprobaciones"`
+}
+
+// Receta es una práctica entera.
+type Receta struct {
+	Nombre   string `yaml:"receta"`
+	Cabecera `yaml:",inline"`
+}
+
+// Pieza es una operación suelta; Sobre dice a qué tipo de recurso se aplica
+// como acción del explorador.
+type Pieza struct {
+	Nombre   string `yaml:"pieza"`
+	Sobre    string `yaml:"sobre"`
+	Cabecera `yaml:",inline"`
+}
+
+// Valor es un dato que la receta necesita.
+type Valor struct {
+	Titulo    string `yaml:"titulo"`
+	Tipo      string `yaml:"tipo"`
+	Defecto   Dato   `yaml:"defecto"`
+	Avanzado  SiNo   `yaml:"avanzado"`
+	Cuando    string `yaml:"cuando"`
+	De        Dato   `yaml:"de"`
+	DentroDe  string `yaml:"dentro_de"`
+	SinSolape Dato   `yaml:"sin_solape"`
+	Explica   string `yaml:"explica"`
+	Linea     int    `yaml:"-"`
+}
+
+func (v *Valor) UnmarshalYAML(n *yaml.Node) error {
+	type alias Valor
+	if err := DecodificarNodo(n, (*alias)(v)); err != nil {
+		return err
+	}
+	v.Linea = n.Line
+	return nil
+}
+
+// Variante es un juego de valores con nombre: describe y el resto de claves
+// son valores de la receta.
+type Variante struct {
+	Describe string
+	Valores  Ordenado[Dato]
+	Linea    int
+}
+
+func (v *Variante) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("línea %d: una variante son pares «valor: dato»", n.Line)
+	}
+	v.Linea = n.Line
+	resto := &yaml.Node{Kind: yaml.MappingNode, Line: n.Line}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == "describe" {
+			v.Describe = n.Content[i+1].Value
+			continue
+		}
+		resto.Content = append(resto.Content, n.Content[i], n.Content[i+1])
+	}
+	return v.Valores.UnmarshalYAML(resto)
+}
+
+// Paso es una unidad de ejecución: una orden, una pieza o un cálculo.
+type Paso struct {
+	ID             string             `yaml:"id"`
+	Titulo         string             `yaml:"titulo"`
+	Explica        string             `yaml:"explica"`
+	Cuando         string             `yaml:"cuando"`
+	Region         string             `yaml:"region"`
+	Repite         string             `yaml:"repite"`
+	Existe         string             `yaml:"existe"`
+	GuardaSiExiste Ordenado[string]   `yaml:"guarda_si_existe"`
+	Orden          string             `yaml:"orden"`
+	Guarda         Ordenado[string]   `yaml:"guarda"`
+	Espera         *Espera            `yaml:"espera"`
+	Deshace        string             `yaml:"deshace"`
+	Consola        string             `yaml:"consola"`
+	Usa            string             `yaml:"usa"`
+	Con            Ordenado[Dato]     `yaml:"con"`
+	Calcula        *Calcula           `yaml:"calcula"`
+	SiFalla        map[string]Arreglo `yaml:"si_falla"`
+	Linea          int                `yaml:"-"`
+}
+
+func (p *Paso) UnmarshalYAML(n *yaml.Node) error {
+	type alias Paso
+	if err := DecodificarNodo(n, (*alias)(p)); err != nil {
+		return err
+	}
+	p.Linea = n.Line
+	return nil
+}
+
+// Arreglo es lo que se propone cuando un paso falla con un código.
+type Arreglo struct {
+	Cambia string `yaml:"cambia"` // el valor que conviene cambiar
+	Dice   string `yaml:"dice"`   // qué pasó, en claro
+}
+
+// Espera es una orden que no vuelve hasta que el recurso está listo
+// (EsWait, escrita como texto), o una pregunta que se repite hasta que
+// Extrae da Hasta.
+type Espera struct {
+	EsWait  bool
+	Orden   string
+	Extrae  string
+	Hasta   string
+	FallaSi string
+	Cada    time.Duration
+	Maximo  time.Duration
+	Guarda  Ordenado[string]
+	Linea   int
+}
+
+type esperaPregunta struct {
+	Orden   string           `yaml:"orden"`
+	Extrae  string           `yaml:"extrae"`
+	Hasta   string           `yaml:"hasta"`
+	FallaSi string           `yaml:"falla_si"`
+	Cada    time.Duration    `yaml:"cada"`
+	Maximo  time.Duration    `yaml:"maximo"`
+	Guarda  Ordenado[string] `yaml:"guarda"`
+}
+
+func (e *Espera) UnmarshalYAML(n *yaml.Node) error {
+	e.Linea = n.Line
+	if n.Kind == yaml.ScalarNode {
+		e.EsWait, e.Orden = true, n.Value
+		return nil
+	}
+	var p esperaPregunta
+	if err := DecodificarNodo(n, &p); err != nil {
+		return err
+	}
+	*e = Espera{Orden: p.Orden, Extrae: p.Extrae, Hasta: p.Hasta, FallaSi: p.FallaSi,
+		Cada: p.Cada, Maximo: p.Maximo, Guarda: p.Guarda, Linea: n.Line}
+	return nil
+}
+
+// Calcula multiplica cantidades por una tarifa. No toca la nube.
+type Calcula struct {
+	Tarifa         string         `yaml:"tarifa"`
+	Escenarios     string         `yaml:"escenarios"`
+	CuentaPorGrupo string         `yaml:"cuenta_por_grupo"`
+	Lineas         []LineaCalculo `yaml:"lineas"`
+}
+
+// LineaCalculo es una cantidad de un concepto de la tarifa.
+type LineaCalculo struct {
+	Grupo    string `yaml:"grupo"`
+	Region   string `yaml:"region"`
+	Concepto string `yaml:"concepto"`
+	Cantidad string `yaml:"cantidad"`
+	Cuando   string `yaml:"cuando"`
+}
+
+// Comprobacion es una pregunta a la nube con una respuesta esperada, o algo
+// que se mira a mano.
+type Comprobacion struct {
+	Titulo   string         `yaml:"titulo"`
+	Orden    string         `yaml:"orden"`
+	Region   string         `yaml:"region"`
+	Extrae   string         `yaml:"extrae"`
+	Contiene string         `yaml:"contiene"`
+	Manual   string         `yaml:"manual"`
+	Usa      string         `yaml:"usa"`
+	Con      Ordenado[Dato] `yaml:"con"`
+	Cuando   string         `yaml:"cuando"`
+	Total    *TotalCalculo  `yaml:"total"`
+	Es       any            `yaml:"-"`
+	HayEs    bool           `yaml:"-"` // «es» estaba escrito, aunque fuera «null»
+	Linea    int            `yaml:"-"`
+}
+
+// TotalCalculo señala un total de un cálculo.
+type TotalCalculo struct {
+	Grupo     string `yaml:"grupo"`
+	Escenario string `yaml:"escenario"`
+}
+
+func (c *Comprobacion) UnmarshalYAML(n *yaml.Node) error {
+	type alias Comprobacion
+	sinEs := *n
+	sinEs.Content = nil
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == "es" {
+			c.HayEs = true
+			if err := n.Content[i+1].Decode(&c.Es); err != nil {
+				return traducir(err)
+			}
+			continue
+		}
+		sinEs.Content = append(sinEs.Content, n.Content[i], n.Content[i+1])
+	}
+	es, hay := c.Es, c.HayEs
+	if err := DecodificarNodo(&sinEs, (*alias)(c)); err != nil {
+		return err
+	}
+	c.Es, c.HayEs, c.Linea = es, hay, n.Line
+	return nil
+}
+
+// -----------------------------------------------------------------------------
+// TIPO DE RECURSO Y LISTA
+// -----------------------------------------------------------------------------
+
+// Recurso es lo que el explorador necesita de una clase de recurso.
+type Recurso struct {
+	Nombre   string           `yaml:"recurso"`
+	Titulo   string           `yaml:"titulo"`
+	Plural   string           `yaml:"plural"`
+	Grupo    string           `yaml:"grupo"`
+	Servicio string           `yaml:"servicio"`
+	Global   SiNo             `yaml:"global"` // no es de una región (buckets, mrap)
+	Lista    ListaRecurso     `yaml:"lista"`
+	Detalle  []DetalleRecurso `yaml:"detalle"`
+	Consola  string           `yaml:"consola"`
+	Borrar   string           `yaml:"borrar"`
+	Explica  string           `yaml:"explica"`
+}
+
+// ListaRecurso dice cómo listar los recursos de un tipo.
+type ListaRecurso struct {
+	Orden     string           `yaml:"orden"`
+	Region    string           `yaml:"region"`
+	Elementos string           `yaml:"elementos"`
+	ID        string           `yaml:"id"`
+	Nombre    string           `yaml:"nombre"`
+	Columnas  Ordenado[string] `yaml:"columnas"`
+}
+
+// DetalleRecurso es un salto a recursos relacionados.
+type DetalleRecurso struct {
+	Titulo  string `yaml:"titulo"`
+	Recurso string `yaml:"recurso"`
+	Filtro  string `yaml:"filtro"`
+}
+
+// Lista es de dónde salen las opciones de un valor de tipo «eleccion»
+// cuando no son fijas: una orden y qué sacar de cada elemento.
+type Lista struct {
+	Nombre    string `yaml:"lista"`
+	Titulo    string `yaml:"titulo"`
+	Orden     string `yaml:"orden"`
+	Region    string `yaml:"region"`
+	Elementos string `yaml:"elementos"`
+	Valor     string `yaml:"valor"`
+	Texto     string `yaml:"texto"`
+}
+
+// -----------------------------------------------------------------------------
+// TARIFA
+// -----------------------------------------------------------------------------
+
+// Tarifa son los precios de lista de un servicio, con fecha y fuente.
+type Tarifa struct {
+	Nombre    string              `yaml:"tarifa"`
+	Titulo    string              `yaml:"titulo"`
+	Moneda    string              `yaml:"moneda"`
+	Fecha     string              `yaml:"fecha"`
+	Fuente    string              `yaml:"fuente"`
+	TBenGB    float64             `yaml:"tb_en_gb"`
+	Regiones  []string            `yaml:"regiones"`
+	Conceptos map[string]Concepto `yaml:"conceptos"`
+}
+
+// Concepto es una cosa que se paga: con un precio fijo o por tramos.
+type Concepto struct {
+	Unidad     string   `yaml:"unidad"`
+	Precio     *float64 `yaml:"precio"`
+	Tramos     []Tramo  `yaml:"tramos"`
+	DeLaCuenta SiNo     `yaml:"de_la_cuenta"`
+}
+
+// Tramo son tantos GB a ese precio.
+type Tramo struct {
+	GB     float64 `yaml:"gb"`
+	Precio float64 `yaml:"precio"`
+}
+
+// -----------------------------------------------------------------------------
+// LEER
+// -----------------------------------------------------------------------------
+
+// LeerReceta, LeerPieza, LeerRecurso, LeerLista y LeerTarifa leen un archivo
+// de ese tipo.
+func LeerReceta(datos []byte) (Receta, error)   { return leer[Receta](datos) }
+func LeerPieza(datos []byte) (Pieza, error)     { return leer[Pieza](datos) }
+func LeerRecurso(datos []byte) (Recurso, error) { return leer[Recurso](datos) }
+func LeerLista(datos []byte) (Lista, error)     { return leer[Lista](datos) }
+func LeerTarifa(datos []byte) (Tarifa, error)   { return leer[Tarifa](datos) }
+
+func leer[T any](datos []byte) (T, error) {
+	var v T
+	err := Decodificar(datos, &v)
+	return v, err
+}

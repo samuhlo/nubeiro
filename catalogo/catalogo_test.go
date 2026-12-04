@@ -11,14 +11,12 @@ import (
 )
 
 func TestElCatalogoTraeProveedoresValidos(t *testing.T) {
-	provs, err := archivo.LeerProveedores(FS)
-	if err != nil {
-		t.Fatalf("el catálogo no se lee: %v", err)
-	}
-	if len(provs) == 0 {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS})
+	if len(cat.Nubes) == 0 {
 		t.Fatal("el catálogo no trae ningún proveedor")
 	}
-	for _, p := range provs {
+	for _, nombre := range cat.Nombres() {
+		p := cat.Nubes[nombre].Proveedor
 		if p.Programa == "" || p.Version.Orden == "" || p.Version.Patron == "" {
 			t.Errorf("proveedor %q incompleto: %+v", p.Proveedor, p)
 		}
@@ -50,13 +48,7 @@ func TestLasPlantillasDanUnHogarValido(t *testing.T) {
 
 // Textos de error copiados de AWS CLI 2.37.9.
 func TestLosErroresDeAwsSeLeen(t *testing.T) {
-	provs, _ := archivo.LeerProveedores(FS)
-	var aws archivo.Proveedor
-	for _, p := range provs {
-		if p.Proveedor == "aws" {
-			aws = p
-		}
-	}
+	aws := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"].Proveedor
 	casos := []struct {
 		stderr, codigo, operacion string
 		caducada                  bool
@@ -82,6 +74,30 @@ func TestLosErroresDeAwsSeLeen(t *testing.T) {
 		}
 		if f.Claro == f.Mensaje {
 			t.Errorf("%q: %s no tiene texto claro", c.stderr, f.Codigo)
+		}
+	}
+}
+
+// GUARD -> Cada archivo del catálogo pasa «receta comprobar» sin errores ni
+// avisos, con los patrones de la plantilla de perfil.
+func TestTodoElCatalogoPasaComprobar(t *testing.T) {
+	h, err := hogar.Abrir(hogar.RutasDe(func(k string) string {
+		if k == "HOME" {
+			return t.TempDir()
+		}
+		return ""
+	}), hogar.Plantillas{Perfil: PlantillaPerfil, Preferencias: PlantillaPreferencias}, "samuh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var op archivo.OpcionesValidar
+	for p := range h.Perfil.Patrones {
+		op.Patrones = append(op.Patrones, p)
+	}
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS, Raiz: "catalogo"})
+	for _, nombre := range cat.Nombres() {
+		for _, a := range cat.Nubes[nombre].ValidarTodo(op) {
+			t.Errorf("%s", a)
 		}
 	}
 }

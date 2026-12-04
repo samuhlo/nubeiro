@@ -1,28 +1,123 @@
 package archivo
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
+	"reflect"
 	"regexp"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// Decodificar lee YAML en destino y falla ante claves que el destino no
-// conoce, con los errores en castellano y su línea. Un archivo vacío deja
-// destino como estaba.
+// =============================================================================
+// [DATA] LEER YAML
+// Todos los archivos de nubeiro se leen así: las claves que el formato no
+// conoce son un error con su línea, también dentro de pasos, valores y
+// esperas, y los errores salen en castellano.
+// =============================================================================
+
+// Decodificar lee YAML en destino. Un archivo vacío deja destino como estaba.
 // BLINDAJE -> Una errata en una clave no se ignora en silencio.
 func Decodificar(datos []byte, destino any) error {
-	dec := yaml.NewDecoder(bytes.NewReader(datos))
-	dec.KnownFields(true)
-	err := dec.Decode(destino)
-	if errors.Is(err, io.EOF) {
+	var n yaml.Node
+	if err := yaml.Unmarshal(datos, &n); err != nil {
+		return traducir(err)
+	}
+	if n.Kind == 0 || (n.Kind == yaml.DocumentNode && len(n.Content) == 0) {
 		return nil
 	}
-	return traducir(err)
+	return DecodificarNodo(&n, destino)
+}
+
+// DecodificarNodo es Decodificar sobre un nodo ya leído. Los tipos con
+// UnmarshalYAML propio lo usan para no perder la revisión de claves.
+func DecodificarNodo(n *yaml.Node, destino any) error {
+	if errs := revisarClaves(n, reflect.TypeOf(destino)); len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return traducir(n.Decode(destino))
+}
+
+var tipoUnmarshaler = reflect.TypeFor[yaml.Unmarshaler]()
+
+// revisarClaves recorre el nodo a la vez que el tipo de destino y apunta cada
+// clave que el tipo no tiene. Los tipos con UnmarshalYAML propio se revisan
+// a sí mismos (con DecodificarNodo) y aquí se saltan.
+func revisarClaves(n *yaml.Node, t reflect.Type) []string {
+	for n.Kind == yaml.DocumentNode && len(n.Content) == 1 {
+		n = n.Content[0]
+	}
+	if n.Kind == yaml.AliasNode && n.Alias != nil {
+		n = n.Alias
+	}
+	for t.Kind() == reflect.Pointer {
+		if t.Implements(tipoUnmarshaler) {
+			return nil
+		}
+		t = t.Elem()
+	}
+	if t.Implements(tipoUnmarshaler) || reflect.PointerTo(t).Implements(tipoUnmarshaler) {
+		return nil
+	}
+	var errs []string
+	switch t.Kind() {
+	case reflect.Struct:
+		if n.Kind != yaml.MappingNode {
+			return nil
+		}
+		campos := camposYAML(t)
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			ft, ok := campos[k.Value]
+			if !ok {
+				errs = append(errs, fmt.Sprintf("línea %d: clave desconocida «%s»", k.Line, k.Value))
+				continue
+			}
+			errs = append(errs, revisarClaves(v, ft)...)
+		}
+	case reflect.Slice, reflect.Array:
+		if n.Kind == yaml.SequenceNode {
+			for _, e := range n.Content {
+				errs = append(errs, revisarClaves(e, t.Elem())...)
+			}
+		}
+	case reflect.Map:
+		if n.Kind == yaml.MappingNode {
+			for i := 1; i < len(n.Content); i += 2 {
+				errs = append(errs, revisarClaves(n.Content[i], t.Elem())...)
+			}
+		}
+	}
+	return errs
+}
+
+// camposYAML da el nombre YAML de cada campo del struct y su tipo, con los
+// campos «,inline» abiertos.
+func camposYAML(t reflect.Type) map[string]reflect.Type {
+	campos := map[string]reflect.Type{}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if !f.IsExported() {
+			continue
+		}
+		etiqueta := f.Tag.Get("yaml")
+		nombre, opciones, _ := strings.Cut(etiqueta, ",")
+		if nombre == "-" {
+			continue
+		}
+		if strings.Contains(opciones, "inline") {
+			for k, v := range camposYAML(f.Type) {
+				campos[k] = v
+			}
+			continue
+		}
+		if nombre == "" {
+			nombre = strings.ToLower(f.Name)
+		}
+		campos[nombre] = f.Type
+	}
+	return campos
 }
 
 var (

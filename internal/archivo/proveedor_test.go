@@ -6,7 +6,7 @@ import (
 	"testing/fstest"
 )
 
-func TestLeerProveedoresLeeCadaCarpetaConSuProveedor(t *testing.T) {
+func TestCargarLeeElProveedor(t *testing.T) {
 	fsys := fstest.MapFS{
 		"aws/proveedor.yaml": {Data: []byte(`proveedor: aws
 programa: aws
@@ -24,14 +24,11 @@ consola: "https://{region}.console.aws.amazon.com/"
 		"suelto.txt":                {Data: []byte("no es un proveedor")},
 	}
 
-	provs, err := LeerProveedores(fsys)
-	if err != nil {
-		t.Fatalf("error inesperado: %v", err)
+	cat := Cargar(Fuente{Nombre: "serie", FS: fsys})
+	if len(cat.Nubes) != 1 || len(cat.Nubes["aws"].Errores) > 0 {
+		t.Fatalf("nubes = %+v", cat.Nubes)
 	}
-	if len(provs) != 1 {
-		t.Fatalf("esperaba 1 proveedor, hay %d", len(provs))
-	}
-	p := provs[0]
+	p := cat.Nubes["aws"].Proveedor
 	if p.Proveedor != "aws" || p.Programa != "aws" || p.VersionMinima != "2.15" {
 		t.Errorf("proveedor mal leído: %+v", p)
 	}
@@ -43,12 +40,12 @@ consola: "https://{region}.console.aws.amazon.com/"
 	}
 }
 
-func TestLeerProveedoresRechazaClavesDesconocidas(t *testing.T) {
+func TestUnProveedorConClavesDesconocidasEsUnError(t *testing.T) {
 	fsys := fstest.MapFS{
 		"aws/proveedor.yaml": {Data: []byte("proveedor: aws\nprograma: aws\nversio_minima: \"2\"\n")},
 	}
-	if _, err := LeerProveedores(fsys); err == nil {
-		t.Fatal("esperaba error por la clave «versio_minima»")
+	if n := Cargar(Fuente{Nombre: "serie", FS: fsys}).Nubes["aws"]; len(n.Errores) != 1 || !strings.Contains(n.Errores[0].Error(), "«versio_minima»") {
+		t.Fatalf("esperaba error por la clave «versio_minima»: %v", n.Errores)
 	}
 }
 
