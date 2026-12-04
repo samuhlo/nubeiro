@@ -106,6 +106,7 @@ type Cabecera struct {
 	Origen         string             `yaml:"origen"`
 	Programas      []string           `yaml:"programas"`
 	Describe       string             `yaml:"describe"`
+	Resumen        string             `yaml:"resumen"` // lo que lleva, en pocas palabras, para la lista
 	Patrones       map[string]string  `yaml:"patrones"`
 	Etiquetas      Ordenado[string]   `yaml:"etiquetas"`
 	Valores        Ordenado[Valor]    `yaml:"valores"`

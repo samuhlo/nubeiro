@@ -138,7 +138,7 @@ type trabajo struct {
 }
 
 // contextoDeTrabajo elige el contexto (el forzado o el actual), mira que sea
-// de esa nube y que esté conectado.
+// de esa nube y que esté conectado. Lo pinta si falla.
 func (a *app) contextoDeTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, region string) (trabajo, int) {
 	return a.contextoDeTrabajoSi(h, p, forzado, region, true)
 }
@@ -146,35 +146,44 @@ func (a *app) contextoDeTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, re
 // contextoDeTrabajoSi es contextoDeTrabajo; sin exigir sesión, un contexto
 // sin conectar también vale (para enseñar lo que se haría).
 func (a *app) contextoDeTrabajoSi(h *hogar.Hogar, p archivo.Proveedor, forzado, region string, exigirSesion bool) (trabajo, int) {
+	t, err := a.buscarTrabajo(h, p, forzado, region, exigirSesion)
+	if err != nil {
+		return t, a.informar(err)
+	}
+	return t, 0
+}
+
+// buscarTrabajo es contextoDeTrabajoSi sin pintar nada.
+func (a *app) buscarTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, region string, exigirSesion bool) (trabajo, error) {
 	var t trabajo
 	provs, err := a.proveedores()
 	if err != nil {
-		return t, a.fallo(1, "CATALOGO_ROTO", "reason", err.Error())
+		return t, &errorOrden{1, "CATALOGO_ROTO", []string{"reason", err.Error()}}
 	}
 	arch, err := contexto.LeerArchivo(h.Rutas.ArchivoContextos())
 	if err != nil {
-		return t, a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
+		return t, &errorOrden{1, "CONTEXTOS_ROTOS", []string{"reason", err.Error()}}
 	}
 	ctx := context.Background()
 	cs, err := contexto.Listar(ctx, a.lanzador, provs, arch, h.Perfil.Region)
 	if err != nil {
-		return t, a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
+		return t, &errorOrden{1, "CONTEXTOS_ROTOS", []string{"reason", err.Error()}}
 	}
 	c, ok := arch.ElActual(cs, forzado)
 	if !ok {
-		return t, a.fallo(1, "CONTEXTO_NO_EXISTE", "contexto", forzado, "reason", "no hay ningún contexto «"+forzado+"»; mira «nubeiro contexto»")
+		return t, &errorOrden{1, "CONTEXTO_NO_EXISTE", []string{"contexto", forzado, "reason", "no hay ningún contexto «" + forzado + "»; mira «nubeiro contexto»"}}
 	}
 	if c.Proveedor != p.Proveedor {
-		return t, a.fallo(1, "CONTEXTO_DE_OTRA_NUBE", "contexto", c.Nombre, "reason", "es de "+c.Proveedor+" y la receta de "+p.Proveedor)
+		return t, &errorOrden{1, "CONTEXTO_DE_OTRA_NUBE", []string{"contexto", c.Nombre, "reason", "es de " + c.Proveedor + " y la receta de " + p.Proveedor}}
 	}
 	if region != "" {
 		c.Region = region
 	}
 	s := contexto.MirarSesion(ctx, a.lanzador, p, c, a.ahora())
 	if s.Estado != contexto.Conectado && exigirSesion {
-		return t, a.fallo(1, "SIN_SESION", "contexto", c.Nombre, "reason", s.Texto()+" · conéctate con «nubeiro conectar "+c.Nombre+"»")
+		return t, &errorOrden{1, "SIN_SESION", []string{"contexto", c.Nombre, "reason", s.Texto() + " · conéctate con «nubeiro conectar " + c.Nombre + "»"}}
 	}
-	return trabajo{c: c, s: s, p: p}, 0
+	return trabajo{c: c, s: s, p: p}, nil
 }
 
 // motor monta el motor de ejecución para un trabajo.

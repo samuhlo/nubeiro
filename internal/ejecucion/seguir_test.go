@@ -2,6 +2,7 @@ package ejecucion
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -207,4 +208,45 @@ func TestDeshaceConVariasOrdenes(t *testing.T) {
 		t.Errorf("deshace = %q", d)
 	}
 	_ = fstest.MapFS{}
+}
+
+func TestPausaEntrePasosDejaLaEjecucionAMedias(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.motor.Pausa = func() bool { return len(b.doble.Pedidas) >= 3 }
+	ej, f := b.nueva(t, nil)
+	err := b.motor.Ejecutar(context.Background(), ej, f)
+	if !errors.Is(err, ErrPausa) || ej.Estado != AMedias {
+		t.Fatalf("err %v, estado %s", err, ej.Estado)
+	}
+	if ej.Paso("vpc").Estado != Hecho || ej.Paso("reglas").Estado == Hecho {
+		t.Errorf("vpc %s, reglas %s", ej.Paso("vpc").Estado, ej.Paso("reglas").Estado)
+	}
+	b.motor.Pausa = nil
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if n := cuantas(b.doble.Pedidas, "create-vpc"); n != 1 {
+		t.Errorf("vpc creada %d veces", n)
+	}
+}
+
+func TestSaltarUnPasoFallado(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.falla("aws ec2 run-instances --instance-type t3.micro"+fin, 254, "An error occurred (UnauthorizedOperation) when calling the RunInstances operation: no")
+	ej, f := b.nueva(t, nil)
+	b.motor.Ejecutar(context.Background(), ej, f)
+	if err := ej.SaltarPaso("maquina"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if ej.Paso("maquina").Estado != Saltado || ej.Estado != Hecha {
+		t.Errorf("maquina %s, estado %s", ej.Paso("maquina").Estado, ej.Estado)
+	}
+	if err := ej.SaltarPaso("nada"); err == nil {
+		t.Error("un paso que no existe no se salta")
+	}
 }

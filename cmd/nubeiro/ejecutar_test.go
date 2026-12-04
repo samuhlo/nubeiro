@@ -33,6 +33,7 @@ pasos:
     orden: aws ec2 create-vpc --cidr-block {vpc_cidr}
     guarda: { vpc_id: Vpc.VpcId }
     deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+    consola: vpc
   - id: maquina
     titulo: máquina
     orden: aws ec2 run-instances --instance-type {tipo} --subnet {vpc_id}
@@ -49,6 +50,7 @@ func conReceta(t *testing.T, p *prueba) {
 	t.Helper()
 	conPerfiles(p)
 	escribirPropia(t, p, "aws/recetas/red/receta.yaml", recetaPrueba)
+	escribirPropia(t, p, "aws/recursos/vpc.yaml", "recurso: vpc\ntitulo: vpc\nconsola: \"vpcconsole/home?region={region}#VpcDetails:VpcId={id}\"\n")
 	p.hay = func(string) bool { return true }
 }
 

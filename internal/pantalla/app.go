@@ -19,6 +19,7 @@ import (
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/contexto"
+	"nubeiro/internal/ejecucion"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.
@@ -36,6 +37,14 @@ type Fuente interface {
 	// (sso); nil si se conecta pegando.
 	Sesion(nombre string) (*exec.Cmd, error)
 	TrasSesion(nombre string) ([]contexto.Paso, error)
+
+	Recetas() ([]FilaReceta, error)
+	// Receta abre una receta en el contexto actual, con su formulario.
+	Receta(nombre string) (Receta, error)
+	// AbrirEnlace abre una página (la consola) en el navegador.
+	AbrirEnlace(url string) error
+	// VerOrdenes enseña el ordenes.sh de una ejecución (suelta la terminal).
+	VerOrdenes(ej *ejecucion.Ejecucion) tea.Cmd
 }
 
 // DatosInicio son los textos de la derecha del menú de inicio.
@@ -86,7 +95,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden de tab.
-var vistas = []string{"inicio", "contexto"}
+var vistas = []string{"inicio", "contexto", "recetas"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -94,6 +103,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Inicio{}, nil
 	case "contexto":
 		return &Contextos{}, nil
+	case "recetas":
+		return &Recetas{}, nil
 	}
 	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s", nombre, strings.Join(vistas, ", "))
 }
@@ -140,9 +151,11 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.Aviso = ""
 		switch m.String() {
 		case "ctrl+c":
-			return a, tea.Quit
+			if p, ok := a.arriba().(pausable); !ok || !p.pausa() {
+				return a, tea.Quit
+			}
 		case "tab":
-			if _, escribe := a.arriba().(escritura); !escribe {
+			if e, ok := a.arriba().(escritura); !ok || !e.escribiendo() {
 				actual := a.pila[0].Nombre()
 				for i, n := range vistas {
 					if n == actual {
@@ -156,8 +169,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return a, a.arriba().Actualizar(a, msg)
 }
 
-// escritura la cumplen las vistas que reciben texto: ahí tab y q son letras.
-type escritura interface{ escribe() }
+// escritura la cumplen las vistas que a ratos reciben texto: mientras
+// escriben, tab y q son letras.
+type escritura interface{ escribiendo() bool }
+
+// pausable la cumple la vista de una ejecución en marcha: ahí ctrl+c pausa.
+type pausable interface{ pausa() bool }
 
 func (a *App) View() tea.View {
 	v := tea.NewView(a.Pintar())

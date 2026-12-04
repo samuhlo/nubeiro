@@ -152,7 +152,7 @@ type conectado struct {
 	err   error
 }
 
-func (v *Pegar) escribe() {}
+func (v *Pegar) escribiendo() bool { return !v.hecho }
 
 func (v *Pegar) Nombre() string { return "contexto" }
 
@@ -383,7 +383,7 @@ type Nuevo struct {
 	nombre string
 }
 
-func (v *Nuevo) escribe()              {}
+func (v *Nuevo) escribiendo() bool     { return true }
 func (v *Nuevo) Nombre() string        { return "contexto" }
 func (v *Nuevo) Cargar(a *App) tea.Msg { return nil }
 

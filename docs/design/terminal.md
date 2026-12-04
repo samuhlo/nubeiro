@@ -146,6 +146,8 @@ Con `v` en «identidad»:
 ```
 
 - `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor.
+- La columna del medio es el `resumen` de la receta (o los títulos de sus primeros pasos); la última, la práctica de `origen`.
+- `f` filtra mientras escribes; `enter` deja el filtro y `esc` lo quita.
 
 ## 003 · receta: los valores
 
@@ -256,7 +258,9 @@ Con las órdenes a la vista (`V`), cada paso enseña lo que se lanzó de verdad:
       $ aws ec2 attach-internet-gateway --internet-gateway-id igw-07a8b9c0 --vpc-id vpc-0a1b2c3d
 ```
 
-Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa; al seguir, se retoma la espera sin repetir la orden.
+Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa: nunca corta una orden a mitad (el recurso quedaría creado sin apuntar), se para al terminar lo que está haciendo o en la espera; al seguir (`x`), se retoma la espera sin repetir la orden.
+
+En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la sesión ha caducado»: se conecta en la vista de contexto y `r` reintenta. (En modo plano, nubeiro reconecta solo.)
 
 ### Cuando falla un paso
 
@@ -277,6 +281,7 @@ Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregi�
 - Primera línea: qué pasó, en claro. Segunda: el código de AWS y la orden.
 - La primera opción es el arreglo más probable para ese error.
 - `d` pide escribir el número de ejecución antes de borrar nada.
+- `t` abre el valor que propone el arreglo de `si_falla`; al cambiarlo, sigue la ejecución con el valor nuevo. `s` da el paso por saltado y sigue.
 
 ## 006 · receta: hecho
 

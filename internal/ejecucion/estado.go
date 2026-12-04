@@ -89,6 +89,7 @@ type Tramo struct {
 	Titulo    string         `json:"titulo"`
 	Estado    EstadoPaso     `json:"estado"`
 	Guardados map[string]any `json:"guardados,omitempty"`
+	Resumen   string         `json:"resumen,omitempty"` // lo primero que guardó (su id, casi siempre)
 	Ordenes   []string       `json:"ordenes,omitempty"`
 	Deshacer  []Deshacer     `json:"deshacer,omitempty"`
 	Esperando bool           `json:"esperando,omitempty"` // la orden ya se lanzó y falta la espera
@@ -193,4 +194,10 @@ func Leer(dir string) (*Ejecucion, error) {
 		e.Guardados = map[string]any{}
 	}
 	return &e, nil
+}
+
+// NuevaEn monta una ejecución en una carpeta ya creada, sin motor (para
+// pruebas de quien la enseña).
+func NuevaEn(dir, numero string, pasos []*Paso) *Ejecucion {
+	return &Ejecucion{Numero: numero, Pasos: pasos, Guardados: map[string]any{}, Estado: SinEmpezar, dir: dir}
 }

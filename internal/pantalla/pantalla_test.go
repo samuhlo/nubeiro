@@ -11,6 +11,7 @@ import (
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/contexto"
+	"nubeiro/internal/ejecucion"
 )
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
@@ -52,6 +53,10 @@ func (f *falsa) Sesion(n string) (*exec.Cmd, error) {
 	return nil, nil
 }
 func (f *falsa) TrasSesion(string) ([]contexto.Paso, error) { return nil, errors.New("no") }
+func (f *falsa) Recetas() ([]FilaReceta, error)             { return nil, nil }
+func (f *falsa) Receta(string) (Receta, error)              { return nil, errors.New("no") }
+func (f *falsa) AbrirEnlace(string) error                   { return nil }
+func (f *falsa) VerOrdenes(*ejecucion.Ejecucion) tea.Cmd    { return nil }
 
 func unaVez(t *testing.T, vista string) string {
 	t.Helper()
@@ -113,7 +118,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -172,6 +177,10 @@ func TestTabYAtajos(t *testing.T) {
 		t.Errorf("tab lleva a contexto:\n%s", pantalla(a))
 	}
 	tecla(a, "tab")
+	if !strings.Contains(pantalla(a), "// 002  RECETAS") {
+		t.Error("tab sigue a recetas")
+	}
+	tecla(a, "tab")
 	if !strings.Contains(pantalla(a), "el que lleva las nubes") {
 		t.Error("tab vuelve a inicio")
 	}
@@ -180,7 +189,7 @@ func TestTabYAtajos(t *testing.T) {
 		t.Error("c abre contexto")
 	}
 	tecla(a, "esc")
-	tecla(a, "r")
+	tecla(a, "x")
 	if !strings.Contains(pantalla(a), "todavía no está") {
 		t.Errorf("lo que aún no existe lo dice:\n%s", pantalla(a))
 	}

@@ -101,3 +101,22 @@ func (m *Motor) Limpiar(ctx context.Context, ej *Ejecucion, confirmacion string)
 	ej.Estado, ej.Fin = Limpiada, m.ahora()
 	return ej.Guardar()
 }
+
+// SaltarPaso da por saltado un paso que falló o no se ha hecho, para seguir
+// sin él. Lo que ese paso ya hubiera creado se sigue borrando al limpiar.
+func (e *Ejecucion) SaltarPaso(id string) error {
+	p := e.Paso(id)
+	if p == nil {
+		return fmt.Errorf("no hay ningún paso «%s»", id)
+	}
+	if p.Estado.Terminado() {
+		return fmt.Errorf("el paso «%s» ya está %s", id, p.Estado)
+	}
+	p.Estado, p.Error = Saltado, nil
+	for _, t := range p.Tramos {
+		if t.Estado == Fallado {
+			t.Error = nil
+		}
+	}
+	return e.Guardar()
+}

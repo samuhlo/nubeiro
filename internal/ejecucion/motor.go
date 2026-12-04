@@ -68,8 +68,16 @@ type Motor struct {
 	Hay        func(programa string) bool
 	Avisar     func(Evento)
 	Reconectar func(ctx context.Context, f *orden.Fallo) bool
-	MiIP       func() (string, error)
+	// Pausa se mira entre tramos y en las esperas: si dice true, la ejecución
+	// se para y queda a medias. Nunca corta una orden a mitad.
+	Pausa func() bool
+	MiIP  func() (string, error)
 }
+
+// ErrPausa es una ejecución parada a petición; sigue con «seguir».
+var ErrPausa = errors.New("pausada")
+
+func (m *Motor) pausada() bool { return m.Pausa != nil && m.Pausa() }
 
 // ErrorPaso es un paso que falló; la ejecución queda a medias.
 type ErrorPaso struct {
@@ -519,6 +527,9 @@ func contiene(l []string, s string) bool {
 
 // tramo hace una unidad: existe, orden, guarda, deshace y espera.
 func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *Tramo, ent *valores.Entorno, region string) error {
+	if r.m.pausada() {
+		return ErrPausa
+	}
 	t.Error = nil
 	if t.Guardados == nil {
 		t.Guardados = map[string]any{}
@@ -588,16 +599,19 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 	if sp.Espera != nil {
 		ent.Guardados = unir(ent.Guardados, t.Guardados)
 		if err := r.esperar(ctx, paso, sp.Espera, t, ent, region); err != nil {
+			if errors.Is(err, ErrPausa) {
+				return err
+			}
 			return fallo(comoError(err))
 		}
 		t.Esperando = false
 	}
-	t.Estado = Hecho
+	t.Estado, t.Resumen = Hecho, resumen(sp, t)
 	tipo := HechoTipo
 	if reutilizado {
 		t.Estado, tipo = Reutilizado, Reutiliza
 	}
-	r.evento(Evento{Tipo: tipo, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: resumen(sp, t), Region: region})
+	r.evento(Evento{Tipo: tipo, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: t.Resumen, Region: region})
 	return r.ej.Guardar()
 }
 
@@ -671,6 +685,9 @@ func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t
 			return &ErrorTramo{Codigo: "ESPERA_FALLA", Claro: "la espera terminó en «" + estado + "»"}
 		case llevado+cada > maximo:
 			return &ErrorTramo{Codigo: "ESPERA_AGOTADA", Claro: fmt.Sprintf("tras %s sigue en «%s» y se buscaba «%s»", contexto.Duracion(maximo), estado, e.Hasta)}
+		}
+		if r.m.pausada() {
+			return ErrPausa
 		}
 		if err := r.m.dormir(ctx, cada); err != nil {
 			return &ErrorTramo{Codigo: "PAUSA", Claro: "se paró mientras esperaba «" + e.Hasta + "»"}
