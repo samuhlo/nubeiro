@@ -474,6 +474,7 @@ func (r *corrida) formPieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato]
 	}
 	ent := r.entorno(r.ej.Guardados, region)
 	ent.Elemento, ent.HayElemento = el, hayEl
+	pendientes := map[string]error{}
 	for _, k := range con.Claves {
 		d := con.Mapa[k]
 		texto := d.Texto
@@ -482,9 +483,17 @@ func (r *corrida) formPieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato]
 		}
 		v, err := ent.Texto(texto)
 		if err != nil {
-			return nil, err
+			pendientes[k] = err
+			continue
 		}
 		if err := pf.Poner(k, v, valores.Receta); err != nil {
+			return nil, err
+		}
+	}
+	// MOTIVO -> Lo que no se sabe (el efs que no se creó) solo hace falta si
+	// la pieza lo pregunta con lo que ya se le ha dado (con_efs a sí).
+	for _, k := range con.Claves {
+		if err, ok := pendientes[k]; ok && pf.Visible(k) {
 			return nil, err
 		}
 	}

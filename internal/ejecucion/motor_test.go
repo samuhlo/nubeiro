@@ -1106,3 +1106,49 @@ pasos:
 		t.Errorf("guardados = %v", ej.Guardados)
 	}
 }
+
+func TestUnConQueLaPiezaNoPreguntaNoHaceFalta(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/tarea/receta.yaml": {Data: []byte(`receta: tarea
+titulo: tarea
+valores:
+  efs: { titulo: efs, tipo: si_no, defecto: no }
+pasos:
+  - id: efs
+    cuando: efs
+    orden: aws efs create-file-system
+    guarda: { efs_id: FileSystemId }
+    deshace: "no"
+  - id: definicion
+    usa: definir
+    con: { con_efs: "{efs}", efs_id: "{efs_id}" }
+`)},
+		"aws/piezas/definir.yaml": {Data: []byte(`pieza: definir
+titulo: definir
+valores:
+  con_efs: { titulo: con efs, tipo: si_no, defecto: no }
+  efs_id:  { titulo: efs, cuando: con_efs }
+pasos:
+  - id: definir
+    orden: aws ecs register-task-definition --family f
+    opciones:
+      con_efs: --efs {efs_id}
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("tarea", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ecs register-task-definition --family f"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["tarea"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("tarea", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+}
