@@ -209,6 +209,7 @@ type Valores struct {
 	opciones []string // si se está eligiendo de una lista
 	opcion   int
 	guardar  bool // pidiendo el nombre de la variante
+	explica  map[int]bool
 }
 
 func (v *Valores) Nombre() string        { return "receta" }
@@ -309,6 +310,11 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		v.cursor = min(v.cursor, len(v.filasValor())-1)
 	case "g":
 		v.guardar, v.entrada = true, ""
+	case "?":
+		if v.explica == nil {
+			v.explica = map[int]bool{}
+		}
+		v.explica[v.cursor] = !v.explica[v.cursor]
 	case "x":
 		if errs := f.Validar(); len(errs) > 0 {
 			a.Aviso = errs[0].Error()
@@ -364,7 +370,17 @@ func (v *Valores) Pintar(a *App) string {
 		if i == v.cursor && v.editando {
 			valor = v.entrada + "▏"
 		}
-		fs = append(fs, Fila{Clave: fv.v.Titulo(), Valor: valor, Origen: string(fv.v.Origen)})
+		fila := Fila{Clave: fv.v.Titulo(), Valor: valor, Origen: string(fv.v.Origen)}
+		if v.explica[i] {
+			explica := fv.v.Def.Explica
+			if explica == "" {
+				explica = "sin explicación"
+			}
+			for _, l := range partir(strings.ToLower(strings.TrimSpace(explica)), 70) {
+				fila.Debajo = append(fila.Debajo, " "+l)
+			}
+		}
+		fs = append(fs, fila)
 	}
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
@@ -384,7 +400,7 @@ func (v *Valores) Pintar(a *App) string {
 	}
 	total := len(f.Valores())
 	b.WriteString("\n  " + gris(fmt.Sprintf("%s · %d cambiados", contarTexto(total, "valor", "valores"), f.CuantosCambiados())) + "\n")
-	b.WriteString(pie("enter cambiar", "a avanzado", "g guardar variante", "x seguir", "esc volver") + "\n")
+	b.WriteString(pie("enter cambiar", "a avanzado", "g guardar variante", "? explica", "x seguir", "esc volver") + "\n")
 	return b.String()
 }
 
@@ -429,6 +445,7 @@ func (v *Plan) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case planCargado:
 		v.pasos, v.err = m.pasos, m.err
+		v.todas = v.todas || a.F.VerSiempre()
 	case tea.KeyPressMsg:
 		tecla := m.String()
 		if v.confirmar {
@@ -598,6 +615,7 @@ type Ejecutando struct {
 	parar   atomic.Bool
 	vuelta  int
 	todas   bool
+	explica bool
 	ver     bool // órdenes y error entero del fallo
 	err     error
 	fallo   *ejecucion.ErrorPaso
@@ -636,6 +654,7 @@ func (v *Ejecutando) arrancar(a *App) tea.Cmd {
 			v.pasos[p.ID] = e
 		}
 		v.inicio = time.Now()
+		v.todas = a.F.VerSiempre()
 	}
 	v.err, v.fallo, v.termino, v.pausada, v.borrar = nil, nil, false, false, false
 	v.parar.Store(false)
@@ -745,6 +764,8 @@ func (v *Ejecutando) tecla(a *App, m tea.KeyPressMsg) tea.Cmd {
 			a.Aviso = "se para al acabar lo que está haciendo; no se corta ninguna orden"
 		case "v", "V":
 			v.todas = !v.todas
+		case "?":
+			v.explica = !v.explica
 		}
 		return nil
 	}
@@ -816,7 +837,7 @@ func (v *Ejecutando) Pintar(a *App) string {
 	linea, real := v.r.Linea()
 	b.WriteString(cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("005", "ejecutando", v.r.Titulo()+" · ejecución "+v.ej.Numero) + "\n\n")
-	b.WriteString(pintarPasos(v.plan, v.pasos, v.todas, v.vuelta))
+	b.WriteString(pintarPasos(v.plan, v.pasos, v.todas, v.explica, v.vuelta))
 	hechos := 0
 	for _, p := range v.plan {
 		if e := v.pasos[p.ID]; e != nil && (e.estado == "hecho" || e.estado == "saltado") {
@@ -851,7 +872,7 @@ func (v *Ejecutando) Pintar(a *App) string {
 	case v.err != nil:
 		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
 	default:
-		b.WriteString(pie(fmt.Sprintf("%d de %d", hechos, len(v.plan)), "si algo falla no se borra nada", "v ver órdenes", "ctrl+c pausa") + "\n")
+		b.WriteString(pie(fmt.Sprintf("%d de %d", hechos, len(v.plan)), "si algo falla no se borra nada", "v ver órdenes", "? explica", "ctrl+c pausa") + "\n")
 	}
 	if v.borrar {
 		b.WriteString("\n  " + amarillo("escribe "+v.ej.Numero+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n")
@@ -877,7 +898,7 @@ func ordenCortaP(o string) string {
 }
 
 // pintarPasos pinta las líneas de los pasos con su marca y su tiempo.
-func pintarPasos(plan []ejecucion.PasoPlan, pasos map[string]*estadoPaso, conOrdenes bool, vuelta int) string {
+func pintarPasos(plan []ejecucion.PasoPlan, pasos map[string]*estadoPaso, conOrdenes, conExplica bool, vuelta int) string {
 	var b strings.Builder
 	var aT, aX int
 	for _, p := range plan {
@@ -912,6 +933,11 @@ func pintarPasos(plan []ejecucion.PasoPlan, pasos map[string]*estadoPaso, conOrd
 		}
 		linea := "  " + marca + " " + rellenar(t, aT+3) + rellenar(texto(e.texto), aX+3) + gris(tiempo)
 		b.WriteString(strings.TrimRight(linea, " ") + "\n")
+		if conExplica && p.Explica != "" {
+			for _, l := range partir(strings.ToLower(strings.TrimSpace(p.Explica)), 70) {
+				b.WriteString("      " + texto(l) + "\n")
+			}
+		}
 		if conOrdenes {
 			for _, o := range e.ordenes {
 				b.WriteString("      " + gris("$ "+o) + "\n")
@@ -1002,6 +1028,9 @@ type Hecho struct {
 	plan   []ejecucion.PasoPlan
 	dura   time.Duration
 	cursor int
+	ver    map[int]bool
+	todas  bool
+	visto  bool // ya se ha mirado la preferencia
 }
 
 func (v *Hecho) Nombre() string        { return "receta" }
@@ -1044,6 +1073,13 @@ func (v *Hecho) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		return tea.Quit
 	case "esc":
 		return a.Cambiar("inicio")
+	case "v":
+		if v.ver == nil {
+			v.ver = map[int]bool{}
+		}
+		v.ver[v.cursor] = !v.ver[v.cursor]
+	case "V":
+		v.todas = !v.todas
 	case "enter":
 		if len(cs) == 0 {
 			return nil
@@ -1083,18 +1119,29 @@ func (v *Hecho) Pintar(a *App) string {
 	b.WriteString(cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("006", "hecho", fmt.Sprintf("%d de %d · %s", hechos, len(v.ej.Pasos), duracionCorta(v.dura))) + "\n\n")
 	b.WriteString("  " + gris("para las capturas") + "\n")
+	if !v.visto {
+		v.visto, v.todas = true, a.F.VerSiempre()
+	}
 	var fs []Fila
-	for _, p := range v.creados() {
+	for i, p := range v.creados() {
 		flecha := ""
 		if v.r.Enlace(v.ej, p.ID) != "" {
 			flecha = "↗"
 		}
-		fs = append(fs, Fila{Clave: p.Titulo, Valor: resumenPaso(v.ej.Paso(p.ID)), Estado: flecha})
+		fila := Fila{Clave: p.Titulo, Valor: resumenPaso(v.ej.Paso(p.ID)), Estado: flecha}
+		if v.todas || v.ver[i] {
+			for _, t := range v.ej.Paso(p.ID).Tramos {
+				for _, o := range t.Ordenes {
+					fila.Debajo = append(fila.Debajo, "$ "+o)
+				}
+			}
+		}
+		fs = append(fs, fila)
 	}
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + pie("enter abrir en la consola", "x explorar", "c copiar ids", "m informe", "o órdenes", "esc inicio") + "\n")
+	b.WriteString("\n" + pie("enter abrir en la consola", "v ver órdenes", "x explorar", "c copiar ids", "m informe", "o órdenes", "esc inicio") + "\n")
 	return b.String()
 }
 

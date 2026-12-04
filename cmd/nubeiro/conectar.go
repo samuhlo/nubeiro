@@ -40,7 +40,7 @@ func (a *app) conectar(args []string) int {
 	if *region != "" {
 		e.c.Region, e.c.RegionOrigen = *region, "tú"
 	}
-	conectado, hayMal, codigo := a.conectarContexto(context.Background(), e, *verOrdenes)
+	conectado, hayMal, codigo := a.conectarContexto(context.Background(), e, *verOrdenes || e.h.Preferencias.VerOrdenes == hogar.Siempre)
 	switch {
 	case codigo != 0:
 		return codigo

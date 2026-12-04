@@ -45,6 +45,9 @@ func (v *Contextos) Cargar(a *App) tea.Msg {
 func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case contextosCargados:
+		if !v.cargado {
+			v.todas = a.F.VerSiempre()
+		}
 		v.filas, v.err, v.linea, v.real, v.cargado = m.filas, m.err, m.linea, m.real, true
 		if v.cursor == 0 {
 			for i, f := range v.filas {
@@ -167,7 +170,7 @@ func (v *Pegar) Cargar(a *App) tea.Msg {
 func (v *Pegar) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case pegadoListo:
-		v.claves, v.como, v.err = m.claves, m.como, m.err
+		v.claves, v.como, v.err, v.ver = m.claves, m.como, m.err, a.F.VerSiempre()
 	case conectado:
 		v.pasos, v.err, v.enviando, v.hecho = m.pasos, m.err, false, true
 	case tea.PasteMsg:
@@ -342,7 +345,7 @@ func (v *Resultado) Cargar(a *App) tea.Msg { return nil }
 func (v *Resultado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case conectado:
-		v.pasos, v.err, v.listo = m.pasos, m.err, true
+		v.pasos, v.err, v.listo, v.ver = m.pasos, m.err, true, a.F.VerSiempre()
 	case tea.KeyPressMsg:
 		switch m.String() {
 		case "enter", "esc":

@@ -343,3 +343,16 @@ func TestEnSecoNoNecesitaSesion(t *testing.T) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }
+
+func TestVerOrdenesSiemprePorPreferencia(t *testing.T) {
+	p := nuevaPrueba(t)
+	conReceta(t, p)
+	p.cuentaVacia("cloud-samu")
+	escribirPropia(t, p, "preferencias.yaml", "ver_ordenes: siempre\n")
+	if codigo := p.correr("receta", "red", "--variante", "lab", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "       $ aws ec2 create-vpc --cidr-block 10.0.0.0/16"+awsAcademy) {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+}

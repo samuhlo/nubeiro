@@ -238,6 +238,7 @@ func (a *app) recetaEjecutar(args []string) int {
 	if !ok {
 		return a.fallo(1, "NO_EXISTE", "receta", nombre, "reason", "no hay ninguna receta «"+nombre+"»; mira «nubeiro recetas»")
 	}
+	o.ordenes = o.ordenes || h.Preferencias.VerOrdenes == hogar.Siempre
 	t, codigo := a.contextoDeTrabajoSi(h, nube.Proveedor, o.contexto, o.region, !o.enSeco)
 	if codigo != 0 {
 		return codigo
@@ -474,6 +475,7 @@ func (a *app) seguir(args []string) int {
 	if codigo != 0 {
 		return codigo
 	}
+	o.ordenes = o.ordenes || h.Preferencias.VerOrdenes == hogar.Siempre
 	switch ej.Estado {
 	case ejecucion.Hecha:
 		fmt.Fprintln(a.sal, "[ok]   la ejecución "+ej.Numero+" ya está hecha")

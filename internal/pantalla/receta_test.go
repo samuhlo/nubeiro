@@ -18,7 +18,7 @@ import (
 const recetaYAML = `receta: red
 titulo: red pública y privada
 valores:
-  vpc_nombre: { titulo: vpc · nombre, defecto: "VPC-{perfil.alumno}" }
+  vpc_nombre: { titulo: vpc · nombre, defecto: "VPC-{perfil.alumno}", explica: "El nombre de la VPC; sale en la etiqueta Name." }
   vpc_cidr:   { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
   nat:        { titulo: nat gateway, tipo: si_no, defecto: no }
   tipo:       { titulo: tipo, tipo: eleccion, de: [t3.micro, t3.small], defecto: t3.micro }
@@ -96,7 +96,7 @@ func (r *recetaFalsa) Ejecutar(_ context.Context, ej *ejecucion.Ejecucion, avisa
 			return &ejecucion.ErrorPaso{Paso: p.ID, Fallo: e}
 		}
 		p.Estado = ejecucion.Hecho
-		p.Tramos = []*ejecucion.Tramo{{Estado: ejecucion.Hecho, Resumen: map[string]string{"vpc": "vpc-0a1b2c3d", "maquina": "i-0ab1cd2ef"}[p.ID]}}
+		p.Tramos = []*ejecucion.Tramo{{Estado: ejecucion.Hecho, Ordenes: []string{"aws ec2 " + p.ID}, Resumen: map[string]string{"vpc": "vpc-0a1b2c3d", "maquina": "i-0ab1cd2ef"}[p.ID]}}
 		avisar(ejecucion.Evento{Tipo: ejecucion.HechoTipo, Paso: p.ID, Texto: p.Tramos[0].Resumen})
 	}
 	return nil
@@ -211,7 +211,7 @@ func TestValoresVarianteYCambios(t *testing.T) {
 		"    vpc · nombre   VPC-samuel_l   [perfil]",
 		"    nat gateway    no             [receta]",
 		"5 valores · 0 cambiados",
-		"enter cambiar · a avanzado · g guardar variante · x seguir · esc volver",
+		"enter cambiar · a avanzado · g guardar variante · ? explica · x seguir · esc volver",
 	} {
 		if !strings.Contains(p, trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p)
@@ -337,5 +337,49 @@ func TestCrearEnUnaCuentaRealPideElNombre(t *testing.T) {
 	}
 	if r.vueltas != 1 {
 		t.Errorf("con el nombre sí: vueltas %d", r.vueltas)
+	}
+}
+
+// siempre es una fuente con «ver_ordenes: siempre».
+type siempre struct{ conReceta }
+
+func (f *siempre) VerSiempre() bool { return true }
+
+func TestVerSiemprePorPreferencia(t *testing.T) {
+	a := abrir(t, &siempre{}, "contexto")
+	if !strings.Contains(pantalla(a), "      $ aws sts get-caller-identity --profile academy") {
+		t.Errorf("con ver_ordenes: siempre salen sin pulsar v:\n%s", pantalla(a))
+	}
+	tecla(a, "V")
+	if strings.Contains(pantalla(a), "$ aws sts") {
+		t.Error("V las esconde")
+	}
+	r := nuevaRecetaFalsa(t)
+	a = abrir(t, &siempre{conReceta{r: r}}, "recetas")
+	teclaTodo(a, "enter")
+	teclaTodo(a, "x")
+	if !strings.Contains(pantalla(a), "$ aws ec2 create-vpc --cidr-block 10.0.0.0/16") {
+		t.Errorf("plan con órdenes:\n%s", pantalla(a))
+	}
+}
+
+func TestExplicaEnLosValoresYOrdenesEnLoHecho(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	a := abrir(t, &conReceta{r: r}, "recetas")
+	teclaTodo(a, "enter")
+	teclaTodo(a, "j")
+	teclaTodo(a, "?")
+	if !strings.Contains(pantalla(a), "       el nombre de la vpc; sale en la etiqueta name.") {
+		t.Errorf("? en un valor:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "x")
+	teclaTodo(a, "x")
+	teclaTodo(a, "v")
+	if !strings.Contains(pantalla(a), "  ▸ vpc       vpc-0a1b2c3d   ↗\n      $ aws ec2 vpc") {
+		t.Errorf("v en lo hecho:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "V")
+	if !strings.Contains(pantalla(a), "      $ aws ec2 maquina") {
+		t.Errorf("V en lo hecho:\n%s", pantalla(a))
 	}
 }

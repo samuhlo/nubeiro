@@ -285,3 +285,4 @@ func TestSSOEnUnContextoQueNoEsDeSSO(t *testing.T) {
 		t.Errorf("pantalla:\n%s", pantalla(a))
 	}
 }
+func (f *falsa) VerSiempre() bool { return false }

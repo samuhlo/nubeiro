@@ -14,6 +14,7 @@ import (
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/hogar"
 	"nubeiro/internal/pantalla"
 	"nubeiro/internal/valores"
 )
@@ -213,4 +214,9 @@ func enlaceConsola(n *archivo.Nube, pasos []archivo.Paso, ej *ejecucion.Ejecucio
 	}
 	url := n.Proveedor.Consola + rec.Valor.Consola
 	return strings.NewReplacer("{region}", region, "{id}", id, "{cuenta}", ej.Cuenta).Replace(url)
+}
+
+func (f *fuente) VerSiempre() bool {
+	h, err := f.a.hogar()
+	return err == nil && h.Preferencias.VerOrdenes == hogar.Siempre
 }

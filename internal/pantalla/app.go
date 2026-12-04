@@ -45,6 +45,9 @@ type Fuente interface {
 	AbrirEnlace(url string) error
 	// VerOrdenes enseña el ordenes.sh de una ejecución (suelta la terminal).
 	VerOrdenes(ej *ejecucion.Ejecucion) tea.Cmd
+	// VerSiempre dice si las órdenes salen sin pulsar v (preferencia
+	// «ver_ordenes: siempre»).
+	VerSiempre() bool
 }
 
 // DatosInicio son los textos de la derecha del menú de inicio.

@@ -27,7 +27,9 @@ Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mir
 - **`v` · ver órdenes.** Enseña, debajo de la fila en la que estás, la orden exacta de `aws` que hay detrás, con los valores ya puestos. Otra vez `v` la esconde. `V` las enseña todas. Vale en una receta antes de ejecutar, durante, después, y en cualquier acción del explorador.
 - **`?` · explica.** Enseña el texto `explica` de ese paso: qué es y por qué se hace.
 
-Por defecto nubeiro no enseña ni una cosa ni la otra. Si prefieres verlas siempre, se fija en preferencias (`ver_ordenes: siempre`).
+Por defecto nubeiro no enseña ni una cosa ni la otra. Si prefieres verlas siempre, se fija en preferencias (`ver_ordenes: siempre`): las vistas empiezan con todas a la vista (`V` las esconde) y en modo plano es como poner `--ordenes`.
+
+Dónde está cada una: 001 contexto (`v`, `V`: la orden de quién soy de cada uno; al pegar, las de escribir el perfil), 003 valores (`?`: el `explica` del valor), 004 lo que va a pasar (`v`, `V`, `?`), 005 ejecutando (`v`/`V`: lo lanzado de verdad; `?`: el porqué de cada paso), 006 hecho (`v`, `V`: lo lanzado por cada fila).
 
 ## La línea de contexto
 
@@ -176,7 +178,7 @@ Con `v` en «identidad»:
     etiquetas         Owner=samuel_l                    [perfil]
 
   18 valores · 0 cambiados
-  enter cambiar · a avanzado · g guardar variante · x seguir · esc volver
+  enter cambiar · a avanzado · g guardar variante · ? explica · x seguir · esc volver
 ```
 
 - Todo viene relleno. Si el enunciado coincide, `x`.
@@ -302,7 +304,7 @@ En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la se
   ✓ la privada no tiene ip pública
   · ssh a la privada desde la pública: a mano
 
-  enter abrir en la consola · x explorar · c copiar ids · m informe · o órdenes · esc inicio
+  enter abrir en la consola · v ver órdenes · x explorar · c copiar ids · m informe · o órdenes · esc inicio
 ```
 
 - `↗` abre la página de ese recurso en la consola de AWS.
