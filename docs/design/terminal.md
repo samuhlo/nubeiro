@@ -372,7 +372,10 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · q salir
 ```
 
-- `R` cambia la región que se mira, sin cambiar de contexto. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre, con su región en una columna.
+- `R` cambia la región que se mira, sin cambiar de contexto: abre la lista de regiones del proveedor y recarga. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre.
+- `m` deja solo las mías en las listas (ids que guardó alguna ejecución que no se ha limpiado).
+- Desde la lista de un tipo, `enter` abre el recurso; en un recurso, el cursor recorre los campos que llevan a otro recurso y lo relacionado, y `enter` (o `→`) salta allí. `o` abre su página en la consola.
+- En modo plano: `nubeiro ver` (tipos), `nubeiro ver subred` (la lista; también vale el título o el plural), `nubeiro ver vpc vpc-0a1b2c3d` (uno, con lo relacionado y el enlace a la consola); `--region`, `--mias`, `--ordenes`.
 
 ### Un recurso
 

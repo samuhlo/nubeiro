@@ -20,6 +20,7 @@ import (
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/explorar"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.
@@ -57,6 +58,11 @@ type Fuente interface {
 	NuevaReceta(nombre string) (*exec.Cmd, error)
 	// TrasEditar dice cómo ha quedado una receta.
 	TrasEditar(nombre string) string
+	// Explorador mira la cuenta del contexto actual en una región (vacía: la
+	// del contexto); da también la línea de contexto.
+	Explorador(region string) (x *explorar.Explorador, linea string, real bool, err error)
+	// Regiones son las que se pueden mirar.
+	Regiones() []string
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.
@@ -111,7 +117,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden de tab.
-var vistas = []string{"inicio", "contexto", "recetas", "comprobar", "ejecuciones"}
+var vistas = []string{"inicio", "contexto", "recetas", "explorar", "comprobar", "ejecuciones"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -125,6 +131,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Ejecuciones{}, nil
 	case "comprobar":
 		return &Recetas{comprobar: true}, nil
+	case "explorar":
+		return &ExplorarTipos{}, nil
 	}
 	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s", nombre, strings.Join(vistas, ", "))
 }

@@ -13,6 +13,7 @@ import (
 
 const prov = `proveedor: aws
 programa: aws
+consola: "https://{region}.console.aws.amazon.com/"
 anade:
   perfil: [--profile, "{perfil}"]
   region: [--region, "{region}"]
@@ -147,7 +148,7 @@ func TestVerUnRecurso(t *testing.T) {
 	if len(d.Relacionados) != 1 || d.Relacionados[0].Titulo != "subredes" || len(d.Relacionados[0].Elementos) != 1 || d.Relacionados[0].Elementos[0].Nombre != "cloud-publica" {
 		t.Errorf("relacionados = %+v", d.Relacionados)
 	}
-	if d.Enlace != "vpcconsole/home?region=us-east-1#VpcDetails:VpcId=vpc-1" {
+	if d.Enlace != "https://us-east-1.console.aws.amazon.com/vpcconsole/home?region=us-east-1#VpcDetails:VpcId=vpc-1" {
 		t.Errorf("enlace = %q", d.Enlace)
 	}
 }

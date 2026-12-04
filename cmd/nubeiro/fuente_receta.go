@@ -16,6 +16,7 @@ import (
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/documento"
 	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/explorar"
 	"nubeiro/internal/guion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/orden"
@@ -380,3 +381,25 @@ func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
 
 // TrasEditar dice cómo ha quedado una receta.
 func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
+
+func (f *fuente) Explorador(region string) (*explorar.Explorador, string, bool, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, "", false, err
+	}
+	x, t, err := f.a.explorador(h, "", region)
+	linea, real := t.linea(), bool(t.c.Real)
+	if err != nil {
+		l, r := f.Linea()
+		return nil, l, r, err
+	}
+	return x, linea, real, nil
+}
+
+func (f *fuente) Regiones() []string {
+	cat := f.a.catalogo()
+	for _, n := range cat.Nombres() {
+		return cat.Nubes[n].Proveedor.Regiones
+	}
+	return nil
+}

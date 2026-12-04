@@ -12,6 +12,7 @@ import (
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/explorar"
 )
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
@@ -118,7 +119,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, comprobar, ejecuciones" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, explorar, comprobar, ejecuciones" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -181,6 +182,10 @@ func TestTabYAtajos(t *testing.T) {
 		t.Error("tab sigue a recetas")
 	}
 	tecla(a, "tab")
+	if !strings.Contains(pantalla(a), "// 007  EXPLORAR") {
+		t.Error("tab sigue a explorar")
+	}
+	tecla(a, "tab")
 	if !strings.Contains(pantalla(a), "// 009  COMPROBAR") {
 		t.Error("tab sigue a comprobar")
 	}
@@ -197,7 +202,7 @@ func TestTabYAtajos(t *testing.T) {
 		t.Error("c abre contexto")
 	}
 	tecla(a, "esc")
-	tecla(a, "x")
+	tecla(a, "p")
 	if !strings.Contains(pantalla(a), "todavía no está") {
 		t.Errorf("lo que aún no existe lo dice:\n%s", pantalla(a))
 	}
@@ -307,3 +312,7 @@ func (f *falsa) NuevaReceta(n string) (*exec.Cmd, error) {
 	return exec.Command("true"), nil
 }
 func (f *falsa) TrasEditar(n string) string { return "«" + n + "»: sin errores · sin avisos" }
+func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
+	return nil, "academy", false, errors.New("no")
+}
+func (f *falsa) Regiones() []string { return nil }

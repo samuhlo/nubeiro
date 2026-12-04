@@ -90,7 +90,7 @@ type Detalle struct {
 	Campos       []Campo
 	Listas       []ListaCampos
 	Relacionados []Relacion
-	Enlace       string // la parte de la página de la consola del tipo
+	Enlace       string // la página de la consola
 	Ordenes      []string
 }
 
@@ -321,7 +321,8 @@ func (x *Explorador) Ver(ctx context.Context, tipo, id string) (Detalle, error) 
 		d.Relacionados = append(d.Relacionados, Relacion{Titulo: det.Titulo, Recurso: det.Recurso, Elementos: l.Elementos})
 	}
 	if r.Consola != "" {
-		d.Enlace = x.poner(r.Consola, map[string]string{"id": id, "nombre": d.Nombre})
+		base := strings.ReplaceAll(x.Nube.Proveedor.Consola, "{region}", x.Region)
+		d.Enlace = base + x.poner(r.Consola, map[string]string{"id": id, "nombre": d.Nombre})
 	}
 	return d, nil
 }
