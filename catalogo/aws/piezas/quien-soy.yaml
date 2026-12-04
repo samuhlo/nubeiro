@@ -1,0 +1,12 @@
+pieza: quien-soy
+titulo: quién soy en esta cuenta
+grupo: varios
+pasos:
+  - id: quien
+    titulo: identidad
+    explica: >
+      Con qué cuenta y qué identidad (usuario o rol) habla AWS CLI con este
+      perfil. Antes de tocar nada, para no tocarlo en otra cuenta.
+    orden: aws sts get-caller-identity
+    guarda: { cuenta_id: Account, identidad: Arn }
+    deshace: "no"

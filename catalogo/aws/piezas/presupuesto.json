@@ -1,0 +1,1 @@
+{"BudgetName": "{presupuesto_nombre}", "BudgetLimit": {"Amount": "{importe}", "Unit": "USD"}, "TimeUnit": "MONTHLY", "BudgetType": "COST"}

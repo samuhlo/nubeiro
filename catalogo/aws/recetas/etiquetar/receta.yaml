@@ -1,0 +1,70 @@
+receta: etiquetar
+titulo: etiquetar y verificar
+grupo: varios
+proveedor: aws
+origen: MP5160 · UD4 lab puntuable (etiquetas en una VPC)
+resumen: poner, cambiar y quitar una etiqueta
+programas: [aws]
+describe: >
+  Sobre una VPC que ya existe: comprobar con qué identidad se trabaja,
+  poner una etiqueta, cambiarla y quitarla, enseñando cómo queda tras
+  cada paso. No crea nada. Para otros recursos, el explorador etiqueta
+  cualquiera (t).
+
+valores:
+  vpc:          { titulo: vpc (nombre o id), defecto: "{patron:vpc}" }
+  clave:        { titulo: clave, defecto: Revisado }
+  valor:        { titulo: valor, defecto: "{perfil.alumno}" }
+  valor_nuevo:  { titulo: valor nuevo, defecto: "{valor}-Verificado" }
+  quitar:       { titulo: quitarla al final, tipo: si_no, defecto: sí }
+
+variantes:
+  ud4:
+    describe: el lab puntuable de la UD4 de MP5160 (con el contexto ud4)
+    clave: LabUD4
+    valor: "{perfil.alumno}"
+    valor_nuevo: "{perfil.alumno}-Verificado"
+    quitar: sí
+
+pasos:
+  - id: quien
+    titulo: con qué identidad
+    usa: quien-soy
+  - id: vpc
+    titulo: la vpc
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc}
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+    si_falla:
+      InvalidVpcID.Malformed: { cambia: vpc, dice: no hay ninguna vpc con ese nombre ni ese id }
+      InvalidVpcID.NotFound: { cambia: vpc, dice: no hay ninguna vpc con ese nombre ni ese id }
+  - id: poner
+    titulo: poner la etiqueta
+    usa: etiqueta-poner
+    con: { recurso_id: "{vpc_id}", clave: "{clave}", valor: "{valor}" }
+    guarda: { valor_puesto: etiqueta_valor }
+  - id: cambiar
+    titulo: cambiarla
+    usa: etiqueta-poner
+    con: { recurso_id: "{vpc_id}", clave: "{clave}", valor: "{valor_nuevo}" }
+    guarda: { valor_cambiado: etiqueta_valor }
+  - id: quitar
+    titulo: quitarla
+    cuando: quitar
+    usa: etiqueta-quitar
+    con: { recurso_id: "{vpc_id}", clave: "{clave}" }
+    guarda: { quedan: quedan }
+
+comprobaciones:
+  - titulo: la etiqueta se puso con su valor
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_id}
+    extrae: "Vpcs[0].Tags[?Key=='{clave}'].Value | [0]"
+    es: "{valor_nuevo}"
+    cuando: no quitar
+  - titulo: la etiqueta ya no está
+    cuando: quitar
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_id}
+    extrae: "length(Vpcs[0].Tags[?Key=='{clave}'] || `[]`)"
+    es: 0

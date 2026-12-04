@@ -1,0 +1,49 @@
+receta: presupuesto
+titulo: presupuesto
+grupo: varios
+proveedor: aws
+origen: MP5164 · presupuesto de 1 USD
+resumen: presupuesto mensual con aviso por correo
+programas: [aws]
+describe: >
+  Un presupuesto mensual de la cuenta que avisa por correo al pasar un
+  porcentaje de lo previsto. No corta nada: solo avisa.
+
+valores:
+  presupuesto_nombre: { titulo: presupuesto · nombre, defecto: "presupuesto-{perfil.alumno}" }
+  importe:            { titulo: importe al mes (usd), defecto: "1" }
+  umbral:             { titulo: aviso al % del importe, tipo: numero, defecto: 80 }
+  tipo_aviso:         { titulo: sobre lo gastado o lo previsto, tipo: eleccion, de: [ACTUAL, FORECASTED], defecto: ACTUAL }
+  correo:             { titulo: correo del aviso, explica: "En Learner Lab el correo no se puede verificar: puede que el aviso no llegue." }
+
+variantes:
+  acmecorp:
+    describe: el presupuesto de pruebas de acmecorp en MP5164
+    presupuesto_nombre: AcmeCorp-Windows-Pruebas
+    importe: "1"
+
+pasos:
+  - id: quien
+    titulo: en qué cuenta
+    usa: quien-soy
+  - id: presupuesto
+    titulo: presupuesto
+    usa: presupuesto-crear
+    con:
+      presupuesto_nombre: "{presupuesto_nombre}"
+      importe: "{importe}"
+      umbral: "{umbral}"
+      tipo_aviso: "{tipo_aviso}"
+      correo: "{correo}"
+
+comprobaciones:
+  - titulo: el presupuesto tiene su importe
+    orden: aws budgets describe-budget --account-id {cuenta} --budget-name {presupuesto_nombre}
+    extrae: "to_number(Budget.BudgetLimit.Amount)"
+    es: "{importe}"
+  - titulo: avisa al correo
+    orden: aws budgets describe-notifications-for-budget --account-id {cuenta} --budget-name {presupuesto_nombre}
+    extrae: "Notifications[0].Threshold"
+    es: "{umbral}"
+  - titulo: el correo llega
+    manual: en Learner Lab no se puede verificar el correo; en una cuenta propia, AWS manda un aviso de prueba al pasar el umbral

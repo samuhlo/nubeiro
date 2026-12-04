@@ -1,0 +1,1 @@
+[{"Notification": {"NotificationType": "{tipo_aviso}", "ComparisonOperator": "GREATER_THAN", "Threshold": {umbral}, "ThresholdType": "PERCENTAGE"}, "Subscribers": [{"SubscriptionType": "EMAIL", "Address": "{correo}"}]}]

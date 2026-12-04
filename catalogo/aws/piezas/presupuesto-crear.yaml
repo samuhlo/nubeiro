@@ -1,0 +1,25 @@
+pieza: presupuesto-crear
+titulo: crear un presupuesto con aviso
+grupo: varios
+valores:
+  presupuesto_nombre: { titulo: presupuesto · nombre, defecto: "presupuesto-{perfil.alumno}" }
+  importe:            { titulo: importe al mes (usd), defecto: "1" }
+  umbral:             { titulo: aviso al % del importe, tipo: numero, defecto: 80 }
+  tipo_aviso:         { titulo: sobre lo gastado o lo previsto, tipo: eleccion, de: [ACTUAL, FORECASTED], defecto: ACTUAL }
+  correo:             { titulo: correo del aviso, explica: "AWS manda allí el aviso. En Learner Lab el correo no se puede verificar: puede que no llegue." }
+pasos:
+  - id: presupuesto
+    titulo: presupuesto
+    explica: >
+      AWS Budgets compara lo gastado en el mes con el importe y avisa por
+      correo al pasar el porcentaje. No corta nada: solo avisa. Es de toda
+      la cuenta, no de una región.
+    existe: aws budgets describe-budget --account-id {cuenta} --budget-name {presupuesto_nombre}
+    guarda_si_existe: { presupuesto: Budget.BudgetName }
+    orden: >
+      aws budgets create-budget --account-id {cuenta} --budget file://{fichero:presupuesto.json}
+      --notifications-with-subscribers file://{fichero:presupuesto-avisos.json}
+    deshace: aws budgets delete-budget --account-id {cuenta} --budget-name {presupuesto_nombre}
+    consola: presupuesto
+    si_falla:
+      AccessDeniedException: { dice: este contexto no deja crear presupuestos (Learner Lab suele no dejar) }
