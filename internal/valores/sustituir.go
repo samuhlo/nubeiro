@@ -1,6 +1,7 @@
 package valores
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -110,6 +111,12 @@ func (e *Entorno) marca(m archivo.Marca, estado comillas) (string, error) {
 			return "", err
 		}
 		return citar([]string{ruta}, estado), nil
+	case "fichero64":
+		datos, err := e.contenido(m.Nombre)
+		if err != nil {
+			return "", err
+		}
+		return citar([]string{base64.StdEncoding.EncodeToString([]byte(datos))}, estado), nil
 	}
 	valores, pendiente, err := e.resolver(m)
 	if err != nil {
@@ -251,6 +258,18 @@ func (e *Entorno) fichero(nombre string) (string, error) {
 		}
 		return "", fmt.Errorf("no se puede usar el fichero «%s» aquí", nombre)
 	}
+	hecho, err := e.contenido(nombre)
+	if err != nil {
+		return "", err
+	}
+	return e.EscribirFichero(nombre, []byte(hecho))
+}
+
+// contenido es el fichero con sus sustituciones hechas.
+func (e *Entorno) contenido(nombre string) (string, error) {
+	if e.LeerFichero == nil {
+		return "", fmt.Errorf("no se puede usar el fichero «%s» aquí", nombre)
+	}
 	datos, err := e.LeerFichero(nombre)
 	if err != nil {
 		return "", fmt.Errorf("no hay ningún fichero «%s» junto a la receta", nombre)
@@ -262,7 +281,7 @@ func (e *Entorno) fichero(nombre string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("fichero «%s»: %w", nombre, err)
 	}
-	return e.EscribirFichero(nombre, []byte(hecho))
+	return hecho, nil
 }
 
 var seguro = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)

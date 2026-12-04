@@ -395,6 +395,15 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	case p.Orden != "":
 		v.aviso(p.Linea, donde+": no dice cómo se deshace; si no hay nada que deshacer, pon «deshace: \"no\"»")
 	}
+	if g := p.GuardaEnFichero; g != nil {
+		v.textos(donde, p.Linea, antes, g.Ruta)
+		if g.Ruta == "" || g.Extrae == "" {
+			v.error(p.Linea, donde+": «guarda_en_fichero» necesita «ruta» y «extrae»")
+		}
+		if p.Orden == "" {
+			v.error(p.Linea, donde+": «guarda_en_fichero» solo vale con «orden»")
+		}
+	}
 	if p.Consola != "" {
 		if _, ok := v.n.BuscarRecurso(p.Consola); !ok {
 			v.error(p.Linea, fmt.Sprintf("%s: «consola: %s» no es un tipo de recurso", donde, p.Consola))
@@ -571,7 +580,7 @@ func (v *validador) marcas(donde string, linea int, a ambito, ms []Marca) {
 			if m.Papel != "" && !a.nombres[m.Papel] {
 				v.error(linea, fmt.Sprintf("%s: «{%s}» toma el nombre de «%s», que no es un valor ni algo guardado antes", donde, m.Texto, m.Papel))
 			}
-		case "fichero":
+		case "fichero", "fichero64":
 			v.ficheroUsado(donde, linea, a, m.Nombre)
 		case "":
 			switch {

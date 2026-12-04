@@ -162,3 +162,13 @@ func TestSustituirLoQueNoSeSabeTodavia(t *testing.T) {
 		t.Errorf("pendiente: %q", got)
 	}
 }
+
+func TestFicheroEnBase64(t *testing.T) {
+	e := entorno(t)
+	e.LeerFichero = func(nombre string) ([]byte, error) { return []byte("echo {perfil.alumno}\n"), nil }
+	e.EscribirFichero = func(nombre string, datos []byte) (string, error) { return "/x/" + nombre, nil }
+	got := sustituir(t, e, "aws ec2 x --datos {fichero64:user-data.sh}")
+	if got != "aws ec2 x --datos ZWNobyBzYW11ZWxfbAo=" {
+		t.Errorf("base64: %q", got)
+	}
+}

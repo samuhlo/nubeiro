@@ -552,3 +552,58 @@ pasos:
 		t.Errorf("con nat a no, el paso «no nat» se hace: %s", ej.Paso("sin_nat").Estado)
 	}
 }
+
+func TestGuardaEnFicheroNoDejaElSecretoEnLaEjecucion(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/clave/receta.yaml": {Data: []byte(`receta: clave
+titulo: clave
+valores:
+  clave_nombre: { titulo: clave, defecto: mi-clave }
+pasos:
+  - id: clave
+    orden: aws ec2 create-key-pair --key-name {clave_nombre}
+    guarda: { clave_id: KeyPairId }
+    guarda_en_fichero:
+      ruta: "~/.ssh/{clave_nombre}.pem"
+      extrae: KeyMaterial
+    deshace: aws ec2 delete-key-pair --key-name {clave_nombre}
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("clave", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ec2 create-key-pair --key-name mi-clave"+fin, `{"KeyPairId":"key-1","KeyMaterial":"-----BEGIN RSA PRIVATE KEY-----\nSECRETO\n-----END RSA PRIVATE KEY-----"}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["clave"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("clave", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	ruta := filepath.Join(home, ".ssh", "mi-clave.pem")
+	datos, err := os.ReadFile(ruta)
+	if err != nil || !strings.Contains(string(datos), "SECRETO") {
+		t.Fatalf("pem = %q, %v", datos, err)
+	}
+	if info, _ := os.Stat(ruta); info.Mode().Perm() != 0o600 {
+		t.Errorf("permisos = %v", info.Mode().Perm())
+	}
+	estado, _ := os.ReadFile(filepath.Join(b.dir, ej.Numero, "ejecucion.json"))
+	if strings.Contains(string(estado), "SECRETO") {
+		t.Error("el secreto está en ejecucion.json")
+	}
+	for _, ev := range b.eventos {
+		if strings.Contains(ev.Texto+ev.Orden, "SECRETO") {
+			t.Errorf("el secreto sale en un evento: %+v", ev)
+		}
+	}
+	if ej.Guardados["clave_id"] != "key-1" || ej.Paso("clave").Tramos[0].Ficheros[0] != ruta {
+		t.Errorf("guardados %v, ficheros %v", ej.Guardados, ej.Paso("clave").Tramos[0].Ficheros)
+	}
+}

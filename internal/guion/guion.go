@@ -239,6 +239,21 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 		if p.Orden == "" {
 			return
 		}
+		if g := p.GuardaEnFichero; g != nil {
+			ruta := w.convertir(g.Ruta, dentroDobles, false)
+			ruta = strings.Replace(ruta, "~/", "${HOME}/", 1)
+			orden := w.orden(p.Orden, []string{"secreto"}, archivo.Ordenado[string]{Claves: []string{"secreto"}, Mapa: map[string]string{"secreto": g.Extrae}})
+			w.ficheros()
+			w.linea("RUTA=\"" + ruta + "\"")
+			w.linea("if [ -e \"$RUTA\" ]; then echo \"ya existe $RUTA; no se pisa\" >&2; exit 1; fi")
+			w.linea("mkdir -p \"$(dirname \"$RUTA\")\"")
+			w.linea("( umask 077; " + orden + " > \"$RUTA\" )")
+			w.linea("ok " + sq(t) + " \"$RUTA\"")
+			if len(guarda.Claves) > 0 {
+				w.linea("# lo que guarda este paso (" + strings.Join(guarda.Claves, ", ") + ") no se saca en el guion: la respuesta solo va al fichero")
+			}
+			return
+		}
 		orden := w.orden(p.Orden, guarda.Claves, guarda)
 		w.ficheros()
 		if len(guarda.Claves) > 0 {
@@ -498,6 +513,16 @@ func (w *escritor) marca(m archivo.Marca, estado comillas) string {
 		return literal(v, estado)
 	case "etiquetas":
 		return w.etiquetas(m.Nombre, m.Papel)
+	case "fichero64":
+		w.fichero(m.Nombre)
+		b64 := "$(base64 -w0 \"${DIR_FICHEROS}/" + m.Nombre + "\")"
+		switch estado {
+		case dentroDobles:
+			return b64
+		case dentroSimples:
+			return "'\"" + b64 + "\"'"
+		}
+		return "\"" + b64 + "\""
 	case "fichero":
 		w.fichero(m.Nombre)
 		return ref("DIR_FICHEROS", estado, false)[:len(ref("DIR_FICHEROS", estado, false))-closeLen(estado)] + "/" + m.Nombre + closeStr(estado)

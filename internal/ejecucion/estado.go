@@ -90,7 +90,8 @@ type Tramo struct {
 	Titulo    string             `json:"titulo"`
 	Estado    EstadoPaso         `json:"estado"`
 	Guardados map[string]any     `json:"guardados,omitempty"`
-	Resumen   string             `json:"resumen,omitempty"` // lo primero que guardó (su id, casi siempre)
+	Resumen   string             `json:"resumen,omitempty"`  // lo primero que guardó (su id, casi siempre)
+	Ficheros  []string           `json:"ficheros,omitempty"` // donde escribió datos secretos (guarda_en_fichero)
 	Ordenes   []string           `json:"ordenes,omitempty"`
 	Deshacer  []Deshacer         `json:"deshacer,omitempty"`
 	Esperando bool               `json:"esperando,omitempty"` // la orden ya se lanzó y falta la espera

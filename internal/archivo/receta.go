@@ -196,7 +196,16 @@ type Paso struct {
 	Con            Ordenado[Dato]     `yaml:"con"`
 	Calcula        *Calcula           `yaml:"calcula"`
 	SiFalla        map[string]Arreglo `yaml:"si_falla"`
-	Linea          int                `yaml:"-"`
+	// GuardaEnFichero escribe un dato secreto de la respuesta (una clave
+	// privada) en un fichero 0600 en vez de guardarlo: solo queda la ruta.
+	GuardaEnFichero *GuardaFichero `yaml:"guarda_en_fichero"`
+	Linea           int            `yaml:"-"`
+}
+
+// GuardaFichero es dónde se escribe un dato secreto y cuál.
+type GuardaFichero struct {
+	Ruta   string `yaml:"ruta"`
+	Extrae string `yaml:"extrae"`
 }
 
 func (p *Paso) UnmarshalYAML(n *yaml.Node) error {

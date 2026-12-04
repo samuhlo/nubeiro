@@ -586,9 +586,29 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 			}
 		}
 		if !reutilizado && sp.Orden != "" {
+			var rutaSecreto string
+			if g := sp.GuardaEnFichero; g != nil {
+				// GUARD -> Antes de crear nada: si el fichero ya existe no se
+				// pisa (puede ser una clave tuya), y no se lanza la orden.
+				ruta, err := rutaFichero(ent, g.Ruta)
+				if err != nil {
+					return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+				}
+				if _, err := os.Stat(ruta); err == nil {
+					return fallo(&ErrorTramo{Codigo: "FICHERO_EXISTE", Claro: "ya existe " + ruta + "; no se pisa. Cambia el nombre o muévelo"})
+				}
+				rutaSecreto = ruta
+			}
 			res, err := r.lanzar(ctx, paso, t, ent, sp.Orden, region, true)
 			if err != nil {
 				return fallo(comoError(err))
+			}
+			if rutaSecreto != "" {
+				v, _ := orden.Extraer(res.JSON, sp.GuardaEnFichero.Extrae)
+				if err := escribirSecreto(rutaSecreto, orden.Texto(v)); err != nil {
+					return fallo(&ErrorTramo{Codigo: "FICHERO", Claro: "no se pudo escribir " + rutaSecreto + ": " + err.Error()})
+				}
+				t.Ficheros = append(t.Ficheros, rutaSecreto)
 			}
 			g, _ := extraerTodo(res.JSON, sp.Guarda)
 			for k, v := range g {
@@ -965,4 +985,31 @@ func (m *Motor) programasDe(cab archivo.Cabecera) []string {
 		return cab.Programas
 	}
 	return []string{m.Nube.Proveedor.Programa}
+}
+
+// rutaFichero resuelve la ruta de un guarda_en_fichero, con ~ como el home.
+func rutaFichero(ent *valores.Entorno, plantilla string) (string, error) {
+	ruta, err := ent.Texto(plantilla)
+	if err != nil {
+		return "", err
+	}
+	if resto, ok := strings.CutPrefix(ruta, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		ruta = filepath.Join(home, resto)
+	}
+	return ruta, nil
+}
+
+// escribirSecreto escribe un dato secreto en un fichero que solo lees tú.
+func escribirSecreto(ruta, datos string) error {
+	if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err != nil {
+		return err
+	}
+	if !strings.HasSuffix(datos, "\n") {
+		datos += "\n"
+	}
+	return os.WriteFile(ruta, []byte(datos), 0o600)
 }
