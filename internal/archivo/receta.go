@@ -19,10 +19,10 @@ import (
 
 // Dato es un valor escrito en un archivo: un texto o una lista de textos.
 type Dato struct {
-	Texto   string
-	Lista   []string
-	EsLista bool
-	Hay     bool // estaba escrito (aunque fuera vacío)
+	Texto   string   `json:"texto,omitempty"`
+	Lista   []string `json:"lista,omitempty"`
+	EsLista bool     `json:"es_lista,omitempty"`
+	Hay     bool     `json:"hay,omitempty"` // estaba escrito (aunque fuera vacío)
 }
 
 func (d *Dato) UnmarshalYAML(n *yaml.Node) error {
@@ -185,8 +185,8 @@ func (p *Paso) UnmarshalYAML(n *yaml.Node) error {
 
 // Arreglo es lo que se propone cuando un paso falla con un código.
 type Arreglo struct {
-	Cambia string `yaml:"cambia"` // el valor que conviene cambiar
-	Dice   string `yaml:"dice"`   // qué pasó, en claro
+	Cambia string `yaml:"cambia" json:"cambia,omitempty"` // el valor que conviene cambiar
+	Dice   string `yaml:"dice" json:"dice,omitempty"`     // qué pasó, en claro
 }
 
 // Espera es una orden que no vuelve hasta que el recurso está listo

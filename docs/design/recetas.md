@@ -219,6 +219,19 @@ Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/vari
 | `region` | una de las `regiones` del proveedor |
 | `tamaño` | un número con `MB`, `GB` o `TB` (`500 GB`, `5 TB`) |
 
+### Cómo se ejecuta
+
+- Los pasos van en orden. Un paso con `cuando` a no se salta.
+- **Existe.** Si la orden de `existe` contesta bien y trae todo lo de `guarda_si_existe`, el recurso ya está: se reutiliza, se guarda lo suyo y no se lanza `orden`. Lo reutilizado no lo borra «limpiar»: no lo creó esta ejecución. Si `existe` falla en la nube, es que no está; si falla porque la sesión caducó, el paso falla (no se crea nada a ciegas).
+- **Tramos.** Un paso se hace en tramos: uno solo, uno por elemento de `repite`, uno por paso de la pieza de `usa`, o los dos (`1/nat`). Cada tramo apunta su estado, lo guardado, las órdenes lanzadas y su `deshace` ya sustituido con los ids reales.
+- **Guardados.** Lo que guarda un paso sirve a los siguientes. En un `repite`, cada cosa guardada pasa a ser la lista de lo que guardó cada elemento, en orden. Lo que guarda una pieza sirve igual que si lo guardara el paso.
+- **Espera.** Tras la orden (o al reutilizar), la espera: `aws … wait` o preguntar cada `cada` (15 s si no se dice) hasta `hasta`, como mucho `maximo` (10 min si no se dice). La primera pregunta se apunta en `ordenes.sh`; las demás son la misma.
+- **Fallo.** Un fallo para la ejecución, que queda «a medias»; no se borra nada. Si el código está en `si_falla`, se guarda el arreglo propuesto. Si la orden ya se lanzó y faltaba la espera, al seguir se retoma la espera sin repetir la orden.
+- **Programas.** Antes de empezar se mira que estén instalados los de `programas`; una orden de un programa no declarado no se lanza.
+- **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
+
+`~/.local/state/nubeiro/ejecuciones/0007/ejecucion.json` lleva: receta, contexto, perfil, región, cuenta, variante, los valores con su origen, el estado (`sin empezar`, `en marcha`, `a medias`, `hecha`, `limpiada`), los pasos con sus tramos y lo guardado. Se reescribe entero tras cada cambio.
+
 ## Pieza
 
 Una operación suelta. Misma forma que una receta, normalmente con un solo paso. Declara además sobre qué tipo de recurso actúa, para que aparezca como acción en el explorador.

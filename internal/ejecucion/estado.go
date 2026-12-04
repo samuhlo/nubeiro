@@ -1,0 +1,183 @@
+// =============================================================================
+// [DATA] EJECUCIÓN EN DISCO
+// Una pasada de una receta, con número. ejecucion.json guarda los valores, el
+// estado de cada paso y de cada uno de sus tramos, lo guardado, las órdenes
+// lanzadas y cómo se borra cada cosa creada, con sus ids reales. Se escribe
+// tras cada cambio: si nubeiro se corta, la ejecución sigue donde estaba.
+// =============================================================================
+
+package ejecucion
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"nubeiro/internal/archivo"
+)
+
+// EstadoEjecucion de una ejecución entera.
+type EstadoEjecucion string
+
+const (
+	SinEmpezar EstadoEjecucion = "sin empezar"
+	EnMarcha   EstadoEjecucion = "en marcha"
+	AMedias    EstadoEjecucion = "a medias"
+	Hecha      EstadoEjecucion = "hecha"
+	Limpiada   EstadoEjecucion = "limpiada"
+)
+
+// EstadoPaso de un paso o de un tramo.
+type EstadoPaso string
+
+const (
+	Pendiente   EstadoPaso = "pendiente"
+	Hecho       EstadoPaso = "hecho"
+	Reutilizado EstadoPaso = "reutilizado"
+	Saltado     EstadoPaso = "saltado"
+	Fallado     EstadoPaso = "fallado"
+)
+
+// Terminado dice si el paso o tramo no hay que volver a hacerlo.
+func (e EstadoPaso) Terminado() bool { return e == Hecho || e == Reutilizado || e == Saltado }
+
+// Ejecucion es lo que se guarda en ejecucion.json.
+type Ejecucion struct {
+	Numero    string          `json:"numero"`
+	Receta    string          `json:"receta"`
+	Titulo    string          `json:"titulo"`
+	Proveedor string          `json:"proveedor"`
+	Contexto  string          `json:"contexto"`
+	Perfil    string          `json:"perfil"`
+	Region    string          `json:"region"`
+	Cuenta    string          `json:"cuenta,omitempty"`
+	Variante  string          `json:"variante,omitempty"`
+	Valores   []ValorGuardado `json:"valores"`
+	Estado    EstadoEjecucion `json:"estado"`
+	Inicio    time.Time       `json:"inicio"`
+	Fin       time.Time       `json:"fin,omitzero"`
+	Pasos     []*Paso         `json:"pasos"`
+	Guardados map[string]any  `json:"guardados"`
+	dir       string
+}
+
+// ValorGuardado es un valor tal como estaba al ejecutar.
+type ValorGuardado struct {
+	Nombre string       `json:"nombre"`
+	Dato   archivo.Dato `json:"dato"`
+	Origen string       `json:"origen"`
+}
+
+// Paso es el estado de un paso de la receta.
+type Paso struct {
+	ID     string      `json:"id"`
+	Titulo string      `json:"titulo"`
+	Region string      `json:"region,omitempty"`
+	Estado EstadoPaso  `json:"estado"`
+	Tramos []*Tramo    `json:"tramos,omitempty"`
+	Error  *ErrorTramo `json:"error,omitempty"` // un fallo antes de llegar a los tramos
+	Inicio time.Time   `json:"inicio,omitzero"`
+	Fin    time.Time   `json:"fin,omitzero"`
+}
+
+// Tramo es una unidad de un paso: el paso entero, un elemento de «repite» o
+// un paso de la pieza que usa (o las dos cosas: «1/nat»).
+type Tramo struct {
+	Clave     string         `json:"clave"`
+	Titulo    string         `json:"titulo"`
+	Estado    EstadoPaso     `json:"estado"`
+	Guardados map[string]any `json:"guardados,omitempty"`
+	Ordenes   []string       `json:"ordenes,omitempty"`
+	Deshacer  []Deshacer     `json:"deshacer,omitempty"`
+	Esperando bool           `json:"esperando,omitempty"` // la orden ya se lanzó y falta la espera
+	Error     *ErrorTramo    `json:"error,omitempty"`
+}
+
+// Deshacer es una orden de borrado ya con sus ids, y dónde se lanza.
+type Deshacer struct {
+	Paso   string `json:"paso"`
+	Titulo string `json:"titulo"`
+	Orden  string `json:"orden"`
+	Region string `json:"region"`
+	Hecho  bool   `json:"hecho,omitempty"`
+}
+
+// ErrorTramo es cómo falló un tramo.
+type ErrorTramo struct {
+	Codigo   string           `json:"codigo"`
+	Claro    string           `json:"claro"`
+	Mensaje  string           `json:"mensaje,omitempty"`
+	Orden    string           `json:"orden,omitempty"`
+	Caducada bool             `json:"caducada,omitempty"`
+	Arreglo  *archivo.Arreglo `json:"arreglo,omitempty"`
+}
+
+// Dir es la carpeta de la ejecución.
+func (e *Ejecucion) Dir() string { return e.dir }
+
+// Paso busca un paso por id.
+func (e *Ejecucion) Paso(id string) *Paso {
+	for _, p := range e.Pasos {
+		if p.ID == id {
+			return p
+		}
+	}
+	return nil
+}
+
+// Deshacer son las órdenes de borrado de lo creado, en orden inverso al de
+// creación: lo último que se hizo es lo primero que se borra.
+func (e *Ejecucion) Deshacer() []Deshacer {
+	var ds []Deshacer
+	for i := len(e.Pasos) - 1; i >= 0; i-- {
+		p := e.Pasos[i]
+		for j := len(p.Tramos) - 1; j >= 0; j-- {
+			t := p.Tramos[j]
+			for k := len(t.Deshacer) - 1; k >= 0; k-- {
+				ds = append(ds, t.Deshacer[k])
+			}
+		}
+	}
+	return ds
+}
+
+// Guardar escribe ejecucion.json de una vez.
+// GUARD -> Temporal y renombrar: un corte no deja el estado a medio escribir.
+func (e *Ejecucion) Guardar() error {
+	datos, err := json.MarshalIndent(e, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(e.dir, ".ejecucion-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(append(datos, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), filepath.Join(e.dir, "ejecucion.json"))
+}
+
+// Leer lee una ejecución de su carpeta.
+func Leer(dir string) (*Ejecucion, error) {
+	datos, err := os.ReadFile(filepath.Join(dir, "ejecucion.json"))
+	if err != nil {
+		return nil, err
+	}
+	var e Ejecucion
+	if err := json.Unmarshal(datos, &e); err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	e.dir = dir
+	if e.Guardados == nil {
+		e.Guardados = map[string]any{}
+	}
+	return &e, nil
+}

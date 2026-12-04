@@ -84,6 +84,18 @@ func (e *Entorno) Sustituir(texto string) (string, error) {
 	return b.String(), nil
 }
 
+// Texto sustituye sin citar nada: para datos que no van a una línea de bash
+// (la región de un paso, lo que se le da a una pieza).
+func (e *Entorno) Texto(texto string) (string, error) {
+	if _, err := archivo.Marcas(texto); err != nil {
+		return "", err
+	}
+	return reemplazar(texto, func(m archivo.Marca) (string, error) {
+		vs, _, err := e.resolver(m)
+		return strings.Join(vs, ","), err
+	})
+}
+
 // marca resuelve una sustitución y la escribe según las comillas en las que cae.
 func (e *Entorno) marca(m archivo.Marca, estado comillas) (string, error) {
 	switch m.Clase {

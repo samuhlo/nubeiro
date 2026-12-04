@@ -1,0 +1,495 @@
+package ejecucion
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
+	"nubeiro/internal/valores"
+)
+
+const provAws = `proveedor: aws
+programa: aws
+regiones: [us-east-1, us-west-2]
+anade:
+  perfil: [--profile, "{perfil}"]
+  region: [--region, "{region}"]
+  siempre: [--output, json]
+errores:
+  forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'
+  caducada: [ExpiredToken]
+  claros:
+    UnauthorizedOperation: no tienes permiso para esto en esta cuenta
+etiquetas:
+  opcion: --tag-specifications
+  forma: "ResourceType={tipo},Tags=[{lista}]"
+  una: "{Key={clave},Value={valor}}"
+`
+
+const recetaRed = `receta: red
+titulo: red
+valores:
+  vpc_nombre: { titulo: vpc, defecto: cloud-samu }
+  vpc_cidr:   { titulo: cidr, tipo: cidr, defecto: 10.0.0.0/16 }
+  puertos:    { titulo: puertos, tipo: lista, defecto: [22, 80] }
+  nat:        { titulo: nat, tipo: si_no, defecto: no }
+  tipo:       { titulo: tipo, defecto: t3.micro }
+  region_b:   { titulo: región b, tipo: region, defecto: us-west-2 }
+pasos:
+  - id: vpc
+    titulo: vpc
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc --cidr-block {vpc_cidr}
+    guarda: { vpc_id: Vpc.VpcId }
+    espera: aws ec2 wait vpc-available --vpc-ids {vpc_id}
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+  - id: reglas
+    titulo: reglas
+    repite: puertos
+    orden: aws ec2 authorize --vpc {vpc_id} --port {elemento}
+    guarda: { regla_id: Regla.Id }
+    deshace: aws ec2 revoke --id {regla_id}
+  - id: nat
+    titulo: nat gateway
+    cuando: nat
+    usa: nat-crear
+    con: { vpc_id: "{vpc_id}" }
+  - id: maquina
+    titulo: máquina
+    orden: aws ec2 run-instances --instance-type {tipo}
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    deshace: aws ec2 terminate-instances --instance-ids {maquina_id}
+    si_falla:
+      UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }
+  - id: oregon
+    titulo: punto en oregón
+    region: "{region_b}"
+    orden: aws s3control create --name p
+    espera:
+      orden: aws s3control get --name p
+      extrae: Status
+      hasta: READY
+      falla_si: FAILED
+      cada: 30s
+      maximo: 5m
+      guarda: { alias: Alias }
+    deshace: aws s3control delete --name p
+`
+
+const piezaNat = `pieza: nat-crear
+titulo: nat
+valores:
+  vpc_id: { titulo: vpc }
+pasos:
+  - id: eip
+    titulo: ip elástica
+    orden: aws ec2 allocate-address
+    guarda: { eip_id: AllocationId }
+    deshace: aws ec2 release-address --allocation-id {eip_id}
+  - id: nat
+    titulo: nat
+    orden: aws ec2 create-nat --vpc {vpc_id} --eip {eip_id}
+    guarda: { nat_id: Nat.Id }
+    deshace: aws ec2 delete-nat --id {nat_id}
+`
+
+const fin = " --profile academy --region us-east-1 --output json"
+const finOregon = " --profile academy --region us-west-2 --output json"
+
+type banco struct {
+	motor   *Motor
+	doble   *orden.Doble
+	nube    *archivo.Nube
+	dir     string
+	dormir  []time.Duration
+	eventos []Evento
+}
+
+func nuevoBanco(t *testing.T) *banco {
+	t.Helper()
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":          {Data: []byte(provAws)},
+		"aws/recetas/red/receta.yaml": {Data: []byte(recetaRed)},
+		"aws/piezas/nat-crear.yaml":   {Data: []byte(piezaNat)},
+	}})
+	nube := cat.Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	b := &banco{doble: &orden.Doble{Respuestas: map[string]orden.Respuesta{}}, nube: nube, dir: t.TempDir()}
+	b.motor = &Motor{
+		Nube:     nube,
+		Lanzador: b.doble,
+		Contexto: Contexto{Nombre: "academy", Perfil: "academy", Region: "us-east-1", Cuenta: "471200008830"},
+		Dir:      b.dir,
+		Ahora:    func() time.Time { return time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC) },
+		Dormir:   func(_ context.Context, d time.Duration) error { b.dormir = append(b.dormir, d); return nil },
+		Hay:      func(string) bool { return true },
+		Avisar:   func(e Evento) { b.eventos = append(b.eventos, e) },
+	}
+	return b
+}
+
+func (b *banco) responde(linea, json string) {
+	b.doble.Respuestas[linea] = orden.Respuesta{Salida: []byte(json)}
+}
+
+func (b *banco) falla(linea string, codigo int, stderr string) {
+	b.doble.Respuestas[linea] = orden.Respuesta{Codigo: codigo, Error: []byte(stderr)}
+}
+
+// cuentaVacia: no existe nada y todo se crea bien.
+func (b *banco) cuentaVacia() {
+	b.responde("aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu"+fin, `{"Vpcs":[]}`)
+	b.responde("aws ec2 create-vpc --cidr-block 10.0.0.0/16"+fin, `{"Vpc":{"VpcId":"vpc-1"}}`)
+	b.responde("aws ec2 wait vpc-available --vpc-ids vpc-1"+fin, ``)
+	b.responde("aws ec2 authorize --vpc vpc-1 --port 22"+fin, `{"Regla":{"Id":"r-22"}}`)
+	b.responde("aws ec2 authorize --vpc vpc-1 --port 80"+fin, `{"Regla":{"Id":"r-80"}}`)
+	b.responde("aws ec2 run-instances --instance-type t3.micro"+fin, `{"Instances":[{"InstanceId":"i-1"}]}`)
+	b.responde("aws s3control create --name p"+finOregon, `{}`)
+	b.doble.Secuencias = map[string][]orden.Respuesta{
+		"aws s3control get --name p" + finOregon: {
+			{Salida: []byte(`{"Status":"CREATING"}`)},
+			{Salida: []byte(`{"Status":"CREATING"}`)},
+			{Salida: []byte(`{"Status":"READY","Alias":"m1.mrap"}`)},
+		},
+	}
+}
+
+func (b *banco) nueva(t *testing.T, cambiar func(*valores.Formulario)) (*Ejecucion, *valores.Formulario) {
+	t.Helper()
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := b.nube.Recetas["red"]
+	f, err := valores.Nuevo(&e.Valor.Cabecera, perfil, b.nube.Proveedor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cambiar != nil {
+		cambiar(f)
+	}
+	ej, err := b.motor.Nueva("red", f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ej, f
+}
+
+func TestEjecutarEnteraCreaEnOrdenYLoApunta(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	ej, f := b.nueva(t, nil)
+	if ej.Numero != "0001" {
+		t.Errorf("número = %q", ej.Numero)
+	}
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatalf("error: %v\npedidas: %q", err, b.doble.Pedidas)
+	}
+	want := []string{
+		"aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu" + fin,
+		"aws ec2 create-vpc --cidr-block 10.0.0.0/16" + fin,
+		"aws ec2 wait vpc-available --vpc-ids vpc-1" + fin,
+		"aws ec2 authorize --vpc vpc-1 --port 22" + fin,
+		"aws ec2 authorize --vpc vpc-1 --port 80" + fin,
+		"aws ec2 run-instances --instance-type t3.micro" + fin,
+		"aws s3control create --name p" + finOregon,
+		"aws s3control get --name p" + finOregon,
+		"aws s3control get --name p" + finOregon,
+		"aws s3control get --name p" + finOregon,
+	}
+	if strings.Join(b.doble.Pedidas, "\n") != strings.Join(want, "\n") {
+		t.Errorf("pedidas:\n%s", strings.Join(b.doble.Pedidas, "\n"))
+	}
+	if ej.Estado != Hecha {
+		t.Errorf("estado = %q", ej.Estado)
+	}
+	if got := ej.Guardados["regla_id"]; !igualLista(got, "r-22", "r-80") {
+		t.Errorf("en un repite se guarda una lista: %v", got)
+	}
+	if ej.Guardados["alias"] != "m1.mrap" || ej.Guardados["maquina_id"] != "i-1" {
+		t.Errorf("guardados = %v", ej.Guardados)
+	}
+	if ej.Paso("nat").Estado != Saltado {
+		t.Errorf("nat = %+v", ej.Paso("nat"))
+	}
+	if len(b.dormir) != 2 || b.dormir[0] != 30*time.Second {
+		t.Errorf("dormir = %v", b.dormir)
+	}
+
+	deshacer := ej.Deshacer()
+	var lineas []string
+	for _, d := range deshacer {
+		lineas = append(lineas, d.Orden+" @"+d.Region)
+	}
+	wantD := []string{
+		"aws s3control delete --name p @us-west-2",
+		"aws ec2 terminate-instances --instance-ids i-1 @us-east-1",
+		"aws ec2 revoke --id r-80 @us-east-1",
+		"aws ec2 revoke --id r-22 @us-east-1",
+		"aws ec2 delete-vpc --vpc-id vpc-1 @us-east-1",
+	}
+	if strings.Join(lineas, "\n") != strings.Join(wantD, "\n") {
+		t.Errorf("deshacer:\n%s", strings.Join(lineas, "\n"))
+	}
+
+	// En disco: ejecucion.json, ordenes.sh y una ejecución leída igual.
+	dir := filepath.Join(b.dir, "0001")
+	leida, err := Leer(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if leida.Estado != Hecha || leida.Receta != "red" || leida.Contexto != "academy" || len(leida.Deshacer()) != 5 {
+		t.Errorf("leída = %+v", leida)
+	}
+	ordenes, _ := os.ReadFile(filepath.Join(dir, "ordenes.sh"))
+	if !strings.Contains(string(ordenes), "# nubeiro · ejecución 0001 · red · academy") || !strings.Contains(string(ordenes), "aws ec2 create-vpc --cidr-block 10.0.0.0/16"+fin) {
+		t.Errorf("ordenes.sh:\n%s", ordenes)
+	}
+}
+
+func igualLista(v any, want ...string) bool {
+	l, ok := v.([]any)
+	if !ok || len(l) != len(want) {
+		return false
+	}
+	for i := range l {
+		if l[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestLoQueYaExisteSeReutilizaYNoSeBorra(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.responde("aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu"+fin, `{"Vpcs":[{"VpcId":"vpc-viejo"}]}`)
+	b.responde("aws ec2 wait vpc-available --vpc-ids vpc-viejo"+fin, ``)
+	b.responde("aws ec2 authorize --vpc vpc-viejo --port 22"+fin, `{"Regla":{"Id":"r-22"}}`)
+	b.responde("aws ec2 authorize --vpc vpc-viejo --port 80"+fin, `{"Regla":{"Id":"r-80"}}`)
+	ej, f := b.nueva(t, nil)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range b.doble.Pedidas {
+		if strings.Contains(p, "create-vpc") {
+			t.Errorf("no debería crear la vpc: %s", p)
+		}
+	}
+	if ej.Paso("vpc").Estado != Reutilizado || ej.Guardados["vpc_id"] != "vpc-viejo" {
+		t.Errorf("vpc = %+v", ej.Paso("vpc"))
+	}
+	for _, d := range ej.Deshacer() {
+		if strings.Contains(d.Orden, "delete-vpc") {
+			t.Errorf("no se borra lo que no se creó: %s", d.Orden)
+		}
+	}
+}
+
+func TestUnFalloNoBorraNadaYProponeElArreglo(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.falla("aws ec2 run-instances --instance-type t3.micro"+fin, 254,
+		"An error occurred (UnauthorizedOperation) when calling the RunInstances operation: You are not authorized")
+	ej, f := b.nueva(t, nil)
+	err := b.motor.Ejecutar(context.Background(), ej, f)
+	var ep *ErrorPaso
+	if !errors.As(err, &ep) || ep.Paso != "maquina" {
+		t.Fatalf("err = %v", err)
+	}
+	if ej.Estado != AMedias {
+		t.Errorf("estado = %q", ej.Estado)
+	}
+	tr := ej.Paso("maquina").Tramos[0]
+	if tr.Estado != Fallado || tr.Error.Codigo != "UnauthorizedOperation" || tr.Error.Arreglo == nil || tr.Error.Arreglo.Cambia != "tipo" || tr.Error.Arreglo.Dice != "este lab no deja usar ese tipo" {
+		t.Errorf("tramo = %+v · error %+v", tr, tr.Error)
+	}
+	for _, p := range b.doble.Pedidas {
+		if strings.Contains(p, "delete") || strings.Contains(p, "revoke") || strings.Contains(p, "terminate") {
+			t.Errorf("un fallo no borra nada: %s", p)
+		}
+	}
+	leida, _ := Leer(filepath.Join(b.dir, ej.Numero))
+	if leida.Estado != AMedias || leida.Paso("maquina").Tramos[0].Error == nil {
+		t.Errorf("en disco: %+v", leida)
+	}
+}
+
+func TestEsperaQueFalla(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.doble.Secuencias["aws s3control get --name p"+finOregon] = []orden.Respuesta{{Salida: []byte(`{"Status":"FAILED"}`)}}
+	ej, f := b.nueva(t, nil)
+	err := b.motor.Ejecutar(context.Background(), ej, f)
+	tr := ej.Paso("oregon").Tramos[0]
+	if err == nil || tr.Error.Codigo != "ESPERA_FALLA" || tr.Error.Claro != "la espera terminó en «FAILED»" {
+		t.Errorf("err = %v · tramo = %+v", err, tr.Error)
+	}
+	if !tr.Esperando {
+		t.Error("la orden ya se lanzó: al seguir se retoma la espera")
+	}
+}
+
+func TestEsperaQueSeAgota(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	creando := make([]orden.Respuesta, 20)
+	for i := range creando {
+		creando[i] = orden.Respuesta{Salida: []byte(`{"Status":"CREATING"}`)}
+	}
+	b.doble.Secuencias["aws s3control get --name p"+finOregon] = creando
+	ej, f := b.nueva(t, nil)
+	b.motor.Ejecutar(context.Background(), ej, f)
+	tr := ej.Paso("oregon").Tramos[0]
+	if tr.Error == nil || tr.Error.Codigo != "ESPERA_AGOTADA" || tr.Error.Claro != "tras 5 min sigue en «CREATING» y se buscaba «READY»" {
+		t.Errorf("tramo = %+v", tr.Error)
+	}
+	if len(b.dormir) != 10 {
+		t.Errorf("5 min cada 30 s son 10 esperas: %d", len(b.dormir))
+	}
+}
+
+func TestUsaUnaPiezaConSusValores(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.responde("aws ec2 allocate-address"+fin, `{"AllocationId":"eip-1"}`)
+	b.responde("aws ec2 create-nat --vpc vpc-1 --eip eip-1"+fin, `{"Nat":{"Id":"nat-1"}}`)
+	ej, f := b.nueva(t, func(f *valores.Formulario) { f.Cambiar("nat", "sí") })
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatalf("%v\n%q", err, b.doble.Pedidas)
+	}
+	nat := ej.Paso("nat")
+	if nat.Estado != Hecho || len(nat.Tramos) != 2 || nat.Tramos[1].Clave != "nat" {
+		t.Errorf("nat = %+v", nat)
+	}
+	if ej.Guardados["nat_id"] != "nat-1" {
+		t.Errorf("lo que guarda la pieza sirve después: %v", ej.Guardados)
+	}
+	var lineas []string
+	for _, d := range ej.Deshacer() {
+		lineas = append(lineas, d.Orden)
+	}
+	if !strings.Contains(strings.Join(lineas, "\n"), "aws ec2 delete-nat --id nat-1\naws ec2 release-address --allocation-id eip-1") {
+		t.Errorf("deshacer:\n%s", strings.Join(lineas, "\n"))
+	}
+}
+
+func TestUnProgramaQueNoEstaNoEmpiezaNada(t *testing.T) {
+	b := nuevoBanco(t)
+	b.motor.Hay = func(p string) bool { return p != "aws" }
+	ej, f := b.nueva(t, nil)
+	err := b.motor.Ejecutar(context.Background(), ej, f)
+	if err == nil || err.Error() != "la receta usa «aws» y no está instalado" || len(b.doble.Pedidas) != 0 {
+		t.Errorf("err = %v, pedidas = %q", err, b.doble.Pedidas)
+	}
+}
+
+func TestLasEjecucionesSeNumeran(t *testing.T) {
+	b := nuevoBanco(t)
+	uno, _ := b.nueva(t, nil)
+	dos, _ := b.nueva(t, nil)
+	if uno.Numero != "0001" || dos.Numero != "0002" {
+		t.Errorf("números = %s, %s", uno.Numero, dos.Numero)
+	}
+	if _, err := os.Stat(filepath.Join(b.dir, "0002", "ejecucion.json")); err != nil {
+		t.Errorf("la ejecución nueva ya está en disco: %v", err)
+	}
+}
+
+func TestAvisaDeCadaPaso(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	ej, f := b.nueva(t, nil)
+	b.motor.Ejecutar(context.Background(), ej, f)
+	var tipos []string
+	for _, e := range b.eventos {
+		if e.Paso == "vpc" {
+			tipos = append(tipos, string(e.Tipo))
+		}
+	}
+	if strings.Join(tipos, ",") != "empieza,orden,orden,esperando,orden,hecho" {
+		t.Errorf("eventos de vpc = %v", tipos)
+	}
+}
+
+func TestRepiteSobreUnaListaGuardada(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/etiquetas/receta.yaml": {Data: []byte(`receta: etiquetas
+titulo: etiquetas
+pasos:
+  - id: leer
+    orden: aws ec2 describe-tags
+    guarda: { etiquetas: "Tags[]" }
+    deshace: "no"
+  - id: copiar
+    repite: etiquetas
+    orden: aws ec2 create-tags --key {elemento.Key} --value {elemento.Value}
+    deshace: aws ec2 delete-tags --key {elemento.Key}
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ec2 describe-tags"+fin, `{"Tags":[{"Key":"Owner","Value":"samuel_l"},{"Key":"Project","Value":"A2"}]}`)
+	b.responde("aws ec2 create-tags --key Owner --value samuel_l"+fin, `{}`)
+	b.responde("aws ec2 create-tags --key Project --value A2"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["etiquetas"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("etiquetas", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatalf("%v\n%q", err, b.doble.Pedidas)
+	}
+	var lineas []string
+	for _, d := range ej.Deshacer() {
+		lineas = append(lineas, d.Orden)
+	}
+	if strings.Join(lineas, "|") != "aws ec2 delete-tags --key Project|aws ec2 delete-tags --key Owner" {
+		t.Errorf("deshacer = %v", lineas)
+	}
+}
+
+func TestUnaSesionCaducadaAMitadSeReconectaYSigue(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.doble.Secuencias["aws ec2 run-instances --instance-type t3.micro"+fin] = []orden.Respuesta{
+		{Codigo: 254, Error: []byte("An error occurred (ExpiredToken) when calling the RunInstances operation: expired")},
+		{Salida: []byte(`{"Instances":[{"InstanceId":"i-2"}]}`)},
+	}
+	reconexiones := 0
+	b.motor.Reconectar = func(context.Context, *orden.Fallo) bool { reconexiones++; return true }
+	ej, f := b.nueva(t, nil)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if reconexiones != 1 || ej.Guardados["maquina_id"] != "i-2" || ej.Estado != Hecha {
+		t.Errorf("reconexiones %d, guardados %v, estado %s", reconexiones, ej.Guardados, ej.Estado)
+	}
+}
+
+func TestUnaSesionCaducadaSinReconectarQuedaAMedias(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.falla("aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu"+fin, 254,
+		"An error occurred (ExpiredToken) when calling the DescribeVpcs operation: expired")
+	ej, f := b.nueva(t, nil)
+	err := b.motor.Ejecutar(context.Background(), ej, f)
+	tr := ej.Paso("vpc").Tramos[0]
+	if err == nil || !tr.Error.Caducada || ej.Estado != AMedias {
+		t.Errorf("err %v, tramo %+v", err, tr.Error)
+	}
+	for _, p := range b.doble.Pedidas {
+		if strings.Contains(p, "create-vpc") {
+			t.Error("con la sesión caducada no se sabe si existe: no se crea")
+		}
+	}
+}

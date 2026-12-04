@@ -81,6 +81,24 @@ func Nuevo(cab *archivo.Cabecera, perfil hogar.Perfil, prov archivo.Proveedor) (
 	return f, nil
 }
 
+// Perfil es el perfil con el que se montó el formulario.
+func (f *Formulario) Perfil() hogar.Perfil { return f.perfil }
+
+// Poner fija un valor con el origen que se diga, si vale para su tipo (por
+// ejemplo, lo que un paso le da a una pieza).
+func (f *Formulario) Poner(nombre, texto string, origen Origen) error {
+	v := f.por[nombre]
+	if v == nil {
+		return fmt.Errorf("no hay ningún valor «%s»", nombre)
+	}
+	dato, err := leer(v, texto, f.prov)
+	if err != nil {
+		return err
+	}
+	v.Plantilla, v.Dato, v.Origen, v.fijo = dato, dato, origen, true
+	return f.recalcular()
+}
+
 // Valores devuelve los valores en el orden de la receta.
 func (f *Formulario) Valores() []*Valor { return f.orden }
 

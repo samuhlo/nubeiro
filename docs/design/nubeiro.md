@@ -89,6 +89,7 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
   ejecuciones/0007/
     ejecucion.json       receta, valores, pasos con estado e ids, horas
     ordenes.sh           las órdenes lanzadas, en orden, repetibles
+    ficheros/            user-data y JSON con sus sustituciones hechas
     informe.md           si se pidió
 ~/.aws/                  las credenciales, donde las pone AWS CLI
 ```

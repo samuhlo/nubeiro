@@ -1,0 +1,687 @@
+package ejecucion
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/contexto"
+	"nubeiro/internal/orden"
+	"nubeiro/internal/valores"
+)
+
+// =============================================================================
+// [CORE] MOTOR
+// Hace los pasos de una receta en orden: mira si ya existe, lanza la orden,
+// guarda lo que hace falta, espera y apunta cómo se borra. Un fallo para la
+// ejecución y no borra nada: queda «a medias» para seguir o limpiar.
+// =============================================================================
+
+// Contexto es dónde caen las órdenes de la ejecución.
+type Contexto struct {
+	Nombre string
+	Perfil string
+	Region string
+	Cuenta string
+}
+
+// TipoEvento de lo que va pasando.
+type TipoEvento string
+
+const (
+	Empieza   TipoEvento = "empieza"
+	OrdenTipo TipoEvento = "orden"
+	Esperando TipoEvento = "esperando"
+	HechoTipo TipoEvento = "hecho"
+	Reutiliza TipoEvento = "reutilizado"
+	Salta     TipoEvento = "saltado"
+	FallaTipo TipoEvento = "fallado"
+)
+
+// Evento es algo que pasa en una ejecución, para pintarlo.
+type Evento struct {
+	Tipo   TipoEvento
+	Paso   string
+	Titulo string
+	Tramo  string
+	Orden  string // la orden lanzada, tal como se enseña
+	Texto  string // qué se espera, el resumen o el error
+	Region string
+}
+
+// Motor ejecuta recetas de una nube en un contexto.
+type Motor struct {
+	Nube       *archivo.Nube
+	Lanzador   orden.Lanzador
+	Contexto   Contexto
+	Dir        string // carpeta de las ejecuciones
+	Ahora      func() time.Time
+	Dormir     func(ctx context.Context, d time.Duration) error
+	Hay        func(programa string) bool
+	Avisar     func(Evento)
+	Reconectar func(ctx context.Context, f *orden.Fallo) bool
+	MiIP       func() (string, error)
+}
+
+// ErrorPaso es un paso que falló; la ejecución queda a medias.
+type ErrorPaso struct {
+	Paso  string
+	Tramo string
+	Fallo *ErrorTramo
+}
+
+func (e *ErrorPaso) Error() string { return "paso «" + e.Paso + "»: " + e.Fallo.Claro }
+
+func (m *Motor) ahora() time.Time {
+	if m.Ahora != nil {
+		return m.Ahora()
+	}
+	return time.Now()
+}
+
+func (m *Motor) avisar(e Evento) {
+	if m.Avisar != nil {
+		m.Avisar(e)
+	}
+}
+
+func (m *Motor) dormir(ctx context.Context, d time.Duration) error {
+	if m.Dormir != nil {
+		return m.Dormir(ctx, d)
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+func (m *Motor) hay(programa string) bool {
+	if m.Hay != nil {
+		return m.Hay(programa)
+	}
+	_, err := exec.LookPath(programa)
+	return err == nil
+}
+
+// -----------------------------------------------------------------------------
+// NUEVA
+// -----------------------------------------------------------------------------
+
+// Nueva crea la ejecución de una receta con los valores del formulario y la
+// deja en disco con el número siguiente.
+func (m *Motor) Nueva(receta string, f *valores.Formulario) (*Ejecucion, error) {
+	e, ok := m.Nube.Recetas[receta]
+	if !ok {
+		return nil, fmt.Errorf("no hay ninguna receta «%s»", receta)
+	}
+	if err := os.MkdirAll(m.Dir, 0o700); err != nil {
+		return nil, err
+	}
+	ej := &Ejecucion{
+		Receta: receta, Titulo: e.Valor.Titulo, Proveedor: m.Nube.Proveedor.Proveedor,
+		Contexto: m.Contexto.Nombre, Perfil: m.Contexto.Perfil, Region: m.Contexto.Region, Cuenta: m.Contexto.Cuenta,
+		Variante: f.Variante, Estado: SinEmpezar, Inicio: m.ahora(), Guardados: map[string]any{},
+	}
+	for _, v := range f.Valores() {
+		ej.Valores = append(ej.Valores, ValorGuardado{Nombre: v.Nombre, Dato: v.Dato, Origen: string(v.Origen)})
+	}
+	for _, p := range e.Valor.Pasos {
+		ej.Pasos = append(ej.Pasos, &Paso{ID: p.ID, Titulo: titulo(p), Estado: Pendiente})
+	}
+	for intento := 0; intento < 100; intento++ {
+		numero := fmt.Sprintf("%04d", m.siguiente())
+		dir := filepath.Join(m.Dir, numero)
+		if err := os.Mkdir(dir, 0o700); errors.Is(err, os.ErrExist) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		ej.Numero, ej.dir = numero, dir
+		return ej, ej.Guardar()
+	}
+	return nil, errors.New("no se pudo numerar la ejecución")
+}
+
+func (m *Motor) siguiente() int {
+	entradas, _ := os.ReadDir(m.Dir)
+	mayor := 0
+	for _, e := range entradas {
+		if n, err := strconv.Atoi(e.Name()); err == nil && e.IsDir() && n > mayor {
+			mayor = n
+		}
+	}
+	return mayor + 1
+}
+
+// Ejecuciones lee todas las ejecuciones, de la más nueva a la más vieja.
+func Ejecuciones(dir string) ([]*Ejecucion, error) {
+	entradas, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var ejs []*Ejecucion
+	for _, en := range entradas {
+		if _, err := strconv.Atoi(en.Name()); err != nil || !en.IsDir() {
+			continue
+		}
+		if e, err := Leer(filepath.Join(dir, en.Name())); err == nil {
+			ejs = append(ejs, e)
+		}
+	}
+	sort.Slice(ejs, func(i, j int) bool { return ejs[i].Numero > ejs[j].Numero })
+	return ejs, nil
+}
+
+func titulo(p archivo.Paso) string {
+	if p.Titulo != "" {
+		return p.Titulo
+	}
+	return p.ID
+}
+
+// -----------------------------------------------------------------------------
+// EJECUTAR
+// -----------------------------------------------------------------------------
+
+// Ejecutar hace los pasos que falten. Sirve igual para empezar que para
+// seguir: lo terminado no se vuelve a hacer.
+func (m *Motor) Ejecutar(ctx context.Context, ej *Ejecucion, f *valores.Formulario) error {
+	entrada, ok := m.Nube.Recetas[ej.Receta]
+	if !ok {
+		return fmt.Errorf("no hay ninguna receta «%s»", ej.Receta)
+	}
+	cab := &entrada.Valor.Cabecera
+	programas := cab.Programas
+	if len(programas) == 0 {
+		programas = []string{m.Nube.Proveedor.Programa}
+	}
+	for _, p := range programas {
+		if !m.hay(p) {
+			return fmt.Errorf("la receta usa «%s» y no está instalado", p)
+		}
+	}
+
+	r := &corrida{m: m, ej: ej, f: f, entrada: entrada, programas: programas,
+		registro: &orden.Registro{
+			Ruta:     filepath.Join(ej.dir, "ordenes.sh"),
+			Cabecera: fmt.Sprintf("nubeiro · ejecución %s · %s · %s", ej.Numero, ej.Receta, ej.Contexto),
+			Ahora:    m.Ahora,
+		}}
+	ej.Estado = EnMarcha
+	if err := ej.Guardar(); err != nil {
+		return err
+	}
+	for i := range cab.Pasos {
+		p := &cab.Pasos[i]
+		pe := ej.Paso(p.ID)
+		if pe == nil {
+			pe = &Paso{ID: p.ID, Titulo: titulo(*p), Estado: Pendiente}
+			ej.Pasos = append(ej.Pasos, pe)
+		}
+		if pe.Estado.Terminado() {
+			continue
+		}
+		if err := r.paso(ctx, p, pe); err != nil {
+			ej.Estado = AMedias
+			ej.Guardar()
+			return err
+		}
+	}
+	ej.Estado, ej.Fin = Hecha, m.ahora()
+	return ej.Guardar()
+}
+
+// corrida es una pasada del motor sobre una ejecución.
+type corrida struct {
+	m         *Motor
+	ej        *Ejecucion
+	f         *valores.Formulario
+	entrada   archivo.Entrada[archivo.Receta]
+	programas []string
+	registro  *orden.Registro
+}
+
+func (r *corrida) evento(e Evento) { r.m.avisar(e) }
+
+// paso hace un paso de la receta, tramo a tramo.
+func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
+	r.evento(Evento{Tipo: Empieza, Paso: p.ID, Titulo: pe.Titulo})
+	pe.Error = nil
+	if pe.Inicio.IsZero() {
+		pe.Inicio = r.m.ahora()
+	}
+	if p.Cuando != "" && !r.f.Si(p.Cuando) {
+		pe.Estado, pe.Fin = Saltado, r.m.ahora()
+		r.evento(Evento{Tipo: Salta, Paso: p.ID, Titulo: pe.Titulo})
+		return r.ej.Guardar()
+	}
+
+	base := r.entorno(r.ej.Guardados, r.m.Contexto.Region)
+	region := r.m.Contexto.Region
+	if p.Region != "" {
+		reg, err := base.Texto(p.Region)
+		if err != nil {
+			return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+		}
+		region = reg
+	}
+	pe.Region = region
+
+	elementos := []any{nil}
+	if p.Repite != "" {
+		lista, err := r.elementos(p.Repite)
+		if err != nil {
+			return r.fallaPaso(pe, &ErrorTramo{Codigo: "REPITE", Claro: err.Error()})
+		}
+		elementos = lista
+	}
+
+	for i, el := range elementos {
+		local := map[string]any{}
+		subpasos := []archivo.Paso{*p}
+		form := r.f
+		if p.Usa != "" {
+			pieza, ok := r.m.Nube.BuscarPieza(p.Usa)
+			if !ok {
+				return r.fallaPaso(pe, &ErrorTramo{Codigo: "PIEZA", Claro: "no hay ninguna pieza «" + p.Usa + "»"})
+			}
+			pf, err := r.formPieza(pieza.Valor, p.Con, el, p.Repite != "", region)
+			if err != nil {
+				return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+			}
+			subpasos, form = pieza.Valor.Pasos, pf
+		}
+		for _, sp := range subpasos {
+			clave := claveTramo(p, i, sp.ID)
+			t := pe.tramo(clave, titulo(sp))
+			if !t.Estado.Terminado() {
+				guardados := unir(r.ej.Guardados, local)
+				ent := r.entornoCon(form, guardados, region)
+				if p.Repite != "" {
+					ent.Elemento, ent.HayElemento = el, true
+				}
+				if err := r.tramo(ctx, p.ID, &sp, t, ent, region); err != nil {
+					r.fundir(p, pe)
+					return err
+				}
+			}
+			for k, v := range t.Guardados {
+				local[k] = v
+			}
+		}
+	}
+	r.fundir(p, pe)
+	pe.Estado, pe.Fin = Hecho, r.m.ahora()
+	if len(pe.Tramos) > 0 && todos(pe.Tramos, Reutilizado) {
+		pe.Estado = Reutilizado
+	}
+	return r.ej.Guardar()
+}
+
+func claveTramo(p *archivo.Paso, i int, sub string) string {
+	var partes []string
+	if p.Repite != "" {
+		partes = append(partes, strconv.Itoa(i))
+	}
+	if p.Usa != "" {
+		partes = append(partes, sub)
+	}
+	return strings.Join(partes, "/")
+}
+
+func (pe *Paso) tramo(clave, titulo string) *Tramo {
+	for _, t := range pe.Tramos {
+		if t.Clave == clave {
+			return t
+		}
+	}
+	t := &Tramo{Clave: clave, Titulo: titulo, Estado: Pendiente}
+	pe.Tramos = append(pe.Tramos, t)
+	return t
+}
+
+func todos(ts []*Tramo, e EstadoPaso) bool {
+	for _, t := range ts {
+		if t.Estado != e {
+			return false
+		}
+	}
+	return true
+}
+
+func unir(a, b map[string]any) map[string]any {
+	u := make(map[string]any, len(a)+len(b))
+	for k, v := range a {
+		u[k] = v
+	}
+	for k, v := range b {
+		u[k] = v
+	}
+	return u
+}
+
+// fundir pasa lo guardado por los tramos a la ejecución. En un «repite», cada
+// cosa guardada es la lista de lo que guardó cada elemento, en orden.
+func (r *corrida) fundir(p *archivo.Paso, pe *Paso) {
+	if p.Repite == "" {
+		for _, t := range pe.Tramos {
+			for k, v := range t.Guardados {
+				r.ej.Guardados[k] = v
+			}
+		}
+		return
+	}
+	listas := map[string][]any{}
+	var claves []string
+	for _, t := range pe.Tramos {
+		for k, v := range t.Guardados {
+			if _, ok := listas[k]; !ok {
+				claves = append(claves, k)
+			}
+			listas[k] = append(listas[k], v)
+		}
+	}
+	for _, k := range claves {
+		r.ej.Guardados[k] = listas[k]
+	}
+}
+
+// elementos son los elementos sobre los que repite un paso: un valor de tipo
+// lista o algo guardado antes.
+func (r *corrida) elementos(nombre string) ([]any, error) {
+	if g, ok := r.ej.Guardados[nombre]; ok {
+		if l, ok := g.([]any); ok {
+			return l, nil
+		}
+		return []any{g}, nil
+	}
+	if v := r.f.Valor(nombre); v != nil {
+		var l []any
+		for _, e := range v.Dato.Lista {
+			l = append(l, e)
+		}
+		if !v.Dato.EsLista && v.Dato.Texto != "" {
+			l = append(l, v.Dato.Texto)
+		}
+		return l, nil
+	}
+	return nil, fmt.Errorf("«repite: %s» no es una lista ni nada guardado", nombre)
+}
+
+// formPieza monta los valores de una pieza con lo que le da el paso.
+func (r *corrida) formPieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato], el any, hayEl bool, region string) (*valores.Formulario, error) {
+	pf, err := valores.Nuevo(&pz.Cabecera, r.f.Perfil(), r.m.Nube.Proveedor)
+	if err != nil {
+		return nil, err
+	}
+	ent := r.entorno(r.ej.Guardados, region)
+	ent.Elemento, ent.HayElemento = el, hayEl
+	for _, k := range con.Claves {
+		d := con.Mapa[k]
+		texto := d.Texto
+		if d.EsLista {
+			texto = strings.Join(d.Lista, ",")
+		}
+		v, err := ent.Texto(texto)
+		if err != nil {
+			return nil, err
+		}
+		if err := pf.Poner(k, v, valores.Receta); err != nil {
+			return nil, err
+		}
+	}
+	return pf, nil
+}
+
+func (r *corrida) entorno(guardados map[string]any, region string) *valores.Entorno {
+	return r.entornoCon(r.f, guardados, region)
+}
+
+func (r *corrida) entornoCon(f *valores.Formulario, guardados map[string]any, region string) *valores.Entorno {
+	return &valores.Entorno{
+		Form: f, Guardados: guardados, Cuenta: r.m.Contexto.Cuenta, Region: region, MiIP: r.m.MiIP,
+		LeerFichero: r.entrada.Fichero,
+		EscribirFichero: func(nombre string, datos []byte) (string, error) {
+			dir := filepath.Join(r.ej.dir, "ficheros")
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return "", err
+			}
+			ruta := filepath.Join(dir, filepath.Base(nombre))
+			return ruta, os.WriteFile(ruta, datos, 0o600)
+		},
+	}
+}
+
+// -----------------------------------------------------------------------------
+// UN TRAMO
+// -----------------------------------------------------------------------------
+
+func (r *corrida) ejecutor(region string, registrar bool) *orden.Ejecutor {
+	e := &orden.Ejecutor{Lanzador: r.m.Lanzador, Proveedor: r.m.Nube.Proveedor,
+		Perfil: r.m.Contexto.Perfil, Region: region, Reconectar: r.m.Reconectar}
+	if registrar {
+		e.Registro = r.registro
+	}
+	return e
+}
+
+// lanzar sustituye, comprueba el programa, lanza y apunta la orden en el tramo.
+func (r *corrida) lanzar(ctx context.Context, paso string, t *Tramo, ent *valores.Entorno, plantilla, region string, registrar bool) (orden.Resultado, error) {
+	linea, err := ent.Sustituir(plantilla)
+	if err != nil {
+		return orden.Resultado{}, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
+	}
+	if campos := strings.Fields(linea); len(campos) > 0 && !contiene(r.programas, campos[0]) {
+		return orden.Resultado{}, &ErrorTramo{Codigo: "PROGRAMA", Claro: "la receta no declara «" + campos[0] + "» en «programas»"}
+	}
+	e := r.ejecutor(region, registrar)
+	o := orden.Orden{Titulo: t.Titulo, Linea: linea}
+	mostrada := linea
+	if args, err := e.Preparar(o); err == nil {
+		mostrada = orden.Mostrar(args, nil)
+	}
+	t.Ordenes = append(t.Ordenes, mostrada)
+	r.evento(Evento{Tipo: OrdenTipo, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Orden: mostrada, Region: region})
+	res, err := e.Lanzar(ctx, o)
+	var f *orden.Fallo
+	switch {
+	case errors.As(err, &f):
+		return res, &ErrorTramo{Codigo: f.Codigo, Claro: f.Claro, Mensaje: f.Mensaje, Orden: f.Orden, Caducada: f.Caducada}
+	case errors.Is(err, orden.ErrNoEncontrado):
+		return res, &ErrorTramo{Codigo: "PROGRAMA", Claro: err.Error(), Orden: mostrada}
+	case err != nil:
+		return res, &ErrorTramo{Codigo: "ORDEN", Claro: err.Error(), Orden: mostrada}
+	}
+	return res, nil
+}
+
+func contiene(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// tramo hace una unidad: existe, orden, guarda, deshace y espera.
+func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *Tramo, ent *valores.Entorno, region string) error {
+	t.Error = nil
+	if t.Guardados == nil {
+		t.Guardados = map[string]any{}
+	}
+	fallo := func(e *ErrorTramo) error {
+		if a, ok := sp.SiFalla[e.Codigo]; ok {
+			e.Arreglo = &a
+		}
+		t.Estado, t.Error = Fallado, e
+		r.evento(Evento{Tipo: FallaTipo, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: e.Claro, Region: region})
+		r.ej.Guardar()
+		return &ErrorPaso{Paso: paso, Tramo: t.Clave, Fallo: e}
+	}
+	comoError := func(err error) *ErrorTramo {
+		var et *ErrorTramo
+		if errors.As(err, &et) {
+			return et
+		}
+		return &ErrorTramo{Codigo: "ORDEN", Claro: err.Error()}
+	}
+
+	reutilizado := false
+	if !t.Esperando {
+		if sp.Existe != "" {
+			res, err := r.lanzar(ctx, paso, t, ent, sp.Existe, region, true)
+			// MOTIVO -> Que «existe» falle en la nube quiere decir «no está»;
+			// pero una orden mal sustituida o una sesión caducada es un fallo.
+			if err != nil {
+				if et := comoError(err); et.Codigo == "SUSTITUCION" || et.Codigo == "PROGRAMA" || et.Caducada {
+					return fallo(et)
+				}
+			}
+			if err == nil {
+				if g, ok := extraerTodo(res.JSON, sp.GuardaSiExiste); ok {
+					reutilizado = true
+					for k, v := range g {
+						t.Guardados[k] = v
+					}
+				}
+			}
+		}
+		if !reutilizado && sp.Orden != "" {
+			res, err := r.lanzar(ctx, paso, t, ent, sp.Orden, region, true)
+			if err != nil {
+				return fallo(comoError(err))
+			}
+			g, _ := extraerTodo(res.JSON, sp.Guarda)
+			for k, v := range g {
+				t.Guardados[k] = v
+			}
+			ent.Guardados = unir(ent.Guardados, t.Guardados)
+			if sp.Deshace != "" && sp.Deshace != "no" {
+				d, err := ent.Sustituir(sp.Deshace)
+				if err != nil {
+					return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: "no se puede saber cómo se borra: " + err.Error()})
+				}
+				t.Deshacer = append(t.Deshacer, Deshacer{Paso: paso, Titulo: t.Titulo, Orden: d, Region: region})
+			}
+		}
+		t.Esperando = sp.Espera != nil
+		r.ej.Guardar()
+	}
+	if sp.Espera != nil {
+		ent.Guardados = unir(ent.Guardados, t.Guardados)
+		if err := r.esperar(ctx, paso, sp.Espera, t, ent, region); err != nil {
+			return fallo(comoError(err))
+		}
+		t.Esperando = false
+	}
+	t.Estado = Hecho
+	tipo := HechoTipo
+	if reutilizado {
+		t.Estado, tipo = Reutilizado, Reutiliza
+	}
+	r.evento(Evento{Tipo: tipo, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: resumen(sp, t), Region: region})
+	return r.ej.Guardar()
+}
+
+// extraerTodo saca cada cosa que se guarda. Si alguna no viene (o viene
+// vacía), ok es false: así «existe» sabe que no hay nada.
+func extraerTodo(datos any, guarda archivo.Ordenado[string]) (map[string]any, bool) {
+	g := map[string]any{}
+	ok := true
+	for _, k := range guarda.Claves {
+		v, err := orden.Extraer(datos, guarda.Mapa[k])
+		if err != nil || v == nil || v == "" {
+			ok = false
+			continue
+		}
+		if l, esLista := v.([]any); esLista && len(l) == 0 {
+			ok = false
+			continue
+		}
+		g[k] = v
+	}
+	return g, ok
+}
+
+// resumen es lo que se enseña de un tramo hecho: lo primero que guardó.
+func resumen(sp *archivo.Paso, t *Tramo) string {
+	for _, claves := range [][]string{sp.Guarda.Claves, sp.GuardaSiExiste.Claves} {
+		for _, k := range claves {
+			if v, ok := t.Guardados[k]; ok {
+				return orden.Texto(v)
+			}
+		}
+	}
+	return ""
+}
+
+// esperar espera con «wait» o preguntando hasta el estado buscado.
+func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t *Tramo, ent *valores.Entorno, region string) error {
+	if e.EsWait {
+		r.evento(Evento{Tipo: Esperando, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Region: region})
+		_, err := r.lanzar(ctx, paso, t, ent, e.Orden, region, true)
+		return err
+	}
+	cada, maximo := e.Cada, e.Maximo
+	if cada <= 0 {
+		cada = 15 * time.Second
+	}
+	if maximo <= 0 {
+		maximo = 10 * time.Minute
+	}
+	r.evento(Evento{Tipo: Esperando, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: "esperando «" + e.Hasta + "»", Region: region})
+	var llevado time.Duration
+	for primera := true; ; primera = false {
+		// MOTIVO -> Se apunta la primera pregunta; las demás son la misma.
+		res, err := r.lanzar(ctx, paso, t, ent, e.Orden, region, primera)
+		if !primera && len(t.Ordenes) > 0 {
+			t.Ordenes = t.Ordenes[:len(t.Ordenes)-1]
+		}
+		if err != nil {
+			return err
+		}
+		v, _ := orden.Extraer(res.JSON, e.Extrae)
+		estado := orden.Texto(v)
+		switch {
+		case estado == e.Hasta:
+			g, _ := extraerTodo(res.JSON, e.Guarda)
+			for k, x := range g {
+				t.Guardados[k] = x
+			}
+			return nil
+		case e.FallaSi != "" && estado == e.FallaSi:
+			return &ErrorTramo{Codigo: "ESPERA_FALLA", Claro: "la espera terminó en «" + estado + "»"}
+		case llevado+cada > maximo:
+			return &ErrorTramo{Codigo: "ESPERA_AGOTADA", Claro: fmt.Sprintf("tras %s sigue en «%s» y se buscaba «%s»", contexto.Duracion(maximo), estado, e.Hasta)}
+		}
+		if err := r.m.dormir(ctx, cada); err != nil {
+			return &ErrorTramo{Codigo: "PAUSA", Claro: "se paró mientras esperaba «" + e.Hasta + "»"}
+		}
+		llevado += cada
+	}
+}
+
+// fallaPaso marca un paso como fallado antes de llegar a sus tramos.
+func (r *corrida) fallaPaso(pe *Paso, e *ErrorTramo) error {
+	pe.Estado, pe.Error = Fallado, e
+	r.evento(Evento{Tipo: FallaTipo, Paso: pe.ID, Titulo: pe.Titulo, Texto: e.Claro})
+	r.ej.Guardar()
+	return &ErrorPaso{Paso: pe.ID, Fallo: e}
+}
+
+// Error de ErrorTramo, para usarlo como error.
+func (e *ErrorTramo) Error() string { return e.Claro }
