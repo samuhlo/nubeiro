@@ -136,13 +136,13 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 
 | Grupo | Piezas |
 |---|---|
-| red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl · endpoint · peering (crear, aceptar) |
-| cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla |
-| balanceo | grupo de destino · registrar destinos · balanceador · listener · auto scaling · capacidad · política de escalado |
+| red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl (y de ping) · asociar nacl · endpoint (de gateway o de interfaz) · peering (crear, aceptar) |
+| cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla · máquina desde plantilla · máquina windows |
+| balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado |
 | almacenamiento | bucket · subir fichero · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
-| contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea |
-| lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · programación |
-| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm · presupuesto · actualizar tarifas |
+| contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
+| lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
+| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · actualizar tarifas |
 
 ## Tipos de recurso del explorador
 
