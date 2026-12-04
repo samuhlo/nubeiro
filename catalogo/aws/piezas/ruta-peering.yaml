@@ -12,5 +12,7 @@ pasos:
     explica: >
       Para llegar a la otra VPC, el tráfico hacia su CIDR va por la conexión
       de peering. Hace falta la ruta en los dos sentidos.
+    existe: aws ec2 describe-route-tables --route-table-ids {tabla_id}
+    guarda_si_existe: { ruta: "RouteTables[0].Routes[?DestinationCidrBlock=='{destino}' && VpcPeeringConnectionId=='{peering_id}'].DestinationCidrBlock | [0]" }
     orden: aws ec2 create-route --route-table-id {tabla_id} --destination-cidr-block {destino} --vpc-peering-connection-id {peering_id}
     deshace: aws ec2 delete-route --route-table-id {tabla_id} --destination-cidr-block {destino}

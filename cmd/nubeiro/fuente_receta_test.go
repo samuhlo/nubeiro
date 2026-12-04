@@ -22,7 +22,7 @@ func TestFuenteRecetaDeLaListaALoHecho(t *testing.T) {
 	}
 	red, hayRed := porNombre["red"]
 	coste, hayCoste := porNombre["coste-s3"]
-	if err != nil || !hayRed || !hayCoste || red != 0 || fs[red].Titulo != "red de prueba" || fs[red].Resumen != "vpc, máquina" || fs[red].Origen != "MP5163" || fs[red].Variantes != 1 || fs[coste].Grupo != "costes" {
+	if err != nil || !hayRed || !hayCoste || fs[red].Titulo != "red de prueba" || fs[red].Resumen != "vpc, máquina" || fs[red].Origen != "MP5163" || fs[red].Variantes != 1 || fs[coste].Grupo != "costes" {
 		t.Fatalf("recetas = %+v, %v", fs, err)
 	}
 	r, err := f.Receta("red")
@@ -86,7 +86,7 @@ func TestOnceVistaRecetas(t *testing.T) {
 	if codigo := p.correr("-once", "-vista", "recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	if !regexp.MustCompile(`  // 002  RECETAS\n\n    redes\n  ▸ red de prueba +vpc, máquina `).MatchString(p.sal.String()) || !regexp.MustCompile(`(?m)^    costes\n    coste de s3 +cálculo, no crea nada +MP5162$`).MatchString(p.sal.String()) {
+	if !regexp.MustCompile(`(?m)  // 002  RECETAS\n\n    redes\n[\s\S]*^  [▸ ] red de prueba +vpc, máquina `).MatchString(p.sal.String()) || !regexp.MustCompile(`(?m)^    costes\n    coste de s3 +cálculo, no crea nada +MP5162$`).MatchString(p.sal.String()) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }

@@ -12,5 +12,7 @@ pasos:
     explica: >
       0.0.0.0/0 es «todo lo demás»: lo que no va a la propia VPC sale por el
       internet gateway. Con esta ruta, la subred es pública.
+    existe: aws ec2 describe-route-tables --route-table-ids {tabla_id}
+    guarda_si_existe: { ruta: "RouteTables[0].Routes[?DestinationCidrBlock=='{destino}' && GatewayId=='{igw_id}'].DestinationCidrBlock | [0]" }
     orden: aws ec2 create-route --route-table-id {tabla_id} --destination-cidr-block {destino} --gateway-id {igw_id}
     deshace: aws ec2 delete-route --route-table-id {tabla_id} --destination-cidr-block {destino}

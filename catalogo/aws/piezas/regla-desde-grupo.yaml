@@ -14,5 +14,7 @@ pasos:
       En vez de una IP, se deja entrar a las máquinas que están en otro
       grupo (los servidores, solo desde el balanceador; la privada, solo
       desde la pública).
+    existe: aws ec2 describe-security-group-rules --filters Name=group-id,Values={grupo_id}
+    guarda_si_existe: { regla_id: "SecurityGroupRules[?!IsEgress && IpProtocol=='{protocolo}' && FromPort==`{puerto}` && ReferencedGroupInfo.GroupId=='{desde_id}'].SecurityGroupRuleId | [0]" }
     orden: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --source-group {desde_id}
     deshace: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --source-group {desde_id}

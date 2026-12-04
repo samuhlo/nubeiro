@@ -13,5 +13,7 @@ pasos:
     explica: >
       Los grupos de seguridad tienen estado: al dejar entrar, la respuesta
       sale sola, sin regla de salida.
+    existe: aws ec2 describe-security-group-rules --filters Name=group-id,Values={grupo_id}
+    guarda_si_existe: { regla_id: "SecurityGroupRules[?!IsEgress && IpProtocol=='{protocolo}' && FromPort==`{puerto}` && CidrIpv4=='{origen}'].SecurityGroupRuleId | [0]" }
     orden: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --cidr {origen}
     deshace: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --cidr {origen}

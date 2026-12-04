@@ -1,7 +1,7 @@
 pieza: nacl-asociar
 titulo: asociar una nacl a una subred
 sobre: nacl
-grupo: red
+grupo: redes
 valores:
   nacl_id:   { titulo: nacl, tipo: recurso, de: nacl }
   subred_id: { titulo: subred, tipo: recurso, de: subred }

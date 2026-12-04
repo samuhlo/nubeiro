@@ -16,6 +16,8 @@ pasos:
     explica: >
       Sin estado: si abres la entrada al 80, abre también la salida a los
       puertos efímeros (1024-65535) para que vuelva la respuesta.
+    existe: aws ec2 describe-network-acls --network-acl-ids {nacl_id}
+    guarda_si_existe: { regla: "NetworkAcls[0].Entries[?RuleNumber==`{numero}` && Egress==`false` && CidrBlock=='{cidr}'].RuleNumber | [0]" }
     orden: >
       aws ec2 create-network-acl-entry --network-acl-id {nacl_id} --rule-number {numero}
       --ingress --rule-action {accion} --protocol {protocolo} --cidr-block {cidr}
