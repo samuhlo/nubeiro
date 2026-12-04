@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"nubeiro/internal/orden"
 )
 
 const pegadoLab = `[default]
@@ -167,4 +172,92 @@ func TestConectarEnTerminalEnseñaLoPegadoEnmascarado(t *testing.T) {
 	if strings.Contains(p.sal.String(), "SECRETOsecretoSECRETO") || strings.Contains(p.sal.String(), "ASIAEJEMPLO") {
 		t.Error("el secreto sale en el eco")
 	}
+}
+
+// conSSO prepara un contexto «instituto» guardado sobre el perfil ud4 (sso).
+func conSSO(p *prueba) {
+	conPerfiles(p)
+	p.responde("aws sso login --profile ud4", "")
+	escribirConfig(p, "contextos.yaml", "contextos:\n  instituto:\n    proveedor: aws\n    perfil: ud4\n    clase: sso\n    real: no\n")
+}
+
+func TestConectarSSOIniciaSesion(t *testing.T) {
+	p := nuevaPrueba(t)
+	conSSO(p)
+	p.doble.Secuencias = map[string][]orden.Respuesta{
+		"aws sts get-caller-identity --profile ud4 --region eu-north-1" + awsFin: {
+			{Salida: []byte(`{"Account":"999988887777","Arn":"arn:aws:sts::999988887777:assumed-role/AWSReservedSSO_Alumno_x/samuel"}`)},
+		},
+	}
+	if codigo := p.correr("conectar", "instituto"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	want := "" +
+		"nubeiro · conectar · instituto · sso\n" +
+		"[ok]   sesión      iniciada con «aws sso login --profile ud4»\n" +
+		"[ok]   identidad   AWSReservedSSO_Alumno_x/samuel   [STS]\n" +
+		"[ok]   cuenta      9999 8888 7777                   [STS]\n" +
+		"[ok]   región      eu-north-1                       [~/.aws]\n"
+	if p.sal.String() != want {
+		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
+	}
+	if !strings.Contains(p.leer(t, "contextos.yaml"), "actual: instituto") {
+		t.Errorf("contextos.yaml:\n%s", p.leer(t, "contextos.yaml"))
+	}
+}
+
+func TestReconectarUnLabCaducadoPegandoOtraVez(t *testing.T) {
+	p := nuevaPrueba(t)
+	labListo(p)
+	lineas := strings.Split(pegadoLab, "\n")
+	p.leerOculto = func() (string, error) {
+		l := lineas[0]
+		lineas = lineas[1:]
+		return l, nil
+	}
+	reconectar, err := p.reconectador("academy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reconectar(context.Background(), &orden.Fallo{Caducada: true, Claro: "la sesión ha caducado"}) {
+		t.Fatalf("debería reconectar\n%s%s", p.sal, p.err)
+	}
+	if !strings.HasPrefix(p.sal.String(), "[..]   sesión   la sesión ha caducado en «academy» · pega las credenciales otra vez\n") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	if !strings.Contains(p.leer(t, "contextos.yaml"), "conectado:") {
+		t.Error("debería quedar apuntado como conectado")
+	}
+}
+
+func TestReconectarSinTerminalNoPuedePegar(t *testing.T) {
+	p := nuevaPrueba(t)
+	labListo(p)
+	reconectar, _ := p.reconectador("academy")
+	if reconectar(context.Background(), &orden.Fallo{Caducada: true, Claro: "la sesión ha caducado"}) {
+		t.Fatal("sin terminal no se puede pegar")
+	}
+	if !strings.Contains(p.sal.String(), "conéctate con «nubeiro conectar academy» y sigue") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+}
+
+func TestReconectarSSO(t *testing.T) {
+	p := nuevaPrueba(t)
+	conSSO(p)
+	p.doble.Secuencias = map[string][]orden.Respuesta{
+		"aws sts get-caller-identity --profile ud4 --region eu-north-1" + awsFin: {{Salida: []byte(`{"Account":"999988887777","Arn":"x"}`)}},
+	}
+	reconectar, _ := p.reconectador("instituto")
+	if !reconectar(context.Background(), &orden.Fallo{Caducada: true, Claro: "la sesión de sso ha caducado"}) {
+		t.Fatalf("debería reconectar\n%s%s", p.sal, p.err)
+	}
+	if p.doble.Pedidas[len(p.doble.Pedidas)-2] != "aws sso login --profile ud4" {
+		t.Errorf("pedidas = %q", p.doble.Pedidas)
+	}
+}
+
+func escribirConfig(p *prueba, nombre, texto string) {
+	os.MkdirAll(p.rutas.Config, 0o700)
+	os.WriteFile(filepath.Join(p.rutas.Config, nombre), []byte(texto), 0o600)
 }

@@ -175,3 +175,47 @@ func TestConectarSinLabRole(t *testing.T) {
 		t.Error("las credenciales valen aunque falte LabRole: queda conectado")
 	}
 }
+
+func provSSO() archivo.Proveedor {
+	p := provLab()
+	p.Contextos.Clases = map[string]archivo.Clase{
+		"sso": {Inicia: "aws sso login --profile {perfil}"},
+	}
+	return p
+}
+
+func TestIniciarSesionSSO(t *testing.T) {
+	ahora := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	c := Contexto{Nombre: "instituto", Guardado: Guardado{Proveedor: "aws", Perfil: "ud4", Region: "eu-north-1", Clase: "sso"}}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws sso login --profile ud4": {},
+		"aws sts get-caller-identity --profile ud4 --region eu-north-1 --output json": {Salida: []byte(`{"Account":"999988887777","Arn":"arn:aws:sts::999988887777:assumed-role/AWSReservedSSO_Alumno_x/samuel"}`)},
+	}}
+	pasos, g := IniciarSesion(context.Background(), d, provSSO(), c, "sso", "contextos", ahora)
+	if d.Pedidas[0] != "aws sso login --profile ud4" {
+		t.Errorf("pedidas = %q", d.Pedidas)
+	}
+	if pasos[0].Clave != "sesión" || pasos[0].Valor != "iniciada con «aws sso login --profile ud4»" || pasos[0].Estado != PasoBien {
+		t.Errorf("paso 0 = %+v", pasos[0])
+	}
+	if pasos[1].Clave != "identidad" || pasos[1].Valor != "AWSReservedSSO_Alumno_x/samuel" {
+		t.Errorf("paso 1 = %+v", pasos[1])
+	}
+	if g.Cuenta != "999988887777" || !g.Conectado.Equal(ahora) || g.Clase != "sso" {
+		t.Errorf("guardado = %+v", g)
+	}
+}
+
+func TestIniciarSesionQueFalla(t *testing.T) {
+	c := Contexto{Nombre: "instituto", Guardado: Guardado{Proveedor: "aws", Perfil: "ud4", Region: "eu-north-1", Clase: "sso"}}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws sso login --profile ud4": {Codigo: 255},
+	}}
+	pasos, g := IniciarSesion(context.Background(), d, provSSO(), c, "sso", "contextos", time.Now())
+	if len(pasos) != 1 || pasos[0].Estado != PasoMal || pasos[0].Codigo != "SESION_NO_INICIADA" {
+		t.Errorf("pasos = %+v", pasos)
+	}
+	if !g.Conectado.IsZero() {
+		t.Error("no debería quedar conectado")
+	}
+}

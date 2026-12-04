@@ -361,6 +361,15 @@ contextos:
 
 Las órdenes de `escribe` se lanzan tal cual (sin `anade`). Los valores pegados son secretos: en pantalla salen como `ASIA············` y en «ver órdenes» como `<oculto>`; no se apuntan en ningún registro. Si quién soy no contesta, se para ahí y el contexto no queda conectado. Si falta LabRole o vockey, queda conectado y lo dice.
 
+Una clase que inicia sesión con una orden propia lo dice con `inicia`; esa orden se lanza conectada a la terminal (abre el navegador, enseña un código) y después se comprueba igual:
+
+```yaml
+    sso:
+      inicia: aws sso login --profile {perfil}
+```
+
+Si cualquier orden falla con un código de `errores.caducada`, nubeiro avisa (`[..]   sesión   la sesión ha caducado en «academy» · pega las credenciales otra vez`), vuelve a conectar ese contexto (pegando o con `inicia`) y repite la misma orden: la ejecución sigue donde estaba. Sin terminal no se puede pegar; entonces dice «conéctate con «nubeiro conectar academy» y sigue», y la ejecución queda para `nubeiro seguir`.
+
 `contextos.yaml` (en `~/.config/nubeiro`) solo guarda lo que nubeiro sabe de más: el contexto actual y, de cada uno, perfil, región elegida, clase, si es real, cuándo se conectó y la última cuenta. Un perfil que no está ahí sale igual, con clase `perfil` o `sso` y la región que tenga el perfil o, si no tiene, la de `perfil.yaml`.
 
 Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.

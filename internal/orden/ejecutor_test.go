@@ -230,3 +230,56 @@ func TestTexto(t *testing.T) {
 		}
 	}
 }
+
+func TestSesionCaducadaReconectaYRepiteLaMismaOrden(t *testing.T) {
+	linea := "aws ec2 describe-vpcs" + sufijo
+	d := &Doble{
+		Secuencias: map[string][]Respuesta{linea: {
+			{Codigo: 254, Error: []byte("An error occurred (ExpiredToken) when calling the DescribeVpcs operation: expired")},
+			{Salida: []byte(`{"Vpcs":[]}`)},
+		}},
+	}
+	e := ejecutorPrueba(d)
+	reconexiones := 0
+	e.Reconectar = func(_ context.Context, f *Fallo) bool {
+		reconexiones++
+		return f.Caducada
+	}
+	r, err := e.Lanzar(context.Background(), Orden{Linea: "aws ec2 describe-vpcs"})
+	if err != nil || r.JSON == nil {
+		t.Fatalf("r = %+v, err = %v", r, err)
+	}
+	if reconexiones != 1 || len(d.Pedidas) != 2 {
+		t.Errorf("reconexiones = %d, pedidas = %q", reconexiones, d.Pedidas)
+	}
+}
+
+func TestSiNoSeReconectaQuedaElFallo(t *testing.T) {
+	linea := "aws ec2 describe-vpcs" + sufijo
+	d := &Doble{Respuestas: map[string]Respuesta{
+		linea: {Codigo: 254, Error: []byte("An error occurred (ExpiredToken) when calling the DescribeVpcs operation: expired")},
+	}}
+	e := ejecutorPrueba(d)
+	llamadas := 0
+	e.Reconectar = func(context.Context, *Fallo) bool { llamadas++; return llamadas == 1 }
+	_, err := e.Lanzar(context.Background(), Orden{Linea: "aws ec2 describe-vpcs"})
+	var f *Fallo
+	if !errors.As(err, &f) || !f.Caducada {
+		t.Fatalf("err = %v", err)
+	}
+	// GUARD -> tras reconectar se repite una vez; si vuelve a caducar, se pregunta otra vez.
+	if llamadas != 2 || len(d.Pedidas) != 2 {
+		t.Errorf("llamadas = %d, pedidas = %q", llamadas, d.Pedidas)
+	}
+}
+
+func TestUnFalloQueNoEsDeSesionNoReconecta(t *testing.T) {
+	d := &Doble{Respuestas: map[string]Respuesta{
+		"aws ec2 run-instances" + sufijo: {Codigo: 254, Error: []byte("An error occurred (UnauthorizedOperation) when calling the RunInstances operation: no")},
+	}}
+	e := ejecutorPrueba(d)
+	e.Reconectar = func(context.Context, *Fallo) bool { t.Error("no debería reconectar"); return false }
+	if _, err := e.Lanzar(context.Background(), Orden{Linea: "aws ec2 run-instances"}); err == nil {
+		t.Fatal("esperaba fallo")
+	}
+}

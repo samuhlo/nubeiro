@@ -11,11 +11,13 @@ import (
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/contexto"
+	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
 	"nubeiro/internal/plano"
 )
 
-// conectar pega las credenciales de un contexto (el actual si no se dice) y
-// las comprueba.
+// conectar conecta un contexto (el actual si no se dice): pegando las
+// credenciales o iniciando la sesión, según su clase, y lo comprueba.
 //
 //	nubeiro conectar [contexto] [--region r] [--ordenes]
 func (a *app) conectar(args []string) int {
@@ -27,104 +29,159 @@ func (a *app) conectar(args []string) int {
 	if err != nil {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", err.Error())
 	}
-
-	h, err := a.hogar()
-	if err != nil {
-		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
-	}
-	provs, err := a.proveedores()
-	if err != nil {
-		return a.fallo(1, "CATALOGO_ROTO", "reason", err.Error())
-	}
-	ruta := h.Rutas.ArchivoContextos()
-	arch, err := contexto.LeerArchivo(ruta)
-	if err != nil {
-		return a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
-	}
-	ctx := context.Background()
-	cs, err := contexto.Listar(ctx, a.lanzador, provs, arch, h.Perfil.Region)
-	if err != nil {
-		return a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
-	}
-
-	// Qué contexto: el dicho, que puede ser nuevo, o el actual.
-	var c contexto.Contexto
+	nombre := ""
 	if len(sueltos) > 0 {
-		var ok bool
-		if c, ok = arch.ElActual(cs, sueltos[0]); !ok {
-			p, ok := proveedorQuePega(provs)
-			if !ok {
-				return a.fallo(1, "SIN_PROVEEDOR", "reason", "ningún proveedor sabe conectar pegando credenciales")
-			}
-			c = contexto.Contexto{
-				Nombre:       sueltos[0],
-				Guardado:     contexto.Guardado{Proveedor: p.Proveedor, Perfil: sueltos[0], Region: h.Perfil.Region},
-				Origen:       p.Contextos.Donde,
-				RegionOrigen: "perfil",
-			}
-		}
-	} else if c, err = a.contextoActual(cs, arch); err != nil {
-		return a.fallo(1, "SIN_CONTEXTO", "reason", err.Error())
+		nombre = sueltos[0]
+	}
+	e, codigo := a.entornoConexion(nombre)
+	if codigo != 0 {
+		return codigo
 	}
 	if *region != "" {
-		c.Region, c.RegionOrigen = *region, "tú"
+		e.c.Region, e.c.RegionOrigen = *region, "tú"
 	}
-	p, err := proveedor(provs, c.Proveedor)
-	if err != nil {
-		return a.fallo(1, "SIN_PROVEEDOR", "reason", err.Error())
-	}
-
-	clase, ok := clasePegar(p, c.Clase)
-	if !ok {
-		return a.fallo(1, "NO_SE_PEGA", "contexto", c.Nombre, "reason", "la clase «"+c.Clase+"» no se conecta pegando credenciales")
-	}
-	cfg := p.Contextos.Conectar
-
-	fmt.Fprintf(a.sal, "nubeiro · conectar · %s · %s\n", c.Nombre, clase)
-	if como := p.Contextos.Clases[clase].Como; como != "" {
-		fmt.Fprintln(a.sal, como)
-	}
-	texto, err := a.leerPegado(cfg.Claves)
-	if err != nil {
-		return a.fallo(1, "PEGADO_ILEGIBLE", "reason", err.Error())
-	}
-	pegado, err := contexto.LeerPegado(texto, cfg.Claves)
-	if err != nil {
-		return a.fallo(1, "PEGADO_INCOMPLETO", "reason", err.Error())
-	}
-
-	pasos, g := contexto.Conectar(ctx, a.lanzador, p, c, clase, pegado, c.RegionOrigen, a.ahora())
-	filas := make([]plano.Fila, len(pasos))
-	hayMal := false
-	for i, paso := range pasos {
-		filas[i] = filaDePaso(paso, *verOrdenes)
-		hayMal = hayMal || paso.Estado == contexto.PasoMal
-	}
-	plano.Escribir(a.sal, filas)
-
-	if !g.Conectado.IsZero() {
-		if arch.Contextos == nil {
-			arch.Contextos = map[string]contexto.Guardado{}
-		}
-		arch.Contextos[c.Nombre] = g
-		arch.Actual = c.Nombre
-		if err := arch.Escribir(ruta); err != nil {
-			return a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
-		}
-	}
-	if hayMal {
+	conectado, hayMal, codigo := a.conectarContexto(context.Background(), e, *verOrdenes)
+	switch {
+	case codigo != 0:
+		return codigo
+	case !conectado || hayMal:
 		return 1
 	}
 	return 0
 }
 
-// contextoActual es el elegido, o el primero; sin contextos no hay nada que hacer.
-func (a *app) contextoActual(cs []contexto.Contexto, arch contexto.Archivo) (contexto.Contexto, error) {
-	c, ok := arch.ElActual(cs, "")
-	if !ok {
-		return c, fmt.Errorf("no hay contextos; di uno: nubeiro conectar <nombre>")
+// reconectador devuelve lo que el ejecutor llama cuando una orden falla por
+// sesión caducada: conecta otra vez el contexto y dice si se puede repetir.
+// Pegar necesita una terminal; sin ella, dice cómo seguir y no repite.
+func (a *app) reconectador(nombre string) (func(context.Context, *orden.Fallo) bool, error) {
+	return func(ctx context.Context, f *orden.Fallo) bool {
+		e, codigo := a.entornoConexion(nombre)
+		if codigo != 0 {
+			return false
+		}
+		inicia := e.p.Contextos.Clases[e.c.Clase].Inicia != ""
+		como := "pega las credenciales otra vez"
+		if inicia {
+			como = "inicia la sesión otra vez"
+		}
+		if !inicia && a.leerOculto == nil {
+			fmt.Fprintf(a.sal, "[..]   sesión   %s en «%s» · conéctate con «nubeiro conectar %s» y sigue\n", f.Claro, nombre, nombre)
+			return false
+		}
+		fmt.Fprintf(a.sal, "[..]   sesión   %s en «%s» · %s\n", f.Claro, nombre, como)
+		conectado, _, _ := a.conectarContexto(ctx, e, false)
+		return conectado
+	}, nil
+}
+
+// entornoConexion es lo que hace falta para conectar un contexto.
+type entornoConexion struct {
+	h    *hogar.Hogar
+	p    archivo.Proveedor
+	c    contexto.Contexto
+	arch contexto.Archivo
+	ruta string
+}
+
+// entornoConexion busca el contexto por nombre (vacío: el actual). Un nombre
+// que no existe es un contexto nuevo sobre un perfil con ese nombre, del
+// primer proveedor que sabe conectar pegando.
+func (a *app) entornoConexion(nombre string) (entornoConexion, int) {
+	var e entornoConexion
+	h, err := a.hogar()
+	if err != nil {
+		return e, a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
 	}
-	return c, nil
+	provs, err := a.proveedores()
+	if err != nil {
+		return e, a.fallo(1, "CATALOGO_ROTO", "reason", err.Error())
+	}
+	e.h, e.ruta = h, h.Rutas.ArchivoContextos()
+	if e.arch, err = contexto.LeerArchivo(e.ruta); err != nil {
+		return e, a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
+	}
+	cs, err := contexto.Listar(context.Background(), a.lanzador, provs, e.arch, h.Perfil.Region)
+	if err != nil {
+		return e, a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
+	}
+
+	var ok bool
+	switch {
+	case nombre == "":
+		if e.c, ok = e.arch.ElActual(cs, ""); !ok {
+			return e, a.fallo(1, "SIN_CONTEXTO", "reason", "no hay contextos; di uno: nubeiro conectar <nombre>")
+		}
+	default:
+		if e.c, ok = e.arch.ElActual(cs, nombre); !ok {
+			p, ok := proveedorQuePega(provs)
+			if !ok {
+				return e, a.fallo(1, "SIN_PROVEEDOR", "reason", "ningún proveedor sabe conectar pegando credenciales")
+			}
+			e.c = contexto.Contexto{
+				Nombre:       nombre,
+				Guardado:     contexto.Guardado{Proveedor: p.Proveedor, Perfil: nombre, Region: h.Perfil.Region},
+				Origen:       p.Contextos.Donde,
+				RegionOrigen: "perfil",
+			}
+		}
+	}
+	if e.p, err = proveedor(provs, e.c.Proveedor); err != nil {
+		return e, a.fallo(1, "SIN_PROVEEDOR", "reason", err.Error())
+	}
+	return e, 0
+}
+
+// conectarContexto conecta según la clase, pinta el resultado y guarda el
+// contexto si quedó conectado.
+func (a *app) conectarContexto(ctx context.Context, e entornoConexion, verOrdenes bool) (conectado, hayMal bool, codigo int) {
+	var (
+		pasos []contexto.Paso
+		g     contexto.Guardado
+	)
+	if inicia := e.p.Contextos.Clases[e.c.Clase].Inicia; inicia != "" {
+		fmt.Fprintf(a.sal, "nubeiro · conectar · %s · %s\n", e.c.Nombre, e.c.Clase)
+		pasos, g = contexto.IniciarSesion(ctx, a.lanzador, e.p, e.c, e.c.Clase, e.c.RegionOrigen, a.ahora())
+	} else {
+		clase, ok := clasePegar(e.p, e.c.Clase)
+		if !ok {
+			return false, false, a.fallo(1, "NO_SE_CONECTA", "contexto", e.c.Nombre,
+				"reason", "la clase «"+e.c.Clase+"» no se conecta pegando ni iniciando sesión")
+		}
+		cfg := e.p.Contextos.Conectar
+		fmt.Fprintf(a.sal, "nubeiro · conectar · %s · %s\n", e.c.Nombre, clase)
+		if como := e.p.Contextos.Clases[clase].Como; como != "" {
+			fmt.Fprintln(a.sal, como)
+		}
+		texto, err := a.leerPegado(cfg.Claves)
+		if err != nil {
+			return false, false, a.fallo(1, "PEGADO_ILEGIBLE", "reason", err.Error())
+		}
+		pegado, err := contexto.LeerPegado(texto, cfg.Claves)
+		if err != nil {
+			return false, false, a.fallo(1, "PEGADO_INCOMPLETO", "reason", err.Error())
+		}
+		pasos, g = contexto.Conectar(ctx, a.lanzador, e.p, e.c, clase, pegado, e.c.RegionOrigen, a.ahora())
+	}
+
+	filas := make([]plano.Fila, len(pasos))
+	for i, paso := range pasos {
+		filas[i] = filaDePaso(paso, verOrdenes)
+		hayMal = hayMal || paso.Estado == contexto.PasoMal
+	}
+	plano.Escribir(a.sal, filas)
+
+	if g.Conectado.IsZero() {
+		return false, hayMal, 0
+	}
+	if e.arch.Contextos == nil {
+		e.arch.Contextos = map[string]contexto.Guardado{}
+	}
+	e.arch.Contextos[e.c.Nombre] = g
+	e.arch.Actual = e.c.Nombre
+	if err := e.arch.Escribir(e.ruta); err != nil {
+		return true, hayMal, a.fallo(1, "CONTEXTOS_ROTOS", "reason", err.Error())
+	}
+	return true, hayMal, 0
 }
 
 // leerPegado lee el bloque de credenciales. En una terminal lo lee sin eco,

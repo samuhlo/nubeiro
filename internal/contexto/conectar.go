@@ -97,11 +97,36 @@ func Conectar(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Cont
 	cfg := p.Contextos.Conectar
 
 	paso, ok := escribirCredenciales(ctx, l, cfg, c, pegado)
-	pasos := []Paso{paso}
 	if !ok {
-		return pasos, g
+		return []Paso{paso}, g
 	}
+	return comprobarConexion(ctx, l, p, c, clase, []Paso{paso}, regionOrigen, ahora)
+}
 
+// IniciarSesion lanza en la terminal la orden con la que la clase inicia
+// sesión (por ejemplo, sso) y comprueba como Conectar.
+func IniciarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Contexto, clase, regionOrigen string, ahora time.Time) ([]Paso, Guardado) {
+	linea := strings.ReplaceAll(p.Contextos.Clases[clase].Inicia, "{perfil}", c.Perfil)
+	paso := Paso{Clave: "sesión", Orden: linea}
+	args, err := orden.Partir(linea)
+	if err != nil {
+		return []Paso{mal(paso, "SESION_NO_INICIADA", "la orden «"+linea+"» está mal escrita: "+err.Error())}, c.Guardado
+	}
+	r, err := l.Lanzar(ctx, orden.Peticion{Args: args, Interactiva: true})
+	switch {
+	case err != nil:
+		return []Paso{mal(paso, "SESION_NO_INICIADA", err.Error())}, c.Guardado
+	case r.Codigo != 0:
+		return []Paso{mal(paso, "SESION_NO_INICIADA", fmt.Sprintf("«%s» terminó con salida %d", linea, r.Codigo))}, c.Guardado
+	}
+	paso.Valor = "iniciada con «" + linea + "»"
+	return comprobarConexion(ctx, l, p, c, clase, []Paso{paso}, regionOrigen, ahora)
+}
+
+// comprobarConexion mira quién soy y lo que pida la clase, tras escribir las
+// credenciales o iniciar la sesión.
+func comprobarConexion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Contexto, clase string, pasos []Paso, regionOrigen string, ahora time.Time) ([]Paso, Guardado) {
+	g := c.Guardado
 	s := MirarSesion(ctx, l, p, c, ahora)
 	if s.Estado != Conectado {
 		return append(pasos, Paso{

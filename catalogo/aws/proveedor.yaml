@@ -74,6 +74,8 @@ contextos:
       comprueba:
         - { titulo: LabRole, orden: aws iam get-role --role-name LabRole, origen: IAM }
         - { titulo: vockey, orden: aws ec2 describe-key-pairs --key-names vockey, origen: EC2 }
+    sso:
+      inicia: aws sso login --profile {perfil}   # abre el navegador y enseña un código
   # cómo se guardan unas credenciales pegadas: donde las pondría «aws configure»
   conectar:
     donde: ~/.aws/credentials

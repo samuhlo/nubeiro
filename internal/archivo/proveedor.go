@@ -70,6 +70,7 @@ type Clase struct {
 	Pega      SiNo                `yaml:"pega"`      // se conecta pegando un bloque de credenciales
 	Como      string              `yaml:"como"`      // de dónde se copia ese bloque
 	Comprueba []ComprobacionClase `yaml:"comprueba"` // lo que se mira al conectar
+	Inicia    string              `yaml:"inicia"`    // orden interactiva que inicia la sesión («{perfil}»)
 }
 
 // Anade es lo que nubeiro pone al final de cada orden del programa: el perfil

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -63,6 +64,10 @@ type Ejecutor struct {
 	Perfil    string
 	Region    string
 	Registro  *Registro // si es nil, no se apunta nada
+	// Reconectar se llama cuando una orden falla porque la sesión caducó. Si
+	// devuelve true, la misma orden se lanza otra vez; así una ejecución no se
+	// pierde por una sesión que se acaba a mitad.
+	Reconectar func(ctx context.Context, f *Fallo) bool
 }
 
 // Preparar devuelve los argumentos que se lanzarían, sin lanzar nada.
@@ -98,7 +103,18 @@ func cambiar(plantilla []string, marca, valor string) []string {
 
 // Lanzar lanza la orden y la apunta. Si el programa contesta con error,
 // devuelve un *Fallo; si no está instalado, un error que cumple ErrNoEncontrado.
+// Si la sesión caducó y Reconectar lo arregla, la repite.
 func (e *Ejecutor) Lanzar(ctx context.Context, o Orden) (Resultado, error) {
+	for {
+		r, err := e.lanzarUnaVez(ctx, o)
+		var f *Fallo
+		if e.Reconectar == nil || !errors.As(err, &f) || !f.Caducada || !e.Reconectar(ctx, f) {
+			return r, err
+		}
+	}
+}
+
+func (e *Ejecutor) lanzarUnaVez(ctx context.Context, o Orden) (Resultado, error) {
 	args, err := e.Preparar(o)
 	if err != nil {
 		return Resultado{}, err

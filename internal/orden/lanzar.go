@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -24,6 +25,9 @@ var ErrNoEncontrado = errors.New("programa no encontrado")
 type Peticion struct {
 	Args    []string
 	Entrada []byte // lo que recibe por la entrada estándar, si algo
+	// Interactiva conecta el programa a la terminal (por ejemplo, un inicio de
+	// sesión que abre el navegador y enseña un código). No se recoge su salida.
+	Interactiva bool
 }
 
 // Linea es la petición escrita como una orden de terminal.
@@ -52,9 +56,14 @@ func (Sistema) Lanzar(ctx context.Context, p Peticion) (Respuesta, error) {
 	}
 	cmd := exec.CommandContext(ctx, p.Args[0], p.Args[1:]...)
 	var salida, errores bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &salida, &errores
-	if p.Entrada != nil {
-		cmd.Stdin = bytes.NewReader(p.Entrada)
+	switch {
+	case p.Interactiva:
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	default:
+		cmd.Stdout, cmd.Stderr = &salida, &errores
+		if p.Entrada != nil {
+			cmd.Stdin = bytes.NewReader(p.Entrada)
+		}
 	}
 	err := cmd.Run()
 	r := Respuesta{Salida: salida.Bytes(), Error: errores.Bytes()}
@@ -72,11 +81,12 @@ func (Sistema) Lanzar(ctx context.Context, p Peticion) (Respuesta, error) {
 }
 
 // Doble responde con respuestas grabadas, buscadas por la línea de la orden,
-// y apunta cada línea pedida. Lo que no tiene grabado se trata como un
-// programa que no existe.
-// Se puede usar desde varias gorutinas a la vez.
+// y apunta cada línea pedida. Una línea con Secuencias contesta por turno y,
+// agotada, pasa a Respuestas. Lo que no tiene grabado se trata como un
+// programa que no existe. Se puede usar desde varias gorutinas a la vez.
 type Doble struct {
 	Respuestas map[string]Respuesta
+	Secuencias map[string][]Respuesta
 	Pedidas    []string
 	mu         sync.Mutex
 }
@@ -86,6 +96,10 @@ func (d *Doble) Lanzar(_ context.Context, p Peticion) (Respuesta, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.Pedidas = append(d.Pedidas, linea)
+	if turno := d.Secuencias[linea]; len(turno) > 0 {
+		d.Secuencias[linea] = turno[1:]
+		return turno[0], nil
+	}
 	r, ok := d.Respuestas[linea]
 	if !ok {
 		return Respuesta{}, fmt.Errorf("%s: %w", linea, ErrNoEncontrado)
