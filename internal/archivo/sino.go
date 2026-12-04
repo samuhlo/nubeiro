@@ -1,0 +1,48 @@
+package archivo
+
+import (
+	"fmt"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// SiNo es un sí o un no tal como se escribe en los archivos de nubeiro: «sí»,
+// «si» o «no», y también true/false.
+// MOTIVO -> YAML 1.2 no lee «no» como falso; sin este tipo, «real: no» sería un error.
+type SiNo bool
+
+func (s *SiNo) UnmarshalYAML(n *yaml.Node) error {
+	v, err := LeerSiNo(n.Value)
+	if err != nil {
+		return fmt.Errorf("línea %d: %w", n.Line, err)
+	}
+	*s = v
+	return nil
+}
+
+// LeerSiNo lee un sí o un no escrito a mano (una opción, una respuesta).
+func LeerSiNo(texto string) (SiNo, error) {
+	switch strings.ToLower(strings.TrimSpace(texto)) {
+	case "sí", "si", "s", "true", "yes":
+		return true, nil
+	case "no", "n", "false":
+		return false, nil
+	}
+	return false, fmt.Errorf("«%s» no es sí ni no", texto)
+}
+
+// MarshalYAML lo escribe sin comillas.
+// MOTIVO -> Como texto, la librería lo escribiría «"no"» por si alguien lo lee
+// con YAML 1.1; nubeiro siempre lo lee con este tipo.
+func (s SiNo) MarshalYAML() (any, error) {
+	return &yaml.Node{Kind: yaml.ScalarNode, Value: s.String()}, nil
+}
+
+// String da «sí» o «no».
+func (s SiNo) String() string {
+	if s {
+		return "sí"
+	}
+	return "no"
+}

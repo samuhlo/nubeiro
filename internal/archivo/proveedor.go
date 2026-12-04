@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"path"
 	"sort"
+	"time"
 )
 
 // Proveedor es el contenido de proveedor.yaml.
@@ -25,6 +26,24 @@ type Proveedor struct {
 	Consola       string        `yaml:"consola"`
 	Anade         Anade         `yaml:"anade"`
 	Errores       Errores       `yaml:"errores"`
+	Contextos     Contextos     `yaml:"contextos"`
+}
+
+// Contextos dice cómo ve nubeiro los perfiles del programa. En cada orden,
+// «{perfil}» es el perfil por el que se pregunta. Estas órdenes se lanzan tal
+// cual, sin lo de Anade.
+type Contextos struct {
+	Donde    string           `yaml:"donde"`    // dónde guarda el programa sus perfiles, para enseñarlo
+	Perfiles string           `yaml:"perfiles"` // contesta un perfil por línea
+	Region   string           `yaml:"region"`   // contesta la región del perfil, o nada
+	SSO      []string         `yaml:"sso"`      // si alguna contesta algo, el perfil es de sso
+	Clases   map[string]Clase `yaml:"clases"`
+}
+
+// Clase es un tipo de contexto con reglas propias (por ejemplo, un laboratorio
+// cuya sesión dura unas horas desde que se pegan las credenciales).
+type Clase struct {
+	Dura time.Duration `yaml:"dura"` // cuánto dura la sesión desde que se conecta
 }
 
 // Anade es lo que nubeiro pone al final de cada orden del programa: el perfil
@@ -46,6 +65,9 @@ type Errores struct {
 	Textos []TextoError `yaml:"textos"`
 	// Caducada son los códigos que quieren decir que la sesión se acabó.
 	Caducada []string `yaml:"caducada"`
+	// SinConectar son los códigos que quieren decir que el perfil no tiene
+	// credenciales que valgan.
+	SinConectar []string `yaml:"sin_conectar"`
 	// Claros dice en castellano qué quiere decir cada código.
 	Claros map[string]string `yaml:"claros"`
 }

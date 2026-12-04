@@ -77,3 +77,28 @@ func relleno(s string, n int) string {
 	}
 	return s
 }
+
+// Tabla saca filas de columnas alineadas. La primera columna es una marca de
+// un carácter («▸» o nada) y va pegada; entre las demás hay tres espacios.
+func Tabla(w io.Writer, filas [][]string) {
+	anchos := map[int]int{}
+	for _, f := range filas {
+		for i, c := range f {
+			anchos[i] = max(anchos[i], ancho(c))
+		}
+	}
+	for _, f := range filas {
+		var b strings.Builder
+		for i, c := range f {
+			switch {
+			case i == 0:
+				b.WriteString(relleno(c, 1) + " ")
+			case i == len(f)-1:
+				b.WriteString(c)
+			default:
+				b.WriteString(relleno(c, anchos[i]+3))
+			}
+		}
+		fmt.Fprintln(w, strings.TrimRight(b.String(), " "))
+	}
+}

@@ -29,9 +29,10 @@ type Plantillas struct {
 	Preferencias []byte
 }
 
-// ArchivoPerfil y ArchivoPreferencias son las rutas de esos archivos.
+// Rutas de los archivos de configuración.
 func (r Rutas) ArchivoPerfil() string       { return filepath.Join(r.Config, "perfil.yaml") }
 func (r Rutas) ArchivoPreferencias() string { return filepath.Join(r.Config, "preferencias.yaml") }
+func (r Rutas) ArchivoContextos() string    { return filepath.Join(r.Config, "contextos.yaml") }
 
 // Abrir prepara el hogar: crea las carpetas que falten, escribe perfil y
 // preferencias desde las plantillas si no existen, y los lee. Lo que ya

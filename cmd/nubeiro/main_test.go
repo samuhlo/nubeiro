@@ -1,39 +1,107 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
 )
 
-func correr(args ...string) (int, string, string) {
-	var sal, err strings.Builder
-	codigo := ejecutar(args, &sal, &err)
-	return codigo, sal.String(), err.String()
+// prueba es una app con un doble y un home temporal.
+type prueba struct {
+	*app
+	doble    *orden.Doble
+	sal, err *strings.Builder
+}
+
+func nuevaPrueba(t *testing.T) *prueba {
+	t.Helper()
+	home := t.TempDir()
+	var sal, errs strings.Builder
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{}}
+	return &prueba{
+		app: &app{
+			sal: &sal, errs: &errs,
+			lanzador: d,
+			rutas: hogar.RutasDe(func(k string) string {
+				if k == "HOME" {
+					return home
+				}
+				return ""
+			}),
+			home:    home,
+			usuario: "samuh",
+			ahora:   func() time.Time { return time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC) },
+		},
+		doble: d, sal: &sal, err: &errs,
+	}
+}
+
+func (p *prueba) correr(args ...string) int {
+	p.sal.Reset()
+	p.err.Reset()
+	return p.ejecutar(args)
+}
+
+func (p *prueba) responde(linea, salida string) {
+	p.doble.Respuestas[linea] = orden.Respuesta{Salida: []byte(salida)}
+}
+
+func (p *prueba) falla(linea string, codigo int, stderr string) {
+	p.doble.Respuestas[linea] = orden.Respuesta{Codigo: codigo, Error: []byte(stderr)}
+}
+
+func (p *prueba) leer(t *testing.T, ruta string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(p.rutas.Config, ruta))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func TestVersion(t *testing.T) {
+	p := nuevaPrueba(t)
 	for _, arg := range []string{"version", "--version", "-version"} {
-		codigo, sal, _ := correr(arg)
-		if codigo != 0 || sal != "nubeiro "+version+"\n" {
-			t.Errorf("%s: código %d, salida %q", arg, codigo, sal)
+		if codigo := p.correr(arg); codigo != 0 || p.sal.String() != "nubeiro "+version+"\n" {
+			t.Errorf("%s: código %d, salida %q", arg, codigo, p.sal)
 		}
 	}
 }
 
 func TestOrdenDesconocida(t *testing.T) {
-	codigo, sal, errs := correr("volar")
-	if codigo != 2 || sal != "" {
-		t.Errorf("código %d, salida %q", codigo, sal)
+	p := nuevaPrueba(t)
+	if codigo := p.correr("volar"); codigo != 2 || p.sal.String() != "" {
+		t.Errorf("código %d, salida %q", codigo, p.sal)
 	}
 	want := "[ERR] :: ORDEN_DESCONOCIDA :: orden: volar · reason: mira «nubeiro ayuda»\n"
-	if errs != want {
-		t.Errorf("errores = %q, quiero %q", errs, want)
+	if p.err.String() != want {
+		t.Errorf("errores = %q, quiero %q", p.err, want)
 	}
 }
 
-func TestAyudaListaDoctor(t *testing.T) {
-	codigo, sal, _ := correr("ayuda")
-	if codigo != 0 || !strings.Contains(sal, "nubeiro doctor") {
-		t.Errorf("código %d, salida %q", codigo, sal)
+func TestAyudaListaLasOrdenes(t *testing.T) {
+	p := nuevaPrueba(t)
+	if codigo := p.correr("ayuda"); codigo != 0 || !strings.Contains(p.sal.String(), "nubeiro doctor") || !strings.Contains(p.sal.String(), "nubeiro contexto") {
+		t.Errorf("código %d, salida %q", codigo, p.sal)
+	}
+}
+
+func TestDoctorNoCreaElHogar(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14\n")
+	p.responde("timedatectl show --property=NTPSynchronized --value", "yes\n")
+	if codigo := p.correr("doctor"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "[ok]   aws ") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	if _, err := os.Stat(p.rutas.Config); !os.IsNotExist(err) {
+		t.Error("doctor no debería crear la configuración")
 	}
 }

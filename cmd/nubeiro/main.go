@@ -7,15 +7,15 @@
 package main
 
 import (
-	"context"
+	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/user"
 	"time"
 
 	"nubeiro/catalogo"
 	"nubeiro/internal/archivo"
-	"nubeiro/internal/doctor"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/orden"
 	"nubeiro/internal/plano"
@@ -23,82 +23,102 @@ import (
 
 const version = "0.1.0"
 
+// app es todo lo que una subórden toca fuera de sí: salida, programas,
+// carpetas y reloj. Las pruebas lo montan con un doble y carpetas temporales.
+type app struct {
+	sal, errs io.Writer
+	lanzador  orden.Lanzador
+	rutas     hogar.Rutas
+	home      string
+	usuario   string
+	ahora     func() time.Time
+}
+
 func main() {
-	os.Exit(ejecutar(os.Args[1:], os.Stdout, os.Stderr))
+	home, _ := os.UserHomeDir()
+	usuario := os.Getenv("USER")
+	if u, err := user.Current(); err == nil && usuario == "" {
+		usuario = u.Username
+	}
+	a := &app{
+		sal: os.Stdout, errs: os.Stderr,
+		lanzador: orden.Sistema{},
+		rutas:    hogar.RutasDelSistema(),
+		home:     home,
+		usuario:  usuario,
+		ahora:    time.Now,
+	}
+	os.Exit(a.ejecutar(os.Args[1:]))
 }
 
 // ejecutar reparte a la subórden y devuelve el código de salida:
 // 0 bien, 1 algo de lo mirado o hecho está mal, 2 la orden no se entiende.
-func ejecutar(args []string, sal, errs io.Writer) int {
+func (a *app) ejecutar(args []string) int {
 	if len(args) == 0 {
-		return ayuda(sal)
+		return a.ayuda()
 	}
 	switch args[0] {
 	case "version", "-version", "--version":
-		fmt.Fprintln(sal, "nubeiro "+version)
+		fmt.Fprintln(a.sal, "nubeiro "+version)
 		return 0
 	case "ayuda", "-h", "-help", "--help":
-		return ayuda(sal)
+		return a.ayuda()
 	case "doctor":
-		return ordenDoctor(sal)
+		return a.doctor()
+	case "contexto":
+		return a.contexto(args[1:])
 	}
-	fmt.Fprintln(errs, plano.LineaError(plano.Error{
-		Codigo: "ORDEN_DESCONOCIDA",
-		Campos: [][2]string{{"orden", args[0]}, {"reason", "mira «nubeiro ayuda»"}},
-	}))
-	return 2
+	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
 
-func ayuda(sal io.Writer) int {
-	fmt.Fprint(sal, `nubeiro `+version+` · el que lleva las nubes
+func (a *app) ayuda() int {
+	fmt.Fprint(a.sal, `nubeiro `+version+` · el que lleva las nubes
 
-  nubeiro doctor     programa de cada nube y su versión, reloj, carpetas
-  nubeiro version    la versión de nubeiro
-  nubeiro ayuda      esto
+  nubeiro contexto [nombre]   lista los contextos o cambia al que digas
+      --real sí|no            marca el contexto como real (avisa y pide confirmación)
+      --region <región>       fija la región del contexto
+  nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
+  nubeiro version             la versión de nubeiro
+  nubeiro ayuda               esto
 `)
 	return 0
 }
 
-func ordenDoctor(sal io.Writer) int {
-	provs, err := archivo.LeerProveedores(catalogo.FS)
-	if err != nil {
-		fmt.Fprintln(sal, plano.LineaError(plano.Error{
-			Codigo: "CATALOGO_ROTO",
-			Campos: [][2]string{{"reason", err.Error()}},
-		}))
-		return 1
+// fallo escribe «[ERR] :: CODIGO :: k: v · …» en la salida de errores.
+func (a *app) fallo(codigo int, cod string, pares ...string) int {
+	e := plano.Error{Codigo: cod}
+	for i := 0; i+1 < len(pares); i += 2 {
+		e.Campos = append(e.Campos, [2]string{pares[i], pares[i+1]})
 	}
-	home, _ := os.UserHomeDir()
-	filas := doctor.Comprobar(context.Background(), doctor.Entorno{
-		Lanzador:    orden.Sistema{},
-		Proveedores: provs,
-		Rutas:       hogar.RutasDelSistema(),
-		Home:        home,
-		Ahora:       time.Now(),
-	})
-
-	fmt.Fprintln(sal, "nubeiro · doctor · "+version)
-	salida := make([]plano.Fila, len(filas))
-	for i, f := range filas {
-		salida[i] = filaPlana(f)
-	}
-	plano.Escribir(sal, salida)
-	if doctor.HayFallos(filas) {
-		return 1
-	}
-	return 0
+	fmt.Fprintln(a.errs, plano.LineaError(e))
+	return codigo
 }
 
-func filaPlana(f doctor.Fila) plano.Fila {
-	switch f.Estado {
-	case doctor.Mal:
-		return plano.Fila{Error: &plano.Error{
-			Codigo: f.Codigo,
-			Campos: [][2]string{{"comprobación", f.Clave}, {"reason", f.Razon}},
-		}}
-	case doctor.Desconocido:
-		return plano.Fila{Marca: plano.Nada, Clave: f.Clave, Valor: f.Valor, Origen: f.Origen}
-	default:
-		return plano.Fila{Marca: plano.Ok, Clave: f.Clave, Valor: f.Valor, Origen: f.Origen}
+// proveedores lee los proveedores del catálogo.
+func (a *app) proveedores() ([]archivo.Proveedor, error) {
+	return archivo.LeerProveedores(catalogo.FS)
+}
+
+// hogar abre el hogar, creándolo la primera vez.
+func (a *app) hogar() (*hogar.Hogar, error) {
+	return hogar.Abrir(a.rutas, hogar.Plantillas{
+		Perfil:       catalogo.PlantillaPerfil,
+		Preferencias: catalogo.PlantillaPreferencias,
+	}, a.usuario)
+}
+
+// leerOpciones lee opciones y argumentos mezclados («contexto ud4 --real sí»):
+// flag para en el primer argumento suelto, así que se sigue después de cada uno.
+func leerOpciones(fs *flag.FlagSet, args []string) ([]string, error) {
+	var sueltos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		if fs.NArg() == 0 {
+			return sueltos, nil
+		}
+		sueltos = append(sueltos, fs.Arg(0))
+		args = fs.Args()[1:]
 	}
 }

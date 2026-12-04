@@ -30,6 +30,8 @@ errores:
     - { contiene: "Max attempts exceeded", codigo: EsperaAgotada }
   # la sesión se acabó: se puede reconectar y repetir la orden
   caducada: [ExpiredToken, ExpiredTokenException, RequestExpired, SesionSSOCaducada]
+  # el perfil no tiene credenciales que valgan
+  sin_conectar: [NoCredentials, PerfilNoExiste, InvalidClientTokenId, SignatureDoesNotMatch]
   claros:
     PerfilNoExiste: ese perfil de aws cli no existe en ~/.aws
     NoCredentials: este perfil no tiene credenciales
@@ -52,3 +54,16 @@ errores:
     InsufficientInstanceCapacity: aws no tiene máquinas de ese tipo en esa zona ahora mismo
     BucketAlreadyExists: ese nombre de bucket ya es de otra cuenta; los nombres son de todo el mundo
     BucketAlreadyOwnedByYou: ese bucket ya es tuyo
+
+# cómo ve nubeiro los perfiles de aws cli; «{perfil}» es el perfil por el que
+# se pregunta. Estas órdenes se lanzan tal cual, sin lo de «anade».
+contextos:
+  donde: ~/.aws
+  perfiles: aws configure list-profiles
+  region: aws configure get region --profile {perfil}
+  sso:
+    - aws configure get sso_session --profile {perfil}
+    - aws configure get sso_start_url --profile {perfil}
+  clases:
+    learner lab:
+      dura: 4h          # la sesión del lab, contada desde que se pegan las credenciales

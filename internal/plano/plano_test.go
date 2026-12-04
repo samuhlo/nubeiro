@@ -22,3 +22,17 @@ func TestEscribirAlineaColumnasYPoneErroresEnSuSitio(t *testing.T) {
 		t.Errorf("salida:\n%s\nquiero:\n%s", b.String(), want)
 	}
 }
+
+func TestTablaAlineaTodasLasColumnasMenosLaUltima(t *testing.T) {
+	var b strings.Builder
+	Tabla(&b, [][]string{
+		{"▸", "academy", "learner lab · us-east-1", "conectado · 3 h 12 min", "[~/.aws]"},
+		{"", "ud4", "sso · eu-north-1", "sesión caducada", "[~/.aws]"},
+	})
+	want := "" +
+		"▸ academy   learner lab · us-east-1   conectado · 3 h 12 min   [~/.aws]\n" +
+		"  ud4       sso · eu-north-1          sesión caducada          [~/.aws]\n"
+	if b.String() != want {
+		t.Errorf("salida:\n%s\nquiero:\n%s", b.String(), want)
+	}
+}

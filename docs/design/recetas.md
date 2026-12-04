@@ -318,6 +318,23 @@ errores:
     UnauthorizedOperation: no tienes permiso para esto en esta cuenta
 ```
 
+Y cómo ve nubeiro los perfiles del programa, que son la base de los contextos:
+
+```yaml
+contextos:
+  donde: ~/.aws                                   # para la columna de origen
+  perfiles: aws configure list-profiles           # un perfil por línea
+  region: aws configure get region --profile {perfil}
+  sso:                                            # si alguna contesta algo, el perfil es de sso
+    - aws configure get sso_session --profile {perfil}
+  clases:
+    learner lab: { dura: 4h }                     # la sesión dura eso desde que se pegan las credenciales
+errores:
+  sin_conectar: [NoCredentials, PerfilNoExiste]   # el perfil no tiene credenciales que valgan
+```
+
+`contextos.yaml` (en `~/.config/nubeiro`) solo guarda lo que nubeiro sabe de más: el contexto actual y, de cada uno, perfil, región elegida, clase, si es real, cuándo se conectó y la última cuenta. Un perfil que no está ahí sale igual, con clase `perfil` o `sso` y la región que tenga el perfil o, si no tiene, la de `perfil.yaml`.
+
 Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.
 
 `nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.

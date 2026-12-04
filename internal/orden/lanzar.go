@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"sync"
 )
 
 // ErrNoEncontrado indica que el programa no está instalado o no está en PATH.
@@ -73,13 +74,17 @@ func (Sistema) Lanzar(ctx context.Context, p Peticion) (Respuesta, error) {
 // Doble responde con respuestas grabadas, buscadas por la línea de la orden,
 // y apunta cada línea pedida. Lo que no tiene grabado se trata como un
 // programa que no existe.
+// Se puede usar desde varias gorutinas a la vez.
 type Doble struct {
 	Respuestas map[string]Respuesta
 	Pedidas    []string
+	mu         sync.Mutex
 }
 
 func (d *Doble) Lanzar(_ context.Context, p Peticion) (Respuesta, error) {
 	linea := p.Linea()
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.Pedidas = append(d.Pedidas, linea)
 	r, ok := d.Respuestas[linea]
 	if !ok {

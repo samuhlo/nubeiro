@@ -528,7 +528,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | Orden | Qué hace |
 |---|---|
 | `nubeiro` | abre el inicio |
-| `nubeiro contexto [nombre]` | lista o cambia de contexto |
+| `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto]` | pega credenciales o inicia SSO, y comprueba |
 | `nubeiro recetas` | lista las recetas |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
