@@ -113,6 +113,17 @@ func (a *app) ejecutar(args []string) int {
 		return a.comprobar(args[1:])
 	case "ver":
 		return a.ver(args[1:])
+	case "piezas":
+		return a.piezas()
+	case "pieza":
+		if len(args) < 2 {
+			return a.fallo(2, "FALTA_PIEZA", "reason", "di qué pieza: nubeiro pieza <nombre>; mira «nubeiro piezas»")
+		}
+		return a.recetaEjecutar(args[1:])
+	case "etiquetar":
+		return a.etiquetar(args[1:])
+	case "borrar":
+		return a.borrar(args[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -147,6 +158,10 @@ func (a *app) ayuda() int {
       --variante · --valor · --ordenes · --informe
   nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno
       --region r · --mias · --ordenes
+  nubeiro piezas              lista las piezas (operaciones sueltas y acciones)
+  nubeiro pieza <nombre>      una sola operación, con las mismas opciones que receta
+  nubeiro etiquetar <tipo> <id> clave=valor|-clave
+  nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
   nubeiro ejecuciones         lista las ejecuciones
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)

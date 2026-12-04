@@ -105,7 +105,7 @@ func (a *app) prepararComprobar(h *hogar.Hogar, que string, o opcionesEjecutar) 
 			return nil, &errorOrden{1, "SIN_PROVEEDOR", []string{"reason", "no hay proveedor «" + ej.Proveedor + "»"}}
 		}
 		var ok bool
-		if q.entrada, ok = q.nube.Recetas[ej.Receta]; !ok {
+		if q.entrada, ok = q.nube.Ejecutable(ej.Receta); !ok {
 			return nil, &errorOrden{1, "NO_EXISTE", []string{"receta", ej.Receta, "reason", "la receta de la ejecución ya no existe"}}
 		}
 		if err := q.trabajo(h, ej.Contexto, ej.Region); err != nil {

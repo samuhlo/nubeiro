@@ -83,6 +83,7 @@ type Receta interface {
 // Recetas es la vista 002.
 type Recetas struct {
 	comprobar bool // la lista de 009: abrir una receta es para comprobarla
+	piezas    bool // la lista de piezas sueltas
 	nueva     bool // escribiendo el nombre de una receta nueva
 	entrada   string
 	cursor    int
@@ -103,14 +104,20 @@ type recetasCargadas struct {
 }
 
 func (v *Recetas) Nombre() string {
-	if v.comprobar {
+	switch {
+	case v.comprobar:
 		return "comprobar"
+	case v.piezas:
+		return "piezas"
 	}
 	return "recetas"
 }
 
 func (v *Recetas) Cargar(a *App) tea.Msg {
 	fs, err := a.F.Recetas()
+	if v.piezas {
+		fs, err = a.F.Piezas("")
+	}
 	linea, real := a.F.Linea()
 	return recetasCargadas{fs, err, linea, real}
 }
@@ -226,6 +233,9 @@ func (v *Recetas) Pintar(a *App) string {
 	if v.comprobar {
 		b.WriteString(cabecera("comprobar", v.linea, v.real) + "\n\n")
 		b.WriteString(titulo("009", "comprobar", "elige la receta") + "\n\n")
+	} else if v.piezas {
+		b.WriteString(cabecera("piezas", v.linea, v.real) + "\n\n")
+		b.WriteString(titulo("002", "piezas", "una sola cosa") + "\n\n")
 	} else {
 		b.WriteString(cabecera("recetas", v.linea, v.real) + "\n\n")
 		b.WriteString(titulo("002", "recetas", "") + "\n\n")

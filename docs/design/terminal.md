@@ -434,6 +434,11 @@ Una acción es un formulario corto, igual que una receta de un paso:
 
 Borrar pide escribir el nombre del recurso. Si otros lo usan, lo dice antes.
 
+- `a` lista las acciones del tipo (las piezas con `sobre:` ese tipo); al elegir una, se abren sus valores con el recurso ya puesto, y sigue como una receta: lo que va a pasar, ejecutar, y queda su ejecución (que se puede limpiar: deshace la acción).
+- `t` pide `clave=valor` para poner una etiqueta, o `-clave` para quitarla (con las órdenes `etiquetar`/`desetiquetar` del tipo).
+- `B` mira qué lo usa, lo avisa en amarillo y pide escribir el nombre (o el id, si no tiene).
+- En modo plano: `nubeiro piezas`, `nubeiro pieza <nombre> [--valor k=v] [--si]`, `nubeiro etiquetar <tipo> <id> clave=valor|-clave`, `nubeiro borrar <tipo> <id> [--confirmar <nombre>]`.
+
 ## 008 · leer una receta
 
 La receta como documento, para estudiar. Con `l` desde la lista de recetas.
@@ -596,7 +601,10 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
-| `nubeiro pieza <nombre>` | una sola operación |
+| `nubeiro piezas` | lista las piezas |
+| `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
+| `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
+| `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
 | `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |

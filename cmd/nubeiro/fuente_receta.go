@@ -268,7 +268,7 @@ func (f *fuente) RecetaDe(ej *ejecucion.Ejecucion) (pantalla.Receta, error) {
 	if nube == nil {
 		return nil, errors.New("no hay proveedor «" + ej.Proveedor + "»")
 	}
-	entrada, ok := nube.Recetas[ej.Receta]
+	entrada, ok := nube.Ejecutable(ej.Receta)
 	if !ok {
 		return nil, errors.New("la receta «" + ej.Receta + "» de la ejecución " + ej.Numero + " ya no existe")
 	}
@@ -402,4 +402,29 @@ func (f *fuente) Regiones() []string {
 		return cat.Nubes[n].Proveedor.Regiones
 	}
 	return nil
+}
+
+func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
+	cat := f.a.catalogo()
+	var fs []pantalla.FilaReceta
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		for nombre, p := range n.Piezas {
+			if tipo != "" && p.Valor.Sobre != tipo {
+				continue
+			}
+			grupo := "sueltas"
+			if p.Valor.Sobre != "" {
+				grupo = "sobre " + p.Valor.Sobre
+			}
+			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Grupo: grupo, Resumen: p.Valor.Resumen})
+		}
+	}
+	sort.Slice(fs, func(i, j int) bool {
+		if fs[i].Grupo != fs[j].Grupo {
+			return fs[i].Grupo < fs[j].Grupo
+		}
+		return fs[i].Titulo < fs[j].Titulo
+	})
+	return fs, nil
 }

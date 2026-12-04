@@ -63,6 +63,8 @@ type Fuente interface {
 	Explorador(region string) (x *explorar.Explorador, linea string, real bool, err error)
 	// Regiones son las que se pueden mirar.
 	Regiones() []string
+	// Piezas son las piezas; con tipo, solo las que actúan sobre ese tipo.
+	Piezas(tipo string) ([]FilaReceta, error)
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.
@@ -117,7 +119,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden de tab.
-var vistas = []string{"inicio", "contexto", "recetas", "explorar", "comprobar", "ejecuciones"}
+var vistas = []string{"inicio", "contexto", "recetas", "piezas", "explorar", "comprobar", "ejecuciones"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -133,6 +135,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Recetas{comprobar: true}, nil
 	case "explorar":
 		return &ExplorarTipos{}, nil
+	case "piezas":
+		return &Recetas{piezas: true}, nil
 	}
 	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s", nombre, strings.Join(vistas, ", "))
 }

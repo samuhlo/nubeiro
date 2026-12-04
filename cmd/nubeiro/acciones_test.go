@@ -1,0 +1,86 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+const piezaRegla = `pieza: regla-anadir
+titulo: añadir regla de entrada
+sobre: grupo-seguridad
+valores:
+  grupo_id: { titulo: grupo, tipo: recurso, de: grupo-seguridad }
+  puerto:   { titulo: puerto, tipo: numero, defecto: 80 }
+pasos:
+  - id: regla
+    titulo: regla
+    orden: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol tcp --port {puerto} --cidr 0.0.0.0/0
+    deshace: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol tcp --port {puerto} --cidr 0.0.0.0/0
+`
+
+func conPieza(t *testing.T, p *prueba) {
+	t.Helper()
+	conExplorar(t, p)
+	p.hay = func(string) bool { return true }
+	escribirPropia(t, p, "aws/piezas/regla-anadir.yaml", piezaRegla)
+	p.responde("aws ec2 authorize-security-group-ingress --group-id sg-1 --protocol tcp --port 443 --cidr 0.0.0.0/0"+awsAcademy, `{}`)
+	p.responde("aws ec2 revoke-security-group-ingress --group-id sg-1 --protocol tcp --port 443 --cidr 0.0.0.0/0"+awsAcademy, `{}`)
+}
+
+func TestPiezasYUnaPiezaSuelta(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPieza(t, p)
+	p.correr("piezas")
+	if !strings.Contains(p.sal.String(), "  regla-anadir   añadir regla de entrada   sobre grupo-seguridad   [propia]\n") {
+		t.Errorf("piezas:\n%s", p.sal)
+	}
+	if codigo := p.correr("pieza", "regla-anadir", "--valor", "grupo_id=sg-1", "--valor", "puerto=443", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "hecha · 1 de 1 · ejecución 0001") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	// Una pieza suelta se limpia como una receta: deshace lo que hizo.
+	if codigo := p.correr("limpiar", "1", "--confirmar", "0001"); codigo != 0 {
+		t.Fatalf("limpiar: %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if cuantasPedidas(p.doble, "revoke-security-group-ingress") != 1 {
+		t.Errorf("pedidas = %q", p.doble.Pedidas)
+	}
+}
+
+func TestEtiquetarYBorrarDesdeModoPlano(t *testing.T) {
+	p := nuevaPrueba(t)
+	conExplorar(t, p)
+	p.responde("aws ec2 create-tags --resources vpc-1 --tags Key=Project,Value=A2 prueba"+awsAcademy, ``)
+	p.responde("aws ec2 delete-tags --resources vpc-1 --tags Key=Project"+awsAcademy, ``)
+	p.responde("aws ec2 delete-vpc --vpc-id vpc-1"+awsAcademy, ``)
+	if codigo := p.correr("etiquetar", "vpc", "vpc-1", "Project=A2 prueba"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "[ok]   etiqueta   Project=A2 prueba · vpc-1") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	if codigo := p.correr("etiquetar", "vpc", "vpc-1", "-Project"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+
+	p.ent = strings.NewReader("otra\n")
+	if codigo := p.correr("borrar", "vpc", "vpc-1"); codigo != 1 {
+		t.Errorf("sin escribir el nombre no se borra: %d", codigo)
+	}
+	for _, trozo := range []string{"lo usan: subred cloud-publica · internet gateway igw-1\n", "escribe cloud-samu para borrar: "} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
+	}
+	if cuantasPedidas(p.doble, "delete-vpc") != 0 {
+		t.Error("no se ha confirmado")
+	}
+	if codigo := p.correr("borrar", "vpc", "vpc-1", "--confirmar", "cloud-samu"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "[ok]   borrado   vpc cloud-samu") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+}

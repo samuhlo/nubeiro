@@ -287,3 +287,33 @@ func (e Entrada[T]) CopiarA(destino string) error {
 		return os.WriteFile(filepath.Join(destino, rel), datos, 0o600)
 	})
 }
+
+// Ejecutable busca una receta y, si no hay, una pieza con ese nombre, vista
+// como una receta de su mismo formato: una pieza suelta se ejecuta, se sigue
+// y se limpia igual que una receta.
+func (n *Nube) Ejecutable(nombre string) (Entrada[Receta], bool) {
+	if e, ok := n.Recetas[nombre]; ok {
+		return e, true
+	}
+	p, ok := n.BuscarPieza(nombre)
+	if !ok {
+		return Entrada[Receta]{}, false
+	}
+	return Entrada[Receta]{
+		Valor:  Receta{Nombre: p.Valor.Nombre, Cabecera: p.Valor.Cabecera},
+		Nombre: p.Nombre, Ruta: p.Ruta, Fuente: p.Fuente,
+		fsys: p.fsys, dir: p.dir, camino: p.camino,
+	}, true
+}
+
+// Acciones son las piezas que se aplican a un tipo de recurso, por título.
+func (n *Nube) Acciones(tipo string) []Entrada[Pieza] {
+	var out []Entrada[Pieza]
+	for _, p := range n.Piezas {
+		if p.Valor.Sobre == tipo {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Valor.Titulo < out[j].Valor.Titulo })
+	return out
+}

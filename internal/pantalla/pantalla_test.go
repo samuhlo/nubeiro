@@ -119,7 +119,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, explorar, comprobar, ejecuciones" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, piezas, explorar, comprobar, ejecuciones" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -173,38 +173,21 @@ func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
 
 func TestTabYAtajos(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
-	tecla(a, "tab")
-	if !strings.Contains(pantalla(a), "// 001  CONTEXTO") {
-		t.Errorf("tab lleva a contexto:\n%s", pantalla(a))
+	for _, titulo := range []string{"// 001  CONTEXTO", "// 002  RECETAS", "// 002  PIEZAS", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "el que lleva las nubes"} {
+		tecla(a, "tab")
+		if !strings.Contains(pantalla(a), titulo) {
+			t.Errorf("tab no llega a %q:\n%s", titulo, pantalla(a))
+		}
 	}
-	tecla(a, "tab")
-	if !strings.Contains(pantalla(a), "// 002  RECETAS") {
-		t.Error("tab sigue a recetas")
-	}
-	tecla(a, "tab")
-	if !strings.Contains(pantalla(a), "// 007  EXPLORAR") {
-		t.Error("tab sigue a explorar")
-	}
-	tecla(a, "tab")
-	if !strings.Contains(pantalla(a), "// 009  COMPROBAR") {
-		t.Error("tab sigue a comprobar")
-	}
-	tecla(a, "tab")
-	if !strings.Contains(pantalla(a), "// 010  EJECUCIONES") {
-		t.Error("tab sigue a ejecuciones")
-	}
-	tecla(a, "tab")
-	if !strings.Contains(pantalla(a), "el que lleva las nubes") {
-		t.Error("tab vuelve a inicio")
-	}
-	tecla(a, "c")
-	if !strings.Contains(pantalla(a), "// 001  CONTEXTO") {
-		t.Error("c abre contexto")
-	}
-	tecla(a, "esc")
-	tecla(a, "p")
-	if !strings.Contains(pantalla(a), "todavía no está") {
-		t.Errorf("lo que aún no existe lo dice:\n%s", pantalla(a))
+	for atajo, titulo := range map[string]string{"c": "// 001  CONTEXTO", "r": "// 002  RECETAS", "p": "// 002  PIEZAS", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES"} {
+		tecla(a, "esc")
+		if !strings.Contains(pantalla(a), "el que lleva las nubes") {
+			tecla(a, "esc")
+		}
+		tecla(a, atajo)
+		if !strings.Contains(pantalla(a), titulo) {
+			t.Errorf("%s no abre %q:\n%s", atajo, titulo, pantalla(a))
+		}
 	}
 }
 
@@ -315,4 +298,5 @@ func (f *falsa) TrasEditar(n string) string { return "«" + n + "»: sin errores
 func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 	return nil, "academy", false, errors.New("no")
 }
-func (f *falsa) Regiones() []string { return nil }
+func (f *falsa) Regiones() []string                  { return nil }
+func (f *falsa) Piezas(string) ([]FilaReceta, error) { return nil, nil }

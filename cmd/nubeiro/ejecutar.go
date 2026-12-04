@@ -122,7 +122,7 @@ func (a *app) recetas() int {
 // buscarReceta busca una receta por nombre en todas las nubes.
 func buscarReceta(cat *archivo.Catalogo, nombre string) (*archivo.Nube, archivo.Entrada[archivo.Receta], bool) {
 	for _, prov := range cat.Nombres() {
-		if e, ok := cat.Nubes[prov].Recetas[nombre]; ok {
+		if e, ok := cat.Nubes[prov].Ejecutable(nombre); ok {
 			return cat.Nubes[prov], e, true
 		}
 	}
@@ -570,7 +570,7 @@ func (a *app) seguir(args []string) int {
 		return codigo
 	}
 	ej.ApuntarValores(f)
-	entrada := nube.Recetas[ej.Receta]
+	entrada, _ := nube.Ejecutable(ej.Receta)
 	im := nuevaImpresora(a.sal, entrada.Valor.Pasos, o.ordenes, o.explica, o.json)
 	m := a.motor(nube, t, im.evento)
 	return a.correrEjecucionCon(m, ej, f, t, im, o)

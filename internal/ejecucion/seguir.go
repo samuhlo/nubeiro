@@ -23,7 +23,7 @@ import (
 // Restaurar monta el formulario de la receta con los valores que tenía la
 // ejecución, cada uno con su origen.
 func Restaurar(ej *Ejecucion, nube *archivo.Nube, perfil hogar.Perfil) (*valores.Formulario, error) {
-	e, ok := nube.Recetas[ej.Receta]
+	e, ok := nube.Ejecutable(ej.Receta)
 	if !ok {
 		return nil, fmt.Errorf("la receta «%s» de la ejecución %s ya no existe", ej.Receta, ej.Numero)
 	}

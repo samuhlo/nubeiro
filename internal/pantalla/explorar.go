@@ -360,17 +360,22 @@ func (v *ExplorarLista) Pintar(a *App) string {
 
 // ExplorarRecurso es un recurso entero.
 type ExplorarRecurso struct {
-	ex      *Exploracion
-	tipo    string
-	id      string
-	d       explorar.Detalle
-	titulo  string
-	err     error
-	cargado bool
-	cursor  int
-	ver     bool
-	linea   string
-	real    bool
+	modo     string // «», «acciones», «etiqueta», «borrar»
+	acciones []FilaReceta
+	opcion   int
+	entrada  string
+	usan     []string
+	ex       *Exploracion
+	tipo     string
+	id       string
+	d        explorar.Detalle
+	titulo   string
+	err      error
+	cargado  bool
+	cursor   int
+	ver      bool
+	linea    string
+	real     bool
 }
 
 type recursoCargado struct {
@@ -384,7 +389,14 @@ type recursoCargado struct {
 // salto es una línea del recurso a la que se puede ir.
 type salto struct{ tipo, id string }
 
-func (v *ExplorarRecurso) Nombre() string { return "explorar" }
+func (v *ExplorarRecurso) Nombre() string    { return "explorar" }
+func (v *ExplorarRecurso) escribiendo() bool { return v.modo == "etiqueta" || v.modo == "borrar" }
+
+type usanMsg []string
+type hechoMsg struct {
+	aviso  string
+	volver bool
+}
 
 func (v *ExplorarRecurso) Cargar(a *App) tea.Msg {
 	x, linea, real, err := v.ex.explorador(a)
@@ -420,7 +432,19 @@ func (v *ExplorarRecurso) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	case recursoCargado:
 		v.d, v.titulo, v.err, v.linea, v.real, v.cargado = m.d, m.titulo, m.err, m.linea, m.real, true
 		v.ver = v.ver || a.F.VerSiempre()
+	case usanMsg:
+		v.usan = m
+	case hechoMsg:
+		a.Aviso = m.aviso
+		if m.volver {
+			return a.Volver()
+		}
+		v.cargado = false
+		return func() tea.Msg { return v.Cargar(a) }
 	case tea.KeyPressMsg:
+		if v.modo != "" {
+			return v.teclaModo(a, m)
+		}
 		ss := v.saltos()
 		tecla := m.String()
 		if mover(&v.cursor, len(ss), tecla) {
@@ -447,11 +471,109 @@ func (v *ExplorarRecurso) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			}
 			s := ss[v.cursor]
 			return a.Abrir(&ExplorarRecurso{ex: v.ex, tipo: s.tipo, id: s.id})
-		case "a", "d", "t", "B":
-			a.Aviso = "todavía no está"
+		case "a":
+			as, err := a.F.Piezas(v.tipo)
+			if err != nil || len(as) == 0 {
+				a.Aviso = "no hay acciones para este tipo; las piezas con «sobre: " + v.tipo + "» salen aquí"
+				return nil
+			}
+			v.modo, v.acciones, v.opcion = "acciones", as, 0
+		case "t":
+			v.modo, v.entrada = "etiqueta", ""
+		case "B":
+			v.modo, v.entrada, v.usan = "borrar", "", nil
+			tipo, id := v.tipo, v.id
+			return func() tea.Msg {
+				x, _, _, err := v.ex.explorador(a)
+				if err != nil {
+					return usanMsg(nil)
+				}
+				return usanMsg(x.QuienLoUsa(context.Background(), tipo, id))
+			}
 		}
 	}
 	return nil
+}
+
+// teclaModo atiende las teclas mientras se elige una acción, se escribe una
+// etiqueta o se confirma un borrado.
+func (v *ExplorarRecurso) teclaModo(a *App, m tea.KeyPressMsg) tea.Cmd {
+	tecla := m.String()
+	if v.modo == "acciones" {
+		if mover(&v.opcion, len(v.acciones), tecla) {
+			return nil
+		}
+		switch tecla {
+		case "esc":
+			v.modo = ""
+		case "enter":
+			v.modo = ""
+			r, err := a.F.Receta(v.acciones[v.opcion].Nombre)
+			if err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			// El recurso va puesto en el valor de la pieza que es de su tipo.
+			for _, x := range r.Form().Valores() {
+				if x.Def.Tipo == "recurso" && strings.TrimPrefix(x.Def.De.Texto, "aws/") == v.tipo {
+					r.Form().Cambiar(x.Nombre, v.id)
+				}
+			}
+			return a.Abrir(&Valores{r: r})
+		}
+		return nil
+	}
+	switch tecla {
+	case "esc":
+		v.modo = ""
+		return nil
+	case "backspace":
+		if r := []rune(v.entrada); len(r) > 0 {
+			v.entrada = string(r[:len(r)-1])
+		}
+		return nil
+	case "enter":
+	default:
+		v.entrada += m.Text
+		return nil
+	}
+	modo, entrada, tipo, id := v.modo, strings.TrimSpace(v.entrada), v.tipo, v.id
+	v.modo = ""
+	nombre := v.d.Nombre
+	if nombre == "" {
+		nombre = v.id
+	}
+	if modo == "borrar" && entrada != nombre {
+		a.Aviso = "no se ha escrito «" + nombre + "»; no se borra nada"
+		return nil
+	}
+	return func() tea.Msg {
+		x, _, _, err := v.ex.explorador(a)
+		if err != nil {
+			return hechoMsg{aviso: err.Error()}
+		}
+		ctx := context.Background()
+		if modo == "borrar" {
+			if err := x.Borrar(ctx, tipo, id); err != nil {
+				return hechoMsg{aviso: err.Error()}
+			}
+			return hechoMsg{aviso: "borrado «" + nombre + "»", volver: true}
+		}
+		if clave, ok := strings.CutPrefix(entrada, "-"); ok {
+			if err := x.Desetiquetar(ctx, tipo, id, clave); err != nil {
+				return hechoMsg{aviso: err.Error()}
+			}
+			return hechoMsg{aviso: "etiqueta «" + clave + "» quitada"}
+		}
+		clave, valor, ok := strings.Cut(entrada, "=")
+		if !ok || clave == "" {
+			return hechoMsg{aviso: "la etiqueta se escribe clave=valor (o -clave para quitarla)"}
+		}
+		if err := x.Etiquetar(ctx, tipo, id, clave, valor); err != nil {
+			return hechoMsg{aviso: err.Error()}
+		}
+		return hechoMsg{aviso: "etiqueta " + clave + "=" + valor + " puesta"}
+	}
 }
 
 func (v *ExplorarRecurso) Pintar(a *App) string {
@@ -527,6 +649,28 @@ func (v *ExplorarRecurso) Pintar(a *App) string {
 			}
 			b.WriteString("  " + marca + texto(n) + "  →\n")
 		}
+	}
+	switch v.modo {
+	case "acciones":
+		b.WriteString("\n  " + texto("acciones") + "\n")
+		for i, x := range v.acciones {
+			marca := "    "
+			if i == v.opcion {
+				marca = "  " + amarillo("▸") + " "
+			}
+			b.WriteString("  " + marca + texto(x.Titulo) + "\n")
+		}
+	case "etiqueta":
+		b.WriteString("\n  " + texto("etiqueta (clave=valor, o -clave para quitarla): "+v.entrada) + amarillo("▏") + "\n")
+	case "borrar":
+		if len(v.usan) > 0 {
+			b.WriteString("\n  " + amarillo("lo usan: "+strings.Join(v.usan, " · ")) + "\n")
+		}
+		nombre := v.d.Nombre
+		if nombre == "" {
+			nombre = v.id
+		}
+		b.WriteString("\n  " + amarillo("escribe "+nombre+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n")
 	}
 	b.WriteString("\n" + pie("a acciones", "t etiquetas", "→ ir", "o ↗ consola", "v ver órdenes") + "\n")
 	b.WriteString(pie("B borrar", "esc volver") + "\n")

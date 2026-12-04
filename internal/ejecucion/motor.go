@@ -129,7 +129,7 @@ func (m *Motor) hay(programa string) bool {
 // Nueva crea la ejecución de una receta con los valores del formulario y la
 // deja en disco con el número siguiente.
 func (m *Motor) Nueva(receta string, f *valores.Formulario) (*Ejecucion, error) {
-	e, ok := m.Nube.Recetas[receta]
+	e, ok := m.Nube.Ejecutable(receta)
 	if !ok {
 		return nil, fmt.Errorf("no hay ninguna receta «%s»", receta)
 	}
@@ -208,7 +208,7 @@ func titulo(p archivo.Paso) string {
 // Ejecutar hace los pasos que falten. Sirve igual para empezar que para
 // seguir: lo terminado no se vuelve a hacer.
 func (m *Motor) Ejecutar(ctx context.Context, ej *Ejecucion, f *valores.Formulario) error {
-	entrada, ok := m.Nube.Recetas[ej.Receta]
+	entrada, ok := m.Nube.Ejecutable(ej.Receta)
 	if !ok {
 		return fmt.Errorf("no hay ninguna receta «%s»", ej.Receta)
 	}
@@ -730,7 +730,7 @@ type PasoPlan struct {
 // Plan dice qué haría la receta con estos valores y qué órdenes lanzaría.
 // No lanza nada.
 func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
-	entrada, ok := m.Nube.Recetas[receta]
+	entrada, ok := m.Nube.Ejecutable(receta)
 	if !ok {
 		return nil, fmt.Errorf("no hay ninguna receta «%s»", receta)
 	}
