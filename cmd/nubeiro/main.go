@@ -41,6 +41,7 @@ type app struct {
 	home       string
 	usuario    string
 	ahora      func() time.Time
+	editor     string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
 	hay        func(programa string) bool                       // nil: lo busca en PATH
 	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 
@@ -135,6 +136,10 @@ func (a *app) ayuda() int {
       --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada
       --json                  una línea json por paso
       --contexto c · --region r · --confirmar <contexto real>
+  nubeiro receta leer <nombre>       la receta como documento, para estudiarla
+  nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
+  nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
+  nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
       --variante · --valor · --ordenes · --informe

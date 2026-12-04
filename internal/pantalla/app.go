@@ -50,6 +50,13 @@ type Fuente interface {
 	VerSiempre() bool
 	// VerTexto enseña un texto en el paginador (suelta la terminal).
 	VerTexto(nombre string, datos []byte) tea.Cmd
+	// EditarReceta da la orden del editor para una receta (con copia propia
+	// si es de serie) y un aviso de lo hecho.
+	EditarReceta(nombre string) (*exec.Cmd, string, error)
+	// NuevaReceta crea una receta desde la plantilla y da la orden del editor.
+	NuevaReceta(nombre string) (*exec.Cmd, error)
+	// TrasEditar dice cómo ha quedado una receta.
+	TrasEditar(nombre string) string
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.

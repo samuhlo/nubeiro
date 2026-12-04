@@ -83,6 +83,8 @@ type Receta interface {
 // Recetas es la vista 002.
 type Recetas struct {
 	comprobar bool // la lista de 009: abrir una receta es para comprobarla
+	nueva     bool // escribiendo el nombre de una receta nueva
+	entrada   string
 	cursor    int
 	filas     []FilaReceta
 	err       error
@@ -130,8 +132,33 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case recetasCargadas:
 		v.filas, v.err, v.linea, v.real, v.cargado = m.filas, m.err, m.linea, m.real, true
+	case editadoMsg:
+		a.Aviso = m.aviso
+		return func() tea.Msg { return v.Cargar(a) }
 	case tea.KeyPressMsg:
 		tecla := m.String()
+		if v.nueva {
+			switch tecla {
+			case "esc":
+				v.nueva = false
+			case "enter":
+				v.nueva = false
+				nombre := strings.TrimSpace(v.entrada)
+				cmd, err := a.F.NuevaReceta(nombre)
+				if err != nil {
+					a.Aviso = err.Error()
+					return nil
+				}
+				return tea.ExecProcess(cmd, func(error) tea.Msg { return editadoMsg{a.F.TrasEditar(nombre)} })
+			case "backspace":
+				if r := []rune(v.entrada); len(r) > 0 {
+					v.entrada = string(r[:len(r)-1])
+				}
+			default:
+				v.entrada += m.Text
+			}
+			return nil
+		}
 		if v.buscando {
 			switch tecla {
 			case "enter", "esc":
@@ -170,8 +197,13 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				return nil
 			}
 			return a.Abrir(&Leer{r: r})
-		case "e", "n":
-			a.Aviso = "todavía no está"
+		case "e":
+			if len(fs) == 0 {
+				return nil
+			}
+			return editar(a, fs[v.cursor].Nombre)
+		case "n":
+			v.nueva, v.entrada = true, ""
 		case "enter":
 			if len(fs) == 0 {
 				return nil
@@ -187,7 +219,7 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	return nil
 }
 
-func (v *Recetas) escribiendo() bool { return v.buscando }
+func (v *Recetas) escribiendo() bool { return v.buscando || v.nueva }
 
 func (v *Recetas) Pintar(a *App) string {
 	var b strings.Builder
@@ -222,6 +254,9 @@ func (v *Recetas) Pintar(a *App) string {
 			marca = amarillo("▸") + " "
 		}
 		b.WriteString("  " + marca + rellenar(texto(f.Titulo), aT+3) + rellenar(gris(f.Resumen), aR+3) + gris(f.Origen) + "\n")
+	}
+	if v.nueva {
+		b.WriteString("\n  " + texto("nombre de la receta nueva: "+v.entrada) + amarillo("▏") + "\n")
 	}
 	if v.buscando || v.buscar != "" {
 		b.WriteString("\n  " + amarillo("f") + " " + texto(v.buscar))
@@ -1265,4 +1300,18 @@ func guionEscrito(r Receta) string {
 		return err.Error()
 	}
 	return "guion en " + ruta + " · corre con bash y aws cli, sin nubeiro"
+}
+
+// editadoMsg vuelve del editor con cómo ha quedado la receta.
+type editadoMsg struct{ aviso string }
+
+// editar abre una receta en el editor (con la terminal suelta) y, al
+// volver, dice cómo ha quedado.
+func editar(a *App, nombre string) tea.Cmd {
+	cmd, aviso, err := a.F.EditarReceta(nombre)
+	if err != nil {
+		a.Aviso = err.Error()
+		return nil
+	}
+	return tea.ExecProcess(cmd, func(error) tea.Msg { return editadoMsg{aviso + a.F.TrasEditar(nombre)} })
 }

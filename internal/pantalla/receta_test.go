@@ -597,3 +597,28 @@ func TestExportarGuionDesdeElPlanYDesdeLeer(t *testing.T) {
 		t.Errorf("004:\n%s", pantalla(a))
 	}
 }
+
+func TestEditarYNuevaDesdeLaLista(t *testing.T) {
+	a := abrir(t, &conReceta{}, "recetas")
+	// Bubble Tea lanzaría el editor; aquí se simula su vuelta.
+	_, cmd := a.Update(tea.KeyPressMsg{Code: 'e', Text: "e"})
+	if cmd == nil {
+		t.Fatal("e lanza el editor")
+	}
+	_, cmd = a.Update(editadoMsg{"copia propia en ~/x · «red»: sin errores · sin avisos"})
+	correrTodo(a, cmd)
+	if !strings.Contains(pantalla(a), "copia propia en ~/x · «red»: sin errores · sin avisos") {
+		t.Errorf("aviso tras editar:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "n")
+	for _, l := range []string{"m", "i", "a"} {
+		teclaTodo(a, l)
+	}
+	if !strings.Contains(pantalla(a), "nombre de la receta nueva: mia") {
+		t.Errorf("nueva:\n%s", pantalla(a))
+	}
+	_, cmd = a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if cmd == nil {
+		t.Error("enter lanza el editor con la receta nueva")
+	}
+}

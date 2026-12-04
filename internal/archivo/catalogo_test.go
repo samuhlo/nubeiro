@@ -1,6 +1,7 @@
 package archivo
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -104,5 +105,24 @@ func TestReferencias(t *testing.T) {
 	}
 	if !nube.HayOrigenDeOpciones("aws/zonas") || !nube.HayOrigenDeOpciones("subred") || nube.HayOrigenDeOpciones("nada") {
 		t.Error("orígenes de opciones mal resueltos")
+	}
+}
+
+func TestCopiarUnaRecetaConSusFicheros(t *testing.T) {
+	serie := fstest.MapFS{
+		"aws/proveedor.yaml":             {Data: []byte(provMin)},
+		"aws/recetas/web/receta.yaml":    {Data: []byte("receta: web\n")},
+		"aws/recetas/web/user-data.sh":   {Data: []byte("echo hola\n")},
+		"aws/recetas/web/json/mrap.json": {Data: []byte("{}\n")},
+	}
+	e := Cargar(Fuente{Nombre: "serie", FS: serie}).Nubes["aws"].Recetas["web"]
+	dst := t.TempDir() + "/web"
+	if err := e.CopiarA(dst); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"receta.yaml", "user-data.sh", "json/mrap.json"} {
+		if _, err := os.Stat(dst + "/" + f); err != nil {
+			t.Errorf("falta %s: %v", f, err)
+		}
 	}
 }

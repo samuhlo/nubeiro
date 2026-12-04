@@ -297,3 +297,13 @@ func (f *falsa) VerSiempre() bool                              { return false }
 func (f *falsa) Ejecuciones() ([]*ejecucion.Ejecucion, error)  { return nil, nil }
 func (f *falsa) RecetaDe(*ejecucion.Ejecucion) (Receta, error) { return nil, errors.New("no") }
 func (f *falsa) VerTexto(string, []byte) tea.Cmd               { return nil }
+func (f *falsa) EditarReceta(n string) (*exec.Cmd, string, error) {
+	return exec.Command("true"), "copia propia en ~/x · ", nil
+}
+func (f *falsa) NuevaReceta(n string) (*exec.Cmd, error) {
+	if n == "" {
+		return nil, errors.New("sin nombre")
+	}
+	return exec.Command("true"), nil
+}
+func (f *falsa) TrasEditar(n string) string { return "«" + n + "»: sin errores · sin avisos" }

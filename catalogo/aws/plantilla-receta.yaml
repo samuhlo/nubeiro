@@ -1,0 +1,35 @@
+# Receta nueva de nubeiro. El formato está en docs/design/recetas.md.
+# Al guardar, nubeiro la comprueba; «nubeiro receta comprobar __NOMBRE__» la
+# vuelve a mirar cuando quieras.
+receta: __NOMBRE__
+titulo: __NOMBRE__
+grupo: varios
+proveedor: aws
+origen: ""
+resumen: ""
+describe: >
+  Qué monta esta receta, en una o dos frases.
+
+valores:
+  vpc_nombre: { titulo: vpc · nombre, defecto: "{patron:vpc}" }
+  vpc_cidr:   { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
+
+variantes: {}
+
+pasos:
+  - id: vpc
+    titulo: vpc
+    explica: >
+      Por qué se hace este paso.
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc --cidr-block {vpc_cidr} {etiquetas:vpc}
+    guarda: { vpc_id: Vpc.VpcId }
+    espera: aws ec2 wait vpc-available --vpc-ids {vpc_id}
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+
+comprobaciones:
+  - titulo: la vpc tiene su cidr
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_id}
+    extrae: "Vpcs[0].CidrBlock"
+    es: "{vpc_cidr}"

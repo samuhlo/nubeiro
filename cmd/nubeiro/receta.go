@@ -1,18 +1,25 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
+
+	"nubeiro/catalogo"
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/orden"
 
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/documento"
 	"nubeiro/internal/guion"
 	"nubeiro/internal/valores"
 
-	"nubeiro/internal/archivo"
 	"nubeiro/internal/plano"
 )
 
@@ -30,8 +37,10 @@ func (a *app) receta(args []string) int {
 		return a.recetaLeer(args[1:])
 	case "guion":
 		return a.recetaGuion(args[1:])
-	case "editar", "nueva":
-		return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", "receta "+args[0], "reason", "todavía no está; mira «nubeiro ayuda»")
+	case "editar":
+		return a.recetaEditar(args[1:])
+	case "nueva":
+		return a.recetaNueva(args[1:])
 	}
 	if strings.HasPrefix(args[0], "-") {
 		return a.fallo(2, "FALTA_RECETA", "reason", "di qué receta: nubeiro receta <nombre> [opciones]")
@@ -205,4 +214,153 @@ func (a *app) recetaGuion(args []string) int {
 	}
 	fmt.Fprintln(a.sal, "guion: "+a.conTilde(*salida))
 	return 0
+}
+
+// recetaEditar abre una receta en el editor. Si es de serie, primero hace
+// una copia propia en ~/.config/nubeiro, que gana a la de serie. Al cerrar
+// el editor, la comprueba.
+func (a *app) recetaEditar(args []string) int {
+	if len(args) == 0 {
+		return a.fallo(2, "FALTA_RECETA", "reason", "di qué receta: nubeiro receta editar <nombre>")
+	}
+	ruta, copia, err := a.prepararEdicion(args[0])
+	if err != nil {
+		return a.informar(err)
+	}
+	if copia != "" {
+		fmt.Fprintf(a.sal, "copia propia de «%s» en %s; gana a la de serie\n", args[0], copia)
+	}
+	return a.editarYComprobar(args[0], ruta)
+}
+
+// prepararEdicion da la ruta del archivo propio de una receta; si es de
+// serie, hace antes la copia y dice dónde (copia vacía si ya era propia).
+func (a *app) prepararEdicion(nombre string) (ruta, copia string, err error) {
+	nube, e, ok := buscarReceta(a.catalogo(), nombre)
+	if !ok {
+		return "", "", &errorOrden{1, "NO_EXISTE", []string{"receta", nombre, "reason", "no hay ninguna receta «" + nombre + "»; para una nueva: nubeiro receta nueva " + nombre}}
+	}
+	dir := filepath.Join(a.rutas.Config, nube.Proveedor.Proveedor, "recetas", nombre)
+	if e.Fuente != "propia" {
+		if err := e.CopiarA(dir); err != nil {
+			return "", "", &errorOrden{1, "COPIA_FALLA", []string{"reason", err.Error()}}
+		}
+		copia = a.conTilde(dir)
+	}
+	return filepath.Join(dir, "receta.yaml"), copia, nil
+}
+
+// estadoReceta resume en una línea cómo está una receta tras editarla.
+func (a *app) estadoReceta(nombre string) string {
+	h, err := a.hogar()
+	if err != nil {
+		return err.Error()
+	}
+	var op archivo.OpcionesValidar
+	for p := range h.Perfil.Patrones {
+		op.Patrones = append(op.Patrones, p)
+	}
+	cat := a.catalogo()
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		for _, e := range n.Errores {
+			if strings.Contains(e.Ruta, "/recetas/"+nombre+"/") {
+				return "«" + nombre + "» no se lee: " + e.Err.Error()
+			}
+		}
+		if _, ok := n.Recetas[nombre]; !ok {
+			continue
+		}
+		avisos := n.ValidarReceta(nombre, op)
+		errores := 0
+		for _, av := range avisos {
+			if av.Nivel == archivo.NivelError {
+				errores++
+			}
+		}
+		for _, av := range avisos {
+			if av.Nivel == archivo.NivelError {
+				return fmt.Sprintf("«%s»: %s · línea %d: %s", nombre, cuenta(errores, "error", "errores"), av.Linea, av.Texto)
+			}
+		}
+		return "«" + nombre + "»: sin errores · " + cuenta(len(avisos), "aviso", "avisos")
+	}
+	return "«" + nombre + "» ya no está"
+}
+
+var reNombre = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// recetaNueva crea una receta desde la plantilla del proveedor y la abre.
+func (a *app) recetaNueva(args []string) int {
+	if len(args) == 0 {
+		return a.fallo(2, "FALTA_RECETA", "reason", "di cómo se llama: nubeiro receta nueva <nombre>")
+	}
+	ruta, err := a.crearReceta(args[0])
+	if err != nil {
+		return a.informar(err)
+	}
+	return a.editarYComprobar(args[0], ruta)
+}
+
+// crearReceta escribe una receta nueva desde la plantilla y da su ruta.
+func (a *app) crearReceta(nombre string) (string, error) {
+	if !reNombre.MatchString(nombre) {
+		return "", &errorOrden{2, "NOMBRE_NO_VALE", []string{"receta", nombre, "reason", "el nombre va en minúsculas, con cifras y guiones: red-publica"}}
+	}
+	cat := a.catalogo()
+	if _, _, ok := buscarReceta(cat, nombre); ok {
+		return "", &errorOrden{1, "YA_EXISTE", []string{"receta", nombre, "reason", "ya hay una receta «" + nombre + "»; para cambiarla: nubeiro receta editar " + nombre}}
+	}
+	prov := "aws"
+	if ns := cat.Nombres(); len(ns) > 0 {
+		prov = ns[0]
+	}
+	plantilla, err := fs.ReadFile(catalogo.FS, prov+"/plantilla-receta.yaml")
+	if err != nil {
+		return "", &errorOrden{1, "SIN_PLANTILLA", []string{"reason", "el proveedor «" + prov + "» no trae plantilla de receta"}}
+	}
+	dir := filepath.Join(a.rutas.Config, prov, "recetas", nombre)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	ruta := filepath.Join(dir, "receta.yaml")
+	texto := strings.ReplaceAll(string(plantilla), "__NOMBRE__", nombre)
+	return ruta, os.WriteFile(ruta, []byte(texto), 0o600)
+}
+
+// editarYComprobar abre el editor y, al cerrarlo, comprueba la receta.
+func (a *app) editarYComprobar(nombre, ruta string) int {
+	if err := a.abrirEditor(ruta); err != nil {
+		return a.fallo(1, "EDITOR_FALLA", "reason", err.Error())
+	}
+	return a.recetaComprobar([]string{nombre})
+}
+
+// abrirEditor lanza el editor conectado a la terminal.
+func (a *app) abrirEditor(ruta string) error {
+	args, err := orden.Partir(a.editorElegido())
+	if err != nil {
+		return err
+	}
+	r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: append(args, ruta), Interactiva: true})
+	if err != nil {
+		return err
+	}
+	if r.Codigo != 0 {
+		return fmt.Errorf("el editor terminó con salida %d", r.Codigo)
+	}
+	return nil
+}
+
+// editorElegido es $VISUAL, $EDITOR o nvim.
+func (a *app) editorElegido() string {
+	if a.editor != "" {
+		return a.editor
+	}
+	for _, v := range []string{"VISUAL", "EDITOR"} {
+		if e := os.Getenv(v); e != "" {
+			return e
+		}
+	}
+	return "nvim"
 }

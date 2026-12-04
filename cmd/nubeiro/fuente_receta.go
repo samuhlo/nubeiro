@@ -18,6 +18,7 @@ import (
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/guion"
 	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
 	"nubeiro/internal/pantalla"
 	"nubeiro/internal/valores"
 )
@@ -344,3 +345,38 @@ func (r *recetaAbierta) Guion() (string, error) {
 	}
 	return r.a.conTilde(ruta), nil
 }
+
+// EditarReceta prepara la edición (con copia propia si es de serie) y da la
+// orden del editor.
+func (f *fuente) EditarReceta(nombre string) (*exec.Cmd, string, error) {
+	ruta, copia, err := f.a.prepararEdicion(nombre)
+	if err != nil {
+		return nil, "", err
+	}
+	aviso := ""
+	if copia != "" {
+		aviso = "copia propia en " + copia + "; gana a la de serie · "
+	}
+	cmd, err := f.ordenEditor(ruta)
+	return cmd, aviso, err
+}
+
+// NuevaReceta crea una receta desde la plantilla y da la orden del editor.
+func (f *fuente) NuevaReceta(nombre string) (*exec.Cmd, error) {
+	ruta, err := f.a.crearReceta(nombre)
+	if err != nil {
+		return nil, err
+	}
+	return f.ordenEditor(ruta)
+}
+
+func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
+	args, err := orden.Partir(f.a.editorElegido())
+	if err != nil {
+		return nil, err
+	}
+	return exec.Command(args[0], append(args[1:], ruta)...), nil
+}
+
+// TrasEditar dice cómo ha quedado una receta.
+func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }

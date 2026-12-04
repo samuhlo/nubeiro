@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 )
@@ -259,4 +261,29 @@ func (n *Nube) HayOrigenDeOpciones(ref string) bool {
 	}
 	_, ok := n.BuscarRecurso(ref)
 	return ok
+}
+
+// CopiarA copia el archivo de la entrada y los ficheros de su carpeta (la
+// de una receta) a destino, para tener una copia propia que editar.
+func (e Entrada[T]) CopiarA(destino string) error {
+	if e.fsys == nil {
+		return fs.ErrNotExist
+	}
+	return fs.WalkDir(e.fsys, e.dir, func(camino string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel := strings.TrimPrefix(strings.TrimPrefix(camino, e.dir), "/")
+		if rel == "" {
+			return os.MkdirAll(destino, 0o700)
+		}
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(destino, rel), 0o700)
+		}
+		datos, err := fs.ReadFile(e.fsys, camino)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(destino, rel), datos, 0o600)
+	})
 }

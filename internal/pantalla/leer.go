@@ -34,6 +34,10 @@ func (v *Leer) Cargar(a *App) tea.Msg {
 func (v *Leer) alto(a *App) int { return max(a.Alto-8, 5) }
 
 func (v *Leer) Actualizar(a *App, msg tea.Msg) tea.Cmd {
+	if e, ok := msg.(editadoMsg); ok {
+		a.Aviso = e.aviso
+		return nil
+	}
 	m, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return nil
@@ -57,7 +61,7 @@ func (v *Leer) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	case "s":
 		a.Aviso = guionEscrito(v.r)
 	case "e":
-		a.Aviso = "todavía no está"
+		return editar(a, v.r.Nombre())
 	case "q":
 		return tea.Quit
 	case "esc":

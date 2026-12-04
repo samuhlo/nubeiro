@@ -147,7 +147,9 @@ Con `v` en «identidad»:
   enter abrir · l leer · e editar · n nueva · f buscar · q salir
 ```
 
-- `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor.
+- `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor (`$VISUAL`, `$EDITOR` o `nvim`); si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
+- `n` pide el nombre (minúsculas, cifras y guiones) y crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`.
+- En modo plano: `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
 - La columna del medio es el `resumen` de la receta (o los títulos de sus primeros pasos); la última, la práctica de `origen`.
 - `f` filtra mientras escribes; `enter` deja el filtro y `esc` lo quita.
 
