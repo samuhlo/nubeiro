@@ -371,3 +371,41 @@ pasos:
 		t.Errorf("hizo el nat sin privada:\n%s", datos)
 	}
 }
+
+func TestEtiquetasDeLaPiezaYDelPasoEnElGuion(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/web/receta.yaml": {Data: []byte(`receta: web
+titulo: web
+valores:
+  proyecto: { titulo: proyecto, defecto: MP5161-UD2 }
+etiquetas:
+  proyecto: "{proyecto}"
+pasos:
+  - id: base
+    usa: maq
+    con: { maquina_nombre: ec2-base }
+    etiquetas: { funcion: base }
+`)},
+		"aws/piezas/maq.yaml": {Data: []byte(`pieza: maq
+titulo: maq
+valores:
+  maquina_nombre: { titulo: nombre }
+pasos:
+  - id: maquina
+    orden: aws ec2 run-instances {etiquetas:instance:maquina_nombre}
+    deshace: "no"
+`)},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["web"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `--tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${MAQUINA_NOMBRE}},{Key=proyecto,Value=${PROYECTO}},{Key=funcion,Value=base}]"`
+	if !strings.Contains(g, want) {
+		t.Errorf("falta %s en:\n%s", want, g)
+	}
+}

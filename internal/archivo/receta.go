@@ -191,15 +191,18 @@ type Paso struct {
 	Orden          string           `yaml:"orden"`
 	// Opciones se añaden a Orden según un sí/no: «ip_fija: --private-ip-address
 	// {ip_privada}» (o «no ip_fija: …»).
-	Opciones Ordenado[string]   `yaml:"opciones"`
-	Guarda   Ordenado[string]   `yaml:"guarda"`
-	Espera   *Espera            `yaml:"espera"`
-	Deshace  Lineas             `yaml:"deshace"`
-	Consola  string             `yaml:"consola"`
-	Usa      string             `yaml:"usa"`
-	Con      Ordenado[Dato]     `yaml:"con"`
-	Calcula  *Calcula           `yaml:"calcula"`
-	SiFalla  map[string]Arreglo `yaml:"si_falla"`
+	Opciones Ordenado[string] `yaml:"opciones"`
+	// Etiquetas de este paso, además de las del perfil y la receta
+	// («funcion: web»).
+	Etiquetas Ordenado[string]   `yaml:"etiquetas"`
+	Guarda    Ordenado[string]   `yaml:"guarda"`
+	Espera    *Espera            `yaml:"espera"`
+	Deshace   Lineas             `yaml:"deshace"`
+	Consola   string             `yaml:"consola"`
+	Usa       string             `yaml:"usa"`
+	Con       Ordenado[Dato]     `yaml:"con"`
+	Calcula   *Calcula           `yaml:"calcula"`
+	SiFalla   map[string]Arreglo `yaml:"si_falla"`
 	// GuardaEnFichero escribe un dato secreto de la respuesta (una clave
 	// privada) en un fichero 0600 en vez de guardarlo: solo queda la ruta.
 	GuardaEnFichero *GuardaFichero `yaml:"guarda_en_fichero"`

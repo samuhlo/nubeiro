@@ -300,3 +300,10 @@ func TestEnUnValorPorDefectoNoValeMiIP(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestLasEtiquetasDeUnPasoSeRevisan(t *testing.T) {
+	n := nubeCon(strings.Replace(recetaBuena, "    guarda: { vpc_id: Vpc.VpcId }", "    etiquetas: { funcion: \"{vpc_nombr}\" }\n    guarda: { vpc_id: Vpc.VpcId }", 1))
+	if avisos := n.ValidarReceta("red", opciones); len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "«{vpc_nombr}» no es un valor") {
+		t.Errorf("avisos = %v", avisos)
+	}
+}

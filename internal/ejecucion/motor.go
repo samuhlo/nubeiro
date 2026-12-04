@@ -332,6 +332,11 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 				if p.Repite != "" {
 					ent.Elemento, ent.HayElemento = el, true
 				}
+				fuera, err := r.etiquetasDe(p, el, p.Repite != "", region, false)
+				if err != nil {
+					return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+				}
+				ent.EtiquetasDeFuera = fuera
 				if err := r.tramo(ctx, p.ID, &sp, t, ent, region); err != nil {
 					r.fundir(p, pe)
 					return err
@@ -472,6 +477,33 @@ func (r *corrida) formPieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato]
 		}
 	}
 	return pf, nil
+}
+
+// etiquetasDe son las etiquetas que un paso añade a lo que crea: las de la
+// receta si va por «usa» (dentro de la pieza manda el formulario de la pieza)
+// y las del propio paso, sustituidas con lo de la receta.
+func (r *corrida) etiquetasDe(p *archivo.Paso, el any, hayEl bool, region string, pendiente bool) (archivo.Ordenado[string], error) {
+	out := archivo.Ordenado[string]{Mapa: map[string]string{}}
+	ent := r.entorno(r.ej.Guardados, region)
+	ent.Elemento, ent.HayElemento, ent.Pendiente = el, hayEl, pendiente
+	var fuentes []archivo.Ordenado[string]
+	if p.Usa != "" {
+		fuentes = append(fuentes, r.entrada.Valor.Cabecera.Etiquetas)
+	}
+	fuentes = append(fuentes, p.Etiquetas)
+	for _, f := range fuentes {
+		for _, k := range f.Claves {
+			v, err := ent.Texto(f.Mapa[k])
+			if err != nil {
+				return out, err
+			}
+			if _, ya := out.Mapa[k]; !ya {
+				out.Claves = append(out.Claves, k)
+			}
+			out.Mapa[k] = v
+		}
+	}
+	return out, nil
 }
 
 // FormDePieza monta el formulario de una pieza con lo que le da «con»,
@@ -850,6 +882,9 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 		for _, sp := range subpasos {
 			e := r.entornoCon(form, leer, ent.Guardados, pp.Region)
 			e.Pendiente, e.Elemento, e.HayElemento = true, ent.Elemento, ent.HayElemento
+			if fuera, err := r.etiquetasDe(&p, ent.Elemento, ent.HayElemento, pp.Region, true); err == nil {
+				e.EtiquetasDeFuera = fuera
+			}
 			// GUARD -> El plan no escribe nada: el fichero se prepara (así
 			// salen sus errores) y se enseña dónde iría.
 			e.EscribirFichero = func(nombre string, _ []byte) (string, error) { return "ficheros/" + nombre, nil }

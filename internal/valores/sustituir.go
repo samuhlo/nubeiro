@@ -36,6 +36,10 @@ type Entorno struct {
 	// Pendiente enseña lo que todavía no se sabe como «<nombre>» en vez de fallar.
 	Pendiente bool
 
+	// EtiquetasDeFuera van después de las del perfil y las del formulario: las
+	// de la receta que llama a una pieza y las del paso, ya sustituidas.
+	EtiquetasDeFuera archivo.Ordenado[string]
+
 	miIP string
 }
 
@@ -213,6 +217,10 @@ func (e *Entorno) etiquetas(tipo, valorNombre string) (string, error) {
 	type par struct{ k, v string }
 	var pares []par
 	poner := func(k, v string) {
+		// Una etiqueta vacía no se pone (un «proyecto» que la variante no da).
+		if v == "" {
+			return
+		}
 		for i := range pares {
 			if pares[i].k == k {
 				pares[i].v = v
@@ -235,11 +243,14 @@ func (e *Entorno) etiquetas(tipo, valorNombre string) (string, error) {
 		poner(p.Clave, v)
 	}
 	for _, k := range e.Form.cab.Etiquetas.Claves {
-		v, err := e.Sustituir(e.Form.cab.Etiquetas.Mapa[k])
+		v, err := e.Texto(e.Form.cab.Etiquetas.Mapa[k])
 		if err != nil {
 			return "", err
 		}
 		poner(k, v)
+	}
+	for _, k := range e.EtiquetasDeFuera.Claves {
+		poner(k, e.EtiquetasDeFuera.Mapa[k])
 	}
 	var lista []string
 	for _, p := range pares {

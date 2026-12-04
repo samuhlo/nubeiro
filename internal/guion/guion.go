@@ -43,6 +43,8 @@ type escritor struct {
 	leyendo   []string                     // ficheros que se están escribiendo, para no entrar en bucle
 	opcs      []string                     // las líneas que llenan OPCIONES antes de la orden actual
 	leer      func(string) ([]byte, error) // los ficheros de quien escribe el paso: la receta o la pieza
+	actual    *valores.Formulario          // el de la pieza mientras se escriben sus pasos; si no, nil
+	etqPaso   archivo.Ordenado[string]     // las etiquetas del paso de la receta que se escribe
 	err       error
 }
 
@@ -150,6 +152,7 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 		w.linea("if " + prueba(p.Cuando...) + "; then")
 		w.sangria += "  "
 	}
+	w.etqPaso = p.Etiquetas
 	w.region = "\"${REGION}\""
 	if p.Region != "" {
 		w.region = w.convertir(p.Region, fueraComillas, true)
@@ -208,7 +211,7 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 	for _, l := range escondidos(pf.Valores()) {
 		w.linea(l)
 	}
-	w.leer = pz.Fichero
+	w.leer, w.actual = pz.Fichero, pf
 	for _, sp := range pz.Valor.Pasos {
 		st := sp.Titulo
 		if st == "" {
@@ -216,7 +219,7 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 		}
 		w.tramo(st, sp)
 	}
-	w.leer = w.e.Fichero
+	w.leer, w.actual = w.e.Fichero, nil
 	// «guarda» en un paso con «usa» renombra lo que guardó la pieza.
 	for _, k := range p.Guarda.Claves {
 		if !slices.Contains(w.guardados, k) {
@@ -597,7 +600,11 @@ func (w *escritor) etiquetas(tipo, valorNombre string) string {
 		}
 		pares = append(pares, par{k, v})
 	}
-	if w.f.Valor(valorNombre) != nil {
+	form := w.f
+	if w.actual != nil {
+		form = w.actual
+	}
+	if form.Valor(valorNombre) != nil || slices.Contains(w.guardados, valorNombre) {
 		poner("Name", "${"+variable(valorNombre)+"}")
 	}
 	for _, p := range w.f.Perfil().Etiquetas {
@@ -607,6 +614,9 @@ func (w *escritor) etiquetas(tipo, valorNombre string) string {
 	cab := w.e.Valor.Etiquetas
 	for _, k := range cab.Claves {
 		poner(k, w.convertir(cab.Mapa[k], dentroDobles, false))
+	}
+	for _, k := range w.etqPaso.Claves {
+		poner(k, w.convertir(w.etqPaso.Mapa[k], dentroDobles, false))
 	}
 	var lista []string
 	for _, p := range pares {

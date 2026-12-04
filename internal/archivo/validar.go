@@ -388,6 +388,9 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		}
 		v.textos(donde, p.Linea, antes, p.Opciones.Mapa[c])
 	}
+	for _, k := range p.Etiquetas.Claves {
+		v.textos(donde, p.Linea, antes, p.Etiquetas.Mapa[k])
+	}
 	if len(p.Opciones.Claves) > 0 && p.Orden == "" {
 		v.error(p.Linea, donde+": «opciones» se añaden a una «orden» y este paso no tiene")
 	}

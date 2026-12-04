@@ -840,3 +840,51 @@ pasos:
 		t.Fatal(err)
 	}
 }
+
+func TestLasEtiquetasDeLaRecetaYDelPasoLleganALaPieza(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/web/receta.yaml": {Data: []byte(`receta: web
+titulo: web
+valores:
+  proyecto:    { titulo: proyecto, defecto: MP5161-UD2 }
+  responsable: { titulo: responsable, defecto: "" }
+etiquetas:
+  proyecto: "{proyecto}"
+  responsable: "{responsable}"
+pasos:
+  - id: base
+    usa: maq
+    con: { maquina_nombre: ec2-base }
+    etiquetas: { funcion: base }
+  - id: suelto
+    orden: aws ec2 create-volume {etiquetas:volume}
+    etiquetas: { funcion: datos }
+    deshace: "no"
+`)},
+		"aws/piezas/maq.yaml": {Data: []byte(`pieza: maq
+titulo: maq
+valores:
+  maquina_nombre: { titulo: nombre }
+pasos:
+  - id: maquina
+    orden: aws ec2 run-instances {etiquetas:instance:maquina_nombre}
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("web", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ec2 run-instances --tag-specifications ResourceType=instance,Tags=[{Key=Name,Value=ec2-base},{Key=proyecto,Value=MP5161-UD2},{Key=funcion,Value=base}]"+fin, `{}`)
+	b.responde("aws ec2 create-volume --tag-specifications ResourceType=volume,Tags=[{Key=proyecto,Value=MP5161-UD2},{Key=funcion,Value=datos}]"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["web"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("web", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+}
