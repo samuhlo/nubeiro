@@ -1,0 +1,343 @@
+receta: web-balanceada
+titulo: web balanceada
+grupo: balanceo
+proveedor: aws
+origen: MP5161 · prácticas 03 y 05 y A2
+resumen: dos subredes, alb, plantilla, máquinas o auto scaling
+programas: [aws, curl]
+describe: >
+  Un balanceador de aplicación en dos zonas que reparte entre servidores
+  web lanzados desde una plantilla: dos máquinas fijas o un grupo de auto
+  scaling. Los servidores solo reciben el 80 desde el grupo del balanceador.
+
+valores:
+  vpc_nueva:        { titulo: "vpc nueva (si no, la de por defecto)", tipo: si_no, defecto: no }
+  vpc_nombre:       { titulo: vpc · nombre, defecto: "{patron:vpc}", cuando: vpc_nueva }
+  vpc_cidr:         { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16, cuando: vpc_nueva }
+  igw_nombre:       { titulo: internet gateway · nombre, defecto: "IGW-{vpc_nombre}", cuando: vpc_nueva }
+  subredes_defecto: { titulo: usar las subredes por defecto, tipo: si_no, defecto: no, cuando: no vpc_nueva }
+  zona_a:           { titulo: zona a, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona_b:           { titulo: zona b, tipo: eleccion, de: zonas, defecto: "{perfil.region}b" }
+  subred_a_nombre:  { titulo: subred a · nombre, defecto: "{patron:subred:Alb-A}", cuando: no subredes_defecto }
+  subred_a_cidr:    { titulo: subred a · cidr, tipo: cidr, defecto: 10.0.1.0/24, cuando: no subredes_defecto, explica: "Que no pise otra subred de la vpc: si lo hace, AWS no crea nada y se pide otro." }
+  subred_b_nombre:  { titulo: subred b · nombre, defecto: "{patron:subred:Alb-B}", cuando: no subredes_defecto }
+  subred_b_cidr:    { titulo: subred b · cidr, tipo: cidr, sin_solape: subred_a_cidr, defecto: 10.0.2.0/24, cuando: no subredes_defecto }
+  tabla_nombre:     { titulo: tabla de rutas · nombre, defecto: "RT-Alb-{perfil.alumno}", cuando: no subredes_defecto }
+
+  grupo_alb:        { titulo: grupo del balanceador · nombre, defecto: "{patron:grupo-seguridad:Alb}" }
+  grupo_web:        { titulo: grupo de los servidores · nombre, defecto: "{patron:grupo-seguridad:Web}" }
+  con_clave:        { titulo: clave y ssh en los servidores, tipo: si_no, defecto: sí, explica: "Sin clave ni puerto 22, se entra por SSM." }
+  clave:            { titulo: clave, defecto: "{perfil.defecto.clave}", cuando: con_clave }
+  perfil_lab:       { titulo: perfil de instancia (LabInstanceProfile), tipo: si_no, defecto: sí }
+  imds:             { titulo: imdsv2, tipo: eleccion, de: [required, optional], defecto: required }
+  tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
+  plantilla_nombre: { titulo: plantilla · nombre, defecto: "LT-Web-{perfil.alumno}" }
+  tg_nombre:        { titulo: grupo de destino · nombre, defecto: "TG-Web-{perfil.alumno}" }
+  alb_nombre:       { titulo: balanceador · nombre, defecto: "ALB-Web-{perfil.alumno}" }
+
+  auto_scaling:     { titulo: "auto scaling (si no, dos máquinas fijas)", tipo: si_no, defecto: sí }
+  maquina_a:        { titulo: máquina a · nombre, defecto: "{patron:instancia:Web-A}", cuando: no auto_scaling }
+  maquina_b:        { titulo: máquina b · nombre, defecto: "{patron:instancia:Web-B}", cuando: no auto_scaling }
+  asg_nombre:       { titulo: auto scaling · nombre, defecto: "ASG-Web-{perfil.alumno}", cuando: auto_scaling }
+  minimo:           { titulo: mínimo, tipo: numero, defecto: 1, cuando: auto_scaling }
+  deseado:          { titulo: deseado, tipo: numero, defecto: 2, cuando: auto_scaling }
+  maximo:           { titulo: máximo, tipo: numero, defecto: 3, cuando: auto_scaling }
+  gracia:           { titulo: gracia del chequeo · segundos, tipo: numero, defecto: 300, cuando: auto_scaling }
+  politica:         { titulo: política de escalado por cpu, tipo: si_no, defecto: no, cuando: auto_scaling }
+  politica_nombre:  { titulo: política · nombre, defecto: "CPU-Target-{perfil.alumno}", cuando: politica }
+  cpu_objetivo:     { titulo: cpu objetivo %, tipo: numero, defecto: 50, cuando: politica }
+  capacidad:        { titulo: cambiar la capacidad deseada al final, tipo: si_no, defecto: no, cuando: auto_scaling }
+  deseado_nuevo:    { titulo: deseado nuevo, tipo: numero, defecto: 3, cuando: capacidad }
+  carga:            { titulo: prueba de carga por ssm, tipo: si_no, defecto: no, cuando: auto_scaling, explica: "stress-ng en todas las máquinas del grupo: la cpu sube y la política lanza más." }
+  carga_segundos:   { titulo: carga · segundos, tipo: numero, defecto: 600, cuando: carga }
+  proyecto:         { titulo: etiqueta Project, defecto: "", avanzado: sí }
+
+etiquetas:
+  Project: "{proyecto}"
+
+variantes:
+  practica-03:
+    describe: la práctica 03 de MP5161, un alb en la vpc por defecto con dos máquinas fijas
+    vpc_nueva: no
+    subredes_defecto: no
+    zona_a: us-east-1a
+    zona_b: us-east-1b
+    subred_a_nombre: subred-alb-01
+    subred_a_cidr: 172.31.128.0/24
+    subred_b_nombre: subred-alb-02
+    subred_b_cidr: 172.31.129.0/24
+    tabla_nombre: rt-alb
+    grupo_alb: alb-web
+    grupo_web: servidores-web
+    plantilla_nombre: web-template
+    tg_nombre: tg-web
+    alb_nombre: alb-web-balancer
+    auto_scaling: no
+    maquina_a: ec2-subred-01
+    maquina_b: ec2-subred-02
+  practica-05:
+    describe: la práctica 05 de MP5161, auto scaling detrás del alb en las subredes por defecto
+    vpc_nueva: no
+    subredes_defecto: sí
+    plantilla_nombre: lt-web-ud2
+    tg_nombre: tg-web
+    alb_nombre: alb-web
+    auto_scaling: sí
+    asg_nombre: asg-web
+    minimo: 1
+    deseado: 2
+    maximo: 3
+    gracia: 300
+    politica: no
+  a2:
+    describe: la actividad A2 de MP5161, vpc propia, auto scaling con política y carga por ssm
+    vpc_nueva: sí
+    vpc_nombre: VPC-A2
+    vpc_cidr: 10.0.0.0/16
+    igw_nombre: IGW-A2
+    subred_a_nombre: Subnet-A2-Public-A
+    subred_a_cidr: 10.0.1.0/24
+    subred_b_nombre: Subnet-A2-Public-B
+    subred_b_cidr: 10.0.2.0/24
+    tabla_nombre: RT-A2-Public
+    grupo_alb: SG-A2-ALB
+    grupo_web: SG-A2-EC2
+    con_clave: no
+    imds: required
+    plantilla_nombre: LT-A2-Web
+    tg_nombre: TG-A2-Web
+    alb_nombre: ALB-A2
+    auto_scaling: sí
+    asg_nombre: ASG-A2-Web
+    minimo: 2
+    deseado: 2
+    maximo: 4
+    politica: sí
+    politica_nombre: CPU-A2-Target50
+    cpu_objetivo: 50
+    carga: sí
+    carga_segundos: 600
+    proyecto: A2
+
+pasos:
+  # --- la red: vpc nueva o la de por defecto ---
+  - id: vpc
+    titulo: vpc
+    cuando: vpc_nueva
+    usa: vpc-crear
+    con: { vpc_nombre: "{vpc_nombre}", vpc_cidr: "{vpc_cidr}" }
+  - id: vpc_defecto
+    titulo: vpc por defecto
+    cuando: no vpc_nueva
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: igw
+    titulo: internet gateway
+    cuando: vpc_nueva
+    usa: igw-crear
+    con: { vpc_id: "{vpc_id}", igw_nombre: "{igw_nombre}" }
+  - id: igw_defecto
+    titulo: internet gateway de la vpc por defecto
+    cuando: [no vpc_nueva, no subredes_defecto]
+    orden: aws ec2 describe-internet-gateways --filters Name=attachment.vpc-id,Values={vpc_id}
+    guarda: { igw_id: "InternetGateways[0].InternetGatewayId" }
+    deshace: "no"
+  - id: subred_a
+    titulo: subred a
+    cuando: no subredes_defecto
+    usa: subred-crear
+    con: { vpc_id: "{vpc_id}", subred_nombre: "{subred_a_nombre}", subred_cidr: "{subred_a_cidr}", zona: "{zona_a}" }
+    guarda: { subred_a_id: subred_id }
+  - id: subred_a_ip
+    titulo: ip pública automática en la a
+    cuando: no subredes_defecto
+    usa: subred-ip-publica
+    con: { subred_id: "{subred_a_id}" }
+  - id: subred_b
+    titulo: subred b
+    cuando: no subredes_defecto
+    usa: subred-crear
+    con: { vpc_id: "{vpc_id}", subred_nombre: "{subred_b_nombre}", subred_cidr: "{subred_b_cidr}", zona: "{zona_b}" }
+    guarda: { subred_b_id: subred_id }
+  - id: subred_b_ip
+    titulo: ip pública automática en la b
+    cuando: no subredes_defecto
+    usa: subred-ip-publica
+    con: { subred_id: "{subred_b_id}" }
+  - id: tabla
+    titulo: tabla de rutas
+    cuando: no subredes_defecto
+    usa: tabla-crear
+    con: { vpc_id: "{vpc_id}", tabla_nombre: "{tabla_nombre}" }
+  - id: ruta
+    titulo: ruta a internet
+    cuando: no subredes_defecto
+    usa: ruta-internet
+    con: { tabla_id: "{tabla_id}", igw_id: "{igw_id}" }
+  - id: asociar_a
+    titulo: la a usa la tabla
+    cuando: no subredes_defecto
+    usa: tabla-asociar
+    con: { subred_id: "{subred_a_id}", tabla_id: "{tabla_id}" }
+    guarda: { asociacion_a: asociacion_id }
+  - id: asociar_b
+    titulo: la b usa la tabla
+    cuando: no subredes_defecto
+    usa: tabla-asociar
+    con: { subred_id: "{subred_b_id}", tabla_id: "{tabla_id}" }
+    guarda: { asociacion_b: asociacion_id }
+  - id: subred_a_defecto
+    titulo: subred por defecto de la zona a
+    cuando: subredes_defecto
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona_a} Name=default-for-az,Values=true
+    guarda: { subred_a_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+  - id: subred_b_defecto
+    titulo: subred por defecto de la zona b
+    cuando: subredes_defecto
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona_b} Name=default-for-az,Values=true
+    guarda: { subred_b_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+
+  # --- grupos encadenados ---
+  - id: grupo_alb
+    titulo: grupo del balanceador
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_alb}", descripcion: "web desde internet al balanceador" }
+    guarda: { grupo_alb_id: grupo_id }
+  - id: grupo_alb_80
+    titulo: el balanceador abre el 80
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_alb_id}", protocolo: tcp, puerto: "80", origen: 0.0.0.0/0 }
+  - id: grupo_web
+    titulo: grupo de los servidores
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_web}", descripcion: "web solo desde el balanceador" }
+    guarda: { grupo_web_id: grupo_id }
+  - id: grupo_web_80
+    titulo: los servidores reciben el 80 solo del balanceador
+    explica: >
+      La regla no dice una ip sino el grupo del balanceador: solo él llega a
+      los servidores, aunque tengan ip pública.
+    usa: regla-desde-grupo
+    con: { grupo_id: "{grupo_web_id}", desde_id: "{grupo_alb_id}", protocolo: tcp, puerto: "80" }
+  - id: grupo_web_22
+    titulo: ssh a los servidores desde mi ip
+    cuando: con_clave
+    usa: regla-mi-ip
+    con: { grupo_id: "{grupo_web_id}", puerto: "22" }
+
+  # --- plantilla, grupo de destino, balanceador y listener ---
+  - id: plantilla
+    titulo: plantilla de lanzamiento
+    usa: plantilla-crear
+    con:
+      plantilla_nombre: "{plantilla_nombre}"
+      grupo_id: "{grupo_web_id}"
+      tipo: "{tipo}"
+      con_clave: "{con_clave}"
+      clave: "{clave}"
+      perfil_lab: "{perfil_lab}"
+      imds: "{imds}"
+      web_texto: "{plantilla_nombre}"
+  - id: grupo_destino
+    titulo: grupo de destino
+    usa: grupo-destino-crear
+    con: { vpc_id: "{vpc_id}", tg_nombre: "{tg_nombre}" }
+  - id: balanceador
+    titulo: balanceador
+    usa: balanceador-crear
+    con: { alb_nombre: "{alb_nombre}", subredes: "{subred_a_id},{subred_b_id}", grupo_id: "{grupo_alb_id}" }
+  - id: listener
+    titulo: listener del 80
+    usa: listener-crear
+    con: { alb_arn: "{alb_arn}", tg_arn: "{tg_arn}" }
+
+  # --- máquinas fijas o auto scaling ---
+  - id: maquina_a
+    titulo: máquina a desde la plantilla
+    cuando: no auto_scaling
+    usa: maquina-desde-plantilla
+    con: { plantilla_id: "{plantilla_id}", subred_id: "{subred_a_id}", maquina_nombre: "{maquina_a}" }
+    guarda: { maquina_a_id: maquina_id }
+  - id: maquina_b
+    titulo: máquina b desde la plantilla
+    cuando: no auto_scaling
+    usa: maquina-desde-plantilla
+    con: { plantilla_id: "{plantilla_id}", subred_id: "{subred_b_id}", maquina_nombre: "{maquina_b}" }
+    guarda: { maquina_b_id: maquina_id }
+  - id: registrar_a
+    titulo: la máquina a en el grupo de destino
+    cuando: no auto_scaling
+    usa: destinos-registrar
+    con: { tg_arn: "{tg_arn}", maquina_id: "{maquina_a_id}" }
+  - id: registrar_b
+    titulo: la máquina b en el grupo de destino
+    cuando: no auto_scaling
+    usa: destinos-registrar
+    con: { tg_arn: "{tg_arn}", maquina_id: "{maquina_b_id}" }
+  - id: auto_scaling
+    titulo: auto scaling
+    cuando: auto_scaling
+    usa: auto-scaling-crear
+    con:
+      asg_nombre: "{asg_nombre}"
+      plantilla_id: "{plantilla_id}"
+      subredes: "{subred_a_id},{subred_b_id}"
+      tg_arn: "{tg_arn}"
+      minimo: "{minimo}"
+      deseado: "{deseado}"
+      maximo: "{maximo}"
+      gracia: "{gracia}"
+  - id: politica
+    titulo: política de escalado
+    cuando: politica
+    usa: politica-cpu
+    con: { asg_nombre: "{asg_nombre}", politica: "{politica_nombre}", cpu_objetivo: "{cpu_objetivo}" }
+  - id: capacidad
+    titulo: capacidad deseada nueva
+    cuando: capacidad
+    usa: auto-scaling-capacidad
+    con: { asg_nombre: "{asg_nombre}", deseado: "{deseado_nuevo}" }
+  - id: carga
+    titulo: prueba de carga
+    cuando: carga
+    usa: ssm-orden-grupo
+    con:
+      asg_nombre: "{asg_nombre}"
+      orden_ssm: "dnf install -y stress-ng && (nohup stress-ng --cpu 0 --timeout {carga_segundos}s >/dev/null 2>&1 &)"
+
+comprobaciones:
+  - titulo: el balanceador responde
+    orden: curl -s -m 5 http://{alb_dns}
+    contiene: "{plantilla_nombre}"
+  - titulo: todos los destinos están sanos
+    orden: aws elbv2 describe-target-health --target-group-arn {tg_arn}
+    extrae: "length(TargetHealthDescriptions) > `0` && length(TargetHealthDescriptions[?TargetHealth.State!='healthy']) == `0`"
+    es: true
+  - titulo: a los servidores no se llega por el 80 desde una ip
+    orden: aws ec2 describe-security-group-rules --filters Name=group-id,Values={grupo_web_id}
+    extrae: "length(SecurityGroupRules[?!IsEgress && FromPort==`80` && CidrIpv4])"
+    es: 0
+  - titulo: la plantilla pide imdsv2
+    orden: aws ec2 describe-launch-template-versions --launch-template-id {plantilla_id} --versions $Default
+    extrae: "LaunchTemplateVersions[0].LaunchTemplateData.MetadataOptions.HttpTokens"
+    es: "{imds}"
+  - titulo: la política tiene su objetivo
+    cuando: politica
+    orden: aws autoscaling describe-policies --auto-scaling-group-name {asg_nombre} --policy-names {politica_nombre}
+    extrae: "ScalingPolicies[0].TargetTrackingConfiguration.TargetValue"
+    es: "{cpu_objetivo}"
+  - titulo: el auto scaling tiene las deseadas
+    cuando: auto_scaling
+    orden: aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names {asg_nombre}
+    extrae: "length(AutoScalingGroups[0].Instances[?LifecycleState=='InService']) >= AutoScalingGroups[0].DesiredCapacity"
+    es: true
+  - titulo: la carga hace crecer el grupo
+    cuando: [carga, politica]
+    manual: >
+      en CloudWatch, la cpu media del grupo pasa del {cpu_objetivo} % y el
+      auto scaling lanza máquinas hasta {maximo}; al acabar la carga, las quita
+  - titulo: el balanceador reparte
+    manual: recarga http://{alb_dns} varias veces y cambia el nombre de la máquina que responde

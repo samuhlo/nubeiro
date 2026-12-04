@@ -1,0 +1,33 @@
+pieza: maquina-desde-plantilla
+titulo: lanzar una máquina desde una plantilla
+sobre: plantilla-lanzamiento
+grupo: cómputo
+valores:
+  plantilla_id:      { titulo: plantilla de lanzamiento, tipo: recurso, de: plantilla-lanzamiento }
+  plantilla_version: { titulo: versión, defecto: $Default, avanzado: sí }
+  subred_id:         { titulo: subred, tipo: recurso, de: subred }
+  maquina_nombre:    { titulo: máquina · nombre, defecto: "{patron:instancia:Web}" }
+pasos:
+  - id: maquina
+    titulo: máquina desde la plantilla
+    explica: >
+      La plantilla ya dice la AMI, el tipo, el grupo y el user-data; aquí
+      solo se elige la subred y el nombre.
+    existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped
+    guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
+    orden: >
+      aws ec2 run-instances --launch-template LaunchTemplateId={plantilla_id},Version={plantilla_version}
+      --subnet-id {subred_id} {etiquetas:instance:maquina_nombre}
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    espera: aws ec2 wait instance-running --instance-ids {maquina_id}
+    deshace:
+      - aws ec2 terminate-instances --instance-ids {maquina_id}
+      - aws ec2 wait instance-terminated --instance-ids {maquina_id}
+    consola: maquina
+  - id: ip_publica
+    titulo: ip pública
+    existe: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda_si_existe: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
+    deshace: "no"

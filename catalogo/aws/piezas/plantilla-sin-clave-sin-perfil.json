@@ -1,0 +1,7 @@
+{
+  "ImageId": "{ami}",
+  "InstanceType": "{tipo}",
+  "SecurityGroupIds": ["{grupo_id}"],
+  "MetadataOptions": {"HttpTokens": "{imds}"},
+  "UserData": "{fichero64:user-data-web.sh}"
+}

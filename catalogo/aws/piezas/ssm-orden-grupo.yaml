@@ -1,0 +1,19 @@
+pieza: ssm-orden-grupo
+titulo: lanzar una orden por ssm en las máquinas de un auto scaling
+sobre: auto-scaling
+grupo: varios
+valores:
+  asg_nombre: { titulo: auto scaling, tipo: recurso, de: auto-scaling }
+  orden_ssm:  { titulo: orden, defecto: "hostname -f", explica: "Una línea de bash, sin comillas dobles." }
+pasos:
+  - id: enviar
+    titulo: orden por ssm en el grupo
+    explica: >
+      La orden va a todas las máquinas que llevan la etiqueta del grupo
+      (aws:autoscaling:groupName). No se espera: sirve para lanzar algo que
+      dura, como una prueba de carga.
+    orden: >
+      aws ssm send-command --targets Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
+      --document-name AWS-RunShellScript --parameters file://{fichero:ssm-orden.json}
+    guarda: { comando_id: Command.CommandId }
+    deshace: "no"

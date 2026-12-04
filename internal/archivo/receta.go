@@ -215,11 +215,27 @@ type GuardaFichero struct {
 	Extrae string `yaml:"extrae"`
 }
 
-// OrdenCon es la orden con las opciones cuyo sí/no se cumple.
+// CuandoDeOpcion lee la clave de una opción: uno o varios sí/no separados por
+// comas, que tienen que cumplirse todos («con_clave, no perfil_lab»).
+func CuandoDeOpcion(clave string) Cuando {
+	var c Cuando
+	for _, x := range strings.Split(clave, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			c = append(c, x)
+		}
+	}
+	return c
+}
+
+// OrdenCon es la orden con las opciones cuyos sí/no se cumplen.
 func (p *Paso) OrdenCon(cumple func(cuando string) bool) string {
 	o := p.Orden
 	for _, c := range p.Opciones.Claves {
-		if cumple(c) {
+		todos := true
+		for _, x := range CuandoDeOpcion(c) {
+			todos = todos && cumple(x)
+		}
+		if todos {
 			o = strings.TrimRight(o, " \n") + " " + p.Opciones.Mapa[c]
 		}
 	}

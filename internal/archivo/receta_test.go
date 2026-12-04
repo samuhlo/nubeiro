@@ -266,3 +266,32 @@ valor: ZoneName
 		t.Errorf("lista = %+v, %v", l, err)
 	}
 }
+
+func TestUnaOpcionPuedeDependerDeVariosSiNo(t *testing.T) {
+	p := Paso{Orden: "aws x", Opciones: Ordenado[string]{
+		Claves: []string{"a, no b", "a"},
+		Mapa:   map[string]string{"a, no b": "--uno", "a": "--dos"},
+	}}
+	si := map[string]bool{"a": true, "b": true}
+	cumple := func(c string) bool {
+		valor, negada := Condicion(c)
+		return si[valor] != negada
+	}
+	if got := p.OrdenCon(cumple); got != "aws x --dos" {
+		t.Errorf("con b: %q", got)
+	}
+	si["b"] = false
+	if got := p.OrdenCon(cumple); got != "aws x --uno --dos" {
+		t.Errorf("sin b: %q", got)
+	}
+	if got := CuandoDeOpcion("a, no b"); len(got) != 2 || got[1] != "no b" {
+		t.Errorf("cuando = %v", got)
+	}
+}
+
+func TestUnaComaSinComillasSeExplica(t *testing.T) {
+	_, err := LeerReceta([]byte("receta: r\ntitulo: r\nvalores:\n  vpc: { titulo: vpc (si no, la de por defecto), tipo: si_no }\npasos: []\n"))
+	if err == nil || err.Error() != "línea 4: clave desconocida «la de por defecto)»: ¿una coma dentro de un texto sin comillas? ponlo entre comillas" {
+		t.Errorf("err = %v", err)
+	}
+}

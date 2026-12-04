@@ -20,3 +20,8 @@ pasos:
     espera: aws ec2 wait subnet-available --subnet-ids {subred_id}
     deshace: aws ec2 delete-subnet --subnet-id {subred_id}
     consola: subred
+    # MOTIVO -> AWS mira el solape antes de crear y no crea nada; aquí se
+    # dice en claro y se propone cambiar el cidr.
+    si_falla:
+      InvalidSubnet.Conflict: { cambia: subred_cidr, dice: ese cidr se pisa con otra subred de la vpc }
+      InvalidSubnet.Range: { cambia: subred_cidr, dice: ese cidr no cabe en el de la vpc }

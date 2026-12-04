@@ -725,7 +725,7 @@ func (w *escritor) opciones(p archivo.Paso) string {
 	w.opcs = []string{"OPCIONES=()"}
 	for _, c := range p.Opciones.Claves {
 		texto := w.convertir(strings.Join(strings.Fields(p.Opciones.Mapa[c]), " "), fueraComillas, false)
-		w.opcs = append(w.opcs, "if "+prueba(c)+"; then OPCIONES+=("+texto+"); fi")
+		w.opcs = append(w.opcs, "if "+prueba(archivo.CuandoDeOpcion(c)...)+"; then OPCIONES+=("+texto+"); fi")
 	}
 	return " \"${OPCIONES[@]}\""
 }

@@ -383,8 +383,10 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.programa(donde, p.Linea, p.Orden)
 	}
 	for _, c := range p.Opciones.Claves {
-		if !v.esCondicion(c) {
-			v.error(p.Linea, fmt.Sprintf("%s: «opciones» de «%s»: tiene que ser un valor de tipo si_no", donde, c))
+		for _, x := range CuandoDeOpcion(c) {
+			if !v.esCondicion(x) {
+				v.error(p.Linea, fmt.Sprintf("%s: «opciones» de «%s»: tiene que ser un valor de tipo si_no", donde, x))
+			}
 		}
 		v.textos(donde, p.Linea, antes, p.Opciones.Mapa[c])
 	}
@@ -459,6 +461,13 @@ func (v *validador) usa(donde string, linea int, ref string, con Ordenado[Dato],
 		return nil
 	}
 	pz := e.Valor
+	// GUARD -> El motor repite el paso de la receta, no los de dentro de una pieza.
+	for _, sp := range pz.Pasos {
+		if sp.Repite != "" {
+			v.error(linea, fmt.Sprintf("%s: la pieza «%s» repite un paso; desde una receta, pon el «repite» en el paso que la usa", donde, e.Nombre))
+			break
+		}
+	}
 	for _, k := range con.Claves {
 		if _, ok := pz.Valores.Mapa[k]; !ok {
 			v.error(linea, fmt.Sprintf("%s: la pieza «%s» no tiene ningún valor «%s»", donde, e.Nombre, k))

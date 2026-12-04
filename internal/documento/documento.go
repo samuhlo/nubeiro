@@ -154,12 +154,16 @@ func ordenes(ls *[]Linea, p archivo.Paso, titulos map[string]string) {
 	if p.Orden != "" {
 		add(Orden, 4, "$ "+una(p.Orden))
 		for _, c := range p.Opciones.Claves {
-			valor, negada := archivo.Condicion(c)
-			con := "con"
-			if negada {
-				con = "sin"
+			var partes []string
+			for _, x := range archivo.CuandoDeOpcion(c) {
+				valor, negada := archivo.Condicion(x)
+				con := "con"
+				if negada {
+					con = "sin"
+				}
+				partes = append(partes, con+" «"+tituloDe(titulos, valor)+"»")
 			}
-			add(Aparte, 6, "+ "+una(p.Opciones.Mapa[c])+"   ("+con+" «"+tituloDe(titulos, valor)+"»)")
+			add(Aparte, 6, "+ "+una(p.Opciones.Mapa[c])+"   ("+strings.Join(partes, " y ")+")")
 		}
 	}
 	if p.Espera != nil {

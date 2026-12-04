@@ -319,3 +319,14 @@ func TestUnValorConCuandoNoHaceFaltaEnElCon(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestUnaPiezaConRepiteNoSeUsaDesdeUnaReceta(t *testing.T) {
+	n := nubeCon(recetaBuena)
+	pz := n.Piezas["nat-crear"]
+	pz.Valor.Pasos[0].Repite = "eip"
+	n.Piezas["nat-crear"] = pz
+	avisos := n.ValidarReceta("red", opciones)
+	if len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "la pieza «nat-crear» repite un paso; desde una receta, pon el «repite» en el paso que la usa") {
+		t.Errorf("avisos = %v", avisos)
+	}
+}

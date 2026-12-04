@@ -1,9 +1,9 @@
 {
   "ImageId": "{ami}",
   "InstanceType": "{tipo}",
-  "KeyName": "{clave}",
   "SecurityGroupIds": ["{grupo_id}"],
-  "IamInstanceProfile": {"Name": "{perfil_instancia}"},
-  "MetadataOptions": {"HttpTokens": "required"},
-  "UserData": "{fichero64:user-data-web.sh}"
+  "MetadataOptions": {"HttpTokens": "{imds}"},
+  "UserData": "{fichero64:user-data-web.sh}",
+  "KeyName": "{clave}",
+  "IamInstanceProfile": {"Name": "{perfil_instancia}"}
 }

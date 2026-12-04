@@ -71,7 +71,7 @@ func revisarClaves(n *yaml.Node, t reflect.Type) []string {
 			k, v := n.Content[i], n.Content[i+1]
 			ft, ok := campos[k.Value]
 			if !ok {
-				errs = append(errs, fmt.Sprintf("línea %d: clave desconocida «%s»", k.Line, k.Value))
+				errs = append(errs, fmt.Sprintf("línea %d: clave desconocida «%s»%s", k.Line, k.Value, pista(k.Value)))
 				continue
 			}
 			errs = append(errs, revisarClaves(v, ft)...)
@@ -144,6 +144,15 @@ func traducir(err error) error {
 		return fmt.Errorf("línea %s: el yaml no se entiende (%s)", m[1], m[2])
 	}
 	return err
+}
+
+// pista explica una clave que no parece una clave: en un mapa entre llaves,
+// una coma sin comillas parte el texto y lo de después pasa por una clave.
+func pista(clave string) string {
+	if strings.ContainsAny(clave, " ()«»") {
+		return ": ¿una coma dentro de un texto sin comillas? ponlo entre comillas"
+	}
+	return ""
 }
 
 func traducirLinea(e string) string {
