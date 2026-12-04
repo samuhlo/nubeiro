@@ -51,6 +51,8 @@ errores:
   caducada: [ExpiredToken, ExpiredTokenException, RequestExpired, SesionSSOCaducada]
   # el perfil no tiene credenciales que valgan
   sin_conectar: [NoCredentials, PerfilNoExiste, InvalidClientTokenId, SignatureDoesNotMatch]
+  # el recurso ya no está: al limpiar, cuenta como borrado («*» vale para el principio)
+  no_existe: ["*NotFound", "*NotFoundException", NoSuchBucket, NoSuchEntity, NoSuchKey, NoSuchMultiRegionAccessPoint]
   claros:
     PerfilNoExiste: ese perfil de aws cli no existe en ~/.aws
     NoCredentials: este perfil no tiene credenciales

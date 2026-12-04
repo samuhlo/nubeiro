@@ -570,12 +570,16 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				t.Guardados[k] = v
 			}
 			ent.Guardados = unir(ent.Guardados, t.Guardados)
-			if sp.Deshace != "" && sp.Deshace != "no" {
-				d, err := ent.Sustituir(sp.Deshace)
-				if err != nil {
-					return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: "no se puede saber cómo se borra: " + err.Error()})
+			if len(sp.Deshace) > 0 && !sp.Deshace.No() {
+				d := Deshacer{Paso: paso, Titulo: t.Titulo, Region: region}
+				for _, plantilla := range sp.Deshace {
+					o, err := ent.Sustituir(plantilla)
+					if err != nil {
+						return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: "no se puede saber cómo se borra: " + err.Error()})
+					}
+					d.Ordenes = append(d.Ordenes, o)
 				}
-				t.Deshacer = append(t.Deshacer, Deshacer{Paso: paso, Titulo: t.Titulo, Orden: d, Region: region})
+				t.Deshacer = append(t.Deshacer, d)
 			}
 		}
 		t.Esperando = sp.Espera != nil

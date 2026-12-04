@@ -377,10 +377,12 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		despues = despues.con(p.Espera.Guarda.Claves...)
 	}
 	switch {
-	case p.Deshace == "no":
-	case p.Deshace != "":
-		v.textos(donde, p.Linea, despues, p.Deshace)
-		v.programa(donde, p.Linea, p.Deshace)
+	case p.Deshace.No():
+	case len(p.Deshace) > 0:
+		for _, d := range p.Deshace {
+			v.textos(donde, p.Linea, despues, d)
+			v.programa(donde, p.Linea, d)
+		}
 	case p.Orden != "":
 		v.aviso(p.Linea, donde+": no dice cómo se deshace; si no hay nada que deshacer, pon «deshace: \"no\"»")
 	}

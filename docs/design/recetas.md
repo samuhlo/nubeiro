@@ -135,7 +135,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `orden` | lo que se ejecuta |
 | `guarda` | qué se saca de la respuesta para pasos posteriores |
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
-| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta) |
+| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. Una orden o una lista de órdenes que se lanzan en orden (`[terminate-instances …, wait instance-terminated …]`). `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta) |
 | `consola` | qué página de la consola abre el enlace de este recurso |
 | `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
@@ -229,6 +229,9 @@ Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/vari
 - **Fallo.** Un fallo para la ejecución, que queda «a medias»; no se borra nada. Si el código está en `si_falla`, se guarda el arreglo propuesto. Si la orden ya se lanzó y faltaba la espera, al seguir se retoma la espera sin repetir la orden.
 - **Programas.** Antes de empezar se mira que estén instalados los de `programas`; una orden de un programa no declarado no se lanza.
 - **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
+
+- **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite y una espera a medias se retoma sin lanzar otra vez su orden.
+- **Limpiar.** Solo tras escribir el número de la ejecución. Borra lo que creó, en orden inverso y cada cosa en su región; las órdenes de un mismo `deshace` van en el orden escrito. Si un borrado falla, para; lo hecho queda apuntado y al volver a limpiar sigue por ahí. Lo que ya no existe (códigos de `errores.no_existe` del proveedor, `*NotFound` vale para todos los que acaban así) cuenta como borrado. Al terminar, la ejecución queda «limpiada».
 
 `~/.local/state/nubeiro/ejecuciones/0007/ejecucion.json` lleva: receta, contexto, perfil, región, cuenta, variante, los valores con su origen, el estado (`sin empezar`, `en marcha`, `a medias`, `hecha`, `limpiada`), los pasos con sus tramos y lo guardado. Se reescribe entero tras cada cambio.
 

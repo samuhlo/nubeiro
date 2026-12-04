@@ -44,6 +44,30 @@ func (d *Dato) UnmarshalYAML(n *yaml.Node) error {
 	return fmt.Errorf("línea %d: aquí va un texto o una lista", n.Line)
 }
 
+// Lineas es una orden o una lista de órdenes que se lanzan en orden
+// (terminar una máquina y esperar a que termine).
+type Lineas []string
+
+func (l *Lineas) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		*l = Lineas{n.Value}
+		return nil
+	case yaml.SequenceNode:
+		for _, e := range n.Content {
+			if e.Kind != yaml.ScalarNode {
+				return fmt.Errorf("línea %d: aquí va una orden por línea", e.Line)
+			}
+			*l = append(*l, e.Value)
+		}
+		return nil
+	}
+	return fmt.Errorf("línea %d: aquí va una orden o una lista de órdenes", n.Line)
+}
+
+// No dice si está escrito «no»: no hay nada que deshacer.
+func (l Lineas) No() bool { return len(l) == 1 && l[0] == "no" }
+
 // Ordenado es un mapa de YAML que conserva el orden en que está escrito.
 type Ordenado[T any] struct {
 	Claves []string
@@ -165,7 +189,7 @@ type Paso struct {
 	Orden          string             `yaml:"orden"`
 	Guarda         Ordenado[string]   `yaml:"guarda"`
 	Espera         *Espera            `yaml:"espera"`
-	Deshace        string             `yaml:"deshace"`
+	Deshace        Lineas             `yaml:"deshace"`
 	Consola        string             `yaml:"consola"`
 	Usa            string             `yaml:"usa"`
 	Con            Ordenado[Dato]     `yaml:"con"`

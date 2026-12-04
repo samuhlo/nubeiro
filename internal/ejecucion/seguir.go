@@ -1,0 +1,103 @@
+package ejecucion
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
+	"nubeiro/internal/valores"
+)
+
+// =============================================================================
+// [FLOW] SEGUIR Y LIMPIAR
+// Seguir es volver a ejecutar con los mismos valores: lo terminado no se
+// repite y una espera a medias se retoma sin lanzar otra vez su orden.
+// Limpiar borra, en orden inverso, lo que creó la ejecución y nada más, y
+// solo tras escribir su número.
+// =============================================================================
+
+// Restaurar monta el formulario de la receta con los valores que tenía la
+// ejecución, cada uno con su origen.
+func Restaurar(ej *Ejecucion, nube *archivo.Nube, perfil hogar.Perfil) (*valores.Formulario, error) {
+	e, ok := nube.Recetas[ej.Receta]
+	if !ok {
+		return nil, fmt.Errorf("la receta «%s» de la ejecución %s ya no existe", ej.Receta, ej.Numero)
+	}
+	f, err := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	if err != nil {
+		return nil, err
+	}
+	f.Variante = ej.Variante
+	for _, v := range ej.Valores {
+		if f.Valor(v.Nombre) == nil {
+			continue
+		}
+		texto := v.Dato.Texto
+		if v.Dato.EsLista {
+			texto = strings.Join(v.Dato.Lista, ",")
+		}
+		if err := f.Poner(v.Nombre, texto, valores.Origen(v.Origen)); err != nil {
+			return nil, fmt.Errorf("valor «%s» de la ejecución %s: %w", v.Nombre, ej.Numero, err)
+		}
+	}
+	return f, nil
+}
+
+// ApuntarValores deja en la ejecución los valores actuales del formulario
+// (por ejemplo, tras corregir uno para seguir).
+func (e *Ejecucion) ApuntarValores(f *valores.Formulario) {
+	e.Valores = nil
+	for _, v := range f.Valores() {
+		e.Valores = append(e.Valores, ValorGuardado{Nombre: v.Nombre, Dato: v.Dato, Origen: string(v.Origen)})
+	}
+}
+
+// Borrando es el tipo de evento de una orden de borrado.
+const Borrando TipoEvento = "borrando"
+
+// Limpiar borra lo creado, en orden inverso, si confirmacion es el número de
+// la ejecución. Si un borrado falla, para y lo hecho queda apuntado; al
+// volver a limpiar sigue por ahí. Lo que ya no existe cuenta como borrado.
+func (m *Motor) Limpiar(ctx context.Context, ej *Ejecucion, confirmacion string) error {
+	if strings.TrimSpace(confirmacion) != ej.Numero {
+		return fmt.Errorf("para borrar hay que escribir %s", ej.Numero)
+	}
+	perfil := ej.Perfil
+	if perfil == "" {
+		perfil = m.Contexto.Perfil
+	}
+	for _, d := range ej.aDeshacer() {
+		for d.Hechas < len(d.Ordenes) {
+			o := orden.Orden{Titulo: "borrar " + d.Titulo, Linea: d.Ordenes[d.Hechas]}
+			e := &orden.Ejecutor{Lanzador: m.Lanzador, Proveedor: m.Nube.Proveedor, Perfil: perfil, Region: d.Region,
+				Reconectar: m.Reconectar, Registro: &orden.Registro{
+					Ruta: ej.dir + "/ordenes.sh", Ahora: m.Ahora,
+					Cabecera: fmt.Sprintf("nubeiro · ejecución %s · %s · %s", ej.Numero, ej.Receta, ej.Contexto),
+				}}
+			mostrada := o.Linea
+			if args, err := e.Preparar(o); err == nil {
+				mostrada = orden.Mostrar(args, nil)
+			}
+			m.avisar(Evento{Tipo: Borrando, Paso: d.Paso, Titulo: d.Titulo, Orden: mostrada, Region: d.Region})
+			_, err := e.Lanzar(ctx, o)
+			var f *orden.Fallo
+			if err != nil && !(errors.As(err, &f) && m.Nube.Proveedor.Errores.EsNoExiste(f.Codigo)) {
+				ej.Guardar()
+				if f != nil {
+					return fmt.Errorf("borrar %s: %s · %s", d.Titulo, f.Claro, f.Codigo)
+				}
+				return fmt.Errorf("borrar %s: %w", d.Titulo, err)
+			}
+			d.Hechas++
+			if err := ej.Guardar(); err != nil {
+				return err
+			}
+		}
+	}
+	ej.Estado, ej.Fin = Limpiada, m.ahora()
+	return ej.Guardar()
+}

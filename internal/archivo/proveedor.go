@@ -8,6 +8,7 @@
 package archivo
 
 import (
+	"strings"
 	"time"
 )
 
@@ -93,6 +94,10 @@ type Errores struct {
 	// SinConectar son los códigos que quieren decir que el perfil no tiene
 	// credenciales que valgan.
 	SinConectar []string `yaml:"sin_conectar"`
+	// NoExiste son los códigos que quieren decir que el recurso ya no está;
+	// «*.NotFound» vale para todos los que acaban así. Al limpiar, borrar lo
+	// que ya no está cuenta como hecho.
+	NoExiste []string `yaml:"no_existe"`
 	// Claros dice en castellano qué quiere decir cada código.
 	Claros map[string]string `yaml:"claros"`
 }
@@ -126,4 +131,17 @@ type Etiquetas struct {
 	Opcion string `yaml:"opcion"`
 	Forma  string `yaml:"forma"`
 	Una    string `yaml:"una"`
+}
+
+// EsNoExiste dice si un código de error quiere decir «ya no está».
+func (e Errores) EsNoExiste(codigo string) bool {
+	for _, c := range e.NoExiste {
+		if sufijo, ok := strings.CutPrefix(c, "*"); ok && strings.HasSuffix(codigo, sufijo) {
+			return true
+		}
+		if c == codigo {
+			return true
+		}
+	}
+	return false
 }

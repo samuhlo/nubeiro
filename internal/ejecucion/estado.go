@@ -95,14 +95,19 @@ type Tramo struct {
 	Error     *ErrorTramo    `json:"error,omitempty"`
 }
 
-// Deshacer es una orden de borrado ya con sus ids, y dónde se lanza.
+// Deshacer es cómo se borra una cosa creada: sus órdenes ya con los ids, en
+// el orden en que se lanzan, y dónde. Hechas cuenta las ya lanzadas, para
+// que un «limpiar» cortado siga donde se quedó.
 type Deshacer struct {
-	Paso   string `json:"paso"`
-	Titulo string `json:"titulo"`
-	Orden  string `json:"orden"`
-	Region string `json:"region"`
-	Hecho  bool   `json:"hecho,omitempty"`
+	Paso    string   `json:"paso"`
+	Titulo  string   `json:"titulo"`
+	Ordenes []string `json:"ordenes"`
+	Region  string   `json:"region"`
+	Hechas  int      `json:"hechas,omitempty"`
 }
+
+// Hecho dice si ya se borró.
+func (d Deshacer) Hecho() bool { return d.Hechas >= len(d.Ordenes) }
 
 // ErrorTramo es cómo falló un tramo.
 type ErrorTramo struct {
@@ -131,12 +136,20 @@ func (e *Ejecucion) Paso(id string) *Paso {
 // creación: lo último que se hizo es lo primero que se borra.
 func (e *Ejecucion) Deshacer() []Deshacer {
 	var ds []Deshacer
+	for _, d := range e.aDeshacer() {
+		ds = append(ds, *d)
+	}
+	return ds
+}
+
+func (e *Ejecucion) aDeshacer() []*Deshacer {
+	var ds []*Deshacer
 	for i := len(e.Pasos) - 1; i >= 0; i-- {
 		p := e.Pasos[i]
 		for j := len(p.Tramos) - 1; j >= 0; j-- {
 			t := p.Tramos[j]
 			for k := len(t.Deshacer) - 1; k >= 0; k-- {
-				ds = append(ds, t.Deshacer[k])
+				ds = append(ds, &t.Deshacer[k])
 			}
 		}
 	}

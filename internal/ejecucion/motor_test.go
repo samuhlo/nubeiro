@@ -26,6 +26,7 @@ anade:
 errores:
   forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'
   caducada: [ExpiredToken]
+  no_existe: ["*.NotFound", NoSuchBucket]
   claros:
     UnauthorizedOperation: no tienes permiso para esto en esta cuenta
 etiquetas:
@@ -67,7 +68,9 @@ pasos:
     titulo: máquina
     orden: aws ec2 run-instances --instance-type {tipo}
     guarda: { maquina_id: "Instances[0].InstanceId" }
-    deshace: aws ec2 terminate-instances --instance-ids {maquina_id}
+    deshace:
+      - aws ec2 terminate-instances --instance-ids {maquina_id}
+      - aws ec2 wait instance-terminated --instance-ids {maquina_id}
     si_falla:
       UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }
   - id: oregon
@@ -227,11 +230,11 @@ func TestEjecutarEnteraCreaEnOrdenYLoApunta(t *testing.T) {
 	deshacer := ej.Deshacer()
 	var lineas []string
 	for _, d := range deshacer {
-		lineas = append(lineas, d.Orden+" @"+d.Region)
+		lineas = append(lineas, strings.Join(d.Ordenes, " && ")+" @"+d.Region)
 	}
 	wantD := []string{
 		"aws s3control delete --name p @us-west-2",
-		"aws ec2 terminate-instances --instance-ids i-1 @us-east-1",
+		"aws ec2 terminate-instances --instance-ids i-1 && aws ec2 wait instance-terminated --instance-ids i-1 @us-east-1",
 		"aws ec2 revoke --id r-80 @us-east-1",
 		"aws ec2 revoke --id r-22 @us-east-1",
 		"aws ec2 delete-vpc --vpc-id vpc-1 @us-east-1",
@@ -288,8 +291,8 @@ func TestLoQueYaExisteSeReutilizaYNoSeBorra(t *testing.T) {
 		t.Errorf("vpc = %+v", ej.Paso("vpc"))
 	}
 	for _, d := range ej.Deshacer() {
-		if strings.Contains(d.Orden, "delete-vpc") {
-			t.Errorf("no se borra lo que no se creó: %s", d.Orden)
+		if strings.Contains(strings.Join(d.Ordenes, " "), "delete-vpc") {
+			t.Errorf("no se borra lo que no se creó: %s", d.Ordenes)
 		}
 	}
 }
@@ -375,7 +378,7 @@ func TestUsaUnaPiezaConSusValores(t *testing.T) {
 	}
 	var lineas []string
 	for _, d := range ej.Deshacer() {
-		lineas = append(lineas, d.Orden)
+		lineas = append(lineas, d.Ordenes...)
 	}
 	if !strings.Contains(strings.Join(lineas, "\n"), "aws ec2 delete-nat --id nat-1\naws ec2 release-address --allocation-id eip-1") {
 		t.Errorf("deshacer:\n%s", strings.Join(lineas, "\n"))
@@ -451,7 +454,7 @@ pasos:
 	}
 	var lineas []string
 	for _, d := range ej.Deshacer() {
-		lineas = append(lineas, d.Orden)
+		lineas = append(lineas, d.Ordenes...)
 	}
 	if strings.Join(lineas, "|") != "aws ec2 delete-tags --key Project|aws ec2 delete-tags --key Owner" {
 		t.Errorf("deshacer = %v", lineas)
