@@ -1,0 +1,33 @@
+pieza: efs-access-point
+titulo: crear un access point de efs
+sobre: efs
+grupo: almacenamiento
+valores:
+  efs_id:   { titulo: efs, tipo: recurso, de: efs }
+  ap_nombre: { titulo: access point · nombre, defecto: "ap-{perfil.alumno}" }
+  ruta:     { titulo: carpeta, defecto: /datos }
+  uid:      { titulo: uid, tipo: numero, defecto: 1000 }
+  gid:      { titulo: gid, tipo: numero, defecto: 1000 }
+  permisos: { titulo: permisos, defecto: "0755" }
+pasos:
+  - id: access_point
+    titulo: access point
+    explica: >
+      Un access point es una puerta a una carpeta del EFS con un usuario
+      fijo (uid y gid): quien entra por él ve esa carpeta como raíz y escribe
+      como ese usuario. Si la carpeta no existe, la crea con esos permisos.
+    existe: aws efs describe-access-points --file-system-id {efs_id}
+    guarda_si_existe: { ap_id: "AccessPoints[?Name=='{ap_nombre}'].AccessPointId | [0]" }
+    orden: >
+      aws efs create-access-point --file-system-id {efs_id}
+      --posix-user Uid={uid},Gid={gid} --root-directory file://{fichero:efs-raiz.json}
+      --tags Key=Name,Value={ap_nombre}
+    guarda: { ap_id: AccessPointId, ap_arn: AccessPointArn }
+    espera:
+      orden: aws efs describe-access-points --access-point-id {ap_id}
+      extrae: "AccessPoints[0].LifeCycleState"
+      hasta: available
+      falla_si: error
+      cada: 5s
+      maximo: 5m
+    deshace: aws efs delete-access-point --access-point-id {ap_id}

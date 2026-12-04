@@ -141,6 +141,10 @@ func (m *Motor) preguntarHasta(ctx context.Context, e *orden.Ejecutor, o orden.O
 	var esperado time.Duration
 	for {
 		res, err := e.Lanzar(ctx, o)
+		var f *orden.Fallo
+		if errors.As(err, &f) && m.Nube.Proveedor.Errores.EsNoExiste(f.Codigo) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}

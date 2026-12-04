@@ -944,3 +944,35 @@ pasos:
 		t.Errorf("dormir = %v", b.dormir)
 	}
 }
+
+func TestAlLimpiarQueYaNoExistaCuentaComoRespuesta(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/mrap/receta.yaml": {Data: []byte(`receta: mrap
+titulo: mrap
+pasos:
+  - id: mrap
+    orden: aws s3control create --name m
+    deshace:
+      - aws s3control delete --name m
+      - orden: aws s3control get --name m
+        extrae: Status
+        hasta: BORRADO
+`)},
+	}})
+	b := nuevoBanco(t)
+	b.motor.Nube = cat.Nubes["aws"]
+	b.responde("aws s3control create --name m"+fin, `{}`)
+	b.responde("aws s3control delete --name m"+fin, `{}`)
+	b.falla("aws s3control get --name m"+fin, 254, "An error occurred (NoSuchBucket) when calling the Get operation: no está")
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := b.motor.Nube.Recetas["mrap"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, b.motor.Nube.Proveedor)
+	ej, _ := b.motor.Nueva("mrap", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.motor.Limpiar(context.Background(), ej, ej.Numero); err != nil {
+		t.Fatal(err)
+	}
+}

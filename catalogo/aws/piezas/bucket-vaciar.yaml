@@ -1,0 +1,22 @@
+pieza: bucket-vaciar
+titulo: vaciar un bucket con todas sus versiones
+sobre: bucket
+grupo: almacenamiento
+resumen: lo que «aws s3 rm» no borra con versionado
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+pasos:
+  - id: versiones
+    titulo: versiones y marcadores
+    explica: >
+      Con versionado, «aws s3 rm» solo pone marcadores de borrado: el bucket
+      sigue lleno y no se deja borrar. Hay que borrar cada versión y cada
+      marcador por su id. Esto no se deshace.
+    orden: aws s3api list-object-versions --bucket {bucket_nombre}
+    guarda: { versiones: "[Versions[], DeleteMarkers[]][] | [*].{Key: Key, VersionId: VersionId}" }
+    deshace: "no"
+  - id: borrar
+    titulo: borrar una versión
+    repite: versiones
+    orden: aws s3api delete-object --bucket {bucket_nombre} --key {elemento.Key} --version-id {elemento.VersionId}
+    deshace: "no"

@@ -1,0 +1,15 @@
+pieza: mrap-leer
+titulo: leer un fichero por el punto de acceso multirregión
+sobre: mrap
+grupo: almacenamiento
+valores:
+  mrap_alias:   { titulo: alias del punto de acceso (termina en .mrap) }
+  objeto_clave: { titulo: fichero, defecto: info.txt }
+pasos:
+  - id: leer
+    titulo: leer por el punto de acceso
+    explica: >
+      Por el MRAP se lee con su ARN en lugar del nombre del bucket; lo que
+      responde depende de qué bucket está más cerca.
+    orden: aws s3 cp s3://arn:aws:s3::{cuenta}:accesspoint/{mrap_alias}/{objeto_clave} -
+    deshace: "no"

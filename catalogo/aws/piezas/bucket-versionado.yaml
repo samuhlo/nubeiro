@@ -1,0 +1,18 @@
+pieza: bucket-versionado
+titulo: activar el versionado de un bucket
+sobre: bucket
+grupo: almacenamiento
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+pasos:
+  - id: versionado
+    titulo: versionado
+    explica: >
+      Con versionado, subir un fichero con el mismo nombre no pisa el
+      anterior: guarda otra versión, y borrar deja un marcador. La
+      replicación lo exige en los dos buckets. No se puede quitar, solo
+      suspender.
+    existe: aws s3api get-bucket-versioning --bucket {bucket_nombre}
+    guarda_si_existe: { versionado: "[Status][?@ == 'Enabled'] | [0]" }
+    orden: aws s3api put-bucket-versioning --bucket {bucket_nombre} --versioning-configuration Status=Enabled
+    deshace: aws s3api put-bucket-versioning --bucket {bucket_nombre} --versioning-configuration Status=Suspended

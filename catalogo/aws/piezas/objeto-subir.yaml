@@ -15,5 +15,7 @@ pasos:
     existe: aws s3api head-object --bucket {bucket_nombre} --key {objeto_clave}
     guarda_si_existe: { objeto_etag: ETag }
     orden: aws s3api put-object --bucket {bucket_nombre} --key {objeto_clave} --body {fichero:objeto.txt}
-    guarda: { objeto_etag: ETag }
-    deshace: aws s3api delete-object --bucket {bucket_nombre} --key {objeto_clave}
+    # MOTIVO -> Con versionado, borrar sin versión deja un marcador y el bucket
+    # no se vacía. Sin versionado, la versión de un objeto es «null».
+    guarda: { objeto_etag: ETag, objeto_version: "VersionId || 'null'" }
+    deshace: aws s3api delete-object --bucket {bucket_nombre} --key {objeto_clave} --version-id {objeto_version}
