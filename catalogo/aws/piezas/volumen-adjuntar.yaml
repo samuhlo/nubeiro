@@ -1,0 +1,19 @@
+pieza: volumen-adjuntar
+titulo: adjuntar un volumen
+sobre: volumen
+grupo: cómputo
+valores:
+  volumen_id:  { titulo: volumen, tipo: recurso, de: volumen }
+  maquina_id:  { titulo: máquina, tipo: recurso, de: maquina }
+  dispositivo: { titulo: dispositivo, defecto: /dev/sdf }
+pasos:
+  - id: adjuntar
+    titulo: adjuntar
+    explica: >
+      El disco aparece en la máquina, sin formato. Formatearlo y montarlo
+      pasa dentro de la máquina (mkfs, mount, /etc/fstab).
+    orden: aws ec2 attach-volume --volume-id {volumen_id} --instance-id {maquina_id} --device {dispositivo}
+    espera: aws ec2 wait volume-in-use --volume-ids {volumen_id}
+    deshace:
+      - aws ec2 detach-volume --volume-id {volumen_id}
+      - aws ec2 wait volume-available --volume-ids {volumen_id}

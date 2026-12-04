@@ -1,0 +1,12 @@
+pieza: maquina-reiniciar
+titulo: reiniciar la máquina
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+pasos:
+  - id: reiniciar
+    titulo: reiniciar
+    explica: reiniciar la máquina.
+    orden: aws ec2 reboot-instances --instance-ids {maquina_id}
+    deshace: "no"

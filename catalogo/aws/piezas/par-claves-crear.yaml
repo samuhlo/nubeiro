@@ -1,0 +1,19 @@
+pieza: par-claves-crear
+titulo: crear un par de claves
+grupo: cómputo
+valores:
+  clave_nombre: { titulo: clave · nombre, defecto: "clave-{perfil.alumno}" }
+pasos:
+  - id: clave
+    titulo: par de claves
+    explica: >
+      AWS guarda la clave pública y te da la privada una sola vez: se
+      escribe en ~/.ssh con permisos 600 y no se guarda en ningún otro
+      sitio. vockey solo existe en us-east-1; en otra región hace falta una.
+    existe: aws ec2 describe-key-pairs --key-names {clave_nombre}
+    guarda_si_existe: { clave_id: "KeyPairs[0].KeyPairId" }
+    orden: aws ec2 create-key-pair --key-name {clave_nombre} --key-format pem {etiquetas:key-pair:clave_nombre}
+    guarda: { clave_id: KeyPairId }
+    guarda_en_fichero: { ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }
+    deshace: aws ec2 delete-key-pair --key-name {clave_nombre}
+    consola: par-claves

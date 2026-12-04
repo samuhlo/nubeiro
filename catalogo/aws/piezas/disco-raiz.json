@@ -1,0 +1,1 @@
+[{"DeviceName": "/dev/xvda", "Ebs": {"VolumeSize": {disco_gib}, "VolumeType": "{disco_tipo}", "DeleteOnTermination": true}}]

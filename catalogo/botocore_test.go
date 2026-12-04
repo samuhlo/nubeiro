@@ -110,8 +110,10 @@ var globales = map[string]bool{"--profile": true, "--region": true, "--output": 
 
 // personalizadas son opciones que AWS CLI añade a una operación y no están
 // en el modelo: awscli/customizations/ec2/secgroupsimplify.py (--protocol,
-// --port, --cidr, --source-group, --group-owner) y el sentido de una regla
-// de nacl («--egress | --ingress»: --ingress es el no de Egress).
+// --port, --cidr, --source-group, --group-owner), el sentido de una regla
+// de nacl («--egress | --ingress»: --ingress es el no de Egress), la clave
+// para descifrar la contraseña de windows (decryptpassword.py) y lo que
+// runinstances.py y addcount.py añaden a run-instances.
 var personalizadas = map[string][]string{
 	"ec2 authorize-security-group-ingress": {"--protocol", "--port", "--cidr", "--source-group", "--group-owner"},
 	"ec2 revoke-security-group-ingress":    {"--protocol", "--port", "--cidr", "--source-group", "--group-owner"},
@@ -120,7 +122,13 @@ var personalizadas = map[string][]string{
 	"ec2 create-network-acl-entry":         {"--ingress"},
 	"ec2 delete-network-acl-entry":         {"--ingress"},
 	"ec2 replace-network-acl-entry":        {"--ingress"},
+	"ec2 get-password-data":                {"--priv-launch-key"},
+	"ec2 run-instances":                    {"--count", "--associate-public-ip-address", "--no-associate-public-ip-address", "--secondary-private-ip-addresses", "--secondary-private-ip-address-count"},
 }
+
+// porDefecto son obligatorias del modelo que AWS CLI rellena solo
+// (addcount.py: MinCount y MaxCount a 1).
+var porDefecto = map[string]bool{"ec2 run-instances --min-count": true, "ec2 run-instances --max-count": true}
 
 // equivale es una opción que cumple con una obligatoria.
 var equivale = map[string]string{"--ingress": "--egress"}
@@ -202,7 +210,7 @@ func TestElCatalogoCuadraConElAwsCliInstalado(t *testing.T) {
 			}
 		}
 		for _, r := range obligatorios {
-			if !puestas[r] && !puestas["--cli-input-json"] {
+			if !puestas[r] && !puestas["--cli-input-json"] && !porDefecto[svc+" "+op+" "+r] {
 				t.Errorf("%s: «aws %s %s» necesita «%s»", donde, svc, op, r)
 			}
 		}

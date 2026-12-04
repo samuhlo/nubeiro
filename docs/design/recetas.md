@@ -29,7 +29,7 @@ Dentro de cualquier orden o fichero, `{…}` se sustituye antes de ejecutar:
 | `{patron:vpc}` | el nombre que sale del patrón de ese tipo de recurso |
 | `{etiquetas:vpc}` | el `--tag-specifications` completo: `Name`, las etiquetas del perfil y las de la receta. `Name` sale del valor `vpc_nombre`; `{etiquetas:subnet:publica_nombre}` dice de qué valor sale. La forma la pone `proveedor.yaml` (`etiquetas`) |
 | `{fichero:user-data.sh}` | la ruta a ese fichero, ya con sus propias sustituciones hechas |
-| `{fichero64:user-data.sh}` | el contenido de ese fichero, con sus sustituciones, en base64 (el user-data de una plantilla de lanzamiento) |
+| `{fichero64:user-data.sh}` | el contenido de ese fichero, con sus sustituciones, en base64 (el user-data de una plantilla de lanzamiento). Vale también dentro de otro fichero (`plantilla.json` lleva `"UserData": "{fichero64:user-data-web.sh}"`); es lo único que vale dentro de un fichero, además de valores y guardados |
 | `{mi_ip}` | la IP pública desde la que se trabaja, con `/32`. Se pregunta una vez, con la orden `mi_ip` de `proveedor.yaml`, y solo si hace falta |
 | `{cuenta}` | el número de cuenta del contexto; `{cuenta.fin}` son sus cuatro últimas cifras |
 | `{region}` | la región en la que cae el paso |
@@ -140,7 +140,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `consola` | qué página de la consola abre el enlace de este recurso |
 | `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
-| `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada |
+| `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada; si el dato viene vacío (la contraseña de Windows tarda unos minutos), falla sin escribir nada y se puede volver a intentar. La línea del paso dice dónde quedó |
 | `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
 
 ### Varias regiones

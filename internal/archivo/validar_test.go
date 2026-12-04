@@ -225,3 +225,20 @@ func TestValidarTodoIncluyeLoQueNoSeLee(t *testing.T) {
 type errString string
 
 func (e errString) Error() string { return string(e) }
+
+func TestDentroDeUnFicheroSoloOtroEnBase64(t *testing.T) {
+	for marca, vale := range map[string]bool{"{fichero64:otro.sh}": true, "{fichero:otro.sh}": false, "{etiquetas:vpc}": false} {
+		n := nubeCon(recetaBuena)
+		e := n.Recetas["red"]
+		fs := e.fsys.(fstest.MapFS)
+		fs["aws/recetas/red/user-data.sh"] = &fstest.MapFile{Data: []byte("echo " + marca + "\n")}
+		fs["aws/recetas/red/otro.sh"] = &fstest.MapFile{Data: []byte("echo hola\n")}
+		avisos := n.ValidarReceta("red", opciones)
+		if vale && len(avisos) > 0 {
+			t.Errorf("%s: avisos = %v", marca, avisos)
+		}
+		if !vale && (len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "fichero «user-data.sh»: dentro de un fichero solo vale «{fichero64:…}», no «"+marca+"»")) {
+			t.Errorf("%s: avisos = %v", marca, avisos)
+		}
+	}
+}

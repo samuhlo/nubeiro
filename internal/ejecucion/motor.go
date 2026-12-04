@@ -595,7 +595,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 					return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
 				}
 				if _, err := os.Stat(ruta); err == nil {
-					return fallo(&ErrorTramo{Codigo: "FICHERO_EXISTE", Claro: "ya existe " + ruta + "; no se pisa. Cambia el nombre o muévelo"})
+					return fallo(&ErrorTramo{Codigo: "FICHERO_EXISTE", Claro: "ya existe " + abreviar(ruta) + "; no se pisa. Cambia el nombre o muévelo"})
 				}
 				rutaSecreto = ruta
 			}
@@ -605,6 +605,11 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 			}
 			if rutaSecreto != "" {
 				v, _ := orden.Extraer(res.JSON, sp.GuardaEnFichero.Extrae)
+				// GUARD -> Vacío no se escribe: un fichero vacío bloquearía el
+				// reintento (no se pisa lo que ya existe).
+				if strings.TrimSpace(orden.Texto(v)) == "" {
+					return fallo(&ErrorTramo{Codigo: "FICHERO_VACIO", Claro: "aún no hay nada que guardar en " + abreviar(rutaSecreto) + "; vuelve a intentarlo en unos minutos"})
+				}
 				if err := escribirSecreto(rutaSecreto, orden.Texto(v)); err != nil {
 					return fallo(&ErrorTramo{Codigo: "FICHERO", Claro: "no se pudo escribir " + rutaSecreto + ": " + err.Error()})
 				}
@@ -671,14 +676,28 @@ func extraerTodo(datos any, guarda archivo.Ordenado[string]) (map[string]any, bo
 
 // resumen es lo que se enseña de un tramo hecho: lo primero que guardó.
 func resumen(sp *archivo.Paso, t *Tramo) string {
+	var partes []string
+guardados:
 	for _, claves := range [][]string{sp.Guarda.Claves, sp.GuardaSiExiste.Claves} {
 		for _, k := range claves {
 			if v, ok := t.Guardados[k]; ok {
-				return orden.Texto(v)
+				partes = append(partes, orden.Texto(v))
+				break guardados
 			}
 		}
 	}
-	return ""
+	for _, f := range t.Ficheros {
+		partes = append(partes, "en "+abreviar(f))
+	}
+	return strings.Join(partes, " · ")
+}
+
+// abreviar escribe una ruta de tu carpeta personal con «~».
+func abreviar(ruta string) string {
+	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(ruta, home+string(os.PathSeparator)) {
+		return "~" + ruta[len(home):]
+	}
+	return ruta
 }
 
 // esperar espera con «wait» o preguntando hasta el estado buscado.
@@ -796,7 +815,10 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 				}
 				linea, err := e.Sustituir(plantilla)
 				if err != nil {
-					linea = plantilla
+					// GUARD -> Lo que aún no se sabe sale como «<nombre>»; un
+					// error aquí es de la receta y enseñar la plantilla cruda
+					// lo escondería.
+					return nil, fmt.Errorf("paso %s: %w", p.ID, err)
 				}
 				ej := r.ejecutor(pp.Region, false)
 				if args, err := ej.Preparar(orden.Orden{Linea: linea}); err == nil {

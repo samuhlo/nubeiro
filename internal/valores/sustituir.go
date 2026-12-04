@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"nubeiro/internal/archivo"
@@ -112,11 +113,11 @@ func (e *Entorno) marca(m archivo.Marca, estado comillas) (string, error) {
 		}
 		return citar([]string{ruta}, estado), nil
 	case "fichero64":
-		datos, err := e.contenido(m.Nombre)
+		b64, err := e.base64(m.Nombre, nil)
 		if err != nil {
 			return "", err
 		}
-		return citar([]string{base64.StdEncoding.EncodeToString([]byte(datos))}, estado), nil
+		return citar([]string{b64}, estado), nil
 	}
 	valores, pendiente, err := e.resolver(m)
 	if err != nil {
@@ -258,15 +259,30 @@ func (e *Entorno) fichero(nombre string) (string, error) {
 		}
 		return "", fmt.Errorf("no se puede usar el fichero «%s» aquí", nombre)
 	}
-	hecho, err := e.contenido(nombre)
+	hecho, err := e.contenido(nombre, nil)
 	if err != nil {
 		return "", err
 	}
 	return e.EscribirFichero(nombre, []byte(hecho))
 }
 
-// contenido es el fichero con sus sustituciones hechas.
-func (e *Entorno) contenido(nombre string) (string, error) {
+// base64 es el fichero con sus sustituciones hechas, en base64.
+func (e *Entorno) base64(nombre string, abiertos []string) (string, error) {
+	datos, err := e.contenido(nombre, abiertos)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString([]byte(datos)), nil
+}
+
+// contenido es el fichero con sus sustituciones hechas. Puede llevar otro
+// fichero en base64 (el user-data de una plantilla de lanzamiento); abiertos
+// son los que ya se están leyendo, para no entrar en bucle.
+func (e *Entorno) contenido(nombre string, abiertos []string) (string, error) {
+	if slices.Contains(abiertos, nombre) {
+		return "", fmt.Errorf("el fichero «%s» se usa a sí mismo", nombre)
+	}
+	abiertos = append(abiertos, nombre)
 	if e.LeerFichero == nil {
 		return "", fmt.Errorf("no se puede usar el fichero «%s» aquí", nombre)
 	}
@@ -275,6 +291,9 @@ func (e *Entorno) contenido(nombre string) (string, error) {
 		return "", fmt.Errorf("no hay ningún fichero «%s» junto a la receta", nombre)
 	}
 	hecho, err := archivo.ReemplazarLaxas(string(datos), func(m archivo.Marca) (string, error) {
+		if m.Clase == "fichero64" {
+			return e.base64(m.Nombre, abiertos)
+		}
 		vs, _, err := e.resolver(m)
 		return strings.Join(vs, ","), err
 	})

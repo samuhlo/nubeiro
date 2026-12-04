@@ -606,4 +606,44 @@ pasos:
 	if ej.Guardados["clave_id"] != "key-1" || ej.Paso("clave").Tramos[0].Ficheros[0] != ruta {
 		t.Errorf("guardados %v, ficheros %v", ej.Guardados, ej.Paso("clave").Tramos[0].Ficheros)
 	}
+	if r := ej.Paso("clave").Tramos[0].Resumen; r != "key-1 · en ~/.ssh/mi-clave.pem" {
+		t.Errorf("resumen = %q", r)
+	}
+
+	// Si aún no hay nada que guardar (la contraseña de windows tarda), falla
+	// sin dejar un fichero vacío y se puede volver a intentar.
+	os.Remove(ruta)
+	b.responde("aws ec2 create-key-pair --key-name mi-clave"+fin, `{"KeyPairId":"key-1","KeyMaterial":""}`)
+	ej, _ = b.motor.Nueva("clave", f)
+	err = b.motor.Ejecutar(context.Background(), ej, f)
+	var ep *ErrorPaso
+	if !errors.As(err, &ep) || ep.Fallo.Codigo != "FICHERO_VACIO" || !strings.Contains(ep.Fallo.Claro, "aún no hay nada que guardar") {
+		t.Errorf("error = %v", err)
+	}
+	if _, err := os.Stat(ruta); err == nil {
+		t.Error("dejó un fichero vacío")
+	}
+}
+
+func TestElPlanDiceLoQueNoSePuedeSustituir(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/rota/receta.yaml": {Data: []byte(`receta: rota
+titulo: rota
+pasos:
+  - id: plantilla
+    orden: aws ec2 create-launch-template --launch-template-data file://{fichero:no-esta.json}
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["rota"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	_, err := b.motor.Plan("rota", f)
+	if err == nil || err.Error() != "paso plantilla: no hay ningún fichero «no-esta.json» junto a la receta" {
+		t.Errorf("error = %v", err)
+	}
 }

@@ -1,0 +1,15 @@
+pieza: volumen-ampliar
+titulo: ampliar un volumen
+sobre: volumen
+grupo: cómputo
+valores:
+  volumen_id: { titulo: volumen, tipo: recurso, de: volumen }
+  gib:        { titulo: gib nuevos, tipo: numero, defecto: 10 }
+pasos:
+  - id: ampliar
+    titulo: ampliar
+    explica: >
+      Un volumen EBS solo crece. Después, dentro de la máquina, hay que
+      ampliar la partición y el sistema de ficheros (growpart, xfs_growfs).
+    orden: aws ec2 modify-volume --volume-id {volumen_id} --size {gib}
+    deshace: "no"

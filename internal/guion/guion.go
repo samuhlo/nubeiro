@@ -40,6 +40,7 @@ type escritor struct {
 	pre       []string // ficheros que escribir antes de la orden actual
 	region    string   // la expresión de la región del paso actual
 	enRepite  bool
+	leyendo   []string // ficheros que se están escribiendo, para no entrar en bucle
 	err       error
 }
 
@@ -613,6 +614,12 @@ var reMarcaFichero = regexp.MustCompile(`\$?\{([A-Za-z_][A-Za-z0-9_]*(?:[.:][A-Z
 // fichero apunta que hay que escribir un fichero antes de la orden: un
 // heredoc en el que solo las sustituciones de nubeiro se expanden.
 func (w *escritor) fichero(nombre string) {
+	if slices.Contains(w.leyendo, nombre) {
+		w.err = fmt.Errorf("el fichero «%s» se usa a sí mismo", nombre)
+		return
+	}
+	w.leyendo = append(w.leyendo, nombre)
+	defer func() { w.leyendo = w.leyendo[:len(w.leyendo)-1] }()
 	datos, err := w.e.Fichero(nombre)
 	if err != nil {
 		w.err = fmt.Errorf("no hay ningún fichero «%s» junto a la receta", nombre)

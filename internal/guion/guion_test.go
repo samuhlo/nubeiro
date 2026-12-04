@@ -190,3 +190,23 @@ func TestElGuionCorreConUnAwsFalso(t *testing.T) {
 		t.Errorf("salida:\n%s", out)
 	}
 }
+
+func TestUnFicheroQueSeUsaASiMismoNoCuelga(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/bucle/receta.yaml": {Data: []byte(`receta: bucle
+titulo: bucle
+pasos:
+  - id: x
+    orden: aws ec2 create-launch-template --launch-template-data file://{fichero:bucle.json}
+    deshace: "no"
+`)},
+		"aws/recetas/bucle/bucle.json": {Data: []byte(`{"UserData": "{fichero64:bucle.json}"}`)},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["bucle"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	if _, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"}); err == nil || !strings.Contains(err.Error(), "se usa a sí mismo") {
+		t.Errorf("error = %v", err)
+	}
+}

@@ -1,0 +1,51 @@
+pieza: maquina-crear
+titulo: lanzar una máquina
+sobre: subred
+grupo: cómputo
+resumen: amazon linux 2023 con apache por user-data
+valores:
+  subred_id:        { titulo: subred, tipo: recurso, de: subred }
+  grupo_id:         { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+  maquina_nombre:   { titulo: máquina · nombre, defecto: "{patron:instancia:Web}" }
+  tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
+  clave:            { titulo: clave, defecto: "{perfil.defecto.clave}" }
+  disco_gib:        { titulo: disco · gib, tipo: numero, defecto: "{perfil.defecto.disco.gib}" }
+  disco_tipo:       { titulo: disco · tipo, defecto: "{perfil.defecto.disco.tipo}", avanzado: sí }
+  perfil_instancia: { titulo: perfil de instancia, defecto: LabInstanceProfile, avanzado: sí, explica: "En Learner Lab no se crean roles: las máquinas llevan LabInstanceProfile." }
+  web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
+  ami_parametro:    { titulo: parámetro de la ami, defecto: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64, avanzado: sí }
+pasos:
+  - id: ami
+    titulo: ami de amazon linux 2023
+    orden: aws ssm get-parameter --name {ami_parametro}
+    guarda: { ami_id: Parameter.Value }
+    deshace: "no"
+  - id: maquina
+    titulo: máquina
+    explica: >
+      Una máquina virtual. El user-data es un guion que corre al arrancar:
+      instala Apache y deja una página. IMDSv2 obligatorio (HttpTokens
+      required) y el perfil de instancia del lab para hablar con AWS sin
+      claves.
+    existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped
+    guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
+    orden: >
+      aws ec2 run-instances --image-id {ami_id} --instance-type {tipo}
+      --subnet-id {subred_id} --security-group-ids {grupo_id} --key-name {clave}
+      --iam-instance-profile Name={perfil_instancia} --metadata-options HttpTokens=required
+      --block-device-mappings file://{fichero:disco-raiz.json}
+      --user-data file://{fichero:user-data-web.sh} {etiquetas:instance:maquina_nombre}
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    espera: aws ec2 wait instance-running --instance-ids {maquina_id}
+    deshace:
+      - aws ec2 terminate-instances --instance-ids {maquina_id}
+      - aws ec2 wait instance-terminated --instance-ids {maquina_id}
+    consola: maquina
+    si_falla:
+      UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }
+      InvalidKeyPair.NotFound: { cambia: clave, dice: esa clave no existe en esta región }
+  - id: ips
+    titulo: ips de la máquina
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress", ip_privada: "Reservations[0].Instances[0].PrivateIpAddress" }
+    deshace: "no"

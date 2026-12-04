@@ -1,0 +1,13 @@
+pieza: volumen-soltar
+titulo: soltar un volumen
+sobre: volumen
+grupo: cómputo
+valores:
+  volumen_id: { titulo: volumen, tipo: recurso, de: volumen }
+pasos:
+  - id: soltar
+    titulo: soltar
+    explica: Desmóntalo antes dentro de la máquina, o puede perder datos.
+    orden: aws ec2 detach-volume --volume-id {volumen_id}
+    espera: aws ec2 wait volume-available --volume-ids {volumen_id}
+    deshace: "no"

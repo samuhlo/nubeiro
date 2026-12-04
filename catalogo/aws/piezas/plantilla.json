@@ -1,0 +1,9 @@
+{
+  "ImageId": "{ami_id}",
+  "InstanceType": "{tipo}",
+  "KeyName": "{clave}",
+  "SecurityGroupIds": ["{grupo_id}"],
+  "IamInstanceProfile": {"Name": "{perfil_instancia}"},
+  "MetadataOptions": {"HttpTokens": "required"},
+  "UserData": "{fichero64:user-data-web.sh}"
+}

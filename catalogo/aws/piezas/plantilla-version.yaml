@@ -1,0 +1,33 @@
+pieza: plantilla-version
+titulo: nueva versión de una plantilla
+sobre: plantilla-lanzamiento
+grupo: cómputo
+resumen: cambia el tipo o la página y la deja por defecto
+valores:
+  plantilla_id:  { titulo: plantilla, tipo: recurso, de: plantilla-lanzamiento }
+  tipo:          { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
+  web_texto:     { titulo: texto de la página, defecto: "{perfil.alumno} · versión nueva" }
+  version_base:  { titulo: versión de partida, defecto: $Latest, avanzado: sí, explica: "Lo que no se cambia se copia de esta versión." }
+pasos:
+  - id: antes
+    titulo: versión por defecto de ahora
+    orden: aws ec2 describe-launch-templates --launch-template-ids {plantilla_id}
+    guarda: { version_antes: "LaunchTemplates[0].DefaultVersionNumber" }
+    deshace: "no"
+  - id: version
+    titulo: versión nueva
+    explica: >
+      Una plantilla no se edita: se le añaden versiones. La nueva copia la de
+      partida y cambia solo el tipo y el user-data.
+    orden: >
+      aws ec2 create-launch-template-version --launch-template-id {plantilla_id}
+      --source-version {version_base} --launch-template-data file://{fichero:plantilla-version.json}
+    guarda: { version: LaunchTemplateVersion.VersionNumber }
+    deshace: aws ec2 delete-launch-template-versions --launch-template-id {plantilla_id} --versions {version}
+  - id: defecto
+    titulo: dejarla por defecto
+    explica: >
+      El auto scaling que usa la versión «$Default» lanza las máquinas nuevas
+      con esta; las que ya corren no cambian hasta que se renuevan.
+    orden: aws ec2 modify-launch-template --launch-template-id {plantilla_id} --default-version {version}
+    deshace: aws ec2 modify-launch-template --launch-template-id {plantilla_id} --default-version {version_antes}

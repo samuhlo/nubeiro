@@ -615,7 +615,18 @@ func (v *validador) ficheroUsado(donde string, linea int, a ambito, nombre strin
 		return
 	}
 	v.vistos[nombre] = true
-	v.marcas(donde+", fichero «"+nombre+"»", linea, a, MarcasLaxas(string(datos)))
+	donde += ", fichero «" + nombre + "»"
+	var ms []Marca
+	for _, m := range MarcasLaxas(string(datos)) {
+		// GUARD -> Un fichero no es una línea de órdenes: ni otra ruta ni
+		// etiquetas tienen sentido dentro; otro fichero, solo en base64.
+		if m.Clase == "fichero" || m.Clase == "etiquetas" {
+			v.error(linea, fmt.Sprintf("%s: dentro de un fichero solo vale «{fichero64:…}», no «{%s}»", donde, m.Texto))
+			continue
+		}
+		ms = append(ms, m)
+	}
+	v.marcas(donde, linea, a, ms)
 }
 
 func listaDe(d Dato) []string {

@@ -1,0 +1,4 @@
+{
+  "InstanceType": "{tipo}",
+  "UserData": "{fichero64:user-data-web.sh}"
+}

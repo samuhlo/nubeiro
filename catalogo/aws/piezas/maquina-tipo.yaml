@@ -1,0 +1,26 @@
+pieza: maquina-tipo
+titulo: cambiar el tipo de una máquina
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+  tipo:       { titulo: tipo nuevo, tipo: eleccion, de: tipos-instancia, defecto: t3.small }
+pasos:
+  - id: parar
+    titulo: parar
+    explica: El tipo solo se cambia con la máquina parada.
+    orden: aws ec2 stop-instances --instance-ids {maquina_id}
+    espera: aws ec2 wait instance-stopped --instance-ids {maquina_id}
+    deshace: "no"
+  - id: tipo
+    titulo: cambiar el tipo
+    orden: aws ec2 modify-instance-attribute --instance-id {maquina_id} --instance-type Value={tipo}
+    deshace: "no"
+    si_falla:
+      UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }
+  - id: arrancar
+    titulo: arrancar
+    explica: Al arrancar, la IP pública cambia (si no es elástica).
+    orden: aws ec2 start-instances --instance-ids {maquina_id}
+    espera: aws ec2 wait instance-running --instance-ids {maquina_id}
+    deshace: "no"

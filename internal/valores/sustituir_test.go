@@ -172,3 +172,30 @@ func TestFicheroEnBase64(t *testing.T) {
 		t.Errorf("base64: %q", got)
 	}
 }
+
+func TestFicheroQueLlevaOtroEnBase64(t *testing.T) {
+	e := entorno(t)
+	e.LeerFichero = func(nombre string) ([]byte, error) {
+		switch nombre {
+		case "plantilla.json":
+			return []byte(`{"Name": "{vpc_nombre}", "UserData": "{fichero64:user-data.sh}"}`), nil
+		case "user-data.sh":
+			return []byte("echo {perfil.alumno}\n"), nil
+		case "bucle.json":
+			return []byte(`{"x": "{fichero64:bucle.json}"}`), nil
+		}
+		return nil, errors.New("no existe")
+	}
+	escritos := map[string]string{}
+	e.EscribirFichero = func(nombre string, datos []byte) (string, error) {
+		escritos[nombre] = string(datos)
+		return "/x/" + nombre, nil
+	}
+	sustituir(t, e, "aws ec2 x --datos file://{fichero:plantilla.json}")
+	if want := `{"Name": "VPC-samuel_l", "UserData": "ZWNobyBzYW11ZWxfbAo="}`; escritos["plantilla.json"] != want {
+		t.Errorf("plantilla:\n %q\nquiero\n %q", escritos["plantilla.json"], want)
+	}
+	if _, err := e.Sustituir("aws x file://{fichero:bucle.json}"); err == nil || !strings.Contains(err.Error(), "se usa a sí mismo") {
+		t.Errorf("bucle: %v", err)
+	}
+}

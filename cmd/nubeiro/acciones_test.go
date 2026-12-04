@@ -1,6 +1,7 @@
 package main
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -31,7 +32,8 @@ func TestPiezasYUnaPiezaSuelta(t *testing.T) {
 	p := nuevaPrueba(t)
 	conPieza(t, p)
 	p.correr("piezas")
-	if !strings.Contains(p.sal.String(), "  regla-anadir   añadir regla de entrada   sobre grupo-seguridad   [propia]\n") {
+	// MOTIVO -> El ancho de las columnas sale del catálogo de serie, que crece.
+	if !regexp.MustCompile(`(?m)^  regla-anadir +añadir regla de entrada +sobre grupo-seguridad +\[propia\]$`).MatchString(p.sal.String()) {
 		t.Errorf("piezas:\n%s", p.sal)
 	}
 	if codigo := p.correr("pieza", "regla-anadir", "--valor", "grupo_id=sg-1", "--valor", "puerto=443", "--si"); codigo != 0 {
