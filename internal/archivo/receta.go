@@ -330,13 +330,42 @@ type Recurso struct {
 	Titulo   string           `yaml:"titulo"`
 	Plural   string           `yaml:"plural"`
 	Grupo    string           `yaml:"grupo"`
+	Orden    int              `yaml:"orden"` // posición en la lista del explorador
 	Servicio string           `yaml:"servicio"`
 	Global   SiNo             `yaml:"global"` // no es de una región (buckets, mrap)
 	Lista    ListaRecurso     `yaml:"lista"`
 	Detalle  []DetalleRecurso `yaml:"detalle"`
+	Ver      VerRecurso       `yaml:"ver"`
 	Consola  string           `yaml:"consola"`
-	Borrar   string           `yaml:"borrar"`
-	Explica  string           `yaml:"explica"`
+	Borrar   Lineas           `yaml:"borrar"`
+	// Etiquetar y Desetiquetar ponen y quitan una etiqueta: «{id}»,
+	// «{clave}» y «{valor}».
+	Etiquetar    string `yaml:"etiquetar"`
+	Desetiquetar string `yaml:"desetiquetar"`
+	Explica      string `yaml:"explica"`
+}
+
+// VerRecurso dice cómo traer un recurso y qué enseñar de él.
+type VerRecurso struct {
+	Orden    string          `yaml:"orden"`
+	Elemento string          `yaml:"elemento"`
+	Campos   []CampoRecurso  `yaml:"campos"`
+	Listas   []ListaDeCampos `yaml:"listas"`
+}
+
+// CampoRecurso es un dato de un recurso; con Recurso, se puede saltar a él.
+type CampoRecurso struct {
+	Titulo  string `yaml:"titulo"`
+	Valor   string `yaml:"valor"`
+	Recurso string `yaml:"recurso"`
+}
+
+// ListaDeCampos es una lista dentro de un recurso (las reglas de un grupo):
+// cada elemento se escribe con Texto.
+type ListaDeCampos struct {
+	Titulo    string `yaml:"titulo"`
+	Elementos string `yaml:"elementos"`
+	Texto     string `yaml:"texto"`
 }
 
 // ListaRecurso dice cómo listar los recursos de un tipo.
@@ -349,7 +378,9 @@ type ListaRecurso struct {
 	Columnas  Ordenado[string] `yaml:"columnas"`
 }
 
-// DetalleRecurso es un salto a recursos relacionados.
+// DetalleRecurso son los recursos de otro tipo relacionados con este: la
+// orden de lista de ese tipo con lo que diga Filtro añadido («--filters
+// Name=vpc-id,Values={id}»).
 type DetalleRecurso struct {
 	Titulo  string `yaml:"titulo"`
 	Recurso string `yaml:"recurso"`

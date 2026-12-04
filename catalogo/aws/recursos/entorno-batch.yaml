@@ -1,0 +1,28 @@
+# Tipo de recurso «entorno-batch» para el explorador. Formato en docs/design/recetas.md.
+recurso: entorno-batch
+titulo: entorno de cómputo
+plural: entornos de cómputo
+grupo: contenedores y lotes
+orden: 5
+servicio: Batch
+lista:
+  orden: aws batch describe-compute-environments
+  elementos: "computeEnvironments[]"
+  id: computeEnvironmentName
+  nombre: computeEnvironmentName
+  columnas:
+    estado: state
+    salud: status
+    tipo: computeResources.type
+ver:
+  orden: aws batch describe-compute-environments --compute-environments {id}
+  elemento: "computeEnvironments[0]"
+  campos:
+    - { titulo: estado, valor: state }
+    - { titulo: salud, valor: status }
+    - { titulo: tipo, valor: computeResources.type }
+    - { titulo: vcpu máximas, valor: computeResources.maxvCpus }
+consola: "batch/home?region={region}#compute-environments"
+borrar:
+  - aws batch update-compute-environment --compute-environment {id} --state DISABLED
+  - aws batch delete-compute-environment --compute-environment {id}

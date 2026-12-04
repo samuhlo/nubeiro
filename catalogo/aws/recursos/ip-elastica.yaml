@@ -1,0 +1,26 @@
+# Tipo de recurso «ip-elastica» para el explorador. Formato en docs/design/recetas.md.
+recurso: ip-elastica
+titulo: ip elástica
+plural: ips elásticas
+grupo: redes
+orden: 6
+servicio: EC2
+lista:
+  orden: aws ec2 describe-addresses
+  elementos: "Addresses[]"
+  id: AllocationId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    ip: PublicIp
+    asociada a: "InstanceId || NetworkInterfaceId"
+ver:
+  orden: aws ec2 describe-addresses --allocation-ids {id}
+  elemento: "Addresses[0]"
+  campos:
+    - { titulo: ip, valor: PublicIp }
+    - { titulo: máquina, valor: InstanceId, recurso: maquina }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "ec2/home?region={region}#ElasticIpDetails:AllocationId={id}"
+borrar: aws ec2 release-address --allocation-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

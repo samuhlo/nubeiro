@@ -132,15 +132,24 @@ func (n *Nube) validarRecurso(e Entrada[Recurso]) []Aviso {
 			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "detalle «" + d.Titulo + "»: «" + d.Recurso + "» no es un tipo de recurso"})
 		}
 	}
-	for _, texto := range []string{r.Consola, r.Borrar, r.Lista.Orden} {
+	textos := append([]string{r.Consola, r.Lista.Orden, r.Ver.Orden, r.Etiquetar, r.Desetiquetar}, r.Borrar...)
+	for _, d := range r.Detalle {
+		textos = append(textos, d.Filtro)
+	}
+	for _, c := range r.Ver.Campos {
+		if _, ok := n.BuscarRecurso(c.Recurso); c.Recurso != "" && !ok {
+			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "campo «" + c.Titulo + "»: «" + c.Recurso + "» no es un tipo de recurso"})
+		}
+	}
+	for _, texto := range textos {
 		ms, err := Marcas(texto)
 		if err != nil {
 			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: err.Error()})
 			continue
 		}
 		for _, m := range ms {
-			if m.Clase != "" || !slices.Contains([]string{"id", "nombre", "region", "cuenta"}, m.Nombre) {
-				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "«{" + m.Texto + "}» no vale en un tipo de recurso; valen {id}, {nombre}, {region} y {cuenta}"})
+			if m.Clase != "" || !slices.Contains([]string{"id", "nombre", "region", "cuenta", "clave", "valor"}, m.Nombre) {
+				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "«{" + m.Texto + "}» no vale en un tipo de recurso; valen {id}, {nombre}, {region}, {cuenta}, {clave} y {valor}"})
 			}
 		}
 	}

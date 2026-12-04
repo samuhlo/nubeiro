@@ -1,0 +1,28 @@
+# Tipo de recurso «endpoint» para el explorador. Formato en docs/design/recetas.md.
+recurso: endpoint
+titulo: endpoint
+plural: endpoints
+grupo: redes
+orden: 9
+servicio: EC2
+lista:
+  orden: aws ec2 describe-vpc-endpoints
+  elementos: "VpcEndpoints[]"
+  id: VpcEndpointId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    servicio: ServiceName
+    tipo: VpcEndpointType
+    estado: State
+ver:
+  orden: aws ec2 describe-vpc-endpoints --vpc-endpoint-ids {id}
+  elemento: "VpcEndpoints[0]"
+  campos:
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+    - { titulo: servicio, valor: ServiceName }
+    - { titulo: tipo, valor: VpcEndpointType }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "vpcconsole/home?region={region}#EndpointDetails:vpcEndpointId={id}"
+borrar: aws ec2 delete-vpc-endpoints --vpc-endpoint-ids {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

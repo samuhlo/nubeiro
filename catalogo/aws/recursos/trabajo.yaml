@@ -1,0 +1,17 @@
+# Tipo de recurso «trabajo» para el explorador. Formato en docs/design/recetas.md.
+recurso: trabajo
+titulo: trabajo
+plural: trabajos
+grupo: contenedores y lotes
+orden: 8
+servicio: Batch
+explica: Los trabajos se ven desde su cola.
+lista:
+  orden: aws batch list-jobs
+  elementos: "jobSummaryList[]"
+  id: jobId
+  nombre: jobName
+  columnas:
+    estado: status
+    motivo: statusReason
+consola: "batch/home?region={region}#jobs"

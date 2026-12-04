@@ -1,0 +1,30 @@
+# Tipo de recurso «auto-scaling» para el explorador. Formato en docs/design/recetas.md.
+recurso: auto-scaling
+titulo: auto scaling
+plural: grupos de auto scaling
+grupo: balanceo
+orden: 3
+servicio: AutoScaling
+lista:
+  orden: aws autoscaling describe-auto-scaling-groups
+  elementos: "AutoScalingGroups[]"
+  id: AutoScalingGroupName
+  nombre: AutoScalingGroupName
+  columnas:
+    mínimo: MinSize
+    deseado: DesiredCapacity
+    máximo: MaxSize
+    máquinas: "length(Instances)"
+ver:
+  orden: aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names {id}
+  elemento: "AutoScalingGroups[0]"
+  campos:
+    - { titulo: mínimo, valor: MinSize }
+    - { titulo: deseado, valor: DesiredCapacity }
+    - { titulo: máximo, valor: MaxSize }
+    - { titulo: plantilla, valor: "LaunchTemplate.LaunchTemplateId || MixedInstancesPolicy.LaunchTemplate.LaunchTemplateSpecification.LaunchTemplateId", recurso: plantilla-lanzamiento }
+    - { titulo: gracia, valor: HealthCheckGracePeriod }
+  listas:
+    - { titulo: máquinas, elementos: "Instances[]", texto: "join(' · ', [InstanceId, LifecycleState, HealthStatus])" }
+consola: "ec2/home?region={region}#AutoScalingGroupDetails:id={id}"
+borrar: aws autoscaling delete-auto-scaling-group --auto-scaling-group-name {id} --force-delete

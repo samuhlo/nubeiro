@@ -1,0 +1,29 @@
+# Tipo de recurso «instantanea» para el explorador. Formato en docs/design/recetas.md.
+recurso: instantanea
+titulo: instantánea
+plural: instantáneas
+grupo: cómputo
+orden: 3
+servicio: EC2
+lista:
+  orden: aws ec2 describe-snapshots --owner-ids self
+  elementos: "Snapshots[]"
+  id: SnapshotId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    gib: VolumeSize
+    estado: State
+    volumen: VolumeId
+ver:
+  orden: aws ec2 describe-snapshots --snapshot-ids {id}
+  elemento: "Snapshots[0]"
+  campos:
+    - { titulo: volumen, valor: VolumeId, recurso: volumen }
+    - { titulo: gib, valor: VolumeSize }
+    - { titulo: estado, valor: State }
+    - { titulo: descripción, valor: Description }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "ec2/home?region={region}#SnapshotDetails:snapshotId={id}"
+borrar: aws ec2 delete-snapshot --snapshot-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

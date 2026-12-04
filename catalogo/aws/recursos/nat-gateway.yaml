@@ -1,0 +1,31 @@
+# Tipo de recurso «nat-gateway» para el explorador. Formato en docs/design/recetas.md.
+recurso: nat-gateway
+titulo: nat gateway
+plural: nat gateways
+grupo: redes
+orden: 5
+servicio: EC2
+lista:
+  orden: aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available
+  elementos: "NatGateways[]"
+  id: NatGatewayId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    estado: State
+    subred: SubnetId
+    ip pública: "NatGatewayAddresses[0].PublicIp"
+ver:
+  orden: aws ec2 describe-nat-gateways --nat-gateway-ids {id}
+  elemento: "NatGateways[0]"
+  campos:
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+    - { titulo: subred, valor: SubnetId, recurso: subred }
+    - { titulo: estado, valor: State }
+    - { titulo: ip elástica, valor: "NatGatewayAddresses[0].AllocationId", recurso: ip-elastica }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "vpcconsole/home?region={region}#NatGatewayDetails:natGatewayId={id}"
+borrar:
+  - aws ec2 delete-nat-gateway --nat-gateway-id {id}
+  - aws ec2 wait nat-gateway-deleted --nat-gateway-ids {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

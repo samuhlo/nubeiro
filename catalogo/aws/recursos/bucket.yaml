@@ -1,0 +1,22 @@
+# Tipo de recurso «bucket» para el explorador. Formato en docs/design/recetas.md.
+recurso: bucket
+titulo: bucket
+plural: buckets
+grupo: almacenamiento
+orden: 1
+servicio: S3
+global: sí
+explica: Los buckets no son de una región para listarlos; cada uno vive en la suya.
+lista:
+  orden: aws s3api list-buckets
+  elementos: "Buckets[]"
+  id: Name
+  nombre: Name
+  columnas:
+    creado: CreationDate
+ver:
+  orden: aws s3api get-bucket-versioning --bucket {id}
+  campos:
+    - { titulo: versionado, valor: "Status || 'sin activar'" }
+consola: "s3/buckets/{id}?region={region}"
+borrar: aws s3api delete-bucket --bucket {id}

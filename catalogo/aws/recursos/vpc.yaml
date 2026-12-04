@@ -1,0 +1,34 @@
+# Tipo de recurso «vpc» para el explorador. Formato en docs/design/recetas.md.
+recurso: vpc
+titulo: vpc
+plural: vpc
+grupo: redes
+orden: 1
+servicio: EC2
+explica: Una VPC es tu red privada dentro de AWS.
+lista:
+  orden: aws ec2 describe-vpcs
+  elementos: "Vpcs[]"
+  id: VpcId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    cidr: CidrBlock
+    por defecto: IsDefault
+ver:
+  orden: aws ec2 describe-vpcs --vpc-ids {id}
+  elemento: "Vpcs[0]"
+  campos:
+    - { titulo: cidr, valor: CidrBlock }
+    - { titulo: estado, valor: State }
+    - { titulo: por defecto, valor: IsDefault }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+detalle:
+  - { titulo: subredes, recurso: subred, filtro: "--filters Name=vpc-id,Values={id}" }
+  - { titulo: tablas de rutas, recurso: tabla-rutas, filtro: "--filters Name=vpc-id,Values={id}" }
+  - { titulo: internet gateway, recurso: internet-gateway, filtro: "--filters Name=attachment.vpc-id,Values={id}" }
+  - { titulo: grupos de seguridad, recurso: grupo-seguridad, filtro: "--filters Name=vpc-id,Values={id}" }
+  - { titulo: máquinas, recurso: maquina, filtro: "--filters Name=vpc-id,Values={id}" }
+consola: "vpcconsole/home?region={region}#VpcDetails:VpcId={id}"
+borrar: aws ec2 delete-vpc --vpc-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

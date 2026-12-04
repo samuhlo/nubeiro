@@ -1,0 +1,31 @@
+# Tipo de recurso «grupo-seguridad» para el explorador. Formato en docs/design/recetas.md.
+recurso: grupo-seguridad
+titulo: grupo de seguridad
+plural: grupos de seguridad
+grupo: redes
+orden: 7
+servicio: EC2
+lista:
+  orden: aws ec2 describe-security-groups
+  elementos: "SecurityGroups[]"
+  id: GroupId
+  nombre: GroupName
+  columnas:
+    vpc: VpcId
+    reglas de entrada: "length(IpPermissions)"
+ver:
+  orden: aws ec2 describe-security-groups --group-ids {id}
+  elemento: "SecurityGroups[0]"
+  campos:
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+    - { titulo: descripción, valor: Description }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+  listas:
+    - { titulo: entrada, elementos: "IpPermissions[]", texto: "join(' ', [IpProtocol, to_string(FromPort || 'todos'), 'desde', join(',', [IpRanges[].CidrIp, UserIdGroupPairs[].GroupId][])])" }
+    - { titulo: salida, elementos: "IpPermissionsEgress[]", texto: "join(' ', [IpProtocol, to_string(FromPort || 'todos'), 'hacia', join(',', IpRanges[].CidrIp)])" }
+detalle:
+  - { titulo: lo usan, recurso: maquina, filtro: "--filters Name=instance.group-id,Values={id}" }
+consola: "ec2/home?region={region}#SecurityGroup:groupId={id}"
+borrar: aws ec2 delete-security-group --group-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

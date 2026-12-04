@@ -13,7 +13,7 @@ quien_soy:
   origen: STS
 consola: "https://{region}.console.aws.amazon.com/"
 # orden de los grupos en la lista de recetas
-grupos: [redes, cómputo, contenedores y lotes, almacenamiento, costes, varios]
+grupos: [redes, cómputo, balanceo, contenedores y lotes, almacenamiento, costes, varios]
 
 # regiones que un paso puede escribir tal cual (sacadas de AWS CLI 2.37.9, botocore/data/endpoints.json)
 regiones: [af-south-1, ap-east-1, ap-east-2, ap-northeast-1, ap-northeast-2, ap-northeast-3,

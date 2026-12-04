@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strings"
 	"testing"
+
+	"github.com/jmespath/go-jmespath"
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/calculo"
 	"nubeiro/internal/comprobar"
 	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/explorar"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/orden"
 	"nubeiro/internal/valores"
@@ -149,5 +153,69 @@ func TestCosteDeS3DaLasCifrasDelEjercicio(t *testing.T) {
 				t.Errorf("%s · %s · %s = %.2f, quiero %.2f", variante, k[0], k[1], got, want)
 			}
 		}
+	}
+}
+
+// GUARD -> Cada expresión de los tipos de recurso compila: una errata en un
+// JMESPath dejaría el explorador vacío sin decir por qué.
+func TestLasExpresionesDeLosRecursosCompilan(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	if len(nube.Recursos) < 33 {
+		t.Errorf("tipos de recurso = %d", len(nube.Recursos))
+	}
+	for nombre, e := range nube.Recursos {
+		r := e.Valor
+		exprs := []string{r.Lista.Elementos, r.Lista.ID, r.Lista.Nombre, r.Ver.Elemento}
+		for _, k := range r.Lista.Columnas.Claves {
+			exprs = append(exprs, r.Lista.Columnas.Mapa[k])
+		}
+		for _, c := range r.Ver.Campos {
+			exprs = append(exprs, c.Valor)
+		}
+		for _, l := range r.Ver.Listas {
+			exprs = append(exprs, l.Elementos, l.Texto)
+		}
+		for _, x := range exprs {
+			if x == "" {
+				continue
+			}
+			if _, err := jmespath.Compile(x); err != nil {
+				t.Errorf("%s: «%s» no compila: %v", nombre, x, err)
+			}
+		}
+		if r.Lista.Orden == "" || r.Lista.Elementos == "" || r.Lista.ID == "" {
+			t.Errorf("%s: le falta cómo listarlo", nombre)
+		}
+	}
+}
+
+func TestUnGrupoDeSeguridadYUnaTablaDeRutasSeLeenBien(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	fin := " --profile academy --region us-east-1 --output json --no-cli-pager"
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws ec2 describe-security-groups --group-ids sg-1" + fin: {Salida: []byte(`{"SecurityGroups":[{"GroupId":"sg-1","GroupName":"SG-cloud-publica","VpcId":"vpc-1","Description":"web",
+			"IpPermissions":[{"IpProtocol":"tcp","FromPort":22,"ToPort":22,"IpRanges":[{"CidrIp":"83.44.12.7/32"}],"UserIdGroupPairs":[]},
+			                 {"IpProtocol":"tcp","FromPort":80,"ToPort":80,"IpRanges":[{"CidrIp":"0.0.0.0/0"}],"UserIdGroupPairs":[{"GroupId":"sg-alb"}]}],
+			"IpPermissionsEgress":[{"IpProtocol":"-1","IpRanges":[{"CidrIp":"0.0.0.0/0"}]}],
+			"Tags":[{"Key":"Owner","Value":"samuel_l"}]}]}`)},
+		"aws ec2 describe-instances --filters Name=instance.group-id,Values=sg-1" + fin: {Salida: []byte(`{"Reservations":[]}`)},
+		"aws ec2 describe-route-tables --route-table-ids rtb-1" + fin: {Salida: []byte(`{"RouteTables":[{"RouteTableId":"rtb-1","VpcId":"vpc-1",
+			"Routes":[{"DestinationCidrBlock":"10.0.0.0/16","GatewayId":"local"},{"DestinationCidrBlock":"0.0.0.0/0","GatewayId":"igw-1"}],
+			"Associations":[{"Main":false,"SubnetId":"subnet-1"}]}]}`)},
+	}}
+	x := &explorar.Explorador{Nube: nube, Lanzador: d, Perfil: "academy", Region: "us-east-1"}
+	sg, err := x.Ver(context.Background(), "grupo-seguridad", "sg-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sg.Nombre != "SG-cloud-publica" || strings.Join(sg.Listas[0].Elementos, " | ") != "tcp 22 desde 83.44.12.7/32 | tcp 80 desde 0.0.0.0/0,sg-alb" || sg.Listas[1].Elementos[0] != "-1 todos hacia 0.0.0.0/0" {
+		t.Errorf("grupo = %+v", sg)
+	}
+	rt, err := x.Ver(context.Background(), "tabla-rutas", "rtb-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(rt.Listas[0].Elementos, " | ") != "10.0.0.0/16 → local | 0.0.0.0/0 → igw-1" || rt.Listas[1].Elementos[0] != "subnet-1" {
+		t.Errorf("tabla = %+v", rt.Listas)
 	}
 }

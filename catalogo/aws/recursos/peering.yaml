@@ -1,0 +1,28 @@
+# Tipo de recurso «peering» para el explorador. Formato en docs/design/recetas.md.
+recurso: peering
+titulo: peering
+plural: peerings
+grupo: redes
+orden: 10
+servicio: EC2
+lista:
+  orden: aws ec2 describe-vpc-peering-connections
+  elementos: "VpcPeeringConnections[]"
+  id: VpcPeeringConnectionId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    estado: Status.Code
+    pide: RequesterVpcInfo.VpcId
+    acepta: AccepterVpcInfo.VpcId
+ver:
+  orden: aws ec2 describe-vpc-peering-connections --vpc-peering-connection-ids {id}
+  elemento: "VpcPeeringConnections[0]"
+  campos:
+    - { titulo: estado, valor: Status.Code }
+    - { titulo: vpc que pide, valor: RequesterVpcInfo.VpcId, recurso: vpc }
+    - { titulo: vpc que acepta, valor: AccepterVpcInfo.VpcId, recurso: vpc }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "vpcconsole/home?region={region}#PeeringConnectionDetails:VpcPeeringConnectionId={id}"
+borrar: aws ec2 delete-vpc-peering-connection --vpc-peering-connection-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

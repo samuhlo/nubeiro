@@ -1,0 +1,20 @@
+# Tipo de recurso «mrap» para el explorador. Formato en docs/design/recetas.md.
+recurso: mrap
+titulo: punto de acceso multirregión
+plural: puntos de acceso multirregión
+grupo: almacenamiento
+orden: 2
+servicio: S3
+global: sí
+explica: Sus órdenes van siempre a us-west-2, estén donde estén los buckets.
+lista:
+  orden: aws s3control list-multi-region-access-points --account-id {cuenta}
+  region: us-west-2
+  elementos: "AccessPoints[]"
+  id: Name
+  nombre: Name
+  columnas:
+    estado: Status
+    alias: Alias
+consola: "s3/mraps?region={region}"
+borrar: aws s3control delete-multi-region-access-point --account-id {cuenta} --details Name={id} --region us-west-2

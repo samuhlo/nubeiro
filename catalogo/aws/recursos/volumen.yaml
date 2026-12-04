@@ -1,0 +1,32 @@
+# Tipo de recurso «volumen» para el explorador. Formato en docs/design/recetas.md.
+recurso: volumen
+titulo: volumen
+plural: volúmenes
+grupo: cómputo
+orden: 2
+servicio: EC2
+lista:
+  orden: aws ec2 describe-volumes
+  elementos: "Volumes[]"
+  id: VolumeId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    gib: Size
+    tipo: VolumeType
+    estado: State
+    máquina: "Attachments[0].InstanceId"
+ver:
+  orden: aws ec2 describe-volumes --volume-ids {id}
+  elemento: "Volumes[0]"
+  campos:
+    - { titulo: gib, valor: Size }
+    - { titulo: tipo, valor: VolumeType }
+    - { titulo: estado, valor: State }
+    - { titulo: zona, valor: AvailabilityZone }
+    - { titulo: máquina, valor: "Attachments[0].InstanceId", recurso: maquina }
+    - { titulo: dispositivo, valor: "Attachments[0].Device" }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "ec2/home?region={region}#VolumeDetails:volumeId={id}"
+borrar: aws ec2 delete-volume --volume-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

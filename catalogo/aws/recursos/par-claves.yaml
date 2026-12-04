@@ -1,0 +1,24 @@
+# Tipo de recurso «par-claves» para el explorador. Formato en docs/design/recetas.md.
+recurso: par-claves
+titulo: par de claves
+plural: pares de claves
+grupo: cómputo
+orden: 5
+servicio: EC2
+lista:
+  orden: aws ec2 describe-key-pairs
+  elementos: "KeyPairs[]"
+  id: KeyName
+  nombre: KeyName
+  columnas:
+    tipo: KeyType
+    creado: CreateTime
+ver:
+  orden: aws ec2 describe-key-pairs --key-names {id}
+  elemento: "KeyPairs[0]"
+  campos:
+    - { titulo: id, valor: KeyPairId }
+    - { titulo: tipo, valor: KeyType }
+    - { titulo: huella, valor: KeyFingerprint }
+consola: "ec2/home?region={region}#KeyPairs:search={id}"
+borrar: aws ec2 delete-key-pair --key-name {id}

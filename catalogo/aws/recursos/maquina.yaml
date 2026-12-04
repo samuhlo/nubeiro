@@ -1,0 +1,44 @@
+# Tipo de recurso «maquina» para el explorador. Formato en docs/design/recetas.md.
+recurso: maquina
+titulo: máquina
+plural: máquinas
+grupo: cómputo
+orden: 1
+servicio: EC2
+lista:
+  orden: aws ec2 describe-instances
+  # MOTIVO -> El filtro de estado va aquí y no en --filters: las relaciones
+  # añaden su propio --filters y aws cli se quedaría solo con el último.
+  elementos: "Reservations[].Instances[?State.Name != 'terminated'][]"
+  id: InstanceId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    estado: State.Name
+    tipo: InstanceType
+    ip pública: PublicIpAddress
+    ip privada: PrivateIpAddress
+ver:
+  orden: aws ec2 describe-instances --instance-ids {id}
+  elemento: "Reservations[0].Instances[0]"
+  campos:
+    - { titulo: estado, valor: State.Name }
+    - { titulo: tipo, valor: InstanceType }
+    - { titulo: ami, valor: ImageId, recurso: imagen }
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+    - { titulo: subred, valor: SubnetId, recurso: subred }
+    - { titulo: zona, valor: Placement.AvailabilityZone }
+    - { titulo: ip pública, valor: PublicIpAddress }
+    - { titulo: ip privada, valor: PrivateIpAddress }
+    - { titulo: clave, valor: KeyName, recurso: par-claves }
+    - { titulo: perfil de instancia, valor: IamInstanceProfile.Arn }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+  listas:
+    - { titulo: grupos de seguridad, elementos: "SecurityGroups[]", texto: "join(' · ', [GroupId, GroupName])" }
+detalle:
+  - { titulo: volúmenes, recurso: volumen, filtro: "--filters Name=attachment.instance-id,Values={id}" }
+consola: "ec2/home?region={region}#InstanceDetails:instanceId={id}"
+borrar:
+  - aws ec2 terminate-instances --instance-ids {id}
+  - aws ec2 wait instance-terminated --instance-ids {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

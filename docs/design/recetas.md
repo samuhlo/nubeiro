@@ -266,6 +266,9 @@ Lo que necesita el explorador para enseñar y manejar una clase de recurso.
 recurso: vpc
 titulo: vpc
 plural: vpc
+grupo: redes                  # apartado en el explorador; los grupos van en el orden de proveedor.yaml
+orden: 1                      # posición dentro del grupo
+servicio: EC2                 # la columna de origen
 lista:
   orden: aws ec2 describe-vpcs
   elementos: "Vpcs[]"
@@ -274,16 +277,28 @@ lista:
   columnas:
     cidr: CidrBlock
     por defecto: IsDefault
-detalle:
-  - titulo: subredes
-    recurso: subred
-    filtro: "Name=vpc-id,Values={id}"
-  - titulo: tablas de rutas
-    recurso: tabla-rutas
-    filtro: "Name=vpc-id,Values={id}"
+ver:                          # uno solo: su orden, el elemento, sus campos y sus listas
+  orden: aws ec2 describe-vpcs --vpc-ids {id}
+  elemento: "Vpcs[0]"
+  campos:
+    - { titulo: cidr, valor: CidrBlock }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+detalle:                      # lo relacionado: la lista de ese tipo con este filtro añadido
+  - { titulo: subredes, recurso: subred, filtro: "--filters Name=vpc-id,Values={id}" }
+  - { titulo: tablas de rutas, recurso: tabla-rutas, filtro: "--filters Name=vpc-id,Values={id}" }
 consola: "vpcconsole/home?region={region}#VpcDetails:VpcId={id}"
-borrar: aws ec2 delete-vpc --vpc-id {id}
+borrar: aws ec2 delete-vpc --vpc-id {id}            # o una lista de órdenes
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 ```
+
+- Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
+- Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
+- `lista.region: us-west-2` fija la región de un tipo que solo vive en una (el punto de acceso multirregión); `global: sí` dice que no es de una región (buckets).
+- En las órdenes de un tipo valen `{id}`, `{nombre}`, `{region}`, `{cuenta}`, y en etiquetar `{clave}` y `{valor}`.
+- Ojo con `--filters` en la orden de lista: las relaciones añaden el suyo y AWS CLI se queda con el último; un filtro propio del tipo va en `elementos` (`Reservations[].Instances[?State.Name != 'terminated'][]`).
+
+El catálogo trae los 33 tipos de `catalogo.md`; una prueba compila todas sus expresiones.
 
 Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
 

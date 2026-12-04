@@ -1,0 +1,31 @@
+# Tipo de recurso «imagen» para el explorador. Formato en docs/design/recetas.md.
+recurso: imagen
+titulo: imagen
+plural: imágenes
+grupo: cómputo
+orden: 4
+servicio: EC2
+explica: Una AMI propia, hecha a partir de una máquina.
+lista:
+  orden: aws ec2 describe-images --owners self
+  elementos: "Images[]"
+  id: ImageId
+  nombre: Name
+  columnas:
+    estado: State
+    creada: CreationDate
+ver:
+  orden: aws ec2 describe-images --image-ids {id}
+  elemento: "Images[0]"
+  campos:
+    - { titulo: nombre, valor: Name }
+    - { titulo: estado, valor: State }
+    - { titulo: creada, valor: CreationDate }
+    - { titulo: descripción, valor: Description }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+  listas:
+    - { titulo: discos, elementos: "BlockDeviceMappings[]", texto: "join(' · ', [DeviceName, Ebs.SnapshotId || '', to_string(Ebs.VolumeSize || '')])" }
+consola: "ec2/home?region={region}#ImageDetails:imageId={id}"
+borrar: aws ec2 deregister-image --image-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

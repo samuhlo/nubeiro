@@ -1,0 +1,18 @@
+# Tipo de recurso «alarma» para el explorador. Formato en docs/design/recetas.md.
+recurso: alarma
+titulo: alarma
+plural: alarmas
+grupo: varios
+orden: 1
+servicio: CloudWatch
+lista:
+  orden: aws cloudwatch describe-alarms
+  elementos: "MetricAlarms[]"
+  id: AlarmName
+  nombre: AlarmName
+  columnas:
+    estado: StateValue
+    métrica: MetricName
+    umbral: Threshold
+consola: "cloudwatch/home?region={region}#alarmsV2:alarm/{id}"
+borrar: aws cloudwatch delete-alarms --alarm-names {id}

@@ -1,0 +1,23 @@
+# Tipo de recurso «repositorio-ecr» para el explorador. Formato en docs/design/recetas.md.
+recurso: repositorio-ecr
+titulo: repositorio ecr
+plural: repositorios ecr
+grupo: contenedores y lotes
+orden: 1
+servicio: ECR
+lista:
+  orden: aws ecr describe-repositories
+  elementos: "repositories[]"
+  id: repositoryName
+  nombre: repositoryName
+  columnas:
+    etiquetas: imageTagMutability
+    uri: repositoryUri
+ver:
+  orden: aws ecr describe-images --repository-name {id}
+  campos:
+    - { titulo: imágenes, valor: "length(imageDetails)" }
+  listas:
+    - { titulo: imágenes, elementos: "imageDetails[]", texto: "join(' · ', [join(',', imageTags || ['sin etiqueta']), to_string(imageSizeInBytes)])" }
+consola: "ecr/repositories/private/{cuenta}/{id}?region={region}"
+borrar: aws ecr delete-repository --repository-name {id} --force
