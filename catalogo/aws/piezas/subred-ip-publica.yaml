@@ -1,0 +1,15 @@
+pieza: subred-ip-publica
+titulo: dar ip pública automática
+sobre: subred
+grupo: redes
+valores:
+  subred_id: { titulo: subred, tipo: recurso, de: subred }
+pasos:
+  - id: ip
+    titulo: ip pública automática
+    explica: >
+      Las máquinas que arranquen en esta subred reciben una IP pública sin
+      pedirla. Es lo que hace «pública» a una subred, junto con la ruta al
+      internet gateway.
+    orden: aws ec2 modify-subnet-attribute --subnet-id {subred_id} --map-public-ip-on-launch
+    deshace: aws ec2 modify-subnet-attribute --subnet-id {subred_id} --no-map-public-ip-on-launch

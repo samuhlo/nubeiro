@@ -1,0 +1,18 @@
+pieza: regla-desde-grupo
+titulo: abrir un puerto a otro grupo
+sobre: grupo-seguridad
+grupo: redes
+valores:
+  grupo_id:  { titulo: grupo, tipo: recurso, de: grupo-seguridad }
+  desde_id:  { titulo: desde el grupo, tipo: recurso, de: grupo-seguridad }
+  protocolo: { titulo: protocolo, tipo: eleccion, de: [tcp, udp, icmp], defecto: tcp }
+  puerto:    { titulo: puerto, defecto: "80" }
+pasos:
+  - id: regla
+    titulo: regla desde otro grupo
+    explica: >
+      En vez de una IP, se deja entrar a las máquinas que están en otro
+      grupo (los servidores, solo desde el balanceador; la privada, solo
+      desde la pública).
+    orden: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --source-group {desde_id}
+    deshace: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --source-group {desde_id}

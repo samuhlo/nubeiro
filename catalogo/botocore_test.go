@@ -108,6 +108,23 @@ func cargarServicio(t *testing.T, raiz, nombre string) *servicio {
 var globales = map[string]bool{"--profile": true, "--region": true, "--output": true, "--query": true, "--no-cli-pager": true,
 	"--endpoint-url": true, "--no-paginate": true, "--max-items": true, "--page-size": true, "--starting-token": true, "--cli-input-json": true}
 
+// personalizadas son opciones que AWS CLI añade a una operación y no están
+// en el modelo: awscli/customizations/ec2/secgroupsimplify.py (--protocol,
+// --port, --cidr, --source-group, --group-owner) y el sentido de una regla
+// de nacl («--egress | --ingress»: --ingress es el no de Egress).
+var personalizadas = map[string][]string{
+	"ec2 authorize-security-group-ingress": {"--protocol", "--port", "--cidr", "--source-group", "--group-owner"},
+	"ec2 revoke-security-group-ingress":    {"--protocol", "--port", "--cidr", "--source-group", "--group-owner"},
+	"ec2 authorize-security-group-egress":  {"--protocol", "--port", "--cidr", "--source-group", "--group-owner"},
+	"ec2 revoke-security-group-egress":     {"--protocol", "--port", "--cidr", "--source-group", "--group-owner"},
+	"ec2 create-network-acl-entry":         {"--ingress"},
+	"ec2 delete-network-acl-entry":         {"--ingress"},
+	"ec2 replace-network-acl-entry":        {"--ingress"},
+}
+
+// equivale es una opción que cumple con una obligatoria.
+var equivale = map[string]string{"--ingress": "--egress"}
+
 // alto nivel o personalizaciones de AWS CLI que no salen del modelo.
 var aMano = map[string]bool{"s3": true, "configure": true, "sso": true, "ecr get-login-password": true, "ssm start-session": true}
 
@@ -167,6 +184,9 @@ func TestElCatalogoCuadraConElAwsCliInstalado(t *testing.T) {
 				}
 			}
 		}
+		for _, o := range personalizadas[svc+" "+op] {
+			miembros[o] = true
+		}
 		puestas := map[string]bool{}
 		for _, a := range args[3:] {
 			if !strings.HasPrefix(a, "--") {
@@ -174,6 +194,9 @@ func TestElCatalogoCuadraConElAwsCliInstalado(t *testing.T) {
 			}
 			a, _, _ = strings.Cut(a, "=")
 			puestas[a] = true
+			if e, ok := equivale[a]; ok {
+				puestas[e] = true
+			}
 			if !globales[a] && !miembros[a] {
 				t.Errorf("%s: «aws %s %s» no tiene la opción «%s»", donde, svc, op, a)
 			}

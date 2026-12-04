@@ -1,0 +1,16 @@
+pieza: ruta-peering
+titulo: añadir ruta por un peering
+sobre: tabla-rutas
+grupo: redes
+valores:
+  tabla_id:    { titulo: tabla de rutas, tipo: recurso, de: tabla-rutas }
+  peering_id:  { titulo: peering, tipo: recurso, de: peering }
+  destino:     { titulo: cidr de la otra vpc, tipo: cidr, defecto: 10.1.0.0/16 }
+pasos:
+  - id: ruta
+    titulo: ruta por el peering
+    explica: >
+      Para llegar a la otra VPC, el tráfico hacia su CIDR va por la conexión
+      de peering. Hace falta la ruta en los dos sentidos.
+    orden: aws ec2 create-route --route-table-id {tabla_id} --destination-cidr-block {destino} --vpc-peering-connection-id {peering_id}
+    deshace: aws ec2 delete-route --route-table-id {tabla_id} --destination-cidr-block {destino}

@@ -1,0 +1,23 @@
+pieza: nacl-regla-entrada
+titulo: añadir regla de entrada a una nacl
+sobre: nacl
+grupo: redes
+valores:
+  nacl_id:   { titulo: nacl, tipo: recurso, de: nacl }
+  numero:    { titulo: número de regla, tipo: numero, defecto: 100, explica: Se miran de menor a mayor; la primera que encaja decide. }
+  accion:    { titulo: acción, tipo: eleccion, de: [allow, deny], defecto: allow }
+  protocolo: { titulo: protocolo, tipo: eleccion, de: [tcp, udp, icmp, all], defecto: tcp }
+  desde:     { titulo: puerto desde, tipo: numero, defecto: 80 }
+  hasta:     { titulo: puerto hasta, tipo: numero, defecto: 80 }
+  cidr:      { titulo: cidr, tipo: cidr, defecto: 0.0.0.0/0 }
+pasos:
+  - id: regla
+    titulo: regla de entrada de la nacl
+    explica: >
+      Sin estado: si abres la entrada al 80, abre también la salida a los
+      puertos efímeros (1024-65535) para que vuelva la respuesta.
+    orden: >
+      aws ec2 create-network-acl-entry --network-acl-id {nacl_id} --rule-number {numero}
+      --ingress --rule-action {accion} --protocol {protocolo} --cidr-block {cidr}
+      --port-range From={desde},To={hasta}
+    deshace: aws ec2 delete-network-acl-entry --network-acl-id {nacl_id} --rule-number {numero} --ingress

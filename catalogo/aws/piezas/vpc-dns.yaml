@@ -1,0 +1,15 @@
+pieza: vpc-dns
+titulo: activar nombres dns
+sobre: vpc
+grupo: redes
+valores:
+  vpc_id: { titulo: vpc, tipo: recurso, de: vpc }
+pasos:
+  - id: dns
+    titulo: nombres dns
+    explica: >
+      Con los nombres DNS activos, cada máquina con IP pública tiene también
+      un nombre (ec2-…amazonaws.com). Lo necesitan, por ejemplo, los
+      endpoints de interfaz.
+    orden: aws ec2 modify-vpc-attribute --vpc-id {vpc_id} --enable-dns-hostnames
+    deshace: aws ec2 modify-vpc-attribute --vpc-id {vpc_id} --no-enable-dns-hostnames

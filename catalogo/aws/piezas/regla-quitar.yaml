@@ -1,0 +1,14 @@
+pieza: regla-quitar
+titulo: quitar regla de entrada
+sobre: grupo-seguridad
+grupo: redes
+valores:
+  grupo_id:  { titulo: grupo, tipo: recurso, de: grupo-seguridad }
+  protocolo: { titulo: protocolo, tipo: eleccion, de: [tcp, udp, icmp], defecto: tcp }
+  puerto:    { titulo: puerto, defecto: "80" }
+  origen:    { titulo: desde, tipo: cidr, defecto: 0.0.0.0/0 }
+pasos:
+  - id: regla
+    titulo: quitar la regla
+    orden: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --cidr {origen}
+    deshace: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --cidr {origen}

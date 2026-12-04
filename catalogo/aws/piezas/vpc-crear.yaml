@@ -1,0 +1,20 @@
+pieza: vpc-crear
+titulo: crear una vpc
+grupo: redes
+resumen: vpc con su cidr y su nombre
+valores:
+  vpc_nombre: { titulo: vpc · nombre, defecto: "{patron:vpc}" }
+  vpc_cidr:   { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
+pasos:
+  - id: vpc
+    titulo: vpc
+    explica: >
+      Una VPC es tu red privada dentro de AWS. El bloque CIDR dice cuántas
+      direcciones tiene; de él salen después las subredes.
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc --cidr-block {vpc_cidr} {etiquetas:vpc:vpc_nombre}
+    guarda: { vpc_id: Vpc.VpcId }
+    espera: aws ec2 wait vpc-available --vpc-ids {vpc_id}
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+    consola: vpc

@@ -1,0 +1,21 @@
+pieza: grupo-crear
+titulo: crear un grupo de seguridad
+sobre: vpc
+grupo: redes
+valores:
+  vpc_id:       { titulo: vpc, tipo: recurso, de: vpc }
+  grupo_nombre: { titulo: grupo · nombre, defecto: "{patron:grupo-seguridad:Web}" }
+  descripcion:  { titulo: descripción, defecto: "grupo de {perfil.alumno}" }
+pasos:
+  - id: grupo
+    titulo: grupo de seguridad
+    explica: >
+      Un grupo de seguridad es un cortafuegos con estado para las máquinas:
+      se abre lo que entra y la respuesta sale sola. Por defecto no deja
+      entrar nada y deja salir todo.
+    existe: aws ec2 describe-security-groups --filters Name=group-name,Values={grupo_nombre} Name=vpc-id,Values={vpc_id}
+    guarda_si_existe: { grupo_id: "SecurityGroups[0].GroupId" }
+    orden: aws ec2 create-security-group --group-name {grupo_nombre} --description {descripcion} --vpc-id {vpc_id} {etiquetas:security-group:grupo_nombre}
+    guarda: { grupo_id: GroupId }
+    deshace: aws ec2 delete-security-group --group-id {grupo_id}
+    consola: grupo-seguridad

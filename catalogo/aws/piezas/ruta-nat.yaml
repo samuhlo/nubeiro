@@ -1,0 +1,16 @@
+pieza: ruta-nat
+titulo: añadir ruta por el nat
+sobre: tabla-rutas
+grupo: redes
+valores:
+  tabla_id: { titulo: tabla de rutas, tipo: recurso, de: tabla-rutas }
+  nat_id:   { titulo: nat gateway, tipo: recurso, de: nat-gateway }
+  destino:  { titulo: destino, tipo: cidr, defecto: 0.0.0.0/0 }
+pasos:
+  - id: ruta
+    titulo: ruta por el nat
+    explica: >
+      La subred privada sale a internet por el NAT gateway: puede descargar
+      actualizaciones, pero nadie de fuera puede entrar.
+    orden: aws ec2 create-route --route-table-id {tabla_id} --destination-cidr-block {destino} --nat-gateway-id {nat_id}
+    deshace: aws ec2 delete-route --route-table-id {tabla_id} --destination-cidr-block {destino}

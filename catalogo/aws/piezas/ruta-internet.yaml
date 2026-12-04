@@ -1,0 +1,16 @@
+pieza: ruta-internet
+titulo: añadir ruta a internet
+sobre: tabla-rutas
+grupo: redes
+valores:
+  tabla_id: { titulo: tabla de rutas, tipo: recurso, de: tabla-rutas }
+  igw_id:   { titulo: internet gateway, tipo: recurso, de: internet-gateway }
+  destino:  { titulo: destino, tipo: cidr, defecto: 0.0.0.0/0 }
+pasos:
+  - id: ruta
+    titulo: ruta a internet
+    explica: >
+      0.0.0.0/0 es «todo lo demás»: lo que no va a la propia VPC sale por el
+      internet gateway. Con esta ruta, la subred es pública.
+    orden: aws ec2 create-route --route-table-id {tabla_id} --destination-cidr-block {destino} --gateway-id {igw_id}
+    deshace: aws ec2 delete-route --route-table-id {tabla_id} --destination-cidr-block {destino}

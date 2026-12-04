@@ -1,0 +1,18 @@
+pieza: tabla-asociar
+titulo: asociar una tabla a una subred
+sobre: subred
+grupo: redes
+valores:
+  subred_id: { titulo: subred, tipo: recurso, de: subred }
+  tabla_id:  { titulo: tabla de rutas, tipo: recurso, de: tabla-rutas }
+pasos:
+  - id: asociar
+    titulo: asociar la tabla
+    explica: >
+      Una subred usa la tabla principal de la VPC hasta que se le asocia
+      otra. Asociar la tabla con la ruta a internet la hace pública.
+    existe: aws ec2 describe-route-tables --route-table-ids {tabla_id} --filters Name=association.subnet-id,Values={subred_id}
+    guarda_si_existe: { tabla_asociada: "RouteTables[0].RouteTableId" }
+    orden: aws ec2 associate-route-table --route-table-id {tabla_id} --subnet-id {subred_id}
+    guarda: { asociacion_id: AssociationId }
+    deshace: aws ec2 disassociate-route-table --association-id {asociacion_id}
