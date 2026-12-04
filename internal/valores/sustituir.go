@@ -91,6 +91,9 @@ func (e *Entorno) Texto(texto string) (string, error) {
 		return "", err
 	}
 	return reemplazar(texto, func(m archivo.Marca) (string, error) {
+		if m.Clase == "etiquetas" || m.Clase == "fichero" {
+			return e.marca(m, fuera)
+		}
 		vs, _, err := e.resolver(m)
 		return strings.Join(vs, ","), err
 	})

@@ -73,9 +73,16 @@ func TestRecetaComprobarUnaQueNoExiste(t *testing.T) {
 	}
 }
 
-func TestRecetaSinSubordenONoConocida(t *testing.T) {
+func TestRecetaQueNoExisteOSinNombre(t *testing.T) {
 	p := nuevaPrueba(t)
-	if codigo := p.correr("receta", "bailar", "x"); codigo != 2 {
-		t.Errorf("código %d", codigo)
+	conPerfiles(p)
+	if codigo := p.correr("receta", "bailar"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: NO_EXISTE :: receta: bailar · reason: no hay ninguna receta «bailar»; mira «nubeiro recetas»") {
+		t.Errorf("código %d, errores %q", codigo, p.err)
+	}
+	if codigo := p.correr("receta", "--si"); codigo != 2 {
+		t.Errorf("sin nombre: código %d", codigo)
+	}
+	if codigo := p.correr("receta"); codigo != 2 {
+		t.Errorf("sin nada: código %d", codigo)
 	}
 }

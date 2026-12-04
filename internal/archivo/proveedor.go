@@ -21,6 +21,7 @@ type Proveedor struct {
 	QuienSoy      QuienSoyOrden `yaml:"quien_soy"`
 	Consola       string        `yaml:"consola"`
 	Regiones      []string      `yaml:"regiones"` // las que se pueden escribir tal cual en un paso
+	Grupos        []string      `yaml:"grupos"`   // orden de los grupos en la lista de recetas
 	Etiquetas     Etiquetas     `yaml:"etiquetas"`
 	MiIP          string        `yaml:"mi_ip"` // orden que contesta la ip pública desde la que se trabaja
 	Anade         Anade         `yaml:"anade"`

@@ -689,3 +689,95 @@ func (r *corrida) fallaPaso(pe *Paso, e *ErrorTramo) error {
 
 // Error de ErrorTramo, para usarlo como error.
 func (e *ErrorTramo) Error() string { return e.Claro }
+
+// -----------------------------------------------------------------------------
+// PLAN
+// -----------------------------------------------------------------------------
+
+// PasoPlan es un paso tal como se va a hacer, sin lanzar nada.
+type PasoPlan struct {
+	Numero  int
+	ID      string
+	Titulo  string
+	Explica string
+	Region  string
+	Hace    bool     // false si «cuando» lo deja fuera
+	Ordenes []string // las órdenes que lanzaría, con lo que aún no se sabe como «<nombre>»
+}
+
+// Plan dice qué haría la receta con estos valores y qué órdenes lanzaría.
+// No lanza nada.
+func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
+	entrada, ok := m.Nube.Recetas[receta]
+	if !ok {
+		return nil, fmt.Errorf("no hay ninguna receta «%s»", receta)
+	}
+	r := &corrida{m: m, f: f, entrada: entrada, ej: &Ejecucion{Guardados: map[string]any{}}}
+	var plan []PasoPlan
+	for i, p := range entrada.Valor.Pasos {
+		pp := PasoPlan{Numero: i + 1, ID: p.ID, Titulo: titulo(p), Explica: p.Explica, Region: m.Contexto.Region,
+			Hace: p.Cuando == "" || f.Si(p.Cuando)}
+		ent := r.entorno(map[string]any{}, m.Contexto.Region)
+		ent.Pendiente = true
+		if p.Region != "" {
+			if reg, err := ent.Texto(p.Region); err == nil {
+				pp.Region = reg
+				ent.Region = reg
+			}
+		}
+		if p.Repite != "" {
+			ent.Elemento, ent.HayElemento = "<"+p.Repite+">", true
+		}
+		subpasos, form := []archivo.Paso{p}, f
+		if p.Usa != "" {
+			if pz, ok := m.Nube.BuscarPieza(p.Usa); ok {
+				if pf, err := r.formPiezaPendiente(pz.Valor, p.Con, ent); err == nil {
+					subpasos, form = pz.Valor.Pasos, pf
+				}
+			}
+		}
+		for _, sp := range subpasos {
+			e := r.entornoCon(form, ent.Guardados, pp.Region)
+			e.Pendiente, e.Elemento, e.HayElemento = true, ent.Elemento, ent.HayElemento
+			for _, plantilla := range []string{sp.Existe, sp.Orden, ordenEspera(sp.Espera)} {
+				if plantilla == "" {
+					continue
+				}
+				linea, err := e.Sustituir(plantilla)
+				if err != nil {
+					linea = plantilla
+				}
+				ej := r.ejecutor(pp.Region, false)
+				if args, err := ej.Preparar(orden.Orden{Linea: linea}); err == nil {
+					linea = orden.Mostrar(args, nil)
+				}
+				pp.Ordenes = append(pp.Ordenes, linea)
+			}
+		}
+		plan = append(plan, pp)
+	}
+	return plan, nil
+}
+
+func ordenEspera(e *archivo.Espera) string {
+	if e == nil {
+		return ""
+	}
+	return e.Orden
+}
+
+// formPiezaPendiente es formPieza para el plan: lo que no se sabe queda «<nombre>».
+func (r *corrida) formPiezaPendiente(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato], ent *valores.Entorno) (*valores.Formulario, error) {
+	pf, err := valores.Nuevo(&pz.Cabecera, r.f.Perfil(), r.m.Nube.Proveedor)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range con.Claves {
+		v, err := ent.Texto(con.Mapa[k].Texto)
+		if err != nil {
+			continue
+		}
+		pf.Poner(k, v, valores.Receta)
+	}
+	return pf, nil
+}

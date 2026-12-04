@@ -18,8 +18,13 @@ func (a *app) receta(args []string) int {
 	switch args[0] {
 	case "comprobar":
 		return a.recetaComprobar(args[1:])
+	case "leer", "editar", "nueva", "guion":
+		return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", "receta "+args[0], "reason", "todavía no está; mira «nubeiro ayuda»")
 	}
-	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", "receta "+args[0], "reason", "mira «nubeiro ayuda»")
+	if strings.HasPrefix(args[0], "-") {
+		return a.fallo(2, "FALTA_RECETA", "reason", "di qué receta: nubeiro receta <nombre> [opciones]")
+	}
+	return a.recetaEjecutar(args)
 }
 
 // recetaComprobar valida una receta o pieza, o todo el catálogo si no se dice

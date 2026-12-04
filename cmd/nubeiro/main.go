@@ -7,6 +7,8 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -38,6 +40,11 @@ type app struct {
 	home       string
 	usuario    string
 	ahora      func() time.Time
+	hay        func(programa string) bool                       // nil: lo busca en PATH
+	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
+
+	lector   *bufio.Reader
+	lectorDe io.Reader
 }
 
 func main() {
@@ -83,6 +90,14 @@ func (a *app) ejecutar(args []string) int {
 		return a.conectar(args[1:])
 	case "receta":
 		return a.receta(args[1:])
+	case "recetas":
+		return a.recetas()
+	case "seguir":
+		return a.seguir(args[1:])
+	case "limpiar":
+		return a.limpiar(args[1:])
+	case "ejecuciones":
+		return a.ejecuciones()
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -96,7 +111,19 @@ func (a *app) ayuda() int {
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)
+  nubeiro recetas             lista las recetas
+  nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace
+      --variante <v>          los valores de una práctica guardada
+      --valor clave=dato      cambia un valor (se puede repetir)
+      --si                    no pregunta: valores por defecto y sin confirmar
+      --ordenes · --explica   enseña las órdenes lanzadas · el porqué de cada paso
+      --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada
+      --json                  una línea json por paso
+      --contexto c · --region r · --confirmar <contexto real>
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
+  nubeiro ejecuciones         lista las ejecuciones
+  nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
+  nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto

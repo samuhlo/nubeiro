@@ -517,9 +517,26 @@ Con `--ordenes`:
        $ aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications '…'
 ```
 
-- Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes.
-- `--valor clave=dato` cambia un valor. `--explica` añade el porqué de cada paso. `--json` saca una línea JSON por paso.
-- `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada.
+- Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes (`vpc · cidr [10.0.0.0/16]: `); enter lo deja. Los avanzados y los que un sí/no deja fuera no se preguntan. Un valor que no vale sale como `[ERR] :: VALOR_NO_VALE :: …` y se vuelve a preguntar. Después enseña lo que va a crear y pide `¿crear? [s/N]`.
+- `--valor clave=dato` cambia un valor (se puede repetir). `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
+- `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
+- En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
+- Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
+- Lo que ya existía sale `[ok]   vpc   vpc-0a1b2c3d · ya existía, se reutiliza`; lo que un sí/no deja fuera, `[--]   nat gateway   no se hace`.
+
+```
+$ nubeiro limpiar 7
+nubeiro · academy · us-east-1 · 4712…8830 · limpiar ejecución 0007 · red pública y privada
+se borra, en este orden
+    1  máquina privada   aws ec2 terminate-instances --instance-ids i-0cd3ef4ab · aws ec2 wait instance-terminated …
+    …
+no se toca: nada que esta ejecución no haya creado
+escribe 0007 para borrar: 0007
+[..]   máquina privada   borrando
+[ok]   limpiada · ejecución 0007
+```
+
+`--confirmar 0007` sirve para no tener que escribirlo (scripts, agentes). Si un borrado falla, lo borrado queda apuntado y `nubeiro limpiar 0007` sigue por ahí.
 
 ## Órdenes
 
@@ -537,7 +554,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro pieza <nombre>` | una sola operación |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
-| `nubeiro ejecuciones` | lista las ejecuciones |
+| `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
