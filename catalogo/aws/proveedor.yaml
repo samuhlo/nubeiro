@@ -38,6 +38,13 @@ entorno:
 # la ip pública desde la que se trabaja, para {mi_ip}
 mi_ip: curl -s -m 5 https://checkip.amazonaws.com
 
+# en un guion de bash: cómo sacar un dato de la respuesta, lo que sobra de
+# «anade.siempre» al hacerlo y cómo escribe aws «no hay nada»
+guion:
+  extrae: [--query, "{consulta}", --output, text]
+  quita: [--output, json]
+  nulo: None
+
 # lo que nubeiro pone al final de cada orden de aws (ADR 0002)
 anade:
   perfil: [--profile, "{perfil}"]

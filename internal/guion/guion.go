@@ -1,0 +1,656 @@
+// =============================================================================
+// [FLOW] GUION
+// Una receta con sus valores como bash que corre solo, con bash y el programa
+// de la nube: valores arriba como variables, cada paso mira si ya existe y
+// reutiliza, espera, «cuando» es un if y «repite» un for. Lo propio de cada
+// nube (cómo sacar un dato de una respuesta) lo dice proveedor.yaml («guion»).
+// =============================================================================
+
+package guion
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/valores"
+)
+
+// Opciones son los datos que van fijos arriba del guion.
+type Opciones struct {
+	Perfil  string
+	Region  string
+	Version string
+	Fecha   string
+}
+
+type escritor struct {
+	n         *archivo.Nube
+	e         archivo.Entrada[archivo.Receta]
+	f         *valores.Formulario
+	op        Opciones
+	b         strings.Builder
+	sangria   string
+	usaCuent  bool
+	usaIP     bool
+	guardados []string
+	borrar    []string
+	pre       []string // ficheros que escribir antes de la orden actual
+	region    string   // la expresión de la región del paso actual
+	enRepite  bool
+	err       error
+}
+
+// Escribir hace el guion.
+func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.Formulario, op Opciones) (string, error) {
+	w := &escritor{n: n, e: e, f: f, op: op}
+	r := e.Valor
+	cuerpo := w.cuerpo(r.Pasos)
+	if w.err != nil {
+		return "", w.err
+	}
+
+	var b strings.Builder
+	cab := r.Titulo
+	if r.Origen != "" {
+		cab += " · " + r.Origen
+	}
+	fmt.Fprintf(&b, "#!/usr/bin/env bash\n# %s\n", cab)
+	fmt.Fprintf(&b, "# exportado por nubeiro %s el %s. Corre solo, con bash y %s.\n", op.Version, op.Fecha, n.Proveedor.Programa)
+	b.WriteString("# Los valores están aquí arriba: cámbialos y vuelve a lanzarlo. Lo que ya\n# existe se reutiliza; nada se borra.\nset -euo pipefail\n\n")
+
+	b.WriteString("# --- valores ---\n")
+	fmt.Fprintf(&b, "PERFIL=%s\nREGION=%s\n", sq(op.Perfil), sq(op.Region))
+	for _, v := range f.Valores() {
+		nombre := variable(v.Nombre)
+		if v.Dato.EsLista {
+			var partes []string
+			for _, x := range v.Dato.Lista {
+				partes = append(partes, sq(x))
+			}
+			fmt.Fprintf(&b, "%s=(%s)\n%s_COMAS=%s\n", nombre, strings.Join(partes, " "), nombre, sq(strings.Join(v.Dato.Lista, ",")))
+			continue
+		}
+		fmt.Fprintf(&b, "%s=%s\n", nombre, sq(v.Dato.Texto))
+	}
+	b.WriteString("\n# --- preparación ---\n")
+	programas := r.Programas
+	if len(programas) == 0 {
+		programas = []string{n.Proveedor.Programa}
+	}
+	for _, p := range programas {
+		fmt.Fprintf(&b, "command -v %s >/dev/null || { echo 'falta %s' >&2; exit 1; }\n", p, p)
+	}
+	fmt.Fprintf(&b, "DIR_FICHEROS=\"$(dirname \"$0\")/%s-ficheros\"\n", e.Nombre)
+	fmt.Fprintf(&b, "nulo() { [ -z \"$1\" ] || [ \"$1\" = %s ]; }\n", sq(nulo(n)))
+	b.WriteString("ok() { printf '[ok]   %s   %s\\n' \"$1\" \"$2\"; }\n")
+	if len(w.guardados) > 0 {
+		var vs []string
+		for _, g := range w.guardados {
+			vs = append(vs, variable(g)+"=''")
+		}
+		b.WriteString(strings.Join(vs, " ") + "\n")
+	}
+	if w.usaCuent {
+		q := n.Proveedor.QuienSoy
+		fmt.Fprintf(&b, "CUENTA=\"$(%s)\"\nCUENTA_FIN=\"${CUENTA: -4}\"\n", w.extraer(q.Orden, []string{q.Cuenta}, "\"${REGION}\""))
+	}
+	if w.usaIP {
+		fmt.Fprintf(&b, "MI_IP=\"$(%s)/32\"\n", n.Proveedor.MiIP)
+	}
+	b.WriteString("\n")
+	b.WriteString(cuerpo)
+	if len(w.borrar) > 0 {
+		b.WriteString("# para borrar lo creado, en orden inverso:\n")
+		for i := len(w.borrar) - 1; i >= 0; i-- {
+			b.WriteString("# " + w.borrar[i] + "\n")
+		}
+	}
+	return b.String(), nil
+}
+
+// -----------------------------------------------------------------------------
+// PASOS
+// -----------------------------------------------------------------------------
+
+func (w *escritor) linea(s string) { w.b.WriteString(w.sangria + s + "\n") }
+
+func (w *escritor) cuerpo(pasos []archivo.Paso) string {
+	for i, p := range pasos {
+		w.paso(i+1, p)
+	}
+	return w.b.String()
+}
+
+func (w *escritor) paso(n int, p archivo.Paso) {
+	t := p.Titulo
+	if t == "" {
+		t = p.ID
+	}
+	w.linea(fmt.Sprintf("# --- %d · %s ---", n, t))
+	for _, l := range partir(strings.ToLower(strings.TrimSpace(p.Explica)), 74) {
+		w.linea("# " + l)
+	}
+	if p.Calcula != nil {
+		w.linea("# este paso calcula con una tarifa; no hay orden que lo haga. Hazlo con:")
+		w.linea("#   nubeiro receta " + w.e.Nombre)
+		w.linea("")
+		return
+	}
+	antes := w.sangria
+	if p.Cuando != "" {
+		w.linea(fmt.Sprintf("if [ \"$%s\" = 'sí' ]; then", variable(p.Cuando)))
+		w.sangria += "  "
+	}
+	w.region = "\"${REGION}\""
+	if p.Region != "" {
+		w.region = w.convertir(p.Region, fueraComillas, true)
+	}
+	if p.Repite != "" {
+		if v := w.f.Valor(p.Repite); v == nil || !v.Dato.EsLista {
+			w.linea("echo " + sq("«"+t+"» repite sobre algo guardado; este paso no se puede hacer desde un guion, usa nubeiro") + " >&2; exit 1")
+			w.cerrar(p, antes)
+			return
+		}
+		w.linea(fmt.Sprintf("for ELEMENTO in \"${%s[@]}\"; do", variable(p.Repite)))
+		w.sangria += "  "
+		w.enRepite = true
+	}
+	if p.Usa != "" {
+		w.usa(t, p)
+	} else {
+		w.tramo(t, p)
+	}
+	if p.Repite != "" {
+		w.enRepite = false
+		w.sangria = strings.TrimSuffix(w.sangria, "  ")
+		w.linea("done")
+	}
+	w.cerrar(p, antes)
+}
+
+func (w *escritor) cerrar(p archivo.Paso, antes string) {
+	if p.Cuando != "" {
+		w.sangria = antes
+		w.linea("fi")
+	}
+	w.sangria = antes
+	w.linea("")
+}
+
+// usa escribe los pasos de una pieza con lo que le da el paso.
+func (w *escritor) usa(t string, p archivo.Paso) {
+	pz, ok := w.n.BuscarPieza(p.Usa)
+	if !ok {
+		w.err = fmt.Errorf("paso «%s»: no hay ninguna pieza «%s»", p.ID, p.Usa)
+		return
+	}
+	pf, err := valores.Nuevo(&pz.Valor.Cabecera, w.f.Perfil(), w.n.Proveedor)
+	if err != nil {
+		w.err = err
+		return
+	}
+	for _, v := range pf.Valores() {
+		if d, dado := p.Con.Mapa[v.Nombre]; dado {
+			w.linea(variable(v.Nombre) + "=" + w.convertir(d.Texto, dentroDobles, true))
+		} else if v.Dato.Texto != "" {
+			w.linea(variable(v.Nombre) + "=" + sq(v.Texto()))
+		}
+	}
+	for _, sp := range pz.Valor.Pasos {
+		st := sp.Titulo
+		if st == "" {
+			st = t
+		}
+		w.tramo(st, sp)
+	}
+}
+
+// tramo escribe existe, orden, espera y lo que se guarda de un paso.
+func (w *escritor) tramo(t string, p archivo.Paso) {
+	guarda := p.Guarda
+	for _, k := range append(append([]string{}, p.GuardaSiExiste.Claves...), p.Guarda.Claves...) {
+		if !slices.Contains(w.guardados, k) {
+			w.guardados = append(w.guardados, k)
+		}
+	}
+	if p.Espera != nil {
+		for _, k := range p.Espera.Guarda.Claves {
+			if !slices.Contains(w.guardados, k) {
+				w.guardados = append(w.guardados, k)
+			}
+		}
+	}
+	crear := func() {
+		if p.Orden == "" {
+			return
+		}
+		orden := w.orden(p.Orden, guarda.Claves, guarda)
+		w.ficheros()
+		if len(guarda.Claves) > 0 {
+			antes, despues := leerEn(guarda.Claves)
+			w.linea(antes + orden + despues)
+			w.linea("ok " + sq(t) + " \"$" + variable(guarda.Claves[0]) + "\"")
+		} else {
+			w.linea(orden + " >/dev/null")
+			w.linea("ok " + sq(t) + " 'hecho'")
+		}
+	}
+	switch {
+	case p.Existe != "" && len(p.GuardaSiExiste.Claves) > 0:
+		consulta := w.orden(p.Existe, p.GuardaSiExiste.Claves, p.GuardaSiExiste)
+		w.ficheros()
+		if len(p.GuardaSiExiste.Claves) == 1 {
+			v := variable(p.GuardaSiExiste.Claves[0])
+			w.linea(v + "=\"$(" + consulta + " 2>/dev/null)\" || " + v + "=''")
+		} else {
+			antes, despues := leerEn(p.GuardaSiExiste.Claves)
+			w.linea(antes + consulta + " 2>/dev/null" + despues + " || true")
+		}
+		var nulos []string
+		for _, k := range p.GuardaSiExiste.Claves {
+			nulos = append(nulos, "nulo \"$"+variable(k)+"\"")
+		}
+		w.linea("if " + strings.Join(nulos, " || ") + "; then")
+		w.sangria += "  "
+		crear()
+		w.sangria = strings.TrimSuffix(w.sangria, "  ")
+		w.linea("else")
+		w.linea("  ok " + sq(t) + " \"$" + variable(p.GuardaSiExiste.Claves[0]) + " · ya existía, se reutiliza\"")
+		w.linea("fi")
+	case p.Existe != "":
+		w.linea("if " + w.orden(p.Existe, nil, archivo.Ordenado[string]{}) + " >/dev/null 2>&1; then")
+		w.linea("  ok " + sq(t) + " 'ya existía, se reutiliza'")
+		w.linea("else")
+		w.sangria += "  "
+		crear()
+		w.sangria = strings.TrimSuffix(w.sangria, "  ")
+		w.linea("fi")
+	default:
+		crear()
+	}
+	if p.Espera != nil {
+		w.espera(t, p.Espera)
+	}
+	if len(p.Deshace) > 0 && !p.Deshace.No() {
+		for _, d := range p.Deshace {
+			w.borrar = append(w.borrar, w.orden(d, nil, archivo.Ordenado[string]{}))
+		}
+	}
+}
+
+// espera escribe la espera: el «wait» tal cual, o un bucle que pregunta.
+func (w *escritor) espera(t string, e *archivo.Espera) {
+	if e.EsWait {
+		w.linea(w.orden(e.Orden, nil, archivo.Ordenado[string]{}) + " >/dev/null")
+		return
+	}
+	cada, maximo := int(e.Cada.Seconds()), int(e.Maximo.Seconds())
+	if cada <= 0 {
+		cada = 15
+	}
+	if maximo <= 0 {
+		maximo = 600
+	}
+	vueltas := maximo/cada + 1
+	consulta := w.orden(e.Orden, []string{"estado"}, archivo.Ordenado[string]{Claves: []string{"estado"}, Mapa: map[string]string{"estado": e.Extrae}})
+	w.linea("ESTADO=''")
+	w.linea(fmt.Sprintf("for _ in $(seq 1 %d); do", vueltas))
+	w.linea("  ESTADO=\"$(" + consulta + ")\"")
+	w.linea("  [ \"$ESTADO\" = " + sq(e.Hasta) + " ] && break")
+	if e.FallaSi != "" {
+		w.linea("  if [ \"$ESTADO\" = " + sq(e.FallaSi) + " ]; then echo \"" + t + ": la espera terminó en «$ESTADO»\" >&2; exit 1; fi")
+	}
+	w.linea(fmt.Sprintf("  sleep %d", cada))
+	w.linea("done")
+	w.linea("[ \"$ESTADO\" = " + sq(e.Hasta) + " ] || { echo \"" + t + ": se acabó el tiempo y sigue en «$ESTADO»\" >&2; exit 1; }")
+	if len(e.Guarda.Claves) > 0 {
+		antes, despues := leerEn(e.Guarda.Claves)
+		w.linea(antes + w.orden(e.Orden, e.Guarda.Claves, e.Guarda) + despues)
+	}
+}
+
+// leerEn guarda la salida de una orden en variables: una con «X="$(…)"»,
+// varias con «read -r X Y < <(…)». Da lo que va antes y después de la orden.
+func leerEn(claves []string) (antes, despues string) {
+	if len(claves) == 1 {
+		return variable(claves[0]) + "=\"$(", ")\""
+	}
+	var vs []string
+	for _, k := range claves {
+		vs = append(vs, variable(k))
+	}
+	return "read -r " + strings.Join(vs, " ") + " < <(", ")"
+}
+
+// ficheros escribe antes de la orden los ficheros que usa.
+func (w *escritor) ficheros() {
+	for _, f := range w.pre {
+		w.b.WriteString(f)
+	}
+	w.pre = nil
+}
+
+// -----------------------------------------------------------------------------
+// ÓRDENES
+// -----------------------------------------------------------------------------
+
+// orden escribe una orden del guion: sustituciones como variables de bash,
+// lo que añade el proveedor y, si se saca algo, la consulta.
+func (w *escritor) orden(plantilla string, claves []string, guarda archivo.Ordenado[string]) string {
+	linea := w.convertir(strings.Join(strings.Fields(plantilla), " "), fueraComillas, false)
+	campos := strings.Fields(plantilla)
+	if len(campos) == 0 || campos[0] != w.n.Proveedor.Programa {
+		return linea
+	}
+	a := w.n.Proveedor.Anade
+	var extra []string
+	if len(a.Perfil) > 0 {
+		extra = append(extra, reemplazar(a.Perfil, "{perfil}", "\"${PERFIL}\"")...)
+	}
+	if len(a.Region) > 0 {
+		extra = append(extra, reemplazar(a.Region, "{region}", w.region)...)
+	}
+	siempre := a.Siempre
+	if len(claves) > 0 {
+		siempre = quitar(siempre, w.n.Proveedor.Guion.Quita)
+	}
+	extra = append(extra, siempre...)
+	if len(claves) > 0 {
+		var qs []string
+		for _, k := range claves {
+			qs = append(qs, guarda.Mapa[k])
+		}
+		consulta := qs[0]
+		if len(qs) > 1 {
+			consulta = "[" + strings.Join(qs, ",") + "]"
+		}
+		for _, x := range w.n.Proveedor.Guion.Extrae {
+			extra = append(extra, strings.ReplaceAll(x, "{consulta}", sq(consulta)))
+		}
+	}
+	return linea + " " + strings.Join(extra, " ")
+}
+
+// extraer es una orden que saca unos campos de su respuesta.
+func (w *escritor) extraer(orden string, consultas []string, region string) string {
+	antes := w.region
+	w.region = region
+	o := w.orden(orden, []string{"x"}, archivo.Ordenado[string]{Claves: []string{"x"}, Mapa: map[string]string{"x": strings.Join(consultas, ",")}})
+	w.region = antes
+	return o
+}
+
+func reemplazar(l []string, marca, por string) []string {
+	out := make([]string, len(l))
+	for i, x := range l {
+		out[i] = strings.ReplaceAll(x, marca, por)
+	}
+	return out
+}
+
+// quitar saca de l la secuencia q (por ejemplo, «--output json»).
+func quitar(l, q []string) []string {
+	if len(q) == 0 {
+		return l
+	}
+	for i := 0; i+len(q) <= len(l); i++ {
+		if slices.Equal(l[i:i+len(q)], q) {
+			return append(append([]string{}, l[:i]...), l[i+len(q):]...)
+		}
+	}
+	return l
+}
+
+type comillas int
+
+const (
+	fueraComillas comillas = iota
+	dentroSimples
+	dentroDobles
+)
+
+// convertir cambia las «{…}» por variables de bash según las comillas en las
+// que caen. comoValor la cita entera (para una asignación).
+func (w *escritor) convertir(texto string, inicio comillas, comoValor bool) string {
+	if comoValor && inicio == dentroDobles {
+		return "\"" + w.convertir(texto, dentroDobles, false) + "\""
+	}
+	var b strings.Builder
+	estado := inicio
+	for i := 0; i < len(texto); i++ {
+		c := texto[i]
+		if c == '{' {
+			fin := strings.IndexByte(texto[i:], '}')
+			if fin > 0 {
+				ms, err := archivo.Marcas(texto[i : i+fin+1])
+				if err == nil && len(ms) == 1 {
+					b.WriteString(w.marca(ms[0], estado))
+					i += fin
+					continue
+				}
+			}
+		}
+		switch {
+		case c == '\'' && estado == fueraComillas:
+			estado = dentroSimples
+		case c == '\'' && estado == dentroSimples:
+			estado = fueraComillas
+		case c == '"' && estado == fueraComillas:
+			estado = dentroDobles
+		case c == '"' && estado == dentroDobles:
+			estado = fueraComillas
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+// ref escribe una variable según dónde cae.
+func ref(nombre string, estado comillas, lista bool) string {
+	switch {
+	case lista && estado == fueraComillas:
+		return "\"${" + nombre + "[@]}\""
+	case lista:
+		nombre += "_COMAS"
+	}
+	switch estado {
+	case dentroSimples:
+		return "'\"${" + nombre + "}\"'"
+	case dentroDobles:
+		return "${" + nombre + "}"
+	}
+	return "\"${" + nombre + "}\""
+}
+
+// literal escribe un texto fijo según dónde cae.
+func literal(s string, estado comillas) string {
+	switch estado {
+	case dentroSimples:
+		return strings.ReplaceAll(s, "'", `'\''`)
+	case dentroDobles:
+		return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`").Replace(s)
+	}
+	return sq(s)
+}
+
+func (w *escritor) marca(m archivo.Marca, estado comillas) string {
+	switch m.Clase {
+	case "patron":
+		v, err := w.f.Resolver("{" + m.Texto + "}")
+		if err != nil {
+			w.err = err
+		}
+		return literal(v, estado)
+	case "etiquetas":
+		return w.etiquetas(m.Nombre, m.Papel)
+	case "fichero":
+		w.fichero(m.Nombre)
+		return ref("DIR_FICHEROS", estado, false)[:len(ref("DIR_FICHEROS", estado, false))-closeLen(estado)] + "/" + m.Nombre + closeStr(estado)
+	}
+	switch m.Nombre {
+	case "perfil":
+		d, _ := w.f.Perfil().Dato(m.Campo)
+		return literal(d, estado)
+	case "cuenta":
+		w.usaCuent = true
+		if m.Campo == "fin" {
+			return ref("CUENTA_FIN", estado, false)
+		}
+		return ref("CUENTA", estado, false)
+	case "mi_ip":
+		w.usaIP = true
+		return ref("MI_IP", estado, false)
+	case "region":
+		return strings.Trim(w.region, "\"")
+	case "elemento":
+		if m.Campo != "" {
+			w.err = fmt.Errorf("«{%s}» no se puede exportar a un guion todavía", m.Texto)
+		}
+		return ref("ELEMENTO", estado, false)
+	}
+	if v := w.f.Valor(m.Nombre); v != nil {
+		return ref(variable(m.Nombre), estado, v.Dato.EsLista)
+	}
+	return ref(variable(m.Nombre), estado, false)
+}
+
+func closeLen(e comillas) int {
+	if e == fueraComillas || e == dentroSimples {
+		return 1
+	}
+	return 0
+}
+
+func closeStr(e comillas) string {
+	switch e {
+	case fueraComillas:
+		return "\""
+	case dentroSimples:
+		return "\"'"
+	}
+	return ""
+}
+
+// etiquetas escribe la opción de etiquetas: Name desde su variable, las del
+// perfil y la receta ya resueltas.
+func (w *escritor) etiquetas(tipo, valorNombre string) string {
+	cfg := w.n.Proveedor.Etiquetas
+	if valorNombre == "" {
+		valorNombre = tipo + "_nombre"
+	}
+	type par struct{ k, v string }
+	var pares []par
+	poner := func(k, v string) {
+		for i := range pares {
+			if pares[i].k == k {
+				pares[i].v = v
+				return
+			}
+		}
+		pares = append(pares, par{k, v})
+	}
+	if w.f.Valor(valorNombre) != nil {
+		poner("Name", "${"+variable(valorNombre)+"}")
+	}
+	for _, p := range w.f.Perfil().Etiquetas {
+		v, _ := w.f.Resolver(p.Valor)
+		poner(p.Clave, literal(v, dentroDobles))
+	}
+	cab := w.e.Valor.Etiquetas
+	for _, k := range cab.Claves {
+		poner(k, w.convertir(cab.Mapa[k], dentroDobles, false))
+	}
+	var lista []string
+	for _, p := range pares {
+		lista = append(lista, strings.NewReplacer("{clave}", p.k, "{valor}", p.v).Replace(cfg.Una))
+	}
+	arg := strings.NewReplacer("{tipo}", tipo, "{lista}", strings.Join(lista, ",")).Replace(cfg.Forma)
+	return cfg.Opcion + " \"" + arg + "\""
+}
+
+var reMarcaFichero = regexp.MustCompile(`\$?\{([A-Za-z_][A-Za-z0-9_]*(?:[.:][A-Za-z0-9_.:-]+)?)\}`)
+
+// fichero apunta que hay que escribir un fichero antes de la orden: un
+// heredoc en el que solo las sustituciones de nubeiro se expanden.
+func (w *escritor) fichero(nombre string) {
+	datos, err := w.e.Fichero(nombre)
+	if err != nil {
+		w.err = fmt.Errorf("no hay ningún fichero «%s» junto a la receta", nombre)
+		return
+	}
+	// GUARD -> El heredoc se expande; lo del fichero que parece bash ($, `,
+	// \) se escapa para que llegue igual a la máquina.
+	escapado := strings.NewReplacer(`\`, `\\`, "$", `\$`, "`", "\\`").Replace(string(datos))
+	escapado = regexp.MustCompile(`\\\$\{`).ReplaceAllString(escapado, `\${`)
+	cuerpo := reMarcaFichero.ReplaceAllStringFunc(escapado, func(s string) string {
+		if strings.HasPrefix(s, "$") || strings.HasPrefix(s, `\$`) {
+			return s
+		}
+		return w.marca(archivoMarca(s[1:len(s)-1]), dentroDobles)
+	})
+	marca := "NUBEIRO_" + variable(strings.TrimSuffix(nombre, ".sh"))
+	var b strings.Builder
+	b.WriteString(w.sangria + "mkdir -p \"$DIR_FICHEROS\"\n")
+	b.WriteString(w.sangria + "cat > \"${DIR_FICHEROS}/" + nombre + "\" <<" + marca + "\n" + cuerpo)
+	if !strings.HasSuffix(cuerpo, "\n") {
+		b.WriteString("\n")
+	}
+	b.WriteString(marca + "\n")
+	w.pre = append(w.pre, b.String())
+}
+
+func archivoMarca(dentro string) archivo.Marca {
+	ms, err := archivo.Marcas("{" + dentro + "}")
+	if err != nil || len(ms) == 0 {
+		return archivo.Marca{Texto: dentro, Nombre: dentro}
+	}
+	return ms[0]
+}
+
+// -----------------------------------------------------------------------------
+// UTILIDADES
+// -----------------------------------------------------------------------------
+
+var noAlnum = regexp.MustCompile(`[^A-Za-z0-9]+`)
+
+// variable es el nombre de bash de un valor o guardado: «vpc_id» → VPC_ID.
+// Los que chocarían con las del guion llevan V_ delante.
+func variable(nombre string) string {
+	v := strings.ToUpper(noAlnum.ReplaceAllString(nombre, "_"))
+	if slices.Contains([]string{"PERFIL", "REGION", "CUENTA", "CUENTA_FIN", "MI_IP", "ELEMENTO", "ESTADO", "DIR_FICHEROS"}, v) {
+		return "V_" + v
+	}
+	return v
+}
+
+// sq cita un texto entre comillas simples.
+func sq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func nulo(n *archivo.Nube) string {
+	if n.Proveedor.Guion.Nulo != "" {
+		return n.Proveedor.Guion.Nulo
+	}
+	return "null"
+}
+
+func partir(s string, n int) []string {
+	var out []string
+	actual := ""
+	for _, p := range strings.Fields(s) {
+		if actual != "" && len([]rune(actual))+1+len([]rune(p)) > n {
+			out = append(out, actual)
+			actual = ""
+		}
+		if actual != "" {
+			actual += " "
+		}
+		actual += p
+	}
+	if actual != "" {
+		out = append(out, actual)
+	}
+	return out
+}

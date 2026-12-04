@@ -580,3 +580,20 @@ func TestLeerUnaReceta(t *testing.T) {
 		t.Errorf("x pasa a los valores:\n%s", pantalla(a))
 	}
 }
+func (r *recetaFalsa) Guion() (string, error) { return "~/guiones/red.sh", nil }
+
+func TestExportarGuionDesdeElPlanYDesdeLeer(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	a := abrir(t, &conReceta{r: r}, "recetas")
+	teclaTodo(a, "l")
+	teclaTodo(a, "s")
+	if !strings.Contains(pantalla(a), "guion en ~/guiones/red.sh · corre con bash y aws cli, sin nubeiro") {
+		t.Errorf("008:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "x")
+	teclaTodo(a, "x")
+	teclaTodo(a, "s")
+	if !strings.Contains(pantalla(a), "guion en ~/guiones/red.sh") {
+		t.Errorf("004:\n%s", pantalla(a))
+	}
+}

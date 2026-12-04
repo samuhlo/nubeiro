@@ -54,7 +54,9 @@ func (v *Leer) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		v.desde = ultimo
 	case "x":
 		a.pila[len(a.pila)-1] = &Valores{r: v.r}
-	case "e", "s":
+	case "s":
+		a.Aviso = guionEscrito(v.r)
+	case "e":
 		a.Aviso = "todavía no está"
 	case "q":
 		return tea.Quit

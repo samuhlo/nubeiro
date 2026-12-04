@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -394,5 +395,24 @@ func TestCosteDeS3EnModoPlano(t *testing.T) {
 	}
 	if !strings.Contains(p.sal.String(), "      standard: 10 TB = 10.240 GB · 10.240 × 0,09 = 921,60\n") {
 		t.Errorf("--ordenes enseña las cuentas:\n%s", p.sal)
+	}
+}
+
+func TestRecetaGuion(t *testing.T) {
+	p := nuevaPrueba(t)
+	conReceta(t, p)
+	ruta := filepath.Join(t.TempDir(), "red.sh")
+	if codigo := p.correr("receta", "guion", "red", "--variante", "lab", "-o", ruta); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	g, err := os.ReadFile(ruta)
+	if err != nil || !strings.Contains(string(g), "VPC_NOMBRE='cloud-samu'") || !strings.Contains(string(g), "PERFIL='academy'") {
+		t.Errorf("guion:\n%s (%v)", g, err)
+	}
+	if info, _ := os.Stat(ruta); info.Mode().Perm()&0o100 == 0 {
+		t.Error("el guion se puede ejecutar")
+	}
+	if out, err := exec.Command("bash", "-n", ruta).CombinedOutput(); err != nil {
+		t.Errorf("bash -n: %v %s", err, out)
 	}
 }

@@ -362,6 +362,10 @@ quien_soy:
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
 regiones: [us-east-1, us-west-2, …]   # las que un paso puede escribir tal cual
+guion:                                # en un guion de bash, cómo sacar un dato de la respuesta
+  extrae: [--query, "{consulta}", --output, text]
+  quita: [--output, json]             # lo que sobra de «anade.siempre» al hacerlo
+  nulo: None                          # cómo escribe el programa «no hay nada»
 entorno:                              # variables que lleva cada orden del programa
   AWS_EC2_METADATA_DISABLED: "true"   # sin credenciales, no pierde 2 s buscando las de una EC2
 anade:                                # lo que se pone al final de cada orden de este programa

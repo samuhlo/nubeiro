@@ -72,6 +72,8 @@ type Receta interface {
 	InformeComprobar(ls []comprobar.Linea) (string, error)
 	// Documento es la receta para leer (008).
 	Documento() (origen string, ls []documento.Linea)
+	// Guion escribe la receta con sus valores como bash y da la ruta.
+	Guion() (string, error)
 }
 
 // -----------------------------------------------------------------------------
@@ -530,7 +532,7 @@ func (v *Plan) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		case "?":
 			v.explica[v.cursor] = !v.explica[v.cursor]
 		case "s":
-			a.Aviso = "todavía no está"
+			a.Aviso = guionEscrito(v.r)
 		case "x":
 			if v.err != nil {
 				return nil
@@ -1254,4 +1256,13 @@ func (v *Limpiando) Pintar(a *App) string {
 	}
 	b.WriteString("\n" + pie("esc inicio", "q salir") + "\n")
 	return b.String()
+}
+
+// guionEscrito exporta el guion y dice dónde ha quedado.
+func guionEscrito(r Receta) string {
+	ruta, err := r.Guion()
+	if err != nil {
+		return err.Error()
+	}
+	return "guion en " + ruta + " · corre con bash y aws cli, sin nubeiro"
 }

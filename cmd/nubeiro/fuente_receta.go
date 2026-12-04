@@ -16,6 +16,7 @@ import (
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/documento"
 	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/guion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/pantalla"
 	"nubeiro/internal/valores"
@@ -324,4 +325,22 @@ func (r *recetaAbierta) InformeComprobar(ls []comprobar.Linea) (string, error) {
 
 func (r *recetaAbierta) Documento() (string, []documento.Linea) {
 	return r.entrada.Valor.Origen, documento.Receta(r.nube, r.entrada)
+}
+
+// Guion escribe la receta con sus valores como bash en
+// ~/.local/state/nubeiro/guiones/<receta>.sh.
+func (r *recetaAbierta) Guion() (string, error) {
+	g, err := guion.Escribir(r.nube, r.entrada, r.form, guion.Opciones{Perfil: r.t.c.Perfil, Region: r.t.c.Region, Version: version, Fecha: r.a.ahora().Format("2006-01-02")})
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(r.a.rutas.Estado, "guiones")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	ruta := filepath.Join(dir, r.entrada.Nombre+".sh")
+	if err := os.WriteFile(ruta, []byte(g), 0o755); err != nil {
+		return "", err
+	}
+	return r.a.conTilde(ruta), nil
 }

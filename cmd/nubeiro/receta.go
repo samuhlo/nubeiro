@@ -1,10 +1,16 @@
 package main
 
 import (
+	"flag"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
+	"nubeiro/internal/contexto"
 	"nubeiro/internal/documento"
+	"nubeiro/internal/guion"
+	"nubeiro/internal/valores"
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/plano"
@@ -22,7 +28,9 @@ func (a *app) receta(args []string) int {
 		return a.recetaComprobar(args[1:])
 	case "leer":
 		return a.recetaLeer(args[1:])
-	case "editar", "nueva", "guion":
+	case "guion":
+		return a.recetaGuion(args[1:])
+	case "editar", "nueva":
 		return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", "receta "+args[0], "reason", "todavía no está; mira «nubeiro ayuda»")
 	}
 	if strings.HasPrefix(args[0], "-") {
@@ -144,5 +152,57 @@ func (a *app) recetaLeer(args []string) int {
 	fmt.Fprintln(a.sal, cab)
 	fmt.Fprintln(a.sal)
 	fmt.Fprint(a.sal, documento.Texto(documento.Receta(nube, e)))
+	return 0
+}
+
+// recetaGuion escribe la receta con sus valores como guion de bash.
+//
+//	nubeiro receta guion <nombre> [--variante v] [--valor k=v] [-o fichero]
+func (a *app) recetaGuion(args []string) int {
+	fs := flag.NewFlagSet("guion", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var o opcionesEjecutar
+	o.flags(fs)
+	salida := fs.String("o", "", "fichero donde escribirlo")
+	sueltos, err := leerOpciones(fs, args)
+	if err != nil || len(sueltos) == 0 {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "di qué receta: nubeiro receta guion <nombre> [-o fichero]")
+	}
+	h, err := a.hogar()
+	if err != nil {
+		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	nube, e, ok := buscarReceta(a.catalogo(), sueltos[0])
+	if !ok {
+		return a.fallo(1, "NO_EXISTE", "receta", sueltos[0], "reason", "no hay ninguna receta «"+sueltos[0]+"»; mira «nubeiro recetas»")
+	}
+	t, err := a.buscarTrabajo(h, nube.Proveedor, o.contexto, o.region, false)
+	if err != nil {
+		t = trabajo{c: contexto.Contexto{Nombre: "sin contexto", Guardado: contexto.Guardado{Perfil: "default", Region: h.Perfil.Region}}}
+	}
+	f, err := valores.Nuevo(&e.Valor.Cabecera, h.Perfil, nube.Proveedor)
+	if err != nil {
+		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
+	}
+	if o.variante != "" {
+		if err := f.ElegirVariante(o.variante); err != nil {
+			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
+		}
+	}
+	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+		return codigo
+	}
+	g, err := guion.Escribir(nube, e, f, guion.Opciones{Perfil: t.c.Perfil, Region: t.c.Region, Version: version, Fecha: a.ahora().Format("2006-01-02")})
+	if err != nil {
+		return a.fallo(1, "GUION_NO_SALE", "receta", e.Nombre, "reason", err.Error())
+	}
+	if *salida == "" {
+		fmt.Fprint(a.sal, g)
+		return 0
+	}
+	if err := os.WriteFile(*salida, []byte(g), 0o755); err != nil {
+		return a.fallo(1, "GUION_NO_SE_ESCRIBE", "reason", err.Error())
+	}
+	fmt.Fprintln(a.sal, "guion: "+a.conTilde(*salida))
 	return 0
 }

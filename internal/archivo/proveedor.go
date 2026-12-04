@@ -25,6 +25,7 @@ type Proveedor struct {
 	Etiquetas     Etiquetas         `yaml:"etiquetas"`
 	MiIP          string            `yaml:"mi_ip"`   // orden que contesta la ip pública desde la que se trabaja
 	Entorno       map[string]string `yaml:"entorno"` // variables que lleva cada orden del programa
+	Guion         Guion             `yaml:"guion"`
 	Anade         Anade             `yaml:"anade"`
 	Errores       Errores           `yaml:"errores"`
 	Contextos     Contextos         `yaml:"contextos"`
@@ -146,4 +147,13 @@ func (e Errores) EsNoExiste(codigo string) bool {
 		}
 	}
 	return false
+}
+
+// Guion dice cómo sacar un dato de una respuesta en un guion de bash: las
+// opciones que se añaden («{consulta}» es la expresión), lo que sobra de
+// Anade.Siempre al hacerlo, y cómo escribe el programa «no hay nada».
+type Guion struct {
+	Extrae []string `yaml:"extrae"`
+	Quita  []string `yaml:"quita"`
+	Nulo   string   `yaml:"nulo"`
 }

@@ -458,6 +458,19 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 - En modo plano: `nubeiro receta leer <nombre>` escribe el mismo documento, sin colores.
 - `s` exporta un guion con variables arriba, al estilo de `crear_infra.sh`.
 
+### El guion
+
+`s` (en 004 y 008) lo deja en `~/.local/state/nubeiro/guiones/<receta>.sh`; en modo plano, `nubeiro receta guion <nombre> [--variante v] [--valor k=v] [-o fichero]` lo escribe en la salida o en un fichero ejecutable. Corre solo, con bash y AWS CLI:
+
+- arriba, `PERFIL`, `REGION` y cada valor como variable (las listas, como array y como `X_COMAS`); las sustituciones de las órdenes pasan a ser esas variables, bien citadas;
+- comprueba que están los programas, y saca `CUENTA` y `MI_IP` solo si hacen falta;
+- cada paso mira si ya existe y, si existe, reutiliza sus ids (`ok 'vpc' "vpc-… · ya existía, se reutiliza"`); si no, crea y guarda lo suyo con `--query … --output text`;
+- `cuando` es un `if`, `repite` un `for ELEMENTO in …`, la espera un `wait` o un bucle que pregunta hasta el estado buscado;
+- los ficheros (user-data, JSON) se escriben con un heredoc en `<receta>-ficheros/`, con el `$` de bash protegido;
+- al final, cómo borrarlo, comentado y en orden inverso.
+
+Lo que un guion no puede hacer (un paso que calcula, repetir sobre algo guardado) lo dice con un comentario o un mensaje y para.
+
 ## 009 · comprobar
 
 ```

@@ -1,0 +1,192 @@
+package guion
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/hogar"
+	"nubeiro/internal/valores"
+)
+
+const prov = `proveedor: aws
+programa: aws
+anade:
+  perfil: [--profile, "{perfil}"]
+  region: [--region, "{region}"]
+  siempre: [--output, json, --no-cli-pager]
+etiquetas:
+  opcion: --tag-specifications
+  forma: "ResourceType={tipo},Tags=[{lista}]"
+  una: "{Key={clave},Value={valor}}"
+mi_ip: curl -s https://checkip.amazonaws.com
+quien_soy:
+  orden: aws sts get-caller-identity
+  cuenta: Account
+guion:
+  extrae: [--query, "{consulta}", --output, text]
+  quita: [--output, json]
+  nulo: None
+`
+
+const receta = `receta: red
+titulo: red pública y privada
+origen: MP5163
+programas: [aws]
+valores:
+  vpc_nombre: { titulo: vpc · nombre, defecto: "cloud samu" }
+  vpc_cidr:   { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
+  puertos:    { titulo: puertos, tipo: lista, defecto: [22, 80] }
+  nat:        { titulo: nat, tipo: si_no, defecto: no }
+  region_b:   { titulo: región b, tipo: region, defecto: us-west-2 }
+pasos:
+  - id: vpc
+    titulo: vpc
+    explica: Una VPC es tu red privada dentro de AWS.
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc --cidr-block {vpc_cidr} {etiquetas:vpc}
+    guarda: { vpc_id: Vpc.VpcId, vpc_arn: Vpc.Arn }
+    espera: aws ec2 wait vpc-available --vpc-ids {vpc_id}
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+  - id: reglas
+    titulo: reglas
+    repite: puertos
+    orden: aws ec2 authorize --vpc {vpc_id} --port {elemento} --desde {mi_ip}
+    deshace: "no"
+  - id: nat
+    titulo: nat
+    cuando: nat
+    orden: aws ec2 create-nat --vpc {vpc_id}
+    deshace: "no"
+  - id: web
+    titulo: máquina web
+    orden: aws ec2 run-instances --user-data file://{fichero:user-data.sh}
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    deshace: aws ec2 terminate-instances --instance-ids {maquina_id}
+  - id: mrap
+    titulo: punto multirregión
+    region: "{region_b}"
+    orden: aws s3control create --account-id {cuenta} --name b-{cuenta.fin}
+    espera:
+      orden: aws s3control get --account-id {cuenta}
+      extrae: Status
+      hasta: READY
+      falla_si: FAILED
+      cada: 1s
+      maximo: 5s
+      guarda: { alias: Alias }
+    deshace: aws s3control delete --name b-{cuenta.fin}
+`
+
+const userData = "#!/bin/bash\necho \"${HOME} $USER {vpc_nombre}\" > /tmp/index.html\n"
+
+// awsFalso responde como aws a lo que hace falta y apunta cada llamada.
+const awsFalso = `#!/usr/bin/env bash
+echo "$*" >> "$LLAMADAS"
+case "$*" in
+  *"sts get-caller-identity"*) echo 471200008830 ;;
+  *"describe-vpcs"*) echo None ;;
+  *"create-vpc"*) printf 'vpc-0a1b\tarn:aws:ec2:vpc/vpc-0a1b\n' ;;
+  *"run-instances"*) echo i-0ab1 ;;
+  *"s3control get"*) printf 'READY\n' ;;
+  *"s3control get"*"Alias"*) echo m1.mrap ;;
+esac
+exit 0
+`
+
+func exportar(t *testing.T) string {
+	t.Helper()
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":           {Data: []byte(prov)},
+		"aws/recetas/red/receta.yaml":  {Data: []byte(receta)},
+		"aws/recetas/red/user-data.sh": {Data: []byte(userData)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\netiquetas:\n  Owner: \"{alumno}\"\n"))
+	e := nube.Recetas["red"]
+	f, err := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1", Version: "0.1.0", Fecha: "2026-12-04"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+func TestElGuionEsBashValido(t *testing.T) {
+	g := exportar(t)
+	dir := t.TempDir()
+	ruta := filepath.Join(dir, "red.sh")
+	os.WriteFile(ruta, []byte(g), 0o755)
+	if out, err := exec.Command("bash", "-n", ruta).CombinedOutput(); err != nil {
+		t.Fatalf("bash -n: %v\n%s\n%s", err, out, g)
+	}
+	for _, trozo := range []string{
+		"#!/usr/bin/env bash\n# red pública y privada · MP5163\n",
+		"set -euo pipefail\n",
+		"PERFIL='academy'\nREGION='us-east-1'\n",
+		"VPC_NOMBRE='cloud samu'\nVPC_CIDR='10.0.0.0/16'\nPUERTOS=('22' '80')\nPUERTOS_COMAS='22,80'\nNAT='no'\nREGION_B='us-west-2'\n",
+		"# una vpc es tu red privada dentro de aws.\n",
+		"--tag-specifications \"ResourceType=vpc,Tags=[{Key=Name,Value=${VPC_NOMBRE}},{Key=Owner,Value=samuel_l}]\"",
+		"for ELEMENTO in \"${PUERTOS[@]}\"; do\n",
+		"if [ \"$NAT\" = 'sí' ]; then\n",
+		"# para borrar lo creado, en orden inverso:\n# aws s3control delete --name b-\"${CUENTA_FIN}\" --profile \"${PERFIL}\" --region \"${REGION_B}\"",
+		"# aws ec2 delete-vpc --vpc-id \"${VPC_ID}\" --profile \"${PERFIL}\" --region \"${REGION}\"",
+	} {
+		if !strings.Contains(g, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, g)
+		}
+	}
+}
+
+func TestElGuionCorreConUnAwsFalso(t *testing.T) {
+	g := exportar(t)
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	os.MkdirAll(bin, 0o755)
+	os.WriteFile(filepath.Join(bin, "aws"), []byte(awsFalso), 0o755)
+	os.WriteFile(filepath.Join(bin, "curl"), []byte("#!/usr/bin/env bash\necho 83.44.12.7\n"), 0o755)
+	ruta := filepath.Join(dir, "red.sh")
+	os.WriteFile(ruta, []byte(g), 0o755)
+	llamadas := filepath.Join(dir, "llamadas")
+	cmd := exec.Command("bash", ruta)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+bin+":/usr/bin:/bin", "LLAMADAS="+llamadas)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("el guion falla: %v\n%s\n--- guion:\n%s", err, out, g)
+	}
+	hechas, _ := os.ReadFile(llamadas)
+	h := string(hechas)
+	for _, trozo := range []string{
+		"ec2 describe-vpcs --filters Name=tag:Name,Values=cloud samu --profile academy --region us-east-1 --no-cli-pager --query Vpcs[0].VpcId --output text",
+		"ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications ResourceType=vpc,Tags=[{Key=Name,Value=cloud samu},{Key=Owner,Value=samuel_l}] --profile academy --region us-east-1 --no-cli-pager --query [Vpc.VpcId,Vpc.Arn] --output text",
+		"ec2 wait vpc-available --vpc-ids vpc-0a1b --profile academy --region us-east-1 --output json --no-cli-pager",
+		"ec2 authorize --vpc vpc-0a1b --port 22 --desde 83.44.12.7/32",
+		"ec2 authorize --vpc vpc-0a1b --port 80 --desde 83.44.12.7/32",
+		"s3control create --account-id 471200008830 --name b-8830 --profile academy --region us-west-2",
+	} {
+		if !strings.Contains(h, trozo) {
+			t.Errorf("falta la llamada %q en:\n%s", trozo, h)
+		}
+	}
+	if strings.Contains(h, "create-nat") {
+		t.Error("con nat a no, no se crea")
+	}
+	ud, err := os.ReadFile(filepath.Join(dir, "red-ficheros", "user-data.sh"))
+	if err != nil || string(ud) != "#!/bin/bash\necho \"${HOME} $USER cloud samu\" > /tmp/index.html\n" {
+		t.Errorf("user-data = %q, %v", ud, err)
+	}
+	if !strings.Contains(string(out), "[ok]   vpc   vpc-0a1b") {
+		t.Errorf("salida:\n%s", out)
+	}
+}
