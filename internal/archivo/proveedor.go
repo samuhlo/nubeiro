@@ -8,14 +8,11 @@
 package archivo
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
 	"sort"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // Proveedor es el contenido de proveedor.yaml.
@@ -63,19 +60,11 @@ func LeerProveedores(fsys fs.FS) ([]Proveedor, error) {
 			return nil, err
 		}
 		var p Proveedor
-		if err := decodificarEstricto(datos, &p); err != nil {
+		if err := Decodificar(datos, &p); err != nil {
 			return nil, fmt.Errorf("%s: %w", ruta, err)
 		}
 		provs = append(provs, p)
 	}
 	sort.Slice(provs, func(i, j int) bool { return provs[i].Proveedor < provs[j].Proveedor })
 	return provs, nil
-}
-
-// decodificarEstricto falla ante claves que el formato no conoce.
-// BLINDAJE -> Una errata en una clave no se ignora en silencio.
-func decodificarEstricto(datos []byte, destino any) error {
-	dec := yaml.NewDecoder(bytes.NewReader(datos))
-	dec.KnownFields(true)
-	return dec.Decode(destino)
 }

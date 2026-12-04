@@ -7,3 +7,13 @@ import "embed"
 
 //go:embed aws
 var FS embed.FS
+
+// Plantillas de perfil.yaml y preferencias.yaml, que se escriben en
+// ~/.config/nubeiro la primera vez. En el perfil, «{usuario}» se cambia por
+// el usuario del sistema.
+var (
+	//go:embed perfil.yaml
+	PlantillaPerfil []byte
+	//go:embed preferencias.yaml
+	PlantillaPreferencias []byte
+)

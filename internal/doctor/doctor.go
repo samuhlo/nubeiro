@@ -52,7 +52,7 @@ type Entorno struct {
 }
 
 // Comprobar devuelve una fila por cosa mirada, en este orden: proveedores,
-// reloj, configuración y estado.
+// reloj, configuración, estado, perfil y preferencias.
 func Comprobar(ctx context.Context, e Entorno) []Fila {
 	var filas []Fila
 	for _, p := range e.Proveedores {
@@ -61,6 +61,7 @@ func Comprobar(ctx context.Context, e Entorno) []Fila {
 	filas = append(filas, reloj(ctx, e.Lanzador, e.Ahora))
 	filas = append(filas, carpeta("configuración", e.Rutas.Config, e.Home))
 	filas = append(filas, carpeta("estado", e.Rutas.Estado, e.Home))
+	filas = append(filas, perfil(e.Rutas, e.Home), preferencias(e.Rutas, e.Home))
 	return filas
 }
 
@@ -215,4 +216,43 @@ func conTilde(ruta, home string) string {
 		return ruta
 	}
 	return fmt.Sprintf("~/%s", filepath.ToSlash(rel))
+}
+
+// -----------------------------------------------------------------------------
+// PERFIL Y PREFERENCIAS
+// -----------------------------------------------------------------------------
+
+func perfil(r hogar.Rutas, home string) Fila {
+	f := Fila{Clave: "perfil", Origen: "perfil"}
+	p, err := hogar.LeerPerfil(r)
+	switch {
+	case os.IsNotExist(err):
+		f.Origen, f.Valor = "hogar", conTilde(r.ArchivoPerfil(), home)+" · se crea al usarlo"
+	case err != nil:
+		f.Estado, f.Codigo = Mal, "PERFIL_ROTO"
+		f.Razon = conTildeEn(err.Error(), r.Config, home)
+	default:
+		f.Valor = "alumno " + p.Alumno
+		if p.Region != "" {
+			f.Valor += " · región " + p.Region
+		}
+	}
+	return f
+}
+
+func preferencias(r hogar.Rutas, home string) Fila {
+	f := Fila{Clave: "preferencias", Origen: "hogar"}
+	p, err := hogar.LeerPreferencias(r)
+	if err != nil {
+		f.Estado, f.Codigo = Mal, "PREFERENCIAS_ROTAS"
+		f.Razon = conTildeEn(err.Error(), r.Config, home)
+		return f
+	}
+	f.Valor = "ver órdenes " + string(p.VerOrdenes)
+	return f
+}
+
+// conTildeEn cambia la ruta por su forma con ~ dentro de un texto.
+func conTildeEn(texto, ruta, home string) string {
+	return strings.ReplaceAll(texto, ruta, conTilde(ruta, home))
 }

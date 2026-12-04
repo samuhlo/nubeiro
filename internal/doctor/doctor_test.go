@@ -66,6 +66,8 @@ func TestTodoBien(t *testing.T) {
 		{Estado: Bien, Clave: "reloj", Valor: "sincronizado · 17:52", Origen: "timedatectl"},
 		{Estado: Bien, Clave: "configuración", Valor: "~/.config/nubeiro", Origen: "hogar"},
 		{Estado: Bien, Clave: "estado", Valor: "~/.local/state/nubeiro · se crea al usarla", Origen: "hogar"},
+		{Estado: Bien, Clave: "perfil", Valor: "~/.config/nubeiro/perfil.yaml · se crea al usarlo", Origen: "hogar"},
+		{Estado: Bien, Clave: "preferencias", Valor: "ver órdenes a petición", Origen: "hogar"},
 	}
 	if len(filas) != len(want) {
 		t.Fatalf("filas = %+v", filas)
@@ -140,5 +142,39 @@ func TestCarpetaQueEsUnFichero(t *testing.T) {
 	f := fila(t, Comprobar(context.Background(), e), "estado")
 	if f.Estado != Mal || f.Codigo != "CARPETA_NO_VALE" {
 		t.Errorf("fila = %+v", f)
+	}
+}
+
+func TestPerfilEscrito(t *testing.T) {
+	e, _ := entornoSano(t)
+	escribir(t, e.Rutas.ArchivoPerfil(), "alumno: samuel_l\nregion: us-east-1\n")
+	escribir(t, e.Rutas.ArchivoPreferencias(), "ver_ordenes: siempre\n")
+	filas := Comprobar(context.Background(), e)
+	if f := fila(t, filas, "perfil"); f.Estado != Bien || f.Valor != "alumno samuel_l · región us-east-1" || f.Origen != "perfil" {
+		t.Errorf("fila = %+v", f)
+	}
+	if f := fila(t, filas, "preferencias"); f.Estado != Bien || f.Valor != "ver órdenes siempre" {
+		t.Errorf("fila = %+v", f)
+	}
+}
+
+func TestPerfilRoto(t *testing.T) {
+	e, _ := entornoSano(t)
+	escribir(t, e.Rutas.ArchivoPerfil(), "alumno: samuel_l\nregoin: x\n")
+	escribir(t, e.Rutas.ArchivoPreferencias(), "ver_ordenes: nunca\n")
+	filas := Comprobar(context.Background(), e)
+	f := fila(t, filas, "perfil")
+	if f.Estado != Mal || f.Codigo != "PERFIL_ROTO" || f.Razon != "~/.config/nubeiro/perfil.yaml: línea 2: clave desconocida «regoin»" {
+		t.Errorf("fila = %+v", f)
+	}
+	if f := fila(t, filas, "preferencias"); f.Estado != Mal || f.Codigo != "PREFERENCIAS_ROTAS" {
+		t.Errorf("fila = %+v", f)
+	}
+}
+
+func escribir(t *testing.T, ruta, texto string) {
+	t.Helper()
+	if err := os.WriteFile(ruta, []byte(texto), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

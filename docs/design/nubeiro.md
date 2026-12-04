@@ -82,6 +82,7 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre)
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/
@@ -111,6 +112,8 @@ defecto:
   clave: vockey
   disco: { gib: 8, tipo: gp3 }
 ```
+
+La primera vez que se usa, nubeiro crea las carpetas y escribe `perfil.yaml` y `preferencias.yaml` desde las plantillas del catálogo (`catalogo/perfil.yaml`, con `alumno` = el usuario del sistema). Después no los vuelve a escribir.
 
 Los patrones se pueden cambiar por receta y por ejecución: los módulos usan estilos distintos (`VPC-A2`, `cloud-publica`, `ec2-web-base`).
 

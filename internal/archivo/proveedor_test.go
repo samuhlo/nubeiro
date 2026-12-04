@@ -1,6 +1,7 @@
 package archivo
 
 import (
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -48,5 +49,27 @@ func TestLeerProveedoresRechazaClavesDesconocidas(t *testing.T) {
 	}
 	if _, err := LeerProveedores(fsys); err == nil {
 		t.Fatal("esperaba error por la clave «versio_minima»")
+	}
+}
+
+func TestDecodificarExplicaLosErroresEnEspañol(t *testing.T) {
+	var p Proveedor
+	err := Decodificar([]byte("proveedor: aws\nprogramma: aws\n"), &p)
+	if err == nil || err.Error() != "línea 2: clave desconocida «programma»" {
+		t.Errorf("error = %v", err)
+	}
+	var n struct {
+		N int `yaml:"n"`
+	}
+	err = Decodificar([]byte("n: tres\n"), &n)
+	if err == nil || err.Error() != "línea 1: «tres» no vale aquí" {
+		t.Errorf("error = %v", err)
+	}
+	err = Decodificar([]byte("a: [1\n"), &n)
+	if err == nil || !strings.HasPrefix(err.Error(), "línea 1: ") {
+		t.Errorf("error = %v", err)
+	}
+	if err := Decodificar([]byte(""), &n); err != nil {
+		t.Errorf("un archivo vacío no es un error: %v", err)
 	}
 }
