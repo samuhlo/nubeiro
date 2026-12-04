@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/calculo"
 	"nubeiro/internal/contexto"
 	"nubeiro/internal/orden"
 	"nubeiro/internal/valores"
@@ -213,7 +214,7 @@ func (m *Motor) Ejecutar(ctx context.Context, ej *Ejecucion, f *valores.Formular
 	}
 	cab := &entrada.Valor.Cabecera
 	programas := cab.Programas
-	if len(programas) == 0 {
+	if len(programas) == 0 && !SoloCalcula(entrada.Valor) {
 		programas = []string{m.Nube.Proveedor.Programa}
 	}
 	for _, p := range programas {
@@ -275,6 +276,10 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 		pe.Estado, pe.Fin = Saltado, r.m.ahora()
 		r.evento(Evento{Tipo: Salta, Paso: p.ID, Titulo: pe.Titulo})
 		return r.ej.Guardar()
+	}
+
+	if p.Calcula != nil {
+		return r.calcula(p, pe)
 	}
 
 	base := r.entorno(r.ej.Guardados, r.m.Contexto.Region)
@@ -797,4 +802,97 @@ func (r *corrida) formPiezaPendiente(pz archivo.Pieza, con archivo.Ordenado[arch
 		pf.Poner(k, v, valores.Receta)
 	}
 	return pf, nil
+}
+
+// -----------------------------------------------------------------------------
+// CALCULA
+// -----------------------------------------------------------------------------
+
+// SoloCalcula dice si una receta no toca la nube: todos sus pasos calculan y
+// sus comprobaciones miran totales. Vale sin conectar.
+func SoloCalcula(r archivo.Receta) bool {
+	for _, p := range r.Pasos {
+		if p.Calcula == nil {
+			return false
+		}
+	}
+	for _, c := range r.Comprobaciones {
+		if c.Orden != "" || c.Usa != "" {
+			return false
+		}
+	}
+	return len(r.Pasos) > 0
+}
+
+// calcula hace la tabla de un paso «calcula»: resuelve cada línea por
+// escenario (con {escenario}), pasa las cantidades a GB y aplica la tarifa.
+func (r *corrida) calcula(p *archivo.Paso, pe *Paso) error {
+	t := pe.tramo("", titulo(*p))
+	fallo := func(err error) error {
+		e := &ErrorTramo{Codigo: "CALCULO", Claro: err.Error()}
+		t.Estado, t.Error = Fallado, e
+		r.evento(Evento{Tipo: FallaTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: e.Claro})
+		r.ej.Guardar()
+		return &ErrorPaso{Paso: p.ID, Fallo: e}
+	}
+	tf, ok := r.m.Nube.BuscarTarifa(p.Calcula.Tarifa)
+	if !ok {
+		return fallo(fmt.Errorf("no hay ninguna tarifa «%s»", p.Calcula.Tarifa))
+	}
+	ent := r.entorno(r.ej.Guardados, r.m.Contexto.Region)
+	textoEsc, err := ent.Texto(p.Calcula.Escenarios)
+	if err != nil {
+		return fallo(err)
+	}
+	var escenarios []string
+	for _, e := range strings.Split(textoEsc, ",") {
+		if e = strings.TrimSpace(e); e != "" {
+			escenarios = append(escenarios, e)
+		}
+	}
+	if len(escenarios) == 0 {
+		escenarios = []string{""}
+	}
+	porGrupo := false
+	if p.Calcula.CuentaPorGrupo != "" {
+		v, err := ent.Texto(p.Calcula.CuentaPorGrupo)
+		if err != nil {
+			return fallo(err)
+		}
+		s, _ := archivo.LeerSiNo(v)
+		porGrupo = bool(s)
+	}
+	tb := tf.Valor.TBenGB
+	if tb == 0 {
+		tb = 1024
+	}
+	lineas := map[string][]calculo.Linea{}
+	for _, esc := range escenarios {
+		ent.Escenario = esc
+		for _, l := range p.Calcula.Lineas {
+			if l.Cuando != "" && !r.f.Si(l.Cuando) {
+				continue
+			}
+			var campos [4]string
+			for i, x := range []string{l.Grupo, l.Region, l.Concepto, l.Cantidad} {
+				if campos[i], err = ent.Texto(x); err != nil {
+					return fallo(err)
+				}
+			}
+			gb, err := valores.Gigas(campos[3], tb)
+			if err != nil {
+				return fallo(fmt.Errorf("%s: %w", campos[2], err))
+			}
+			lineas[esc] = append(lineas[esc], calculo.Linea{Grupo: campos[0], Region: campos[1], Concepto: campos[2], GB: gb, Cantidad: campos[3]})
+		}
+	}
+	res, err := calculo.Calcular(tf.Valor, escenarios, lineas, porGrupo)
+	if err != nil {
+		return fallo(err)
+	}
+	t.Calculo, t.Estado, t.Error = &res, Hecho, nil
+	t.Resumen = fmt.Sprintf("%d grupos · %d escenarios", len(res.Grupos), len(escenarios))
+	pe.Estado, pe.Fin = Hecho, r.m.ahora()
+	r.evento(Evento{Tipo: HechoTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: t.Resumen})
+	return r.ej.Guardar()
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/calculo"
 )
 
 // EstadoEjecucion de una ejecución entera.
@@ -85,15 +86,16 @@ type Paso struct {
 // Tramo es una unidad de un paso: el paso entero, un elemento de «repite» o
 // un paso de la pieza que usa (o las dos cosas: «1/nat»).
 type Tramo struct {
-	Clave     string         `json:"clave"`
-	Titulo    string         `json:"titulo"`
-	Estado    EstadoPaso     `json:"estado"`
-	Guardados map[string]any `json:"guardados,omitempty"`
-	Resumen   string         `json:"resumen,omitempty"` // lo primero que guardó (su id, casi siempre)
-	Ordenes   []string       `json:"ordenes,omitempty"`
-	Deshacer  []Deshacer     `json:"deshacer,omitempty"`
-	Esperando bool           `json:"esperando,omitempty"` // la orden ya se lanzó y falta la espera
-	Error     *ErrorTramo    `json:"error,omitempty"`
+	Clave     string             `json:"clave"`
+	Titulo    string             `json:"titulo"`
+	Estado    EstadoPaso         `json:"estado"`
+	Guardados map[string]any     `json:"guardados,omitempty"`
+	Resumen   string             `json:"resumen,omitempty"` // lo primero que guardó (su id, casi siempre)
+	Ordenes   []string           `json:"ordenes,omitempty"`
+	Deshacer  []Deshacer         `json:"deshacer,omitempty"`
+	Esperando bool               `json:"esperando,omitempty"` // la orden ya se lanzó y falta la espera
+	Calculo   *calculo.Resultado `json:"calculo,omitempty"`   // la tabla de un paso «calcula»
+	Error     *ErrorTramo        `json:"error,omitempty"`
 }
 
 // Deshacer es cómo se borra una cosa creada: sus órdenes ya con los ids, en
