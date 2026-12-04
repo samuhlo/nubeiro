@@ -1,10 +1,13 @@
 package catalogo
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
 )
 
 func TestElCatalogoTraeProveedoresValidos(t *testing.T) {
@@ -42,5 +45,43 @@ func TestLasPlantillasDanUnHogarValido(t *testing.T) {
 	}
 	if len(h.Perfil.Etiquetas) != 1 || h.Perfil.Etiquetas[0] != (hogar.Par{Clave: "Owner", Valor: "{alumno}"}) {
 		t.Errorf("etiquetas = %+v", h.Perfil.Etiquetas)
+	}
+}
+
+// Textos de error copiados de AWS CLI 2.37.9.
+func TestLosErroresDeAwsSeLeen(t *testing.T) {
+	provs, _ := archivo.LeerProveedores(FS)
+	var aws archivo.Proveedor
+	for _, p := range provs {
+		if p.Proveedor == "aws" {
+			aws = p
+		}
+	}
+	casos := []struct {
+		stderr, codigo, operacion string
+		caducada                  bool
+	}{
+		{"\naws: [ERROR]: An error occurred (InvalidClientTokenId) when calling the GetCallerIdentity operation: The security token included in the request is invalid.\n", "InvalidClientTokenId", "GetCallerIdentity", false},
+		{"\naws: [ERROR]: An error occurred (NoCredentials): Unable to locate credentials. You can configure credentials by running \"aws login\".\n", "NoCredentials", "", false},
+		{"\naws: [ERROR]: Waiter VpcAvailable failed: An error occurred (RequestExpired): Request has expired.\n", "RequestExpired", "", true},
+		{"\naws: [ERROR]: The config profile (no-existe) could not be found\n", "PerfilNoExiste", "", false},
+		{"\nError when retrieving token from sso: Token has expired and refresh failed\n", "SesionSSOCaducada", "", true},
+	}
+	for _, c := range casos {
+		d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+			"aws sts get-caller-identity --profile p --region us-east-1 --output json --no-cli-pager": {Codigo: 254, Error: []byte(c.stderr)},
+		}}
+		e := &orden.Ejecutor{Lanzador: d, Proveedor: aws, Perfil: "p", Region: "us-east-1"}
+		_, err := e.Lanzar(context.Background(), orden.Orden{Linea: "aws sts get-caller-identity"})
+		var f *orden.Fallo
+		if !errors.As(err, &f) {
+			t.Fatalf("%q: esperaba *Fallo, es %v (pedidas %q)", c.stderr, err, d.Pedidas)
+		}
+		if f.Codigo != c.codigo || f.Operacion != c.operacion || f.Caducada != c.caducada {
+			t.Errorf("%q: fallo = %+v", c.stderr, f)
+		}
+		if f.Claro == f.Mensaje {
+			t.Errorf("%q: %s no tiene texto claro", c.stderr, f.Codigo)
+		}
 	}
 }

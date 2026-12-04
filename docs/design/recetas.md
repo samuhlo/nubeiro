@@ -305,7 +305,20 @@ quien_soy:
   cuenta: Account
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
+anade:                                # lo que se pone al final de cada orden de este programa
+  perfil: [--profile, "{perfil}"]     # si el contexto tiene perfil
+  region: [--region, "{region}"]      # la del contexto, o la del paso
+  siempre: [--output, json, --no-cli-pager]
+errores:
+  forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'   # código, operación, mensaje
+  textos:                             # fallos sin código: nubeiro les pone uno
+    - { contiene: "Unable to locate credentials", codigo: NoCredentials }
+  caducada: [ExpiredToken, RequestExpired, SesionSSOCaducada]    # se ofrece reconectar
+  claros:                             # qué quiere decir cada código, en castellano
+    UnauthorizedOperation: no tienes permiso para esto en esta cuenta
 ```
+
+Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.
 
 `nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
 

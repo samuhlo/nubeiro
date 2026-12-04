@@ -10,3 +10,45 @@ quien_soy:
   cuenta: Account
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
+
+# lo que nubeiro pone al final de cada orden de aws (ADR 0002)
+anade:
+  perfil: [--profile, "{perfil}"]
+  region: [--region, "{region}"]
+  siempre: [--output, json, --no-cli-pager]
+
+errores:
+  # grupos: código, operación (no siempre viene) y mensaje
+  forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'
+  # fallos que no traen código: nubeiro les pone uno
+  textos:
+    - { contiene: "could not be found", codigo: PerfilNoExiste }
+    - { contiene: "Unable to locate credentials", codigo: NoCredentials }
+    - { contiene: "Token has expired and refresh failed", codigo: SesionSSOCaducada }
+    - { contiene: "SSO session associated with this profile has expired", codigo: SesionSSOCaducada }
+    - { contiene: "Error when retrieving token from sso", codigo: SesionSSOCaducada }
+    - { contiene: "Max attempts exceeded", codigo: EsperaAgotada }
+  # la sesión se acabó: se puede reconectar y repetir la orden
+  caducada: [ExpiredToken, ExpiredTokenException, RequestExpired, SesionSSOCaducada]
+  claros:
+    PerfilNoExiste: ese perfil de aws cli no existe en ~/.aws
+    NoCredentials: este perfil no tiene credenciales
+    InvalidClientTokenId: las credenciales no valen; pégalas otra vez
+    SignatureDoesNotMatch: la clave secreta no coincide; pégala otra vez
+    ExpiredToken: la sesión ha caducado
+    ExpiredTokenException: la sesión ha caducado
+    RequestExpired: la sesión ha caducado o el reloj va desfasado
+    SesionSSOCaducada: la sesión de sso ha caducado
+    EsperaAgotada: se acabó el tiempo de espera y el recurso no llegó al estado buscado
+    UnauthorizedOperation: no tienes permiso para esto en esta cuenta
+    AccessDenied: no tienes permiso para esto en esta cuenta
+    AccessDeniedException: no tienes permiso para esto en esta cuenta
+    InvalidParameterValue: un valor de la orden no vale
+    DependencyViolation: otro recurso lo está usando; hay que quitar eso antes
+    InvalidSubnet.Conflict: la subred pisa a otra que ya existe
+    InvalidVpc.Range: el cidr no vale para una vpc
+    InvalidSubnet.Range: la subred no cabe en el cidr de la vpc
+    VpcLimitExceeded: ya hay tantas vpc como deja la cuenta en esta región
+    InsufficientInstanceCapacity: aws no tiene máquinas de ese tipo en esa zona ahora mismo
+    BucketAlreadyExists: ese nombre de bucket ya es de otra cuenta; los nombres son de todo el mundo
+    BucketAlreadyOwnedByYou: ese bucket ya es tuyo

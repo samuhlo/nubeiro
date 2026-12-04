@@ -16,7 +16,7 @@ Todo lo que nubeiro hace en AWS lo hace lanzando `aws …`. No usa el SDK.
 
 ## Cómo se usa
 
-- nubeiro añade siempre `--profile`, `--region`, `--output json` y `--no-cli-pager`. La receta no los escribe.
+- nubeiro añade siempre `--profile`, `--region`, `--output json` y `--no-cli-pager`. La receta no los escribe. Lo que se añade, y cómo se leen los errores, lo dice `catalogo/aws/proveedor.yaml` (`anade`, `errores`); el motor no lo sabe.
 - Los datos de salida se extraen con expresiones JMESPath, las mismas de `--query`.
 - Las esperas son `aws … wait …`.
 - Los errores se leen del código de salida y del texto de error de AWS CLI, que incluye el código (`UnauthorizedOperation`, `InvalidSubnet.Conflict`…).
