@@ -63,7 +63,9 @@ Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de
                          nubeiro 0.1.0
 ```
 
-- La letra de la derecha es el atajo, como en n_ein.
+- La letra de la derecha es el atajo, como en n_ein. `tab` pasa a la siguiente vista de arriba.
+- Mientras mira la sesión, la línea de contexto dice `mirando el contexto…`. La pantalla no llama a la nube al pintar: la sesión se mira al cargar cada vista y al conectar.
+- Lo que aún no tiene vista dice `todavía no está` encima del pie.
 - El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas.
 - El lema es una propuesta.
 
@@ -113,6 +115,8 @@ Con `v` en «identidad»:
 ```
 
 - Lo pegado se enmascara al instante. Se escribe en el perfil de AWS CLI, que es donde lo pondría `aws configure`.
+- `s` sobre un contexto de sso suelta la terminal para `aws sso login` (abre el navegador y enseña un código) y, al volver, comprueba igual que al pegar.
+- `n` pide el nombre de un contexto nuevo (será el del perfil de AWS CLI) y pasa a pegar sus credenciales.
 - Las claves no salen nunca en «ver órdenes», ni en el registro, ni en los guiones.
 
 ## 002 · recetas
@@ -544,7 +548,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 
 | Orden | Qué hace |
 |---|---|
-| `nubeiro` | abre el inicio |
+| `nubeiro [-once] [-vista inicio\|contexto]` | abre el inicio (o esa vista). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro recetas` | lista las recetas |

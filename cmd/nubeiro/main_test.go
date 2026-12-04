@@ -106,3 +106,37 @@ func TestDoctorNoCreaElHogar(t *testing.T) {
 		t.Error("doctor no debería crear la configuración")
 	}
 }
+
+func TestSinOrdenPintaElInicioUnaVezSinTerminal(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	if codigo := p.correr(); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Contexto", "academy · conectado", "0 · 0 variantes", "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
+	}
+}
+
+func TestOnceConVistaContexto(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	if codigo := p.correr("-once", "-vista", "contexto"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, trozo := range []string{
+		"  nubeiro   contexto        academy · us-east-1 · 4712…8830\n",
+		"  // 001  CONTEXTO\n",
+		"  ▸ academy   perfil · us-east-1   conectado         [~/.aws]\n",
+		"    ud4       sso · eu-north-1     sesión caducada   [~/.aws]\n",
+	} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
+	}
+	if codigo := p.correr("-once", "-vista", "nada"); codigo != 2 {
+		t.Errorf("vista que no existe: %d", codigo)
+	}
+}

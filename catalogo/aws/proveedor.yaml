@@ -27,6 +27,11 @@ etiquetas:
   forma: "ResourceType={tipo},Tags=[{lista}]"
   una: "{Key={clave},Value={valor}}"
 
+# variables que lleva cada orden de aws. Sin esta, un perfil sin credenciales
+# tarda unos 2 s en fallar buscando las de una máquina EC2, que aquí no hay.
+entorno:
+  AWS_EC2_METADATA_DISABLED: "true"
+
 # la ip pública desde la que se trabaja, para {mi_ip}
 mi_ip: curl -s -m 5 https://checkip.amazonaws.com
 

@@ -14,19 +14,20 @@ import (
 
 // Proveedor es el contenido de proveedor.yaml.
 type Proveedor struct {
-	Proveedor     string        `yaml:"proveedor"`
-	Programa      string        `yaml:"programa"`
-	VersionMinima string        `yaml:"version_minima"`
-	Version       VersionOrden  `yaml:"version"`
-	QuienSoy      QuienSoyOrden `yaml:"quien_soy"`
-	Consola       string        `yaml:"consola"`
-	Regiones      []string      `yaml:"regiones"` // las que se pueden escribir tal cual en un paso
-	Grupos        []string      `yaml:"grupos"`   // orden de los grupos en la lista de recetas
-	Etiquetas     Etiquetas     `yaml:"etiquetas"`
-	MiIP          string        `yaml:"mi_ip"` // orden que contesta la ip pública desde la que se trabaja
-	Anade         Anade         `yaml:"anade"`
-	Errores       Errores       `yaml:"errores"`
-	Contextos     Contextos     `yaml:"contextos"`
+	Proveedor     string            `yaml:"proveedor"`
+	Programa      string            `yaml:"programa"`
+	VersionMinima string            `yaml:"version_minima"`
+	Version       VersionOrden      `yaml:"version"`
+	QuienSoy      QuienSoyOrden     `yaml:"quien_soy"`
+	Consola       string            `yaml:"consola"`
+	Regiones      []string          `yaml:"regiones"` // las que se pueden escribir tal cual en un paso
+	Grupos        []string          `yaml:"grupos"`   // orden de los grupos en la lista de recetas
+	Etiquetas     Etiquetas         `yaml:"etiquetas"`
+	MiIP          string            `yaml:"mi_ip"`   // orden que contesta la ip pública desde la que se trabaja
+	Entorno       map[string]string `yaml:"entorno"` // variables que lleva cada orden del programa
+	Anade         Anade             `yaml:"anade"`
+	Errores       Errores           `yaml:"errores"`
+	Contextos     Contextos         `yaml:"contextos"`
 }
 
 // Contextos dice cómo ve nubeiro los perfiles del programa. En cada orden,

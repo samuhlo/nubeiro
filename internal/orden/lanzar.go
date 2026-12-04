@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -28,6 +29,8 @@ type Peticion struct {
 	// Interactiva conecta el programa a la terminal (por ejemplo, un inicio de
 	// sesión que abre el navegador y enseña un código). No se recoge su salida.
 	Interactiva bool
+	// Entorno son variables «CLAVE=valor» que se añaden a las del proceso.
+	Entorno []string
 }
 
 // Linea es la petición escrita como una orden de terminal.
@@ -55,6 +58,9 @@ func (Sistema) Lanzar(ctx context.Context, p Peticion) (Respuesta, error) {
 		return Respuesta{}, errors.New("petición sin programa")
 	}
 	cmd := exec.CommandContext(ctx, p.Args[0], p.Args[1:]...)
+	if len(p.Entorno) > 0 {
+		cmd.Env = append(os.Environ(), p.Entorno...)
+	}
 	var salida, errores bytes.Buffer
 	switch {
 	case p.Interactiva:
@@ -105,4 +111,26 @@ func (d *Doble) Lanzar(_ context.Context, p Peticion) (Respuesta, error) {
 		return Respuesta{}, fmt.Errorf("%s: %w", linea, ErrNoEncontrado)
 	}
 	return r, nil
+}
+
+// ConEntorno añade variables de entorno a cada orden de un programa, las que
+// pide su proveedor (por ejemplo, que aws no busque credenciales de máquina).
+type ConEntorno struct {
+	Lanzador Lanzador
+	Programa string
+	Entorno  map[string]string
+}
+
+func (c ConEntorno) Lanzar(ctx context.Context, p Peticion) (Respuesta, error) {
+	if len(p.Args) > 0 && p.Args[0] == c.Programa {
+		claves := make([]string, 0, len(c.Entorno))
+		for k := range c.Entorno {
+			claves = append(claves, k)
+		}
+		sort.Strings(claves)
+		for _, k := range claves {
+			p.Entorno = append(p.Entorno, k+"="+c.Entorno[k])
+		}
+	}
+	return c.Lanzador.Lanzar(ctx, p)
 }

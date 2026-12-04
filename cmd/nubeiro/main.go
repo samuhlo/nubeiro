@@ -35,6 +35,7 @@ type app struct {
 	sal, errs io.Writer
 	// leerOculto lee una línea sin eco; solo existe si la entrada es una terminal.
 	leerOculto func() (string, error)
+	tty        bool // la salida es una terminal: se puede abrir la pantalla completa
 	lanzador   orden.Lanzador
 	rutas      hogar.Rutas
 	home       string
@@ -61,6 +62,15 @@ func main() {
 		usuario:  usuario,
 		ahora:    time.Now,
 	}
+	// Cada programa lleva las variables de entorno que pide su proveedor.
+	if provs, err := a.proveedores(); err == nil {
+		for _, p := range provs {
+			if len(p.Entorno) > 0 {
+				a.lanzador = orden.ConEntorno{Lanzador: a.lanzador, Programa: p.Programa, Entorno: p.Entorno}
+			}
+		}
+	}
+	a.tty = term.IsTerminal(os.Stdout.Fd())
 	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
 		a.leerOculto = func() (string, error) {
 			b, err := term.ReadPassword(fd)
@@ -73,8 +83,8 @@ func main() {
 // ejecutar reparte a la subórden y devuelve el código de salida:
 // 0 bien, 1 algo de lo mirado o hecho está mal, 2 la orden no se entiende.
 func (a *app) ejecutar(args []string) int {
-	if len(args) == 0 {
-		return a.ayuda()
+	if len(args) == 0 || args[0] == "-once" || args[0] == "--once" || args[0] == "-vista" || args[0] == "--vista" {
+		return a.pantallaCompleta(args)
 	}
 	switch args[0] {
 	case "version", "-version", "--version":
@@ -105,6 +115,9 @@ func (a *app) ejecutar(args []string) int {
 func (a *app) ayuda() int {
 	fmt.Fprint(a.sal, `nubeiro `+version+` · el que lleva las nubes
 
+  nubeiro                     abre la pantalla completa (sin terminal, la pinta una vez)
+      -once                   pinta una vez y sale
+      -vista inicio|contexto  la vista con la que empieza
   nubeiro contexto [nombre]   lista los contextos o cambia al que digas
       --real sí|no            marca el contexto como real (avisa y pide confirmación)
       --region <región>       fija la región del contexto
@@ -129,6 +142,31 @@ func (a *app) ayuda() int {
   nubeiro ayuda               esto
 `)
 	return 0
+}
+
+// errorOrden es un fallo con su código de salida y su línea [ERR], para
+// pintarlo en modo plano o dar su razón en la pantalla.
+type errorOrden struct {
+	codigo int
+	cod    string
+	pares  []string
+}
+
+func (e *errorOrden) Error() string {
+	for i := 0; i+1 < len(e.pares); i += 2 {
+		if e.pares[i] == "reason" {
+			return e.pares[i+1]
+		}
+	}
+	return e.cod
+}
+
+// informar pinta un error como línea [ERR] y da su código de salida.
+func (a *app) informar(err error) int {
+	if eo, ok := err.(*errorOrden); ok {
+		return a.fallo(eo.codigo, eo.cod, eo.pares...)
+	}
+	return a.fallo(1, "ERROR", "reason", err.Error())
 }
 
 // fallo escribe «[ERR] :: CODIGO :: k: v · …» en la salida de errores.

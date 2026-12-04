@@ -100,7 +100,7 @@ func Conectar(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Cont
 	if !ok {
 		return []Paso{paso}, g
 	}
-	return comprobarConexion(ctx, l, p, c, clase, []Paso{paso}, regionOrigen, ahora)
+	return ComprobarConexion(ctx, l, p, c, clase, []Paso{paso}, regionOrigen, ahora)
 }
 
 // IniciarSesion lanza en la terminal la orden con la que la clase inicia
@@ -120,12 +120,13 @@ func IniciarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c
 		return []Paso{mal(paso, "SESION_NO_INICIADA", fmt.Sprintf("«%s» terminó con salida %d", linea, r.Codigo))}, c.Guardado
 	}
 	paso.Valor = "iniciada con «" + linea + "»"
-	return comprobarConexion(ctx, l, p, c, clase, []Paso{paso}, regionOrigen, ahora)
+	return ComprobarConexion(ctx, l, p, c, clase, []Paso{paso}, regionOrigen, ahora)
 }
 
-// comprobarConexion mira quién soy y lo que pida la clase, tras escribir las
-// credenciales o iniciar la sesión.
-func comprobarConexion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Contexto, clase string, pasos []Paso, regionOrigen string, ahora time.Time) ([]Paso, Guardado) {
+// ComprobarConexion mira quién soy y lo que pida la clase, tras escribir las
+// credenciales o iniciar la sesión (la pantalla lanza el inicio de sesión por
+// su cuenta y después llama a esta). pasos son las líneas ya hechas.
+func ComprobarConexion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Contexto, clase string, pasos []Paso, regionOrigen string, ahora time.Time) ([]Paso, Guardado) {
 	g := c.Guardado
 	s := MirarSesion(ctx, l, p, c, ahora)
 	if s.Estado != Conectado {

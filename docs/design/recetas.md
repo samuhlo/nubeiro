@@ -355,6 +355,8 @@ quien_soy:
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
 regiones: [us-east-1, us-west-2, …]   # las que un paso puede escribir tal cual
+entorno:                              # variables que lleva cada orden del programa
+  AWS_EC2_METADATA_DISABLED: "true"   # sin credenciales, no pierde 2 s buscando las de una EC2
 anade:                                # lo que se pone al final de cada orden de este programa
   perfil: [--profile, "{perfil}"]     # si el contexto tiene perfil
   region: [--region, "{region}"]      # la del contexto, o la del paso

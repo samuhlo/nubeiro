@@ -40,3 +40,31 @@ func TestDobleRespondeLoGrabadoYApuntaLoPedido(t *testing.T) {
 		t.Errorf("pedidas = %q", d.Pedidas)
 	}
 }
+
+func TestConEntornoAñadeVariablesSoloAlProgramaDelProveedor(t *testing.T) {
+	var vistas []Peticion
+	base := lanzadorFunc(func(p Peticion) { vistas = append(vistas, p) })
+	l := ConEntorno{Lanzador: base, Programa: "aws", Entorno: map[string]string{"AWS_EC2_METADATA_DISABLED": "true"}}
+	l.Lanzar(context.Background(), Peticion{Args: []string{"aws", "sts", "get-caller-identity"}})
+	l.Lanzar(context.Background(), Peticion{Args: []string{"curl", "-s", "x"}})
+	if len(vistas[0].Entorno) != 1 || vistas[0].Entorno[0] != "AWS_EC2_METADATA_DISABLED=true" {
+		t.Errorf("aws: %+v", vistas[0].Entorno)
+	}
+	if len(vistas[1].Entorno) != 0 {
+		t.Errorf("curl: %+v", vistas[1].Entorno)
+	}
+}
+
+func TestSistemaPasaElEntorno(t *testing.T) {
+	r, err := Sistema{}.Lanzar(context.Background(), Peticion{Args: []string{"sh", "-c", "echo $NUBEIRO_PRUEBA"}, Entorno: []string{"NUBEIRO_PRUEBA=sí"}})
+	if err != nil || string(r.Salida) != "sí\n" {
+		t.Errorf("salida %q, err %v", r.Salida, err)
+	}
+}
+
+type lanzadorFunc func(Peticion)
+
+func (f lanzadorFunc) Lanzar(_ context.Context, p Peticion) (Respuesta, error) {
+	f(p)
+	return Respuesta{}, nil
+}
