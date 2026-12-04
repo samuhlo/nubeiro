@@ -647,3 +647,39 @@ pasos:
 		t.Errorf("error = %v", err)
 	}
 }
+
+const recetaNacl = `receta: nacl
+titulo: nacl
+valores:
+  subred_id: { titulo: subred, defecto: subnet-2 }
+pasos:
+  - id: actual
+    orden: aws ec2 describe-network-acls --filters Name=association.subnet-id,Values={subred_id}
+    guarda: { asociacion_id: "NetworkAcls[0].Associations[?SubnetId=='{subred_id}'].NetworkAclAssociationId | [0]" }
+    deshace: "no"
+`
+
+func TestLaExpresionDeGuardaLlevaValores(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":           {Data: []byte(provAws)},
+		"aws/recetas/nacl/receta.yaml": {Data: []byte(recetaNacl)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("nacl", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws ec2 describe-network-acls --filters Name=association.subnet-id,Values=subnet-2"+fin,
+		`{"NetworkAcls":[{"NetworkAclId":"acl-0","Associations":[{"SubnetId":"subnet-1","NetworkAclAssociationId":"aclassoc-1"},{"SubnetId":"subnet-2","NetworkAclAssociationId":"aclassoc-2"}]}]}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["nacl"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("nacl", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if ej.Guardados["asociacion_id"] != "aclassoc-2" {
+		t.Errorf("guardados = %v", ej.Guardados)
+	}
+}

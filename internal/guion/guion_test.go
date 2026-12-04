@@ -210,3 +210,34 @@ pasos:
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestLaConsultaLlevaLaVariable(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/nacl/receta.yaml": {Data: []byte(`receta: nacl
+titulo: nacl
+valores:
+  subred_id: { titulo: subred, defecto: subnet-2 }
+pasos:
+  - id: actual
+    orden: aws ec2 describe-network-acls --filters Name=association.subnet-id,Values={subred_id}
+    guarda: { asociacion_id: "NetworkAcls[0].Associations[?SubnetId=='{subred_id}'].NetworkAclAssociationId | [0]" }
+    deshace: "no"
+`)},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["nacl"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `--query 'NetworkAcls[0].Associations[?SubnetId=='\'"${SUBRED_ID}"\''].NetworkAclAssociationId | [0]' --output text`
+	if !strings.Contains(g, want) {
+		t.Errorf("falta %q en:\n%s", want, g)
+	}
+	out, err := exec.Command("bash", "-c", "SUBRED_ID=subnet-2; printf '%s' "+want[len("--query "):len(want)-len(" --output text")]).Output()
+	if err != nil || string(out) != "NetworkAcls[0].Associations[?SubnetId=='subnet-2'].NetworkAclAssociationId | [0]" {
+		t.Errorf("bash da %q, %v", out, err)
+	}
+}

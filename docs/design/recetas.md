@@ -134,7 +134,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `repite` | se hace una vez por cada elemento de un valor de tipo lista, o de una lista guardada por un paso anterior (`{elemento}`, `{elemento.Key}`) |
 | `existe` + `guarda_si_existe` | cómo saber si ya está hecho; si lo está, se reutiliza y se salta |
 | `orden` | lo que se ejecuta |
-| `guarda` | qué se saca de la respuesta para pasos posteriores |
+| `guarda` | qué se saca de la respuesta para pasos posteriores, con expresiones JMESPath (el dialecto de `aws --query`). Una expresión puede llevar un valor o algo guardado entre llaves, que entra como texto de un literal: `"NetworkAcls[0].Associations[?SubnetId=='{subred_id}'].NetworkAclAssociationId \| [0]"`. Vale igual en `guarda_si_existe`, en la espera y en `extrae`; `comprobar` mira que compilen y que lo de entre llaves se sepa ahí |
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
 | `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. Una orden o una lista de órdenes que se lanzan en orden (`[terminate-instances …, wait instance-terminated …]`). `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta) |
 | `consola` | qué página de la consola abre el enlace de este recurso |

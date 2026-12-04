@@ -216,3 +216,13 @@ func TestResumenYMarkdown(t *testing.T) {
 		}
 	}
 }
+
+func TestLaExpresionLlevaValores(t *testing.T) {
+	c, d, f, e := montar(t)
+	d.Respuestas["aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu"+fin] = orden.Respuesta{Salida: []byte(`{"Vpcs":[{"VpcId":"vpc-0","CidrBlock":"10.0.0.0/16","Tags":[{"Value":"otra"}]},{"VpcId":"vpc-1","Tags":[{"Value":"cloud-samu"}]}]}`)}
+	e.Valor.Pasos[0].GuardaSiExiste.Mapa["vpc_id"] = "Vpcs[?Tags[?Value == '{vpc_nombre}']].VpcId | [0]"
+	got := lineas(c.Receta(context.Background(), e, f, nil, nil))
+	if !strings.Contains(got, "bien vpc | vpc-1") {
+		t.Errorf("líneas:\n%s", got)
+	}
+}

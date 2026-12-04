@@ -2,6 +2,7 @@ package archivo
 
 import (
 	"fmt"
+	"github.com/jmespath/go-jmespath"
 	"regexp"
 	"slices"
 	"sort"
@@ -369,7 +370,11 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.textos(donde, p.Linea, antes, p.Existe)
 		v.programa(donde, p.Linea, p.Existe)
 	}
+	v.expresiones(donde, p.Linea, antes, p.GuardaSiExiste)
 	propios = append(propios, p.GuardaSiExiste.Claves...)
+	if p.Usa == "" {
+		v.expresiones(donde, p.Linea, antes, p.Guarda)
+	}
 	if p.Orden != "" {
 		v.textos(donde, p.Linea, antes, p.Orden)
 		v.programa(donde, p.Linea, p.Orden)
@@ -381,6 +386,10 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.programa(donde, p.Espera.Linea, p.Espera.Orden)
 		if !p.Espera.EsWait && p.Espera.Hasta == "" {
 			v.error(p.Espera.Linea, donde+": la espera pregunta pero no dice «hasta» qué respuesta")
+		}
+		v.expresiones(donde, p.Espera.Linea, despues, p.Espera.Guarda)
+		if p.Espera.Extrae != "" {
+			v.expresion(donde, p.Espera.Linea, despues, p.Espera.Extrae)
 		}
 		propios = append(propios, p.Espera.Guarda.Claves...)
 		despues = despues.con(p.Espera.Guarda.Claves...)
@@ -399,6 +408,8 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.textos(donde, p.Linea, antes, g.Ruta)
 		if g.Ruta == "" || g.Extrae == "" {
 			v.error(p.Linea, donde+": «guarda_en_fichero» necesita «ruta» y «extrae»")
+		} else {
+			v.expresion(donde, p.Linea, antes, g.Extrae)
 		}
 		if p.Orden == "" {
 			v.error(p.Linea, donde+": «guarda_en_fichero» solo vale con «orden»")
@@ -518,6 +529,9 @@ func (v *validador) comprobacion(c Comprobacion, a ambito) {
 		v.programa(donde, c.Linea, c.Orden)
 	}
 	v.textos(donde, c.Linea, a, c.Contiene)
+	if c.Extrae != "" {
+		v.expresion(donde, c.Linea, a, c.Extrae)
+	}
 	if c.Usa != "" {
 		v.usa(donde, c.Linea, c.Usa, c.Con, a)
 	}
@@ -601,6 +615,23 @@ func (v *validador) marcas(donde string, linea int, a ambito, ms []Marca) {
 		default:
 			v.error(linea, fmt.Sprintf("%s: «{%s}» no es una sustitución que nubeiro conozca", donde, m.Texto))
 		}
+	}
+}
+
+// expresiones revisa las expresiones de un «guarda».
+func (v *validador) expresiones(donde string, linea int, a ambito, g Ordenado[string]) {
+	for _, k := range g.Claves {
+		v.expresion(donde, linea, a, g.Mapa[k])
+	}
+}
+
+// expresion revisa una expresión de JMESPath: que compile y que lo que lleva
+// entre llaves («{subred_id}») se sepa en ese sitio.
+func (v *validador) expresion(donde string, linea int, a ambito, x string) {
+	v.marcas(donde, linea, a, MarcasLaxas(x))
+	limpia, _ := ReemplazarLaxas(x, func(Marca) (string, error) { return "x", nil })
+	if _, err := jmespath.Compile(limpia); err != nil {
+		v.error(linea, fmt.Sprintf("%s: «%s» no es una expresión válida", donde, x))
 	}
 }
 

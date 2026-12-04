@@ -242,3 +242,21 @@ func TestDentroDeUnFicheroSoloOtroEnBase64(t *testing.T) {
 		}
 	}
 }
+
+func TestLasExpresionesDeGuardaSeRevisan(t *testing.T) {
+	casos := map[string]string{
+		`"Vpcs[?Tags[?Value=='{vpc_nombre}']].VpcId | [0]"`: "",
+		`"Vpcs[?Tags[?Value=='{vpc_nombr}']].VpcId | [0]"`:  "«{vpc_nombr}» no es un valor ni algo guardado antes",
+		`"Vpcs[0].{id: VpcId"`:                              "«Vpcs[0].{id: VpcId» no es una expresión válida",
+	}
+	for expr, aviso := range casos {
+		n := nubeCon(strings.Replace(recetaBuena, "guarda: { vpc_id: Vpc.VpcId }", "guarda: { vpc_id: "+expr+" }", 1))
+		avisos := n.ValidarReceta("red", opciones)
+		switch {
+		case aviso == "" && len(avisos) > 0:
+			t.Errorf("%s: avisos = %v", expr, avisos)
+		case aviso != "" && (len(avisos) != 1 || !strings.Contains(avisos[0].Texto, aviso)):
+			t.Errorf("%s: avisos = %v, quiero %q", expr, avisos, aviso)
+		}
+	}
+}

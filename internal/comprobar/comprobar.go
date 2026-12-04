@@ -192,7 +192,12 @@ func (c *Comprobador) paso(ctx context.Context, e archivo.Entrada[archivo.Receta
 	}
 	encontrado := map[string]any{}
 	for _, k := range p.GuardaSiExiste.Claves {
-		v, err := orden.Extraer(r.JSON, p.GuardaSiExiste.Mapa[k])
+		x, err := ejecucion.Expresion(p.GuardaSiExiste.Mapa[k], ent)
+		if err != nil {
+			l.Estado, l.Detalle = NoSePuede, err.Error()
+			return l
+		}
+		v, err := orden.Extraer(r.JSON, x)
 		if err != nil || v == nil || v == "" {
 			l.Estado, l.Detalle = Mal, "no está"
 			return l
@@ -287,7 +292,12 @@ func (c *Comprobador) comprobacion(ctx context.Context, e archivo.Entrada[archiv
 
 	texto := textoSalida
 	if cp.Extrae != "" {
-		v, err := orden.Extraer(valor, cp.Extrae)
+		x, err := ejecucion.Expresion(cp.Extrae, ent)
+		if err != nil {
+			l.Estado, l.Detalle = NoSePuede, err.Error()
+			return l
+		}
+		v, err := orden.Extraer(valor, x)
 		if err != nil {
 			l.Estado, l.Detalle = NoSePuede, err.Error()
 			return l

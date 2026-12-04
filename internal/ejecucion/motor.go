@@ -339,7 +339,7 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 		// («publica_id: subred_id»): va en el último tramo del elemento.
 		if p.Usa != "" && len(p.Guarda.Claves) > 0 && len(pe.Tramos) > 0 {
 			ultimo := pe.Tramos[len(pe.Tramos)-1]
-			g, _ := extraerTodo(local, p.Guarda)
+			g, _ := extraerTodo(local, p.Guarda, nil)
 			for k, v := range g {
 				ultimo.Guardados[k] = v
 			}
@@ -577,7 +577,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				}
 			}
 			if err == nil {
-				if g, ok := extraerTodo(res.JSON, sp.GuardaSiExiste); ok {
+				if g, ok := extraerTodo(res.JSON, sp.GuardaSiExiste, ent); ok {
 					reutilizado = true
 					for k, v := range g {
 						t.Guardados[k] = v
@@ -604,7 +604,8 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				return fallo(comoError(err))
 			}
 			if rutaSecreto != "" {
-				v, _ := orden.Extraer(res.JSON, sp.GuardaEnFichero.Extrae)
+				x, _ := Expresion(sp.GuardaEnFichero.Extrae, ent)
+				v, _ := orden.Extraer(res.JSON, x)
 				// GUARD -> Vacío no se escribe: un fichero vacío bloquearía el
 				// reintento (no se pisa lo que ya existe).
 				if strings.TrimSpace(orden.Texto(v)) == "" {
@@ -615,7 +616,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				}
 				t.Ficheros = append(t.Ficheros, rutaSecreto)
 			}
-			g, _ := extraerTodo(res.JSON, sp.Guarda)
+			g, _ := extraerTodo(res.JSON, sp.Guarda, ent)
 			for k, v := range g {
 				t.Guardados[k] = v
 			}
@@ -654,13 +655,31 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 	return r.ej.Guardar()
 }
 
+// Expresion pone los valores en una expresión de «guarda»
+// («Associations[?SubnetId=='{subred_id}']»): van como texto de un literal
+// de JMESPath. Solo marcas laxas, que no chocan con los «{a: b}» de JMESPath.
+func Expresion(x string, ent *valores.Entorno) (string, error) {
+	if ent == nil || len(archivo.MarcasLaxas(x)) == 0 {
+		return x, nil
+	}
+	return archivo.ReemplazarLaxas(x, func(m archivo.Marca) (string, error) {
+		v, err := ent.Texto("{" + m.Texto + "}")
+		return strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(v), err
+	})
+}
+
 // extraerTodo saca cada cosa que se guarda. Si alguna no viene (o viene
 // vacía), ok es false: así «existe» sabe que no hay nada.
-func extraerTodo(datos any, guarda archivo.Ordenado[string]) (map[string]any, bool) {
+func extraerTodo(datos any, guarda archivo.Ordenado[string], ent *valores.Entorno) (map[string]any, bool) {
 	g := map[string]any{}
 	ok := true
 	for _, k := range guarda.Claves {
-		v, err := orden.Extraer(datos, guarda.Mapa[k])
+		x, err := Expresion(guarda.Mapa[k], ent)
+		if err != nil {
+			ok = false
+			continue
+		}
+		v, err := orden.Extraer(datos, x)
 		if err != nil || v == nil || v == "" {
 			ok = false
 			continue
@@ -725,11 +744,15 @@ func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t
 		if err != nil {
 			return err
 		}
-		v, _ := orden.Extraer(res.JSON, e.Extrae)
+		x, err := Expresion(e.Extrae, ent)
+		if err != nil {
+			return &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
+		}
+		v, _ := orden.Extraer(res.JSON, x)
 		estado := orden.Texto(v)
 		switch {
 		case estado == e.Hasta:
-			g, _ := extraerTodo(res.JSON, e.Guarda)
+			g, _ := extraerTodo(res.JSON, e.Guarda, ent)
 			for k, x := range g {
 				t.Guardados[k] = x
 			}

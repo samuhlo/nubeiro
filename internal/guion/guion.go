@@ -396,7 +396,7 @@ func (w *escritor) orden(plantilla string, claves []string, guarda archivo.Orden
 			consulta = "[" + strings.Join(qs, ",") + "]"
 		}
 		for _, x := range w.n.Proveedor.Guion.Extrae {
-			extra = append(extra, strings.ReplaceAll(x, "{consulta}", sq(consulta)))
+			extra = append(extra, strings.ReplaceAll(x, "{consulta}", w.consulta(consulta)))
 		}
 	}
 	return linea + " " + strings.Join(extra, " ")
@@ -671,6 +671,39 @@ func variable(nombre string) string {
 }
 
 // sq cita un texto entre comillas simples.
+// consulta cita una expresión de JMESPath; lo que lleva entre llaves
+// («{subred_id}») va como variable de bash, fuera de las comillas simples.
+func (w *escritor) consulta(x string) string {
+	if len(archivo.MarcasLaxas(x)) == 0 {
+		return sq(x)
+	}
+	const corte = "\x00"
+	partido, _ := archivo.ReemplazarLaxas(x, func(m archivo.Marca) (string, error) {
+		return corte + w.marca(m, fueraComillas) + corte, nil
+	})
+	var b strings.Builder
+	for i, trozo := range strings.Split(partido, corte) {
+		if i%2 == 1 {
+			b.WriteString(trozo)
+			continue
+		}
+		// MOTIVO -> Las comillas de los bordes van sueltas (\') para no dejar
+		// '' vacías junto a la variable.
+		medio := strings.TrimRight(strings.TrimLeft(trozo, "'"), "'")
+		izq := len(trozo) - len(strings.TrimLeft(trozo, "'"))
+		der := len(trozo) - len(strings.TrimRight(trozo, "'"))
+		if medio == "" {
+			izq, der = len(trozo), 0
+		}
+		b.WriteString(strings.Repeat(`\'`, izq))
+		if medio != "" {
+			b.WriteString(sq(medio))
+		}
+		b.WriteString(strings.Repeat(`\'`, der))
+	}
+	return b.String()
+}
+
 func sq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func nulo(n *archivo.Nube) string {
