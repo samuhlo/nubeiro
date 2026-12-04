@@ -1,0 +1,365 @@
+// =============================================================================
+// [FLOW] COMPROBAR
+// Qué cumple una infraestructura de lo que dice una receta. Primero se mira
+// cada paso con su «existe» (solo lee) y se recogen sus ids; después se pasan
+// las comprobaciones con esos ids. Solo sale «bien» lo que se ha mirado: lo
+// que depende de algo que no se encontró sale «no se puede», y lo que nubeiro
+// no puede mirar, «a mano».
+// =============================================================================
+
+package comprobar
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/calculo"
+	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/orden"
+	"nubeiro/internal/valores"
+)
+
+// Estado de una línea.
+type Estado string
+
+const (
+	Bien      Estado = "bien"
+	Mal       Estado = "mal"
+	AMano     Estado = "a mano"
+	NoSePuede Estado = "no se puede"
+)
+
+// Linea es una cosa comprobada.
+type Linea struct {
+	Estado  Estado
+	Titulo  string
+	Detalle string
+	Ordenes []string
+	Paso    string // el paso de la receta, si es la línea de un paso
+	ID      string // lo que encontró, para ir a verlo
+}
+
+// Comprobador mira con el motor de un contexto.
+type Comprobador struct {
+	Motor *ejecucion.Motor
+}
+
+// Cuenta dice cuántas hay de cada.
+func Cuenta(ls []Linea) (bien, mal, aMano, noSePuede int) {
+	for _, l := range ls {
+		switch l.Estado {
+		case Bien:
+			bien++
+		case Mal:
+			mal++
+		case AMano:
+			aMano++
+		case NoSePuede:
+			noSePuede++
+		}
+	}
+	return
+}
+
+// Receta comprueba una receta con los valores del formulario. guardados son
+// los de una ejecución (o nada, contra una infraestructura hecha a mano);
+// calculos, los resultados de sus pasos «calcula».
+func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Receta], f *valores.Formulario, guardados map[string]any, calculos []*calculo.Resultado) []Linea {
+	g := map[string]any{}
+	for k, v := range guardados {
+		g[k] = v
+	}
+	var ls []Linea
+	for _, p := range e.Valor.Pasos {
+		if p.Existe == "" || p.Repite != "" || p.Usa != "" || p.Calcula != nil {
+			continue
+		}
+		if p.Cuando != "" && !f.Si(p.Cuando) {
+			continue
+		}
+		ls = append(ls, c.paso(ctx, e, p, f, g))
+	}
+	for _, cp := range e.Valor.Comprobaciones {
+		if cp.Variante != "" && f.Variante != cp.Variante {
+			continue
+		}
+		if cp.Cuando != "" && !f.Si(cp.Cuando) {
+			continue
+		}
+		ls = append(ls, c.comprobacion(ctx, e, cp, f, g, calculos))
+	}
+	return ls
+}
+
+func (c *Comprobador) entorno(e archivo.Entrada[archivo.Receta], f *valores.Formulario, g map[string]any, region string) *valores.Entorno {
+	return &valores.Entorno{Form: f, Guardados: g, Cuenta: c.Motor.Contexto.Cuenta, Region: region, MiIP: c.Motor.MiIP,
+		LeerFichero: e.Fichero,
+		EscribirFichero: func(string, []byte) (string, error) {
+			return "", errors.New("una comprobación no escribe ficheros")
+		}}
+}
+
+// region es la de un paso o comprobación, o la del contexto.
+func (c *Comprobador) region(ent *valores.Entorno, r string) (string, error) {
+	if r == "" {
+		return c.Motor.Contexto.Region, nil
+	}
+	return ent.Texto(r)
+}
+
+// faltan son los guardados que usa un texto y no se han encontrado.
+func faltan(texto string, f *valores.Formulario, g map[string]any) []string {
+	ms, err := archivo.Marcas(texto)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, m := range ms {
+		if m.Clase != "" || slices.Contains([]string{"perfil", "cuenta", "region", "mi_ip", "elemento", "escenario"}, m.Nombre) {
+			continue
+		}
+		if _, ok := g[m.Nombre]; ok || f.Valor(m.Nombre) != nil {
+			continue
+		}
+		if !slices.Contains(out, m.Nombre) {
+			out = append(out, m.Nombre)
+		}
+	}
+	return out
+}
+
+func noSePuede(l Linea, falta []string) Linea {
+	l.Estado = NoSePuede
+	l.Detalle = "depende de «" + strings.Join(falta, "», «") + "», que no se ha encontrado"
+	return l
+}
+
+// lanzar sustituye y lanza una orden; devuelve el resultado, la orden enseñada
+// y, si falla, el detalle.
+func (c *Comprobador) lanzar(ctx context.Context, ent *valores.Entorno, plantilla, region string) (orden.Resultado, string, string) {
+	linea, err := ent.Sustituir(plantilla)
+	if err != nil {
+		return orden.Resultado{}, "", err.Error()
+	}
+	e := &orden.Ejecutor{Lanzador: c.Motor.Lanzador, Proveedor: c.Motor.Nube.Proveedor, Perfil: c.Motor.Contexto.Perfil, Region: region}
+	o := orden.Orden{Titulo: "comprobar", Linea: linea}
+	mostrada := linea
+	if args, err := e.Preparar(o); err == nil {
+		mostrada = orden.Mostrar(args, nil)
+	}
+	r, err := e.Lanzar(ctx, o)
+	var fl *orden.Fallo
+	switch {
+	case errors.As(err, &fl):
+		d := fl.Claro
+		if fl.Codigo != "" {
+			d += " · " + fl.Codigo
+		}
+		return r, mostrada, d
+	case err != nil:
+		return r, mostrada, err.Error()
+	}
+	return r, mostrada, ""
+}
+
+// paso mira si lo que crea un paso está, y recoge sus ids.
+func (c *Comprobador) paso(ctx context.Context, e archivo.Entrada[archivo.Receta], p archivo.Paso, f *valores.Formulario, g map[string]any) Linea {
+	l := Linea{Titulo: p.Titulo, Paso: p.ID}
+	if l.Titulo == "" {
+		l.Titulo = p.ID
+	}
+	if falta := faltan(p.Existe, f, g); len(falta) > 0 {
+		return noSePuede(l, falta)
+	}
+	ent := c.entorno(e, f, g, "")
+	region, err := c.region(ent, p.Region)
+	if err != nil {
+		l.Estado, l.Detalle = NoSePuede, err.Error()
+		return l
+	}
+	ent.Region = region
+	r, mostrada, fallo := c.lanzar(ctx, ent, p.Existe, region)
+	l.Ordenes = []string{mostrada}
+	if fallo != "" {
+		l.Estado, l.Detalle = Mal, "no está · "+fallo
+		return l
+	}
+	encontrado := map[string]any{}
+	for _, k := range p.GuardaSiExiste.Claves {
+		v, err := orden.Extraer(r.JSON, p.GuardaSiExiste.Mapa[k])
+		if err != nil || v == nil || v == "" {
+			l.Estado, l.Detalle = Mal, "no está"
+			return l
+		}
+		encontrado[k] = v
+	}
+	if len(p.GuardaSiExiste.Claves) == 0 && (r.JSON == nil || vacio(r.JSON)) {
+		l.Estado, l.Detalle = Mal, "no está"
+		return l
+	}
+	for k, v := range encontrado {
+		g[k] = v
+	}
+	l.Estado, l.ID = Bien, resumen(p.GuardaSiExiste.Claves, encontrado)
+	l.Detalle = l.ID
+	return l
+}
+
+// vacio dice si una respuesta JSON no trae nada (todas sus listas vacías).
+func vacio(v any) bool {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return false
+	}
+	for _, x := range m {
+		if l, ok := x.([]any); !ok || len(l) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// resumen es lo que se enseña de un paso encontrado: su id si guarda uno
+// («…_id»), si no lo primero que guarda.
+func resumen(claves []string, g map[string]any) string {
+	for _, k := range claves {
+		if strings.HasSuffix(k, "_id") {
+			return orden.Texto(g[k])
+		}
+	}
+	if len(claves) > 0 {
+		return orden.Texto(g[claves[0]])
+	}
+	return "está"
+}
+
+// comprobacion pasa una comprobación de la receta.
+func (c *Comprobador) comprobacion(ctx context.Context, e archivo.Entrada[archivo.Receta], cp archivo.Comprobacion, f *valores.Formulario, g map[string]any, calculos []*calculo.Resultado) Linea {
+	l := Linea{Titulo: cp.Titulo}
+	switch {
+	case cp.Manual != "":
+		l.Estado, l.Detalle = AMano, cp.Manual
+		return l
+	case cp.Total != nil:
+		return c.total(e, cp, f, g, calculos, l)
+	}
+
+	ent := c.entorno(e, f, g, "")
+	region, err := c.region(ent, cp.Region)
+	if err != nil {
+		l.Estado, l.Detalle = NoSePuede, err.Error()
+		return l
+	}
+	ent.Region = region
+
+	var valor any
+	var textoSalida string
+	if cp.Usa != "" {
+		for _, k := range cp.Con.Claves {
+			if falta := faltan(cp.Con.Mapa[k].Texto, f, g); len(falta) > 0 {
+				return noSePuede(l, falta)
+			}
+		}
+		res, err := c.Motor.EjecutarPieza(ctx, cp.Usa, cp.Con, f, g, region)
+		if err != nil {
+			l.Estado, l.Detalle = Mal, err.Error()
+			return l
+		}
+		valor = map[string]any(res)
+	} else {
+		if falta := faltan(cp.Orden, f, g); len(falta) > 0 {
+			return noSePuede(l, falta)
+		}
+		r, mostrada, fallo := c.lanzar(ctx, ent, cp.Orden, region)
+		l.Ordenes = []string{mostrada}
+		if fallo != "" {
+			l.Estado, l.Detalle = Mal, fallo
+			return l
+		}
+		valor, textoSalida = r.JSON, string(r.Salida)
+	}
+
+	texto := textoSalida
+	if cp.Extrae != "" {
+		v, err := orden.Extraer(valor, cp.Extrae)
+		if err != nil {
+			l.Estado, l.Detalle = NoSePuede, err.Error()
+			return l
+		}
+		valor, texto = v, orden.Texto(v)
+	}
+	switch {
+	case cp.Contiene != "":
+		quiero, err := ent.Texto(cp.Contiene)
+		if err != nil {
+			l.Estado, l.Detalle = NoSePuede, err.Error()
+			return l
+		}
+		if strings.Contains(texto, quiero) {
+			l.Estado, l.Detalle = Bien, "contiene «"+quiero+"»"
+		} else {
+			l.Estado, l.Detalle = Mal, "no contiene «"+quiero+"»"
+		}
+	case cp.HayEs && cp.Es == nil:
+		if valor == nil || texto == "" {
+			l.Estado, l.Detalle = Bien, "no hay nada"
+		} else {
+			l.Estado, l.Detalle = Mal, "es «"+texto+"» y se esperaba que no hubiera nada"
+		}
+	case cp.HayEs:
+		quiero, err := ent.Texto(fmt.Sprint(cp.Es))
+		if err != nil {
+			l.Estado, l.Detalle = NoSePuede, err.Error()
+			return l
+		}
+		if texto == quiero {
+			l.Estado, l.Detalle = Bien, texto
+		} else {
+			l.Estado, l.Detalle = Mal, "es «"+texto+"» y se esperaba «"+quiero+"»"
+		}
+	default:
+		l.Estado, l.Detalle = Bien, "responde"
+		if cp.Extrae != "" {
+			l.Detalle = texto
+		}
+	}
+	return l
+}
+
+// total compara un total de un cálculo con la cifra esperada.
+func (c *Comprobador) total(e archivo.Entrada[archivo.Receta], cp archivo.Comprobacion, f *valores.Formulario, g map[string]any, calculos []*calculo.Resultado, l Linea) Linea {
+	if len(calculos) == 0 {
+		l.Estado, l.Detalle = NoSePuede, "no hay ningún cálculo"
+		return l
+	}
+	ent := c.entorno(e, f, g, "")
+	grupo, err1 := ent.Texto(cp.Total.Grupo)
+	escenario, err2 := ent.Texto(cp.Total.Escenario)
+	if err := errors.Join(err1, err2); err != nil {
+		l.Estado, l.Detalle = NoSePuede, err.Error()
+		return l
+	}
+	quiero, err := strconv.ParseFloat(fmt.Sprint(cp.Es), 64)
+	if err != nil {
+		l.Estado, l.Detalle = NoSePuede, "«es» no es un número"
+		return l
+	}
+	for _, r := range calculos {
+		if v, ok := r.Total(grupo, escenario); ok {
+			if math.Abs(v-quiero) < 0.005 {
+				l.Estado, l.Detalle = Bien, calculo.Dinero(v, r.Moneda)
+			} else {
+				l.Estado, l.Detalle = Mal, calculo.Dinero(v, r.Moneda)+" y se esperaba "+calculo.Dinero(quiero, r.Moneda)
+			}
+			return l
+		}
+	}
+	l.Estado, l.Detalle = NoSePuede, "el cálculo no tiene «"+grupo+"» en «"+escenario+"»"
+	return l
+}

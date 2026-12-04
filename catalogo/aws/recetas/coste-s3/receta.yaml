@@ -107,3 +107,15 @@ pasos:
         - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: entrada, cantidad: "{b2_entrada}", cuando: segundo }
         - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: salida, cantidad: "{b2_salida}", cuando: segundo }
         - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: "recuperacion.{escenario}", cantidad: "{b2_salida}", cuando: [segundo, recuperacion] }
+
+# Los resultados del ejercicio de MP5162, ya corregido: cada variante con
+# sus cifras.
+comprobaciones:
+  - { titulo: bucket 1 en standard, variante: ud2-costes, total: { grupo: "{b1_nombre}", escenario: standard }, es: 11.50 }
+  - { titulo: bucket 1 en standard-ia, variante: ud2-costes, total: { grupo: "{b1_nombre}", escenario: standard-ia }, es: 6.25 }
+  - { titulo: bucket 2 en standard, variante: ud2-costes, total: { grupo: "{b2_nombre}", escenario: standard }, es: 1039.36 }
+  - { titulo: bucket 2 en standard-ia, variante: ud2-costes, total: { grupo: "{b2_nombre}", escenario: standard-ia }, es: 985.60 }
+  - { titulo: bucket 1 en standard-ia con recuperación, variante: ud2-costes-recuperacion, total: { grupo: "{b1_nombre}", escenario: standard-ia }, es: 7.25 }
+  - { titulo: bucket 2 en standard-ia con recuperación, variante: ud2-costes-recuperacion, total: { grupo: "{b2_nombre}", escenario: standard-ia }, es: 1088.00 }
+  - { titulo: bucket 2 en standard con franquicia propia, variante: ud2-costes-franquicia, total: { grupo: "{b2_nombre}", escenario: standard }, es: 1030.36 }
+  - { titulo: bucket 2 en standard-ia con franquicia propia, variante: ud2-costes-franquicia, total: { grupo: "{b2_nombre}", escenario: standard-ia }, es: 976.60 }

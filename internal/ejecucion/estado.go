@@ -162,6 +162,9 @@ func (e *Ejecucion) aDeshacer() []*Deshacer {
 // Guardar escribe ejecucion.json de una vez.
 // GUARD -> Temporal y renombrar: un corte no deja el estado a medio escribir.
 func (e *Ejecucion) Guardar() error {
+	if e.dir == "" {
+		return nil // en memoria: una pieza suelta o una comprobación
+	}
 	datos, err := json.MarshalIndent(e, "", "  ")
 	if err != nil {
 		return err

@@ -910,3 +910,50 @@ func todasSi(f *valores.Formulario, cuando archivo.Dato) bool {
 	}
 	return true
 }
+
+// -----------------------------------------------------------------------------
+// PIEZA SUELTA
+// -----------------------------------------------------------------------------
+
+// EjecutarPieza hace los pasos de una pieza con lo que le da con (sustituido
+// con los guardados y el formulario de quien la llama) y devuelve lo que
+// guarda. No deja ejecución en disco: es para comprobaciones y acciones que
+// solo miran.
+func (m *Motor) EjecutarPieza(ctx context.Context, ref string, con archivo.Ordenado[archivo.Dato], f *valores.Formulario, guardados map[string]any, region string) (map[string]any, error) {
+	pz, ok := m.Nube.BuscarPieza(ref)
+	if !ok {
+		return nil, fmt.Errorf("no hay ninguna pieza «%s»", ref)
+	}
+	if region == "" {
+		region = m.Contexto.Region
+	}
+	ej := &Ejecucion{Guardados: map[string]any{}, Estado: EnMarcha}
+	for k, v := range guardados {
+		ej.Guardados[k] = v
+	}
+	r := &corrida{m: m, ej: ej, f: f, entrada: archivo.Entrada[archivo.Receta]{}, programas: m.programasDe(pz.Valor.Cabecera)}
+	pf, err := r.formPieza(pz.Valor, con, nil, false, region)
+	if err != nil {
+		return nil, err
+	}
+	local := map[string]any{}
+	for i := range pz.Valor.Pasos {
+		sp := pz.Valor.Pasos[i]
+		t := &Tramo{Titulo: titulo(sp), Guardados: map[string]any{}}
+		ent := r.entornoCon(pf, unir(ej.Guardados, local), region)
+		if err := r.tramo(ctx, pz.Nombre, &sp, t, ent, region); err != nil {
+			return local, err
+		}
+		for k, v := range t.Guardados {
+			local[k] = v
+		}
+	}
+	return local, nil
+}
+
+func (m *Motor) programasDe(cab archivo.Cabecera) []string {
+	if len(cab.Programas) > 0 {
+		return cab.Programas
+	}
+	return []string{m.Nube.Proveedor.Programa}
+}

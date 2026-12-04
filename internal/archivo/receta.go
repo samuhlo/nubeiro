@@ -285,6 +285,7 @@ type Comprobacion struct {
 	Usa      string         `yaml:"usa"`
 	Con      Ordenado[Dato] `yaml:"con"`
 	Cuando   string         `yaml:"cuando"`
+	Variante string         `yaml:"variante"` // solo se pasa con esa variante (las cifras de un ejercicio)
 	Total    *TotalCalculo  `yaml:"total"`
 	Es       any            `yaml:"-"`
 	HayEs    bool           `yaml:"-"` // «es» estaba escrito, aunque fuera «null»

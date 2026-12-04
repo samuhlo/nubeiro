@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"nubeiro/internal/archivo"
+	"nubeiro/internal/calculo"
+	"nubeiro/internal/comprobar"
 	"nubeiro/internal/ejecucion"
 	"nubeiro/internal/hogar"
 	"nubeiro/internal/orden"
@@ -137,6 +139,11 @@ func TestCosteDeS3DaLasCifrasDelEjercicio(t *testing.T) {
 			t.Fatalf("%s: %v", variante, err)
 		}
 		r := ej.Paso("coste").Tramos[0].Calculo
+		ls := (&comprobar.Comprobador{Motor: m}).Receta(context.Background(), entrada, f, ej.Guardados, []*calculo.Resultado{r})
+		bien, mal, _, nsp := comprobar.Cuenta(ls)
+		if bien != len(totales) || mal+nsp > 0 {
+			t.Errorf("%s: comprobaciones de la receta: %+v", variante, ls)
+		}
 		for k, want := range totales {
 			if got, ok := r.Total(k[0], k[1]); !ok || math.Abs(got-want) > 0.001 {
 				t.Errorf("%s · %s · %s = %.2f, quiero %.2f", variante, k[0], k[1], got, want)

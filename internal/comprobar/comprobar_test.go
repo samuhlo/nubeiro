@@ -1,0 +1,197 @@
+package comprobar
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"nubeiro/internal/archivo"
+	"nubeiro/internal/calculo"
+	"nubeiro/internal/ejecucion"
+	"nubeiro/internal/hogar"
+	"nubeiro/internal/orden"
+	"nubeiro/internal/valores"
+)
+
+const prov = `proveedor: aws
+programa: aws
+anade:
+  perfil: [--profile, "{perfil}"]
+  region: [--region, "{region}"]
+  siempre: [--output, json]
+errores:
+  forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'
+`
+
+const receta = `receta: red
+titulo: red
+programas: [aws, curl]
+valores:
+  vpc_nombre: { titulo: vpc, defecto: cloud-samu }
+  nat:        { titulo: nat, tipo: si_no, defecto: no }
+  clases:     { titulo: clases, tipo: lista, defecto: [standard] }
+variantes:
+  lab: { describe: el lab, vpc_nombre: cloud-samu }
+pasos:
+  - id: vpc
+    titulo: vpc
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId", vpc_cidr: "Vpcs[0].CidrBlock" }
+    orden: aws ec2 create-vpc
+    guarda: { vpc_id: Vpc.VpcId }
+    deshace: "no"
+  - id: maquina
+    titulo: máquina pública
+    existe: aws ec2 describe-instances --filters Name=vpc-id,Values={vpc_id}
+    guarda_si_existe: { ip: "Reservations[0].Instances[0].PublicIpAddress", privada_id: "Reservations[0].Instances[0].InstanceId" }
+    orden: aws ec2 run-instances
+    deshace: "no"
+  - id: nat
+    titulo: nat gateway
+    cuando: nat
+    existe: aws ec2 describe-nat-gateways
+    guarda_si_existe: { nat_id: "NatGateways[0].NatGatewayId" }
+    orden: aws ec2 create-nat-gateway
+    deshace: "no"
+comprobaciones:
+  - titulo: la pública responde por http
+    orden: curl -s -m 5 http://{ip}
+    contiene: "{vpc_nombre}"
+  - titulo: la privada no tiene ip pública
+    orden: aws ec2 describe-instances --instance-ids {privada_id}
+    extrae: "Reservations[0].Instances[0].PrivateIpAddress"
+    es: null
+  - titulo: la vpc tiene su cidr
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_id}
+    extrae: "Vpcs[0].CidrBlock"
+    es: 10.0.0.0/16
+  - titulo: el nat existe
+    cuando: nat
+    orden: aws ec2 describe-nat-gateways --nat-gateway-ids {nat_id}
+  - titulo: ssh a la privada desde la pública
+    manual: entra por ssh a la pública y desde ahí a la privada
+  - titulo: solo en el lab
+    variante: lab
+    manual: mira la consola
+  - titulo: lee por ssm
+    usa: leer
+    con: { id: "{privada_id}" }
+    extrae: salida
+    contiene: hola
+  - titulo: total del bucket
+    total: { grupo: bucket 1, escenario: standard }
+    es: 11.50
+`
+
+const piezaLeer = `pieza: leer
+titulo: leer por ssm
+valores:
+  id: { titulo: máquina }
+pasos:
+  - id: leer
+    orden: aws ssm get --id {id}
+    guarda: { salida: Salida }
+    deshace: "no"
+`
+
+const fin = " --profile academy --region us-east-1 --output json"
+
+func montar(t *testing.T) (*Comprobador, *orden.Doble, *valores.Formulario, archivo.Entrada[archivo.Receta]) {
+	t.Helper()
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":          {Data: []byte(prov)},
+		"aws/recetas/red/receta.yaml": {Data: []byte(receta)},
+		"aws/piezas/leer.yaml":        {Data: []byte(piezaLeer)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu" + fin: {Salida: []byte(`{"Vpcs":[{"VpcId":"vpc-1","CidrBlock":"10.0.0.0/16"}]}`)},
+		"aws ec2 describe-instances --filters Name=vpc-id,Values=vpc-1" + fin:   {Salida: []byte(`{"Reservations":[{"Instances":[{"InstanceId":"i-1","PublicIpAddress":"54.1.2.3"}]}]}`)},
+		"curl -s -m 5 http://54.1.2.3":                                          {Salida: []byte("<h1>cloud-samu</h1>")},
+		"aws ec2 describe-instances --instance-ids i-1" + fin:                   {Salida: []byte(`{"Reservations":[{"Instances":[{"PrivateIpAddress":"10.0.2.10"}]}]}`)},
+		"aws ec2 describe-vpcs --vpc-ids vpc-1" + fin:                           {Salida: []byte(`{"Vpcs":[{"CidrBlock":"10.0.0.0/16"}]}`)},
+		"aws ssm get --id i-1" + fin:                                            {Salida: []byte(`{"Salida":"hola desde dentro"}`)},
+	}}
+	m := &ejecucion.Motor{Nube: nube, Lanzador: d, Contexto: ejecucion.Contexto{Nombre: "academy", Perfil: "academy", Region: "us-east-1"}}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["red"]
+	f, err := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Comprobador{Motor: m}, d, f, e
+}
+
+func lineas(ls []Linea) string {
+	var out []string
+	for _, l := range ls {
+		out = append(out, string(l.Estado)+" "+l.Titulo+" | "+l.Detalle)
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestComprobarUnaRecetaContraLoQueHay(t *testing.T) {
+	c, _, f, e := montar(t)
+	calc := &calculo.Resultado{Moneda: "USD", Grupos: []calculo.Grupo{{Nombre: "bucket 1", Totales: map[string]float64{"standard": 11.5}}}}
+	ls := c.Receta(context.Background(), e, f, nil, []*calculo.Resultado{calc})
+	want := strings.Join([]string{
+		"bien vpc | vpc-1",
+		"bien máquina pública | i-1",
+		"bien la pública responde por http | contiene «cloud-samu»",
+		"mal la privada no tiene ip pública | es «10.0.2.10» y se esperaba que no hubiera nada",
+		"bien la vpc tiene su cidr | 10.0.0.0/16",
+		"a mano ssh a la privada desde la pública | entra por ssh a la pública y desde ahí a la privada",
+		"bien lee por ssm | contiene «hola»",
+		"bien total del bucket | 11,50 $",
+	}, "\n")
+	if got := lineas(ls); got != want {
+		t.Errorf("líneas:\n%s\nquiero:\n%s", got, want)
+	}
+	b, m, am, ns := Cuenta(ls)
+	if b != 6 || m != 1 || am != 1 || ns != 0 {
+		t.Errorf("cuenta = %d %d %d %d", b, m, am, ns)
+	}
+}
+
+func TestLoQueNoEstaNoSePuedeComprobar(t *testing.T) {
+	c, d, f, e := montar(t)
+	d.Respuestas["aws ec2 describe-vpcs --filters Name=tag:Name,Values=cloud-samu"+fin] = orden.Respuesta{Salida: []byte(`{"Vpcs":[]}`)}
+	ls := c.Receta(context.Background(), e, f, nil, nil)
+	got := lineas(ls)
+	for _, trozo := range []string{
+		"mal vpc | no está",
+		"no se puede máquina pública | depende de «vpc_id», que no se ha encontrado",
+		"no se puede la pública responde por http | depende de «ip», que no se ha encontrado",
+		"no se puede total del bucket | no hay ningún cálculo",
+	} {
+		if !strings.Contains(got, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, got)
+		}
+	}
+}
+
+func TestLaVarianteYCuando(t *testing.T) {
+	c, d, f, e := montar(t)
+	f.ElegirVariante("lab")
+	f.Cambiar("nat", "sí")
+	d.Respuestas["aws ec2 describe-nat-gateways"+fin] = orden.Respuesta{Salida: []byte(`{"NatGateways":[{"NatGatewayId":"nat-1"}]}`)}
+	d.Respuestas["aws ec2 describe-nat-gateways --nat-gateway-ids nat-1"+fin] = orden.Respuesta{Salida: []byte(`{}`)}
+	got := lineas(c.Receta(context.Background(), e, f, nil, nil))
+	for _, trozo := range []string{"bien nat gateway | nat-1", "bien el nat existe | responde", "a mano solo en el lab | mira la consola"} {
+		if !strings.Contains(got, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, got)
+		}
+	}
+}
+
+func TestUnaOrdenQueFalla(t *testing.T) {
+	c, d, f, e := montar(t)
+	d.Respuestas["aws ec2 describe-vpcs --vpc-ids vpc-1"+fin] = orden.Respuesta{Codigo: 254, Error: []byte("An error occurred (InvalidVpcID.NotFound) when calling the DescribeVpcs operation: no está")}
+	got := lineas(c.Receta(context.Background(), e, f, nil, nil))
+	if !strings.Contains(got, "mal la vpc tiene su cidr | no está · InvalidVpcID.NotFound") {
+		t.Errorf("líneas:\n%s", got)
+	}
+}

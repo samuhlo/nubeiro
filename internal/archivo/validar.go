@@ -482,6 +482,18 @@ func (v *validador) comprobacion(c Comprobacion, a ambito) {
 	if c.Cuando != "" && !v.esValorDeTipo(c.Cuando, "si_no") {
 		v.error(c.Linea, fmt.Sprintf("%s: «cuando: %s» tiene que ser un valor de tipo si_no", donde, c.Cuando))
 	}
+	if _, ok := v.cab.Variantes.Mapa[c.Variante]; c.Variante != "" && !ok {
+		v.error(c.Linea, fmt.Sprintf("%s: la receta no tiene ninguna variante «%s»", donde, c.Variante))
+	}
+	if c.Total != nil {
+		v.textos(donde, c.Linea, a, c.Total.Grupo)
+		v.textos(donde, c.Linea, a, c.Total.Escenario)
+		if _, esNumero := c.Es.(float64); !esNumero {
+			if _, esEntero := c.Es.(int); !esEntero {
+				v.error(c.Linea, donde+": un «total» se compara con un número en «es»")
+			}
+		}
+	}
 	v.region(donde, c.Linea, c.Region)
 	if c.Orden != "" {
 		v.textos(donde, c.Linea, a, c.Orden)

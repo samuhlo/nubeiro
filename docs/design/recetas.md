@@ -343,6 +343,8 @@ Solo en las líneas de un `calcula`, `cuando` puede ser una lista: la línea cue
 
 Cómo calcula: por cada escenario, cada línea se resuelve (`{escenario}`, valores), su cantidad pasa a GB con `tb_en_gb` y se le aplica su concepto. Con precio fijo, cantidad × precio. Con tramos, se gastan en orden; si el concepto es `de_la_cuenta`, lo gastado sigue de una línea a la siguiente (de un bucket al siguiente), y con `cuenta_por_grupo` a sí cada grupo empieza de cero. Cada escenario se calcula aparte: las columnas no se suman. Los importes se redondean a céntimos en cada cuenta. La tabla, con las cuentas de cada celda (`5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`), queda guardada en la ejecución. Una receta en la que todos los pasos calculan no necesita ni AWS CLI ni sesión.
 
+Una comprobación con `variante: ud2-costes` solo se pasa con esa variante elegida: así una receta guarda las cifras de un ejercicio ya corregido sin que fallen cuando se cambian los valores.
+
 En una receta de cálculo, las comprobaciones comparan un total con una cifra esperada (`total: { grupo: …, escenario: … }` + `es:`). Así los resultados de un ejercicio ya corregido sirven de prueba.
 
 ## Proveedor
@@ -432,6 +434,17 @@ Si cualquier orden falla con un código de `errores.caducada`, nubeiro avisa (`[
 Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.
 
 `nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
+
+## Cómo se comprueba
+
+«Comprobar» (de una ejecución o de una receta contra lo que hay, aunque se montara a mano):
+
+1. Cada paso con `existe` (y sin `repite`, `usa` ni `calcula`) se mira con esa orden, que solo lee. Si está, sale `✓` con su id y lo que guarda en `guarda_si_existe` queda para lo siguiente; si no, `✗ no está`. En una ejecución se parte de lo que guardó, y se vuelve a mirar.
+2. Después, las comprobaciones de la receta, en orden, saltando las de otra variante y las que un sí/no deja fuera:
+   - `manual`: sale «a mano» con su texto;
+   - `orden` (o `usa` una pieza que solo mira): falla → `✗` con el error; si no, se mira lo de `extrae` (o la salida entera) con `contiene`, con `es` (`es: null` quiere decir «que no haya nada») o, sin ninguno, que responda;
+   - `total`: el total de ese grupo y escenario del cálculo, con `es` (a medio céntimo).
+3. Lo que depende de algo que no se ha encontrado sale «no se puede» y dice de qué depende. Nunca sale `✓` sin haberlo mirado.
 
 ## Comprobar un archivo
 
