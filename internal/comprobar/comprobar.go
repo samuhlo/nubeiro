@@ -149,8 +149,10 @@ func (c *Comprobador) pieza(ctx context.Context, p archivo.Paso, f *valores.Form
 		}
 		ls = append(ls, l)
 	}
-	for k, v := range local {
-		g[k] = v
+	if len(p.Guarda.Claves) == 0 {
+		for k, v := range local {
+			g[k] = v
+		}
 	}
 	for _, k := range p.Guarda.Claves {
 		if v, ok := local[p.Guarda.Mapa[k]]; ok {

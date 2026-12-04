@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -410,10 +411,17 @@ func unir(a, b map[string]any) map[string]any {
 // fundir pasa lo guardado por los tramos a la ejecución. En un «repite», cada
 // cosa guardada es la lista de lo que guardó cada elemento, en orden.
 func (r *corrida) fundir(p *archivo.Paso, pe *Paso) {
+	// GUARD -> Con «usa» y «guarda», a la receta solo le llega lo renombrado:
+	// la misma pieza usada dos veces no pisa lo que guardó la primera.
+	llega := func(k string) bool {
+		return p.Usa == "" || len(p.Guarda.Claves) == 0 || slices.Contains(p.Guarda.Claves, k)
+	}
 	if p.Repite == "" {
 		for _, t := range pe.Tramos {
 			for k, v := range t.Guardados {
-				r.ej.Guardados[k] = v
+				if llega(k) {
+					r.ej.Guardados[k] = v
+				}
 			}
 		}
 		return
@@ -422,6 +430,9 @@ func (r *corrida) fundir(p *archivo.Paso, pe *Paso) {
 	var claves []string
 	for _, t := range pe.Tramos {
 		for k, v := range t.Guardados {
+			if !llega(k) {
+				continue
+			}
 			if _, ok := listas[k]; !ok {
 				claves = append(claves, k)
 			}

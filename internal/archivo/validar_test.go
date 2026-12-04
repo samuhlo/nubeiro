@@ -330,3 +330,12 @@ func TestUnaPiezaConRepiteNoSeUsaDesdeUnaReceta(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestGuardaDeUnaPiezaRenombraLoQueGuarda(t *testing.T) {
+	n := nubeCon(strings.Replace(recetaBuena, "    usa: aws/piezas/nat-crear\n", "    usa: aws/piezas/nat-crear\n    guarda: { otro_nat: nat_idd }\n", 1))
+	avisos := n.ValidarReceta("red", opciones)
+	// El segundo aviso también es cierto: con guarda, «nat_id» ya no llega a la receta.
+	if len(avisos) != 2 || !strings.Contains(avisos[0].Texto, "la pieza «aws/piezas/nat-crear» no guarda «nat_idd»") || !strings.Contains(avisos[1].Texto, "«{nat_id}» no es un valor") {
+		t.Errorf("avisos = %v", avisos)
+	}
+}

@@ -458,7 +458,16 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		}
 	}
 	if p.Usa != "" {
-		propios = append(propios, v.usa(donde, p.Linea, p.Usa, p.Con, antes)...)
+		// Con «guarda», a la receta solo le llega lo renombrado.
+		deLaPieza := v.usa(donde, p.Linea, p.Usa, p.Con, antes)
+		if len(p.Guarda.Claves) == 0 {
+			propios = append(propios, deLaPieza...)
+		}
+		for _, k := range p.Guarda.Claves {
+			if deLaPieza != nil && !slices.Contains(deLaPieza, p.Guarda.Mapa[k]) {
+				v.error(p.Linea, fmt.Sprintf("%s: la pieza «%s» no guarda «%s»", donde, p.Usa, p.Guarda.Mapa[k]))
+			}
+		}
 	}
 	if p.Calcula != nil {
 		v.calcula(donde, p.Linea, p.Calcula, antes)

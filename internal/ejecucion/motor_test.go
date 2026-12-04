@@ -1057,3 +1057,52 @@ pasos:
 		t.Fatal(err)
 	}
 }
+
+func TestConGuardaSoloLlegaALaRecetaLoRenombrado(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/dos/receta.yaml": {Data: []byte(`receta: dos
+titulo: dos
+pasos:
+  - id: bien
+    usa: enviar
+    con: { nombre: bien }
+  - id: mal
+    usa: enviar
+    con: { nombre: mal }
+    guarda: { mal_id: trabajo_id }
+  - id: mirar
+    orden: aws batch describe-jobs --jobs {trabajo_id}
+    deshace: "no"
+`)},
+		"aws/piezas/enviar.yaml": {Data: []byte(`pieza: enviar
+titulo: enviar
+valores:
+  nombre: { titulo: nombre }
+pasos:
+  - id: enviar
+    orden: aws batch submit-job --job-name {nombre}
+    guarda: { trabajo_id: jobId }
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("dos", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	b.responde("aws batch submit-job --job-name bien"+fin, `{"jobId":"job-bien"}`)
+	b.responde("aws batch submit-job --job-name mal"+fin, `{"jobId":"job-mal"}`)
+	b.responde("aws batch describe-jobs --jobs job-bien"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["dos"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("dos", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if ej.Guardados["mal_id"] != "job-mal" || ej.Guardados["trabajo_id"] != "job-bien" {
+		t.Errorf("guardados = %v", ej.Guardados)
+	}
+}
