@@ -1152,3 +1152,41 @@ pasos:
 		t.Fatal(err)
 	}
 }
+
+func TestUnPasoDeUnaPiezaPuedeIrAOtraRegion(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/m/receta.yaml": {Data: []byte(`receta: m
+titulo: m
+pasos:
+  - id: mrap
+    usa: mrap
+`)},
+		"aws/piezas/mrap.yaml": {Data: []byte(`pieza: mrap
+titulo: mrap
+pasos:
+  - id: crear
+    region: us-west-2
+    orden: aws s3control create --name m
+    deshace: "no"
+  - id: mirar
+    orden: aws s3control get --name m
+    deshace: "no"
+`)},
+	}})
+	b := nuevoBanco(t)
+	b.motor.Nube = cat.Nubes["aws"]
+	b.responde("aws s3control create --name m"+finOregon, `{}`)
+	b.responde("aws s3control get --name m"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := b.motor.Nube.Recetas["m"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, b.motor.Nube.Proveedor)
+	plan, err := b.motor.Plan("m", f)
+	if err != nil || !strings.Contains(plan[0].Ordenes[0], "--region us-west-2") || !strings.Contains(plan[0].Ordenes[1], "--region us-east-1") {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	ej, _ := b.motor.Nueva("m", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+}

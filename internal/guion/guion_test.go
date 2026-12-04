@@ -409,3 +409,21 @@ pasos:
 		t.Errorf("falta %s en:\n%s", want, g)
 	}
 }
+
+func TestUnPasoDeUnaPiezaEnOtraRegion(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":        {Data: []byte(prov)},
+		"aws/recetas/m/receta.yaml": {Data: []byte("receta: m\ntitulo: m\npasos:\n  - id: mrap\n    usa: mrap\n")},
+		"aws/piezas/mrap.yaml":      {Data: []byte("pieza: mrap\ntitulo: mrap\npasos:\n  - id: crear\n    region: us-west-2\n    orden: aws s3control create --name m\n    deshace: \"no\"\n  - id: mirar\n    orden: aws s3control get --name m\n    deshace: \"no\"\n")},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["m"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(g, "aws s3control create --name m --profile \"${PERFIL}\" --region us-west-2") || !strings.Contains(g, "aws s3control get --name m --profile \"${PERFIL}\" --region \"${REGION}\"") {
+		t.Errorf("guion:\n%s", g)
+	}
+}

@@ -330,16 +330,26 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 				if p.Usa != "" {
 					guardados = local
 				}
-				ent := r.entornoCon(form, leer, guardados, region)
+				// Un paso de la pieza puede ir a otra región (el MRAP, siempre
+				// a us-west-2); si no dice, va a la del paso de la receta.
+				regionSub := region
+				if p.Usa != "" && sp.Region != "" {
+					rs, err := r.entornoCon(form, leer, guardados, region).Texto(sp.Region)
+					if err != nil {
+						return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+					}
+					regionSub = rs
+				}
+				ent := r.entornoCon(form, leer, guardados, regionSub)
 				if p.Repite != "" {
 					ent.Elemento, ent.HayElemento = el, true
 				}
-				fuera, err := r.etiquetasDe(p, el, p.Repite != "", region, false)
+				fuera, err := r.etiquetasDe(p, el, p.Repite != "", regionSub, false)
 				if err != nil {
 					return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
 				}
 				ent.EtiquetasDeFuera = fuera
-				if err := r.tramo(ctx, p.ID, &sp, t, ent, region); err != nil {
+				if err := r.tramo(ctx, p.ID, &sp, t, ent, regionSub); err != nil {
 					r.fundir(p, pe)
 					return err
 				}
@@ -931,9 +941,15 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 			}
 		}
 		for _, sp := range subpasos {
-			e := r.entornoCon(form, leer, ent.Guardados, pp.Region)
+			regionSub := pp.Region
+			if p.Usa != "" && sp.Region != "" {
+				if rs, err := r.entornoCon(form, leer, ent.Guardados, pp.Region).Texto(sp.Region); err == nil {
+					regionSub = rs
+				}
+			}
+			e := r.entornoCon(form, leer, ent.Guardados, regionSub)
 			e.Pendiente, e.Elemento, e.HayElemento = true, ent.Elemento, ent.HayElemento
-			if fuera, err := r.etiquetasDe(&p, ent.Elemento, ent.HayElemento, pp.Region, true); err == nil {
+			if fuera, err := r.etiquetasDe(&p, ent.Elemento, ent.HayElemento, regionSub, true); err == nil {
 				e.EtiquetasDeFuera = fuera
 			}
 			// GUARD -> El plan no escribe nada: el fichero se prepara (así
@@ -950,7 +966,7 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 					// lo escondería.
 					return nil, fmt.Errorf("paso %s: %w", p.ID, err)
 				}
-				ej := r.ejecutor(pp.Region, false)
+				ej := r.ejecutor(regionSub, false)
 				if args, err := ej.Preparar(orden.Orden{Linea: linea}); err == nil {
 					linea = orden.Mostrar(args, nil)
 				}

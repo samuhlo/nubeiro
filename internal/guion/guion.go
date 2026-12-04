@@ -217,7 +217,12 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 		if st == "" {
 			st = t
 		}
+		region := w.region
+		if sp.Region != "" {
+			w.region = w.convertir(sp.Region, fueraComillas, true)
+		}
 		w.tramo(st, sp)
+		w.region = region
 	}
 	w.leer, w.actual = w.e.Fichero, nil
 	// «guarda» en un paso con «usa» renombra lo que guardó la pieza.
