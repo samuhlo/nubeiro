@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"nubeiro/catalogo"
+	"nubeiro/internal/archivo"
 	"os"
 	"path/filepath"
 	"strings"
@@ -113,7 +116,14 @@ func TestSinOrdenPintaElInicioUnaVezSinTerminal(t *testing.T) {
 	if codigo := p.correr(); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Contexto", "academy · conectado", "1 · 3 variantes", "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
+	// MOTIVO -> Cuántas recetas hay sale del catálogo de serie, que crece.
+	serie := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: catalogo.FS}).Nubes["aws"]
+	variantes := 0
+	for _, e := range serie.Recetas {
+		variantes += len(e.Valor.Variantes.Claves)
+	}
+	cuantas := fmt.Sprintf("%d · %d variantes", len(serie.Recetas), variantes)
+	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Contexto", "academy · conectado", cuantas, "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
 		}

@@ -51,6 +51,8 @@ func TestCosteDeS3EnPantalla(t *testing.T) {
 		t.Fatal(err)
 	}
 	conducir(a, a.Init())
+	// La busca por nombre: la lista de serie crece y cambia de orden.
+	pulsar(a, "f", "c", "o", "s", "t", "e", "enter")
 	pulsar(a, "enter", "enter", "enter", "x")
 	ver := func() string { return ansi.Strip(a.Pintar()) }
 	for _, trozo := range []string{

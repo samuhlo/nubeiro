@@ -1,0 +1,428 @@
+receta: red-publica-privada
+titulo: red pública y privada
+grupo: redes
+proveedor: aws
+origen: MP5163 · laboratorio VPC en 9 pasos · práctica 2.5
+resumen: vpc, subredes, igw, nat, grupos, máquinas
+programas: [aws, curl]
+describe: >
+  Una VPC con una subred que sale a internet y otra que no, y una máquina
+  en cada una. Lo demás se elige: NAT para que la privada salga, bastión,
+  NACL propias, bucket con un fichero y endpoint de S3.
+
+valores:
+  vpc_nombre:       { titulo: vpc · nombre, defecto: "{patron:vpc}" }
+  vpc_cidr:         { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
+  zona:             { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  dns_nombres:      { titulo: nombres dns en la vpc, tipo: si_no, defecto: sí, avanzado: sí }
+  publica_nombre:   { titulo: pública · nombre, defecto: "{patron:subred:Publica}" }
+  publica_cidr:     { titulo: pública · cidr, tipo: cidr, dentro_de: vpc_cidr, defecto: 10.0.1.0/24 }
+  igw_nombre:       { titulo: internet gateway · nombre, defecto: "IGW-{vpc_nombre}" }
+  tabla_publica:    { titulo: tabla pública · nombre, defecto: "RT-Publica-{perfil.alumno}" }
+
+  privada:          { titulo: subred privada, tipo: si_no, defecto: sí }
+  privada_nombre:   { titulo: privada · nombre, defecto: "{patron:subred:Privada}", cuando: privada }
+  privada_cidr:     { titulo: privada · cidr, tipo: cidr, dentro_de: vpc_cidr, sin_solape: publica_cidr, defecto: 10.0.2.0/24, cuando: privada }
+  tabla_privada:    { titulo: tabla privada · nombre, defecto: "RT-Privada-{perfil.alumno}", cuando: privada }
+  nat:              { titulo: nat gateway, tipo: si_no, defecto: no, cuando: privada, explica: "Deja salir a internet a la privada (para instalar paquetes) sin que nadie entre. Cuesta por hora." }
+  nat_nombre:       { titulo: nat · nombre, defecto: "NAT-{perfil.alumno}", cuando: nat }
+  endpoint:         { titulo: endpoint de s3, tipo: si_no, defecto: no, cuando: privada, explica: "La privada llega a S3 sin pasar por internet." }
+  endpoint_interfaz: { titulo: "endpoint de interfaz (si no, de gateway)", tipo: si_no, defecto: no, cuando: endpoint }
+
+  nacl:             { titulo: nacl propias, tipo: si_no, defecto: no, explica: "Reglas de subred, sin estado: lo que entra y su vuelta se abren por separado (puertos efímeros 1024-65535)." }
+  nacl_publica:     { titulo: nacl pública · nombre, defecto: "NACL-Publica-{perfil.alumno}", cuando: nacl }
+  nacl_privada:     { titulo: nacl privada · nombre, defecto: "NACL-Privada-{perfil.alumno}", cuando: nacl }
+
+  maquinas:         { titulo: máquinas, tipo: si_no, defecto: sí, explica: "Una en cada subred." }
+  grupo_publica:    { titulo: grupo de la pública · nombre, defecto: "{patron:grupo-seguridad:Publica}", cuando: maquinas }
+  grupo_privada:    { titulo: grupo de la privada · nombre, defecto: "{patron:grupo-seguridad:Privada}", cuando: maquinas }
+  bastion:          { titulo: bastión, tipo: si_no, defecto: sí, cuando: privada, explica: "A la privada solo se llega (ssh y ping) desde el grupo de la pública." }
+  maquina_publica:  { titulo: máquina pública · nombre, defecto: "{patron:instancia:Publica}", cuando: maquinas }
+  maquina_privada:  { titulo: máquina privada · nombre, defecto: "{patron:instancia:Privada}", cuando: maquinas }
+  tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}", cuando: maquinas }
+  ip_fija:          { titulo: ip privada fija, tipo: si_no, defecto: no, cuando: maquinas }
+  publica_ip_fija:  { titulo: ip de la pública, defecto: 10.0.1.10, cuando: ip_fija }
+  privada_ip_fija:  { titulo: ip de la privada, defecto: 10.0.2.10, cuando: ip_fija }
+  perfil_lab:       { titulo: perfil de instancia (LabInstanceProfile), tipo: si_no, defecto: sí, cuando: maquinas }
+  claves_propias:   { titulo: claves propias en vez de vockey, tipo: si_no, defecto: no, cuando: maquinas, explica: "Un par de claves para cada máquina; la privada va a ~/.ssh con permisos 600." }
+  clave_publica:    { titulo: clave de la pública, defecto: "{perfil.defecto.clave}", cuando: maquinas }
+  clave_privada:    { titulo: clave de la privada, defecto: "{perfil.defecto.clave}", cuando: maquinas }
+
+  bucket:           { titulo: bucket con un fichero, tipo: si_no, defecto: no }
+  bucket_nombre:    { titulo: bucket · nombre, defecto: "proba-{cuenta}-{region}", cuando: bucket }
+
+variantes:
+  lab-9-pasos:
+    describe: el laboratorio de MP5163 en 9 pasos, con nat y bucket
+    vpc_nombre: cloud-samu
+    vpc_cidr: 10.0.0.0/16
+    zona: us-east-1a
+    publica_nombre: cloud-publica
+    publica_cidr: 10.0.1.0/24
+    privada: sí
+    privada_nombre: cloud-privada
+    privada_cidr: 10.0.2.0/24
+    nat: sí
+    nat_nombre: ng-samu
+    maquinas: sí
+    tipo: t3.micro
+    grupo_publica: SG-cloud-publica
+    grupo_privada: Sg-cloud-privada
+    bastion: sí
+    ip_fija: sí
+    publica_ip_fija: 10.0.1.10
+    privada_ip_fija: 10.0.2.10
+    claves_propias: sí
+    clave_publica: clave-cloud-publica
+    clave_privada: clave-cloud-privada
+    bucket: sí
+  practica-2.5:
+    describe: la vpc de la práctica 2.5 por CLI, solo la parte pública
+    vpc_nombre: Cloud-Samuel-2
+    vpc_cidr: 192.168.0.0/16
+    publica_nombre: Subred-CLI-Publica
+    publica_cidr: 192.168.1.0/24
+    igw_nombre: IGW-CLI
+    tabla_publica: RT-CLI-Publica
+    privada: no
+    maquinas: no
+
+pasos:
+  # --- la vpc y la parte pública ---
+  - id: vpc
+    titulo: vpc
+    usa: vpc-crear
+    con: { vpc_nombre: "{vpc_nombre}", vpc_cidr: "{vpc_cidr}" }
+  - id: dns
+    titulo: nombres dns
+    cuando: dns_nombres
+    usa: vpc-dns
+    con: { vpc_id: "{vpc_id}" }
+  - id: publica
+    titulo: subred pública
+    usa: subred-crear
+    con: { vpc_id: "{vpc_id}", subred_nombre: "{publica_nombre}", subred_cidr: "{publica_cidr}", zona: "{zona}" }
+    guarda: { publica_id: subred_id }
+  - id: publica_ip
+    titulo: ip pública automática en la pública
+    usa: subred-ip-publica
+    con: { subred_id: "{publica_id}" }
+  - id: igw
+    titulo: internet gateway
+    usa: igw-crear
+    con: { vpc_id: "{vpc_id}", igw_nombre: "{igw_nombre}" }
+  - id: tabla_publica
+    titulo: tabla de rutas pública
+    usa: tabla-crear
+    con: { vpc_id: "{vpc_id}", tabla_nombre: "{tabla_publica}" }
+    guarda: { tabla_publica_id: tabla_id }
+  - id: ruta_internet
+    titulo: ruta a internet
+    usa: ruta-internet
+    con: { tabla_id: "{tabla_publica_id}", igw_id: "{igw_id}" }
+  - id: asociar_publica
+    titulo: la pública usa su tabla
+    usa: tabla-asociar
+    con: { subred_id: "{publica_id}", tabla_id: "{tabla_publica_id}" }
+    guarda: { asociacion_publica: asociacion_id }
+
+  # --- la parte privada ---
+  - id: privada
+    titulo: subred privada
+    cuando: privada
+    usa: subred-crear
+    con: { vpc_id: "{vpc_id}", subred_nombre: "{privada_nombre}", subred_cidr: "{privada_cidr}", zona: "{zona}" }
+    guarda: { privada_id: subred_id }
+  - id: tabla_privada
+    titulo: tabla de rutas privada
+    cuando: privada
+    usa: tabla-crear
+    con: { vpc_id: "{vpc_id}", tabla_nombre: "{tabla_privada}" }
+    guarda: { tabla_privada_id: tabla_id }
+  - id: asociar_privada
+    titulo: la privada usa su tabla
+    cuando: privada
+    usa: tabla-asociar
+    con: { subred_id: "{privada_id}", tabla_id: "{tabla_privada_id}" }
+    guarda: { asociacion_privada: asociacion_id }
+  - id: nat
+    titulo: nat gateway
+    cuando: nat
+    usa: nat-crear
+    con: { subred_id: "{publica_id}", nat_nombre: "{nat_nombre}", eip_nombre: "EIP-{nat_nombre}" }
+  - id: ruta_nat
+    titulo: la privada sale por el nat
+    cuando: nat
+    usa: ruta-nat
+    con: { tabla_id: "{tabla_privada_id}", nat_id: "{nat_id}" }
+
+  # --- endpoint de s3 ---
+  - id: endpoint_gateway
+    titulo: endpoint de s3 de gateway
+    cuando: [endpoint, no endpoint_interfaz]
+    usa: endpoint-s3
+    con: { vpc_id: "{vpc_id}", tabla_id: "{tabla_privada_id}" }
+  - id: grupo_endpoint
+    titulo: grupo del endpoint
+    cuando: endpoint_interfaz
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "SG-Endpoint-{perfil.alumno}", descripcion: "443 al endpoint de s3 desde la vpc" }
+    guarda: { grupo_endpoint_id: grupo_id }
+  - id: grupo_endpoint_443
+    titulo: el endpoint escucha en el 443
+    cuando: endpoint_interfaz
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_endpoint_id}", protocolo: tcp, puerto: "443", origen: "{vpc_cidr}" }
+  - id: endpoint_interfaz
+    titulo: endpoint de s3 de interfaz
+    cuando: endpoint_interfaz
+    usa: endpoint-s3-interfaz
+    con: { vpc_id: "{vpc_id}", subred_id: "{privada_id}", grupo_id: "{grupo_endpoint_id}" }
+
+  # --- nacl propias ---
+  - id: nacl_publica
+    titulo: nacl de la pública
+    cuando: nacl
+    usa: nacl-crear
+    con: { vpc_id: "{vpc_id}", nacl_nombre: "{nacl_publica}" }
+    guarda: { nacl_publica_id: nacl_id }
+  - id: nacl_publica_e100
+    titulo: "nacl pública · entra ssh"
+    cuando: nacl
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{nacl_publica_id}", numero: "100", protocolo: tcp, desde: "22", hasta: "22", cidr: 0.0.0.0/0 }
+  - id: nacl_publica_e110
+    titulo: "nacl pública · entra http"
+    cuando: nacl
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{nacl_publica_id}", numero: "110", protocolo: tcp, desde: "80", hasta: "80", cidr: 0.0.0.0/0 }
+  - id: nacl_publica_e120
+    titulo: "nacl pública · entran las respuestas"
+    cuando: nacl
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{nacl_publica_id}", numero: "120", protocolo: tcp, desde: "1024", hasta: "65535", cidr: 0.0.0.0/0 }
+  - id: nacl_publica_e130
+    titulo: "nacl pública · entra todo lo de la vpc"
+    cuando: nacl
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{nacl_publica_id}", numero: "130", protocolo: "-1", desde: "0", hasta: "0", cidr: "{vpc_cidr}" }
+  - id: nacl_publica_s100
+    titulo: "nacl pública · sale http"
+    cuando: nacl
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_publica_id}", numero: "100", protocolo: tcp, desde: "80", hasta: "80", cidr: 0.0.0.0/0 }
+  - id: nacl_publica_s110
+    titulo: "nacl pública · sale https"
+    cuando: nacl
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_publica_id}", numero: "110", protocolo: tcp, desde: "443", hasta: "443", cidr: 0.0.0.0/0 }
+  - id: nacl_publica_s120
+    titulo: "nacl pública · salen las respuestas"
+    cuando: nacl
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_publica_id}", numero: "120", protocolo: tcp, desde: "1024", hasta: "65535", cidr: 0.0.0.0/0 }
+  - id: nacl_publica_s130
+    titulo: "nacl pública · sale todo a la vpc"
+    cuando: nacl
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_publica_id}", numero: "130", protocolo: "-1", desde: "0", hasta: "0", cidr: "{vpc_cidr}" }
+  - id: nacl_publica_asociar
+    titulo: la pública usa su nacl
+    cuando: nacl
+    usa: nacl-asociar
+    con: { nacl_id: "{nacl_publica_id}", subred_id: "{publica_id}" }
+  - id: nacl_privada
+    titulo: nacl de la privada
+    cuando: [nacl, privada]
+    usa: nacl-crear
+    con: { vpc_id: "{vpc_id}", nacl_nombre: "{nacl_privada}" }
+    guarda: { nacl_privada_id: nacl_id }
+  - id: nacl_privada_e100
+    titulo: "nacl privada · entra todo lo de la vpc"
+    cuando: [nacl, privada]
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{nacl_privada_id}", numero: "100", protocolo: "-1", desde: "0", hasta: "0", cidr: "{vpc_cidr}" }
+  - id: nacl_privada_e110
+    titulo: "nacl privada · entran las respuestas"
+    cuando: [nacl, privada]
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{nacl_privada_id}", numero: "110", protocolo: tcp, desde: "1024", hasta: "65535", cidr: 0.0.0.0/0 }
+  - id: nacl_privada_s100
+    titulo: "nacl privada · sale todo a la vpc"
+    cuando: [nacl, privada]
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_privada_id}", numero: "100", protocolo: "-1", desde: "0", hasta: "0", cidr: "{vpc_cidr}" }
+  - id: nacl_privada_s110
+    titulo: "nacl privada · sale http"
+    cuando: [nacl, privada]
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_privada_id}", numero: "110", protocolo: tcp, desde: "80", hasta: "80", cidr: 0.0.0.0/0 }
+  - id: nacl_privada_s120
+    titulo: "nacl privada · sale https"
+    cuando: [nacl, privada]
+    usa: nacl-regla-salida
+    con: { nacl_id: "{nacl_privada_id}", numero: "120", protocolo: tcp, desde: "443", hasta: "443", cidr: 0.0.0.0/0 }
+  - id: nacl_privada_asociar
+    titulo: la privada usa su nacl
+    cuando: [nacl, privada]
+    usa: nacl-asociar
+    con: { nacl_id: "{nacl_privada_id}", subred_id: "{privada_id}" }
+
+  # --- grupos de seguridad ---
+  - id: grupo_publica
+    titulo: grupo de la pública
+    cuando: maquinas
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_publica}", descripcion: "ssh desde mi ip y web a todos" }
+    guarda: { grupo_publica_id: grupo_id }
+  - id: grupo_publica_ssh
+    titulo: la pública abre el ssh a mi ip
+    cuando: maquinas
+    usa: regla-mi-ip
+    con: { grupo_id: "{grupo_publica_id}", puerto: "22" }
+  - id: grupo_publica_http
+    titulo: la pública abre el http a todos
+    cuando: maquinas
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_publica_id}", protocolo: tcp, puerto: "80", origen: 0.0.0.0/0 }
+  - id: grupo_privada
+    titulo: grupo de la privada
+    cuando: [maquinas, privada]
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_privada}", descripcion: "ssh y ping desde dentro" }
+    guarda: { grupo_privada_id: grupo_id }
+  - id: bastion_ssh
+    titulo: ssh a la privada solo desde la pública
+    cuando: [maquinas, bastion]
+    usa: regla-desde-grupo
+    con: { grupo_id: "{grupo_privada_id}", desde_id: "{grupo_publica_id}", protocolo: tcp, puerto: "22" }
+  - id: bastion_ping
+    titulo: ping a la privada solo desde la pública
+    cuando: [maquinas, bastion]
+    usa: regla-desde-grupo
+    con: { grupo_id: "{grupo_privada_id}", desde_id: "{grupo_publica_id}", protocolo: icmp, puerto: "-1" }
+  - id: privada_ssh
+    titulo: ssh a la privada desde la vpc
+    cuando: [maquinas, privada, no bastion]
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_privada_id}", protocolo: tcp, puerto: "22", origen: "{vpc_cidr}" }
+  - id: privada_ping
+    titulo: ping a la privada desde la vpc
+    cuando: [maquinas, privada, no bastion]
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_privada_id}", protocolo: icmp, puerto: "-1", origen: "{vpc_cidr}" }
+
+  # --- claves y máquinas ---
+  - id: clave_publica
+    titulo: clave de la pública
+    cuando: claves_propias
+    usa: par-claves-crear
+    con: { clave_nombre: "{clave_publica}" }
+    guarda: { clave_publica_id: clave_id }
+  - id: clave_privada
+    titulo: clave de la privada
+    cuando: [claves_propias, privada]
+    usa: par-claves-crear
+    con: { clave_nombre: "{clave_privada}" }
+    guarda: { clave_privada_id: clave_id }
+  - id: maquina_publica
+    titulo: máquina pública
+    cuando: maquinas
+    usa: maquina-crear
+    con:
+      subred_id: "{publica_id}"
+      grupo_id: "{grupo_publica_id}"
+      maquina_nombre: "{maquina_publica}"
+      tipo: "{tipo}"
+      clave: "{clave_publica}"
+      ip_fija: "{ip_fija}"
+      ip_privada: "{publica_ip_fija}"
+      perfil_lab: "{perfil_lab}"
+      web_texto: "{vpc_nombre} · pública"
+    guarda: { publica_maquina_id: maquina_id, publica_ip: ip_publica }
+  - id: maquina_privada
+    titulo: máquina privada
+    cuando: [maquinas, privada]
+    usa: maquina-crear
+    con:
+      subred_id: "{privada_id}"
+      grupo_id: "{grupo_privada_id}"
+      maquina_nombre: "{maquina_privada}"
+      tipo: "{tipo}"
+      clave: "{clave_privada}"
+      ip_fija: "{ip_fija}"
+      ip_privada: "{privada_ip_fija}"
+      perfil_lab: "{perfil_lab}"
+      web_texto: "{vpc_nombre} · privada"
+    guarda: { privada_maquina_id: maquina_id, privada_ip: ip_privada }
+
+  # --- bucket ---
+  - id: bucket
+    titulo: bucket
+    cuando: bucket
+    usa: bucket-crear
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: proba
+    titulo: proba.txt en el bucket
+    cuando: bucket
+    usa: objeto-subir
+    con: { bucket_nombre: "{bucket_nombre}", objeto_clave: proba.txt, texto: "proba de {perfil.alumno} desde nubeiro" }
+
+comprobaciones:
+  - titulo: la vpc tiene su cidr
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_id}
+    extrae: "Vpcs[0].CidrBlock"
+    es: "{vpc_cidr}"
+  - titulo: la pública sale a internet por el igw
+    orden: aws ec2 describe-route-tables --route-table-ids {tabla_publica_id}
+    extrae: "RouteTables[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'].GatewayId | [0]"
+    es: "{igw_id}"
+  - titulo: la privada sale por el nat
+    cuando: nat
+    orden: aws ec2 describe-route-tables --route-table-ids {tabla_privada_id}
+    extrae: "RouteTables[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'].NatGatewayId | [0]"
+    es: "{nat_id}"
+  - titulo: sin nat, la privada no tiene salida
+    cuando: [privada, no nat]
+    orden: aws ec2 describe-route-tables --route-table-ids {tabla_privada_id}
+    extrae: "length(RouteTables[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'])"
+    es: 0
+  - titulo: la pública responde por http
+    cuando: maquinas
+    orden: curl -s -m 5 http://{publica_ip}
+    contiene: "{vpc_nombre}"
+  - titulo: la privada no tiene ip pública
+    cuando: [maquinas, privada]
+    orden: aws ec2 describe-instances --instance-ids {privada_maquina_id}
+    extrae: "Reservations[0].Instances[0].PublicIpAddress"
+    es: null
+  - titulo: la privada tiene su ip fija
+    cuando: [maquinas, privada, ip_fija]
+    orden: aws ec2 describe-instances --instance-ids {privada_maquina_id}
+    extrae: "Reservations[0].Instances[0].PrivateIpAddress"
+    es: "{privada_ip_fija}"
+  - titulo: la pública usa su nacl
+    cuando: nacl
+    orden: aws ec2 describe-network-acls --filters Name=association.subnet-id,Values={publica_id}
+    extrae: "NetworkAcls[0].NetworkAclId"
+    es: "{nacl_publica_id}"
+  - titulo: el endpoint de s3 está
+    cuando: endpoint
+    orden: aws ec2 describe-vpc-endpoints --filters Name=vpc-id,Values={vpc_id} Name=service-name,Values=com.amazonaws.{region}.s3
+    extrae: "VpcEndpoints[0].State"
+    es: available
+  - titulo: proba.txt está en el bucket
+    cuando: bucket
+    orden: aws s3api head-object --bucket {bucket_nombre} --key proba.txt
+  - titulo: ssh a la privada desde la pública
+    cuando: [maquinas, privada]
+    manual: >
+      entra por ssh a la pública (ssh -A ec2-user@{publica_ip}) y desde ahí a
+      la privada (ssh ec2-user@{privada_ip}); con bastión, desde otro sitio
+      no entra
+  - titulo: la privada sale a internet
+    cuando: [maquinas, nat]
+    manual: desde la privada, «curl -s https://checkip.amazonaws.com» da la ip elástica del nat
+  - titulo: la privada lee el bucket
+    cuando: [maquinas, privada, bucket]
+    manual: desde la privada, «aws s3 cp s3://{bucket_nombre}/proba.txt -» enseña el texto (necesita nat o endpoint, y el perfil de instancia)

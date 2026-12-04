@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -67,9 +68,12 @@ func TestRecetasLista(t *testing.T) {
 	if codigo := p.correr("recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	for _, trozo := range []string{"nubeiro · recetas\n  redes\n  red ", "red de prueba   1 variante", "MP5163 · prueba", "[propia]\n  costes\n  coste-s3 ", "3 variantes", "[serie]\n"} {
-		if !strings.Contains(p.sal.String(), trozo) {
-			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+	// MOTIVO -> Los anchos y el resto de la lista salen del catálogo de serie,
+	// que crece: se mira cada fila, no la tabla entera.
+	for _, patron := range []string{`nubeiro · recetas\n  redes\n  red `, `(?m)^  red +red de prueba +1 variante +MP5163 · prueba +\[propia\]$`,
+		`(?m)^  costes\n  coste-s3 +coste de s3 +3 variantes .*\[serie\]$`} {
+		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
+			t.Errorf("falta %q en:\n%s", patron, p.sal)
 		}
 	}
 }
