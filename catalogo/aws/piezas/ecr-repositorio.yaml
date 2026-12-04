@@ -1,0 +1,22 @@
+pieza: ecr-repositorio
+titulo: crear un repositorio de ecr
+grupo: contenedores
+resumen: donde se suben las imágenes, con etiquetas inmutables
+valores:
+  repo_nombre: { titulo: repositorio · nombre, defecto: "web-{perfil.alumno}", explica: "Minúsculas, cifras, guiones y barras." }
+  inmutable:   { titulo: etiquetas inmutables, tipo: eleccion, de: [IMMUTABLE, MUTABLE], defecto: IMMUTABLE }
+pasos:
+  - id: repositorio
+    titulo: repositorio de imágenes
+    explica: >
+      ECR guarda imágenes de contenedor. Con etiquetas inmutables, una
+      etiqueta (pi-v1) apunta siempre a la misma imagen: para cambiarla hay
+      que subir otra etiqueta.
+    existe: aws ecr describe-repositories --repository-names {repo_nombre}
+    guarda_si_existe: { repo_uri: "repositories[0].repositoryUri" }
+    orden: >
+      aws ecr create-repository --repository-name {repo_nombre}
+      --image-tag-mutability {inmutable} --tags Key=Name,Value={repo_nombre}
+    guarda: { repo_uri: repository.repositoryUri }
+    deshace: aws ecr delete-repository --repository-name {repo_nombre} --force
+    consola: repositorio-ecr

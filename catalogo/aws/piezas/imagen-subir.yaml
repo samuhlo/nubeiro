@@ -1,0 +1,40 @@
+pieza: imagen-subir
+titulo: construir y subir una imagen a ecr
+sobre: repositorio-ecr
+grupo: contenedores
+resumen: necesita docker
+programas: [aws, docker, cat]
+valores:
+  repo_nombre: { titulo: repositorio, tipo: recurso, de: repositorio-ecr }
+  repo_uri:    { titulo: uri del repositorio, defecto: "{cuenta}.dkr.ecr.{region}.amazonaws.com/{repo_nombre}" }
+  etiqueta:    { titulo: etiqueta, defecto: v1 }
+pasos:
+  # MOTIVO -> Si la imagen ya está con esa etiqueta, no se entra, ni se
+  # construye, ni se sube: con etiquetas inmutables, subirla otra vez falla.
+  - id: entrar
+    titulo: docker entra en ecr
+    explica: >
+      Docker necesita entrar en el registro de ECR con una contraseña que
+      da AWS CLI y dura 12 horas. Le llega por la entrada estándar: no sale
+      en pantalla ni en el registro.
+    existe: aws ecr describe-images --repository-name {repo_nombre} --image-ids imageTag={etiqueta}
+    guarda_si_existe: { imagen_digest: "imageDetails[0].imageDigest" }
+    entrada: aws ecr get-login-password
+    orden: docker login --username AWS --password-stdin {cuenta}.dkr.ecr.{region}.amazonaws.com
+    deshace: "no"
+  - id: construir
+    titulo: construir la imagen
+    explica: >
+      El Dockerfile lleva la aplicación dentro, así que no hace falta
+      carpeta: se le da a docker por la entrada estándar.
+    existe: aws ecr describe-images --repository-name {repo_nombre} --image-ids imageTag={etiqueta}
+    guarda_si_existe: { imagen_digest: "imageDetails[0].imageDigest" }
+    entrada: cat {fichero:Dockerfile}
+    orden: docker build --platform linux/amd64 -t {repo_uri}:{etiqueta} -
+    deshace: "no"
+  - id: subir
+    titulo: subir la imagen
+    existe: aws ecr describe-images --repository-name {repo_nombre} --image-ids imageTag={etiqueta}
+    guarda_si_existe: { imagen_digest: "imageDetails[0].imageDigest" }
+    orden: docker push {repo_uri}:{etiqueta}
+    deshace: aws ecr batch-delete-image --repository-name {repo_nombre} --image-ids imageTag={etiqueta}

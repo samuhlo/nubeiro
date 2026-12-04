@@ -1,0 +1,17 @@
+pieza: ecs-cluster
+titulo: crear un clúster de ecs
+grupo: contenedores
+valores:
+  cluster_nombre: { titulo: clúster · nombre, defecto: "cluster-{perfil.alumno}" }
+pasos:
+  - id: cluster
+    titulo: clúster
+    explica: >
+      Un clúster de ECS es donde corren las tareas. Con Fargate no tiene
+      máquinas propias: AWS pone la capacidad de cada tarea.
+    existe: aws ecs describe-clusters --clusters {cluster_nombre}
+    guarda_si_existe: { cluster_arn: "clusters[?status=='ACTIVE'].clusterArn | [0]" }
+    orden: aws ecs create-cluster --cluster-name {cluster_nombre} --tags key=Name,value={cluster_nombre}
+    guarda: { cluster_arn: cluster.clusterArn }
+    deshace: aws ecs delete-cluster --cluster {cluster_nombre}
+    consola: cluster-ecs
