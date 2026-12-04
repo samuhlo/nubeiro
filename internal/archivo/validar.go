@@ -379,6 +379,15 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.textos(donde, p.Linea, antes, p.Orden)
 		v.programa(donde, p.Linea, p.Orden)
 	}
+	for _, c := range p.Opciones.Claves {
+		if !v.esCondicion(c) {
+			v.error(p.Linea, fmt.Sprintf("%s: «opciones» de «%s»: tiene que ser un valor de tipo si_no", donde, c))
+		}
+		v.textos(donde, p.Linea, antes, p.Opciones.Mapa[c])
+	}
+	if len(p.Opciones.Claves) > 0 && p.Orden == "" {
+		v.error(p.Linea, donde+": «opciones» se añaden a una «orden» y este paso no tiene")
+	}
 	propios = append(propios, p.Guarda.Claves...)
 	despues := antes.con(propios...)
 	if p.Espera != nil {

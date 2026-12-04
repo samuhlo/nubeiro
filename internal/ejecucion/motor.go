@@ -599,7 +599,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				}
 				rutaSecreto = ruta
 			}
-			res, err := r.lanzar(ctx, paso, t, ent, sp.Orden, region, true)
+			res, err := r.lanzar(ctx, paso, t, ent, sp.OrdenCon(ent.Form.Cumple), region, true)
 			if err != nil {
 				return fallo(comoError(err))
 			}
@@ -832,7 +832,7 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 		for _, sp := range subpasos {
 			e := r.entornoCon(form, ent.Guardados, pp.Region)
 			e.Pendiente, e.Elemento, e.HayElemento = true, ent.Elemento, ent.HayElemento
-			for _, plantilla := range []string{sp.Existe, sp.Orden, ordenEspera(sp.Espera)} {
+			for _, plantilla := range []string{sp.Existe, sp.OrdenCon(e.Form.Cumple), ordenEspera(sp.Espera)} {
 				if plantilla == "" {
 					continue
 				}

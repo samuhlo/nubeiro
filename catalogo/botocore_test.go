@@ -219,7 +219,8 @@ func TestElCatalogoCuadraConElAwsCliInstalado(t *testing.T) {
 		for _, p := range c.Pasos {
 			donde := ruta + " · paso " + p.ID
 			revisar(donde, p.Existe)
-			revisar(donde, p.Orden)
+			// Con todas sus opciones puestas: cada una tiene que valer.
+			revisar(donde, p.OrdenCon(func(string) bool { return true }))
 			if p.Espera != nil {
 				revisar(donde, p.Espera.Orden)
 			}

@@ -241,3 +241,56 @@ pasos:
 		t.Errorf("bash da %q, %v", out, err)
 	}
 }
+
+func TestLasOpcionesVanEnUnArray(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/maq/receta.yaml": {Data: []byte(`receta: maq
+titulo: maq
+valores:
+  ip_fija:    { titulo: ip fija, tipo: si_no, defecto: sí }
+  ip_privada: { titulo: ip privada, defecto: 10.0.1.10, cuando: ip_fija }
+  perfil_lab: { titulo: perfil del lab, tipo: si_no, defecto: sí }
+pasos:
+  - id: maquina
+    titulo: máquina
+    orden: aws ec2 run-instances --instance-type t3.micro
+    opciones:
+      ip_fija: --private-ip-address {ip_privada}
+      no perfil_lab: --metadata-options HttpTokens=required
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    deshace: aws ec2 terminate-instances --instance-ids {maquina_id}
+`)},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["maq"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, trozo := range []string{
+		"OPCIONES=()\n",
+		"if [ \"$IP_FIJA\" = 'sí' ]; then OPCIONES+=(--private-ip-address \"${IP_PRIVADA}\"); fi\n",
+		"if [ \"$PERFIL_LAB\" != 'sí' ]; then OPCIONES+=(--metadata-options HttpTokens=required); fi\n",
+		"aws ec2 run-instances --instance-type t3.micro --profile \"${PERFIL}\"",
+		"--output text \"${OPCIONES[@]}\")\"",
+	} {
+		if !strings.Contains(g, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, g)
+		}
+	}
+	dir := t.TempDir()
+	llamadas := filepath.Join(dir, "llamadas")
+	os.WriteFile(filepath.Join(dir, "aws"), []byte("#!/usr/bin/env bash\nprintf '%s|' \"$@\" >> \"$LLAMADAS\"; echo >> \"$LLAMADAS\"; echo i-1\n"), 0o755)
+	os.WriteFile(filepath.Join(dir, "maq.sh"), []byte(g), 0o755)
+	cmd := exec.Command("bash", filepath.Join(dir, "maq.sh"))
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "LLAMADAS="+llamadas)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	datos, _ := os.ReadFile(llamadas)
+	if !strings.Contains(string(datos), "|--private-ip-address|10.0.1.10|") || strings.Contains(string(datos), "metadata-options") {
+		t.Errorf("llamadas:\n%s", datos)
+	}
+}

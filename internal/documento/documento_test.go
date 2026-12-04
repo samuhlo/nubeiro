@@ -1,6 +1,7 @@
 package documento
 
 import (
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -98,5 +99,19 @@ comprobaciones
 	}
 	if ls[0].Tipo != Parrafo || ls[3].Tipo != Paso {
 		t.Errorf("tipos = %v %v", ls[0].Tipo, ls[3].Tipo)
+	}
+}
+
+func TestLasOpcionesSeLeenConSuSiNo(t *testing.T) {
+	r := strings.Replace(receta, "    espera: aws ec2 wait vpc-available", "    opciones:\n      nat: --x 1\n      no nat: --y 2\n    espera: aws ec2 wait vpc-available", 1)
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":          {Data: []byte("proveedor: aws\nprograma: aws\n")},
+		"aws/recetas/red/receta.yaml": {Data: []byte(r)},
+		"aws/piezas/nat-crear.yaml":   {Data: []byte(pieza)},
+	}}).Nubes["aws"]
+	got := Texto(Receta(nube, nube.Recetas["red"]))
+	want := "    $ aws ec2 create-vpc --cidr-block {vpc_cidr} {etiquetas:vpc}\n      + --x 1   (con «nat gateway»)\n      + --y 2   (sin «nat gateway»)\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("falta %q en:\n%s", want, got)
 	}
 }

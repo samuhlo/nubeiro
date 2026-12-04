@@ -11,7 +11,10 @@ valores:
   clave:            { titulo: clave, defecto: "{perfil.defecto.clave}" }
   disco_gib:        { titulo: disco · gib, tipo: numero, defecto: "{perfil.defecto.disco.gib}" }
   disco_tipo:       { titulo: disco · tipo, defecto: "{perfil.defecto.disco.tipo}", avanzado: sí }
-  perfil_instancia: { titulo: perfil de instancia, defecto: LabInstanceProfile, avanzado: sí, explica: "En Learner Lab no se crean roles: las máquinas llevan LabInstanceProfile." }
+  ip_fija:          { titulo: ip privada fija, tipo: si_no, defecto: no }
+  ip_privada:       { titulo: ip privada, cuando: ip_fija, explica: "Una dirección libre de la subred (AWS se queda las 4 primeras y la última)." }
+  perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: sí, explica: "Para que la máquina hable con AWS (SSM, S3) sin claves. En Learner Lab no se crean roles: se usa LabInstanceProfile." }
+  perfil_instancia: { titulo: perfil de instancia · nombre, defecto: LabInstanceProfile, avanzado: sí, cuando: perfil_lab }
   web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
   ami_parametro:    { titulo: parámetro de la ami, defecto: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64, avanzado: sí }
 pasos:
@@ -25,16 +28,18 @@ pasos:
     explica: >
       Una máquina virtual. El user-data es un guion que corre al arrancar:
       instala Apache y deja una página. IMDSv2 obligatorio (HttpTokens
-      required) y el perfil de instancia del lab para hablar con AWS sin
-      claves.
+      required): los metadatos de la máquina solo se leen con un token.
     existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped
     guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
     orden: >
       aws ec2 run-instances --image-id {ami_id} --instance-type {tipo}
       --subnet-id {subred_id} --security-group-ids {grupo_id} --key-name {clave}
-      --iam-instance-profile Name={perfil_instancia} --metadata-options HttpTokens=required
+      --metadata-options HttpTokens=required
       --block-device-mappings file://{fichero:disco-raiz.json}
       --user-data file://{fichero:user-data-web.sh} {etiquetas:instance:maquina_nombre}
+    opciones:
+      ip_fija: --private-ip-address {ip_privada}
+      perfil_lab: --iam-instance-profile Name={perfil_instancia}
     guarda: { maquina_id: "Instances[0].InstanceId" }
     espera: aws ec2 wait instance-running --instance-ids {maquina_id}
     deshace:

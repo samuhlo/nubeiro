@@ -100,17 +100,21 @@ func Receta(n *archivo.Nube, e archivo.Entrada[archivo.Receta]) []Linea {
 		if len(notas) > 0 || p.Explica != "" {
 			add(Blanco, 0, "")
 		}
-		pasos := []archivo.Paso{p}
+		pasos, deLaPieza := []archivo.Paso{p}, titulos
 		if p.Usa != "" {
 			if pz, ok := n.BuscarPieza(p.Usa); ok {
 				pasos = pz.Valor.Pasos
+				deLaPieza = map[string]string{}
+				for _, k := range pz.Valor.Valores.Claves {
+					deLaPieza[k] = pz.Valor.Valores.Mapa[k].Titulo
+				}
 			}
 		}
 		for _, sp := range pasos {
 			if p.Usa != "" && sp.Explica != "" {
 				parrafo(4, sp.Explica)
 			}
-			ordenes(&ls, sp)
+			ordenes(&ls, sp, deLaPieza)
 		}
 		if p.Calcula != nil {
 			add(Nota, 4, "calcula con la tarifa «"+p.Calcula.Tarifa+"»: una columna por cada uno de "+p.Calcula.Escenarios)
@@ -137,7 +141,7 @@ func Receta(n *archivo.Nube, e archivo.Entrada[archivo.Receta]) []Linea {
 }
 
 // ordenes añade las órdenes de un paso: existe, orden, espera y cómo se borra.
-func ordenes(ls *[]Linea, p archivo.Paso) {
+func ordenes(ls *[]Linea, p archivo.Paso, titulos map[string]string) {
 	add := func(t Tipo, sangria int, texto string) { *ls = append(*ls, Linea{t, sangria, texto}) }
 	if p.Existe != "" {
 		add(Orden, 4, "$ "+una(p.Existe))
@@ -145,6 +149,14 @@ func ordenes(ls *[]Linea, p archivo.Paso) {
 	}
 	if p.Orden != "" {
 		add(Orden, 4, "$ "+una(p.Orden))
+		for _, c := range p.Opciones.Claves {
+			valor, negada := archivo.Condicion(c)
+			con := "con"
+			if negada {
+				con = "sin"
+			}
+			add(Aparte, 6, "+ "+una(p.Opciones.Mapa[c])+"   ("+con+" «"+tituloDe(titulos, valor)+"»)")
+		}
 	}
 	if p.Espera != nil {
 		add(Orden, 4, "$ "+una(p.Espera.Orden))

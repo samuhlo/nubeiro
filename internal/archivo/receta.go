@@ -8,6 +8,7 @@ package archivo
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -179,23 +180,26 @@ func (v *Variante) UnmarshalYAML(n *yaml.Node) error {
 
 // Paso es una unidad de ejecución: una orden, una pieza o un cálculo.
 type Paso struct {
-	ID             string             `yaml:"id"`
-	Titulo         string             `yaml:"titulo"`
-	Explica        string             `yaml:"explica"`
-	Cuando         string             `yaml:"cuando"`
-	Region         string             `yaml:"region"`
-	Repite         string             `yaml:"repite"`
-	Existe         string             `yaml:"existe"`
-	GuardaSiExiste Ordenado[string]   `yaml:"guarda_si_existe"`
-	Orden          string             `yaml:"orden"`
-	Guarda         Ordenado[string]   `yaml:"guarda"`
-	Espera         *Espera            `yaml:"espera"`
-	Deshace        Lineas             `yaml:"deshace"`
-	Consola        string             `yaml:"consola"`
-	Usa            string             `yaml:"usa"`
-	Con            Ordenado[Dato]     `yaml:"con"`
-	Calcula        *Calcula           `yaml:"calcula"`
-	SiFalla        map[string]Arreglo `yaml:"si_falla"`
+	ID             string           `yaml:"id"`
+	Titulo         string           `yaml:"titulo"`
+	Explica        string           `yaml:"explica"`
+	Cuando         string           `yaml:"cuando"`
+	Region         string           `yaml:"region"`
+	Repite         string           `yaml:"repite"`
+	Existe         string           `yaml:"existe"`
+	GuardaSiExiste Ordenado[string] `yaml:"guarda_si_existe"`
+	Orden          string           `yaml:"orden"`
+	// Opciones se añaden a Orden según un sí/no: «ip_fija: --private-ip-address
+	// {ip_privada}» (o «no ip_fija: …»).
+	Opciones Ordenado[string]   `yaml:"opciones"`
+	Guarda   Ordenado[string]   `yaml:"guarda"`
+	Espera   *Espera            `yaml:"espera"`
+	Deshace  Lineas             `yaml:"deshace"`
+	Consola  string             `yaml:"consola"`
+	Usa      string             `yaml:"usa"`
+	Con      Ordenado[Dato]     `yaml:"con"`
+	Calcula  *Calcula           `yaml:"calcula"`
+	SiFalla  map[string]Arreglo `yaml:"si_falla"`
 	// GuardaEnFichero escribe un dato secreto de la respuesta (una clave
 	// privada) en un fichero 0600 en vez de guardarlo: solo queda la ruta.
 	GuardaEnFichero *GuardaFichero `yaml:"guarda_en_fichero"`
@@ -206,6 +210,17 @@ type Paso struct {
 type GuardaFichero struct {
 	Ruta   string `yaml:"ruta"`
 	Extrae string `yaml:"extrae"`
+}
+
+// OrdenCon es la orden con las opciones cuyo sí/no se cumple.
+func (p *Paso) OrdenCon(cumple func(cuando string) bool) string {
+	o := p.Orden
+	for _, c := range p.Opciones.Claves {
+		if cumple(c) {
+			o = strings.TrimRight(o, " \n") + " " + p.Opciones.Mapa[c]
+		}
+	}
+	return o
 }
 
 func (p *Paso) UnmarshalYAML(n *yaml.Node) error {

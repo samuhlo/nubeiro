@@ -683,3 +683,55 @@ func TestLaExpresionDeGuardaLlevaValores(t *testing.T) {
 		t.Errorf("guardados = %v", ej.Guardados)
 	}
 }
+
+const recetaOpciones = `receta: maq
+titulo: maq
+valores:
+  ip_fija:    { titulo: ip fija, tipo: si_no, defecto: no }
+  ip_privada: { titulo: ip privada, defecto: 10.0.1.10, cuando: ip_fija }
+  perfil_lab: { titulo: perfil del lab, tipo: si_no, defecto: sí }
+pasos:
+  - id: maquina
+    orden: aws ec2 run-instances --instance-type t3.micro
+    opciones:
+      ip_fija: --private-ip-address {ip_privada}
+      perfil_lab: --iam-instance-profile Name=LabInstanceProfile
+      no perfil_lab: --metadata-options HttpTokens=required
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    deshace: aws ec2 terminate-instances --instance-ids {maquina_id}
+`
+
+func TestLasOpcionesSeAnadenSegunSusSiNo(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":          {Data: []byte(provAws)},
+		"aws/recetas/maq/receta.yaml": {Data: []byte(recetaOpciones)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("maq", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["maq"]
+	for _, c := range []struct {
+		ip, perfil string
+		linea      string
+	}{
+		{"no", "sí", "aws ec2 run-instances --instance-type t3.micro --iam-instance-profile Name=LabInstanceProfile"},
+		{"sí", "no", "aws ec2 run-instances --instance-type t3.micro --private-ip-address 10.0.1.10 --metadata-options HttpTokens=required"},
+	} {
+		b := nuevoBanco(t)
+		b.motor.Nube = nube
+		b.responde(c.linea+fin, `{"Instances":[{"InstanceId":"i-1"}]}`)
+		f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+		f.Cambiar("ip_fija", c.ip)
+		f.Cambiar("perfil_lab", c.perfil)
+		plan, err := b.motor.Plan("maq", f)
+		if err != nil || len(plan) != 1 || plan[0].Ordenes[0] != c.linea+" --profile academy --region us-east-1 --output json" {
+			t.Errorf("plan = %+v, %v", plan, err)
+		}
+		ej, _ := b.motor.Nueva("maq", f)
+		if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+			t.Errorf("ip %s, perfil %s: %v", c.ip, c.perfil, err)
+		}
+	}
+}

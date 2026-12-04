@@ -41,6 +41,7 @@ type escritor struct {
 	region    string   // la expresión de la región del paso actual
 	enRepite  bool
 	leyendo   []string // ficheros que se están escribiendo, para no entrar en bucle
+	opcs      []string // las líneas que llenan OPCIONES antes de la orden actual
 	err       error
 }
 
@@ -142,12 +143,7 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 	}
 	antes := w.sangria
 	if p.Cuando != "" {
-		valor, negada := archivo.Condicion(p.Cuando)
-		op := "="
-		if negada {
-			op = "!="
-		}
-		w.linea(fmt.Sprintf("if [ \"$%s\" %s 'sí' ]; then", variable(valor), op))
+		w.linea("if " + prueba(p.Cuando) + "; then")
 		w.sangria += "  "
 	}
 	w.region = "\"${REGION}\""
@@ -243,8 +239,9 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 		if g := p.GuardaEnFichero; g != nil {
 			ruta := w.convertir(g.Ruta, dentroDobles, false)
 			ruta = strings.Replace(ruta, "~/", "${HOME}/", 1)
-			orden := w.orden(p.Orden, []string{"secreto"}, archivo.Ordenado[string]{Claves: []string{"secreto"}, Mapa: map[string]string{"secreto": g.Extrae}})
+			orden := w.orden(p.Orden, []string{"secreto"}, archivo.Ordenado[string]{Claves: []string{"secreto"}, Mapa: map[string]string{"secreto": g.Extrae}}) + w.opciones(p)
 			w.ficheros()
+			w.ponerOpciones()
 			w.linea("RUTA=\"" + ruta + "\"")
 			w.linea("if [ -e \"$RUTA\" ]; then echo \"ya existe $RUTA; no se pisa\" >&2; exit 1; fi")
 			w.linea("mkdir -p \"$(dirname \"$RUTA\")\"")
@@ -255,8 +252,9 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 			}
 			return
 		}
-		orden := w.orden(p.Orden, guarda.Claves, guarda)
+		orden := w.orden(p.Orden, guarda.Claves, guarda) + w.opciones(p)
 		w.ficheros()
+		w.ponerOpciones()
 		if len(guarda.Claves) > 0 {
 			antes, despues := leerEn(guarda.Claves)
 			w.linea(antes + orden + despues)
@@ -671,6 +669,38 @@ func variable(nombre string) string {
 }
 
 // sq cita un texto entre comillas simples.
+// prueba es la condición de bash de un «cuando»: [ "$NAT" = 'sí' ].
+func prueba(cuando string) string {
+	valor, negada := archivo.Condicion(cuando)
+	op := "="
+	if negada {
+		op = "!="
+	}
+	return fmt.Sprintf("[ \"$%s\" %s 'sí' ]", variable(valor), op)
+}
+
+// opciones prepara el array OPCIONES con las opciones de un paso según sus
+// sí/no, y da cómo se añade a la orden. Va al final: a aws le da igual el
+// orden de las opciones.
+func (w *escritor) opciones(p archivo.Paso) string {
+	if len(p.Opciones.Claves) == 0 {
+		return ""
+	}
+	w.opcs = []string{"OPCIONES=()"}
+	for _, c := range p.Opciones.Claves {
+		texto := w.convertir(strings.Join(strings.Fields(p.Opciones.Mapa[c]), " "), fueraComillas, false)
+		w.opcs = append(w.opcs, "if "+prueba(c)+"; then OPCIONES+=("+texto+"); fi")
+	}
+	return " \"${OPCIONES[@]}\""
+}
+
+func (w *escritor) ponerOpciones() {
+	for _, l := range w.opcs {
+		w.linea(l)
+	}
+	w.opcs = nil
+}
+
 // consulta cita una expresión de JMESPath; lo que lleva entre llaves
 // («{subred_id}») va como variable de bash, fuera de las comillas simples.
 func (w *escritor) consulta(x string) string {

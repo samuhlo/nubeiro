@@ -260,3 +260,22 @@ func TestLasExpresionesDeGuardaSeRevisan(t *testing.T) {
 		}
 	}
 }
+
+func TestLasOpcionesSeRevisan(t *testing.T) {
+	casos := map[string]string{
+		"opciones: { nat: \"--x {vpc_nombre}\" }": "",
+		"opciones: { no nat: --x 1 }":             "",
+		"opciones: { vpc_nombre: --x 1 }":         "«opciones» de «vpc_nombre»: tiene que ser un valor de tipo si_no",
+		"opciones: { nat: \"--x {vpc_nombr}\" }":  "«{vpc_nombr}» no es un valor ni algo guardado antes",
+	}
+	for extra, aviso := range casos {
+		n := nubeCon(strings.Replace(recetaBuena, "    guarda: { vpc_id: Vpc.VpcId }", "    "+extra+"\n    guarda: { vpc_id: Vpc.VpcId }", 1))
+		avisos := n.ValidarReceta("red", opciones)
+		switch {
+		case aviso == "" && len(avisos) > 0:
+			t.Errorf("%s: avisos = %v", extra, avisos)
+		case aviso != "" && (len(avisos) != 1 || !strings.Contains(avisos[0].Texto, aviso)):
+			t.Errorf("%s: avisos = %v, quiero %q", extra, avisos, aviso)
+		}
+	}
+}
