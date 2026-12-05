@@ -1234,3 +1234,40 @@ pasos:
 		t.Errorf("def.json = %s", datos)
 	}
 }
+
+// Las ips de una máquina se leen con la misma orden en «existe» y en
+// «orden»: no hay nada reutilizado, y decir «ya existía» confundía.
+func TestUnPasoQueSoloLeeNoSeDaPorReutilizado(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/ip/receta.yaml": {Data: []byte(`receta: ip
+titulo: ip
+pasos:
+  - id: ip
+    titulo: ip privada
+    existe: aws ec2 describe-instances --instance-ids i-1
+    guarda_si_existe: { ip: "Ip" }
+    orden: aws ec2 describe-instances --instance-ids i-1
+    guarda: { ip: "Ip" }
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["ip"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("ip", f)
+	b.responde("aws ec2 describe-instances --instance-ids i-1"+fin, `{"Ip":"10.0.1.10"}`)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	ultimo := b.eventos[len(b.eventos)-1]
+	if ultimo.Tipo != HechoTipo || ultimo.Texto != "10.0.1.10" {
+		t.Errorf("evento = %+v", ultimo)
+	}
+	if n := len(b.doble.Pedidas); n != 1 {
+		t.Errorf("se lanzó %d veces: %v", n, b.doble.Pedidas)
+	}
+}

@@ -147,7 +147,7 @@ func Receta(n *archivo.Nube, e archivo.Entrada[archivo.Receta]) []Linea {
 // ordenes añade las órdenes de un paso: existe, orden, espera y cómo se borra.
 func ordenes(ls *[]Linea, p archivo.Paso, titulos map[string]string) {
 	add := func(t Tipo, sangria int, texto string) { *ls = append(*ls, Linea{t, sangria, texto}) }
-	if p.Existe != "" {
+	if p.Existe != "" && !p.SoloLee() {
 		add(Orden, 4, "$ "+una(p.Existe))
 		add(Aparte, 6, "(mira si ya existe; si existe, se reutiliza)")
 	}

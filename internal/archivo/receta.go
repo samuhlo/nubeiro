@@ -235,6 +235,12 @@ func CuandoDeOpcion(clave string) Cuando {
 	return c
 }
 
+// SoloLee dice que el paso no crea nada: su «existe» es su misma orden (las
+// ips de una máquina). Lo que encuentra no se reutiliza, se lee.
+func (p *Paso) SoloLee() bool {
+	return p.Existe != "" && strings.Join(strings.Fields(p.Existe), " ") == strings.Join(strings.Fields(p.Orden), " ")
+}
+
 // OrdenCon es la orden con las opciones cuyos sí/no se cumplen.
 func (p *Paso) OrdenCon(cumple func(cuando string) bool) string {
 	o := p.Orden

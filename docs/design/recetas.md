@@ -227,7 +227,7 @@ Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/vari
 ### Cómo se ejecuta
 
 - Los pasos van en orden. Un paso con `cuando` a no se salta.
-- **Existe.** Si la orden de `existe` contesta bien y trae todo lo de `guarda_si_existe`, el recurso ya está: se reutiliza, se guarda lo suyo y no se lanza `orden`. Lo reutilizado no lo borra «limpiar»: no lo creó esta ejecución. Si `existe` falla en la nube, es que no está; si falla porque la sesión caducó, el paso falla (no se crea nada a ciegas).
+- **Existe.** Si la orden de `existe` contesta bien y trae todo lo de `guarda_si_existe`, el recurso ya está: se reutiliza, se guarda lo suyo y no se lanza `orden`. Lo reutilizado no lo borra «limpiar»: no lo creó esta ejecución. Un paso cuyo `existe` es su misma orden (leer las ips de una máquina) solo lee: sale como hecho, no como reutilizado, y el guion y `receta leer` no enseñan su `existe`. Si `existe` falla en la nube, es que no está; si falla porque la sesión caducó, el paso falla (no se crea nada a ciegas).
 - **Tramos.** Un paso se hace en tramos: uno solo, uno por elemento de `repite`, uno por paso de la pieza de `usa`, o los dos (`1/nat`). Cada tramo apunta su estado, lo guardado, las órdenes lanzadas y su `deshace` ya sustituido con los ids reales.
 - **Guardados.** Lo que guarda un paso sirve a los siguientes. En un `repite`, cada cosa guardada pasa a ser la lista de lo que guardó cada elemento, en orden. Lo que guarda una pieza sirve igual que si lo guardara el paso.
 - **Espera.** Tras la orden (o al reutilizar), la espera: `aws … wait` o preguntar cada `cada` (15 s si no se dice) hasta `hasta`, como mucho `maximo` (10 min si no se dice). La primera pregunta se apunta en `ordenes.sh`; las demás son la misma.

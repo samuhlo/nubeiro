@@ -285,6 +285,8 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 		}
 	}
 	switch {
+	case p.SoloLee():
+		crear()
 	case p.Existe != "" && len(p.GuardaSiExiste.Claves) > 0:
 		consulta := w.orden(p.Existe, p.GuardaSiExiste.Claves, p.GuardaSiExiste)
 		w.ficheros()

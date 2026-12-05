@@ -755,7 +755,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 	}
 	t.Estado, t.Resumen = Hecho, resumen(sp, t)
 	tipo := HechoTipo
-	if reutilizado {
+	if reutilizado && !sp.SoloLee() {
 		t.Estado, tipo = Reutilizado, Reutiliza
 	}
 	r.evento(Evento{Tipo: tipo, Paso: paso, Titulo: t.Titulo, Tramo: t.Clave, Texto: t.Resumen, Region: region})
