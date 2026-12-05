@@ -801,13 +801,30 @@ func extraerTodo(datos any, guarda archivo.Ordenado[string], ent *valores.Entorn
 }
 
 // resumen es lo que se enseña de un tramo hecho: lo primero que guardó.
+// textoResumen escribe un guardado para leerlo: una lista con sus elementos
+// separados (no como JSON) y sin las comillas que AWS pone a un ETag.
+func textoResumen(v any) string {
+	if l, ok := v.([]any); ok {
+		var xs []string
+		for _, x := range l {
+			xs = append(xs, textoResumen(x))
+		}
+		return strings.Join(xs, " · ")
+	}
+	t := orden.Texto(v)
+	if len(t) >= 2 && t[0] == '"' && t[len(t)-1] == '"' {
+		return t[1 : len(t)-1]
+	}
+	return t
+}
+
 func resumen(sp *archivo.Paso, t *Tramo) string {
 	var partes []string
 guardados:
 	for _, claves := range [][]string{sp.Guarda.Claves, sp.GuardaSiExiste.Claves} {
 		for _, k := range claves {
 			if v, ok := t.Guardados[k]; ok {
-				partes = append(partes, orden.Texto(v))
+				partes = append(partes, textoResumen(v))
 				break guardados
 			}
 		}
@@ -857,17 +874,26 @@ func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t
 		if !primera && len(t.Ordenes) > 0 {
 			t.Ordenes = t.Ordenes[:len(t.Ordenes)-1]
 		}
+		var estado string
 		if err != nil {
-			return err
+			// MOTIVO -> Lo recién creado puede tardar en verse (el punto de
+			// acceso multirregión, en el lab): mientras se espera, «no
+			// existe» es «todavía no».
+			var et *ErrorTramo
+			if !errors.As(err, &et) || !r.m.Nube.Proveedor.Errores.EsNoExiste(et.Codigo) {
+				return err
+			}
+			estado = "todavía no se ve"
+		} else {
+			x, err := Expresion(e.Extrae, ent)
+			if err != nil {
+				return &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
+			}
+			v, _ := orden.Extraer(res.JSON, x)
+			estado = orden.Texto(v)
 		}
-		x, err := Expresion(e.Extrae, ent)
-		if err != nil {
-			return &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()}
-		}
-		v, _ := orden.Extraer(res.JSON, x)
-		estado := orden.Texto(v)
 		switch {
-		case estado == hasta:
+		case err == nil && estado == hasta:
 			g, _ := extraerTodo(res.JSON, e.Guarda, ent)
 			for k, x := range g {
 				t.Guardados[k] = x

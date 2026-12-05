@@ -2,6 +2,7 @@ package ejecucion
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -338,6 +339,26 @@ func TestEsperaQueFalla(t *testing.T) {
 	}
 	if !tr.Esperando {
 		t.Error("la orden ya se lanzó: al seguir se retoma la espera")
+	}
+}
+
+// En el lab, el punto de acceso multirregión recién creado aún no se veía:
+// get-multi-region-access-point daba NoSuchMultiRegionAccessPoint y la
+// espera fallaba. Mientras se espera, «no existe» es «todavía no».
+func TestEsperaQueTodaviaNoVeLoCreado(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.doble.Secuencias["aws s3control get --name p"+finOregon] = []orden.Respuesta{
+		{Codigo: 254, Error: []byte("An error occurred (NoSuchBucket) when calling the GetMultiRegionAccessPoint operation: The specified Multi-Region Access Point does not exist.")},
+		{Salida: []byte(`{"Status":"CREATING"}`)},
+		{Salida: []byte(`{"Status":"READY"}`)},
+	}
+	ej, f := b.nueva(t, nil)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if tr := ej.Paso("oregon").Tramos[0]; tr.Estado != Hecho {
+		t.Errorf("tramo = %+v", tr)
 	}
 }
 
@@ -1269,5 +1290,24 @@ pasos:
 	}
 	if n := len(b.doble.Pedidas); n != 1 {
 		t.Errorf("se lanzó %d veces: %v", n, b.doble.Pedidas)
+	}
+}
+
+// Visto en el lab: las tablas de una vpc salían como ["rtb-1","rtb-2"] y el
+// ETag de un fichero, entre comillas.
+func TestElResumenDeUnPasoSeLee(t *testing.T) {
+	for v, quiere := range map[string]string{
+		`["rtb-1","rtb-2"]`:    "rtb-1 · rtb-2",
+		`"\"b5ab18368d5ef4\""`: "b5ab18368d5ef4",
+		`"vpc-1"`:              "vpc-1",
+		`12`:                   "12",
+	} {
+		var x any
+		if err := json.Unmarshal([]byte(v), &x); err != nil {
+			t.Fatal(err)
+		}
+		if got := textoResumen(x); got != quiere {
+			t.Errorf("%s → %q, se esperaba %q", v, got, quiere)
+		}
 	}
 }
