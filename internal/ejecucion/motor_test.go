@@ -1311,3 +1311,34 @@ func TestElResumenDeUnPasoSeLee(t *testing.T) {
 		}
 	}
 }
+
+// Visto en el lab: «máquina privada · ip pública» salía sin nada, como si
+// faltara algo. Un paso que guarda y no recibe nada lo dice.
+func TestUnPasoQueNoRecibeLoQueGuardaLoDice(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/ip/receta.yaml": {Data: []byte(`receta: ip
+titulo: ip
+pasos:
+  - id: ip
+    titulo: ip pública
+    orden: aws ec2 describe-instances --instance-ids i-1
+    guarda: { ip: "PublicIp" }
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["ip"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ej, _ := b.motor.Nueva("ip", f)
+	b.responde("aws ec2 describe-instances --instance-ids i-1"+fin, `{"PublicIp":null}`)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	if ultimo := b.eventos[len(b.eventos)-1]; ultimo.Texto != "no hay" {
+		t.Errorf("evento = %+v", ultimo)
+	}
+}

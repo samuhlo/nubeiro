@@ -832,6 +832,10 @@ guardados:
 	for _, f := range t.Ficheros {
 		partes = append(partes, "en "+abreviar(f))
 	}
+	// Guardaba algo y no llegó nada: la ip pública de una máquina sin ella.
+	if len(partes) == 0 && len(sp.Guarda.Claves) > 0 {
+		return "no hay"
+	}
 	return strings.Join(partes, " · ")
 }
 
