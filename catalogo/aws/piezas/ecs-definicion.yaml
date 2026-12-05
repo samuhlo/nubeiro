@@ -13,6 +13,18 @@ valores:
   efs_id:      { titulo: efs, tipo: recurso, de: efs, cuando: con_efs }
   ap_id:       { titulo: access point, cuando: con_efs }
 pasos:
+  # MOTIVO -> Con «awslogs-create-group» lo crea el rol de la tarea al
+  # arrancar, y un rol propio con solo los permisos de ejecución no puede
+  # (logs:CreateLogGroup denegado en la cuenta del instituto; LabRole sí).
+  - id: logs
+    titulo: grupo de logs
+    explica: >
+      Lo que escribe el contenedor va a CloudWatch Logs, a este grupo. Se
+      crea antes para que el rol de la tarea solo tenga que escribir en él.
+    existe: aws logs describe-log-groups --log-group-name-prefix /ecs/{familia}
+    guarda_si_existe: { grupo_logs: "logGroups[?logGroupName=='/ecs/{familia}'] | [0].logGroupName" }
+    orden: aws logs create-log-group --log-group-name /ecs/{familia}
+    deshace: aws logs delete-log-group --log-group-name /ecs/{familia}
   - id: definicion
     titulo: definición de tarea
     explica: >

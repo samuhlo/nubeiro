@@ -33,8 +33,7 @@
         "options": {
           "awslogs-group": "/ecs/{familia}",
           "awslogs-region": "{region}",
-          "awslogs-stream-prefix": "web",
-          "awslogs-create-group": "true"
+          "awslogs-stream-prefix": "web"
         }
       }
     }
