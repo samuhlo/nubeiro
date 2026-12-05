@@ -82,12 +82,20 @@ func (im *impresora) evento(e ejecucion.Evento) {
 	}
 	clave := e.Paso + "|" + e.Tramo
 	switch e.Tipo {
-	case ejecucion.OrdenTipo, ejecucion.Borrando:
+	case ejecucion.OrdenTipo:
 		im.colas[clave] = append(im.colas[clave], e.Orden)
-		if e.Tipo == ejecucion.Borrando {
+	case ejecucion.Borrando:
+		// MOTIVO -> Un recurso que se borra con varias órdenes (terminar y
+		// esperar) sale una vez como «borrando», y sus órdenes con «borrado».
+		clave += "|" + e.Titulo
+		if len(im.colas[clave]) == 0 {
 			im.linea("[..]", im.titulo(e), "borrando")
-			im.vaciar(clave)
 		}
+		im.colas[clave] = append(im.colas[clave], e.Orden)
+	case ejecucion.Borrado:
+		clave += "|" + e.Titulo
+		im.linea("[ok]", im.titulo(e), "borrado")
+		im.vaciar(clave)
 	case ejecucion.Esperando:
 		texto := e.Texto
 		if texto == "" {

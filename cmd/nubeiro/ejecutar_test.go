@@ -272,6 +272,12 @@ func TestEjecucionesYLimpiar(t *testing.T) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
 		}
 	}
+	// Cada recurso dice que se está borrando y, al acabar, que está borrado.
+	for _, re := range []string{`\[\.\.\]   máquina +borrando\n`, `(?m)^\[ok\]   máquina +borrado$`, `(?m)^\[ok\]   vpc +borrado$`} {
+		if !regexp.MustCompile(re).MatchString(p.sal.String()) {
+			t.Errorf("falta %s en:\n%s", re, p.sal)
+		}
+	}
 }
 
 func TestLimpiarConConfirmar(t *testing.T) {

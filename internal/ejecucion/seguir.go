@@ -58,8 +58,12 @@ func (e *Ejecucion) ApuntarValores(f *valores.Formulario) {
 	}
 }
 
-// Borrando es el tipo de evento de una orden de borrado.
-const Borrando TipoEvento = "borrando"
+// Borrando es el tipo de evento de una orden de borrado; Borrado, el de un
+// recurso que ha terminado de borrarse.
+const (
+	Borrando TipoEvento = "borrando"
+	Borrado  TipoEvento = "borrado"
+)
 
 // Limpiar borra lo creado, en orden inverso, si confirmacion es el número de
 // la ejecución. Si un borrado falla, para y lo hecho queda apuntado; al
@@ -102,6 +106,9 @@ func (m *Motor) Limpiar(ctx context.Context, ej *Ejecucion, confirmacion string)
 			d.Hechas++
 			if err := ej.Guardar(); err != nil {
 				return err
+			}
+			if d.Hechas == len(d.Ordenes) {
+				m.avisar(Evento{Tipo: Borrado, Paso: d.Paso, Titulo: d.Titulo, Region: d.Region})
 			}
 		}
 	}

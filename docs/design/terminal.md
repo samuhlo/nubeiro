@@ -583,8 +583,12 @@ se borra, en este orden
 no se toca: nada que esta ejecución no haya creado
 escribe 0007 para borrar: 0007
 [..]   máquina privada   borrando
+[ok]   máquina privada   borrado
+…
 [ok]   limpiada · ejecución 0007
 ```
+
+Cada cosa sale una vez como `borrando`, aunque se borre con varias órdenes (terminar y esperar), y como `borrado` al acabar; con `--ordenes`, sus órdenes van debajo.
 
 `--confirmar 0007` sirve para no tener que escribirlo (scripts, agentes). Si un borrado falla, lo borrado queda apuntado y `nubeiro limpiar 0007` sigue por ahí.
 
