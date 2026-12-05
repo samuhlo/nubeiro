@@ -1266,7 +1266,11 @@ func (v *Limpiando) arrancar(a *App, confirmacion string) tea.Cmd {
 func (v *Limpiando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case eventoMsg:
-		v.lineas = append(v.lineas, m.Titulo+" · "+m.Orden)
+		if m.Tipo == ejecucion.Borrado {
+			v.lineas = append(v.lineas, texto("✓ "+m.Titulo+" borrado"))
+		} else {
+			v.lineas = append(v.lineas, gris("· "+m.Titulo+" · "+m.Orden))
+		}
 		return esperar(v.eventos)
 	case finMsg:
 		v.err, v.listo = m.err, true
@@ -1289,7 +1293,7 @@ func (v *Limpiando) Pintar(a *App) string {
 	b.WriteString(cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("010", "limpiar", "ejecución "+v.ej.Numero+" · "+v.r.Titulo()) + "\n\n")
 	for _, l := range v.lineas {
-		b.WriteString("  " + gris("· "+l) + "\n")
+		b.WriteString("  " + l + "\n")
 	}
 	switch {
 	case v.err != nil:

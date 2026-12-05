@@ -409,7 +409,9 @@ func (r *recetaLimpia) Limpiar(_ context.Context, ej *ejecucion.Ejecucion, conf 
 	r.f.limpiar = append(r.f.limpiar, conf)
 	for _, d := range ej.Deshacer() {
 		avisar(ejecucion.Evento{Tipo: ejecucion.Borrando, Titulo: d.Titulo, Orden: d.Ordenes[0]})
+		avisar(ejecucion.Evento{Tipo: ejecucion.Borrado, Titulo: d.Titulo})
 	}
+	avisar(ejecucion.Evento{Tipo: ejecucion.Borrado, Titulo: "~/.ssh/clave.pem"})
 	return nil
 }
 
@@ -477,6 +479,15 @@ func TestLimpiarDesdeEjecuciones(t *testing.T) {
 	}
 	if len(f.limpiar) != 1 || !strings.Contains(pantalla(a), "✓ limpiada · ejecución 0007") {
 		t.Errorf("limpiar %v\n%s", f.limpiar, pantalla(a))
+	}
+	// En el lab, lo borrado salía como «· máquina windows ·», sin nada.
+	for _, trozo := range []string{"· máquina · aws ec2 terminate-instances", "✓ máquina borrado", "✓ ~/.ssh/clave.pem borrado"} {
+		if !strings.Contains(pantalla(a), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, pantalla(a))
+		}
+	}
+	if strings.Contains(pantalla(a), "· máquina · \n") {
+		t.Errorf("una línea vacía:\n%s", pantalla(a))
 	}
 }
 

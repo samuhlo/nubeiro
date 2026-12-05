@@ -17,7 +17,7 @@ ver:
   orden: aws ec2 describe-key-pairs --key-names {id}
   elemento: "KeyPairs[0]"
   campos:
-    - { titulo: id, valor: KeyPairId }
+    - { titulo: id del par, valor: KeyPairId }
     - { titulo: tipo, valor: KeyType }
     - { titulo: huella, valor: KeyFingerprint }
 consola: "ec2/home?region={region}#KeyPairs:search={id}"
