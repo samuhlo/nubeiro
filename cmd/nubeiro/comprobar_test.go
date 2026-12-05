@@ -97,7 +97,7 @@ func TestComprobarElCosteDeS3SinContexto(t *testing.T) {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
 	for _, trozo := range []string{
-		"nubeiro · cálculo · comprobar · coste de s3\n",
+		"nubeiro · cálculo · comprobar · coste de s3 · variante ud2-costes-franquicia\n",
 		"[ok]   bucket 2 en standard con franquicia propia      1.030,36 $\n",
 		"[ok]   bucket 2 en standard-ia con franquicia propia   976,60 $\n",
 		"2 bien\n",
@@ -105,5 +105,22 @@ func TestComprobarElCosteDeS3SinContexto(t *testing.T) {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
 		}
+	}
+}
+
+// En el lab, «comprobar red-publica-privada» sin --variante miró los valores
+// por defecto y nada estaba: tiene que verse que se puede elegir.
+func TestComprobarSinVarianteLoDice(t *testing.T) {
+	p := nuevaPrueba(t)
+	conRecetaComprobar(t, p)
+	escribirPropia(t, p, "aws/recetas/web/receta.yaml", recetaComprobar+"variantes:\n  lab: { describe: el lab, vpc_nombre: cloud-samu }\n  otra: { describe: otra, vpc_nombre: cloud-samu }\n")
+	p.correr("comprobar", "web")
+	if !strings.Contains(p.sal.String(), "sin variante: con los valores por defecto · hay lab, otra: --variante <nombre>\n") {
+		t.Errorf("sin variante:\n%s", p.sal)
+	}
+	p.sal.Reset()
+	p.correr("comprobar", "web", "--variante", "lab")
+	if !strings.Contains(p.sal.String(), "comprobar · web de prueba · variante lab\n") || strings.Contains(p.sal.String(), "sin variante") {
+		t.Errorf("con variante:\n%s", p.sal)
 	}
 }

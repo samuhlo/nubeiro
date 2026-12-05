@@ -507,7 +507,7 @@ Lo que un guion no puede hacer (un paso que calcula, repetir sobre algo guardado
 - El cursor va en el sangrado (`▸ ✓ vpc …`) para no tapar la marca.
 - `m` escribe el informe: en la carpeta de la ejecución (`comprobar.md`) o en `~/.local/state/nubeiro/comprobaciones/`.
 
-En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ordenes] [--informe]`. Lo que cumple sale `[ok]`; lo que no, `[ERR] :: NO_CUMPLE :: comprobación: … · reason: …`; lo que es a mano o no se puede, `[--]`. Sale con 1 si algo no cumple.
+En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ordenes] [--informe]`. Lo que cumple sale `[ok]`; lo que no, `[ERR] :: NO_CUMPLE :: comprobación: … · reason: …`; lo que es a mano o no se puede, `[--]`. Sale con 1 si algo no cumple. Con una receta que tiene variantes y sin `--variante`, una línea avisa de que mira los valores por defecto y cuáles hay; con ella, la cabecera dice cuál.
 - Solo sale `✓` en lo que nubeiro ha mirado. Lo que no puede mirar sale como «a mano».
 - `enter` sobre un `✗` lleva al recurso en el explorador, para arreglarlo.
 

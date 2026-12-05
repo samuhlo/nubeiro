@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"nubeiro/internal/archivo"
 	"nubeiro/internal/calculo"
@@ -44,6 +45,9 @@ func (a *app) comprobar(args []string) int {
 	ls := q.lanzar(context.Background())
 
 	fmt.Fprintln(a.sal, "nubeiro · "+q.t.linea()+" · "+q.detalle)
+	if vs := q.entrada.Valor.Variantes.Claves; q.guardados == nil && q.form.Variante == "" && len(vs) > 0 {
+		fmt.Fprintln(a.sal, "sin variante: con los valores por defecto · hay "+strings.Join(vs, ", ")+": --variante <nombre>")
+	}
 	var filas []plano.Fila
 	for _, l := range ls {
 		f := plano.Fila{Marca: plano.Ok, Clave: l.Titulo, Valor: l.Detalle}
@@ -169,6 +173,9 @@ func (q *aComprobar) deReceta() error {
 	}
 	q.titulo = q.entrada.Valor.Titulo
 	q.detalle = "comprobar · " + q.titulo
+	if q.form.Variante != "" {
+		q.detalle += " · variante " + q.form.Variante
+	}
 	q.carpeta = filepath.Join(q.a.rutas.Estado, "comprobaciones")
 	q.archivo = q.a.ahora().Format("2006-01-02-150405") + "-" + q.entrada.Nombre + ".md"
 	return nil
