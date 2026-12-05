@@ -7,7 +7,7 @@ orden: 9
 servicio: EC2
 lista:
   orden: aws ec2 describe-vpc-endpoints
-  elementos: "VpcEndpoints[]"
+  elementos: "VpcEndpoints[?State != 'deleted']"
   id: VpcEndpointId
   nombre: "Tags[?Key=='Name']|[0].Value"
   columnas:

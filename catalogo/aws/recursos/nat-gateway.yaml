@@ -7,7 +7,7 @@ orden: 5
 servicio: EC2
 lista:
   orden: aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available
-  elementos: "NatGateways[]"
+  elementos: "NatGateways[?State != 'deleted']"
   id: NatGatewayId
   nombre: "Tags[?Key=='Name']|[0].Value"
   columnas:

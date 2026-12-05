@@ -21,7 +21,7 @@ pasos:
       Windows Server tarda más que Linux en arrancar. Al primer arranque
       genera la contraseña de Administrator y AWS la guarda cifrada con la
       clave pública del par de claves.
-    existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped
+    existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped Name=subnet-id,Values={subred_id}
     guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
     orden: >
       aws ec2 run-instances --image-id {ami} --instance-type {tipo}

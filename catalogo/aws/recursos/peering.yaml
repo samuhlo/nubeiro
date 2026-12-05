@@ -7,7 +7,7 @@ orden: 10
 servicio: EC2
 lista:
   orden: aws ec2 describe-vpc-peering-connections
-  elementos: "VpcPeeringConnections[]"
+  elementos: "VpcPeeringConnections[?!contains(['deleted', 'rejected', 'failed', 'expired'], Status.Code)]"
   id: VpcPeeringConnectionId
   nombre: "Tags[?Key=='Name']|[0].Value"
   columnas:

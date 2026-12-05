@@ -21,7 +21,7 @@ pasos:
       Un NAT gateway deja salir a internet a lo que no tiene IP pública (la
       subred privada), sin dejar que entren desde fuera. Va en la subred
       pública y cuesta dinero por hora: se borra al acabar.
-    existe: aws ec2 describe-nat-gateways --filter Name=tag:Name,Values={nat_nombre} Name=state,Values=pending,available
+    existe: aws ec2 describe-nat-gateways --filter Name=tag:Name,Values={nat_nombre} Name=state,Values=pending,available Name=subnet-id,Values={subred_id}
     guarda_si_existe: { nat_id: "NatGateways[0].NatGatewayId" }
     orden: aws ec2 create-nat-gateway --subnet-id {subred_id} --allocation-id {eip_id} {etiquetas:natgateway:nat_nombre}
     guarda: { nat_id: NatGateway.NatGatewayId }

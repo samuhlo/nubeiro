@@ -219,3 +219,21 @@ func TestUnGrupoDeSeguridadYUnaTablaDeRutasSeLeenBien(t *testing.T) {
 		t.Errorf("tabla = %+v", rt.Listas)
 	}
 }
+
+// En el lab, dos vpc con una máquina del mismo nombre: la segunda receta
+// encontró la máquina de la otra vpc y la dio por suya. Lo que se crea en
+// una subred se busca dentro de ella.
+func TestLoQueSeCreaEnUnaSubredSeBuscaDentroDeElla(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	for nombre, e := range nube.Piezas {
+		if _, ok := e.Valor.Valores.Mapa["subred_id"]; !ok {
+			continue
+		}
+		for _, p := range e.Valor.Pasos {
+			if strings.Contains(p.Existe, "tag:Name") && !strings.Contains(p.Existe, "{subred_id}") &&
+				(strings.Contains(p.Orden, "--subnet-id {subred_id}") || strings.Contains(p.Orden, "--subnet-ids {subred_id}")) {
+				t.Errorf("%s · %s: «existe» busca solo por nombre: %s", nombre, p.ID, p.Existe)
+			}
+		}
+	}
+}
