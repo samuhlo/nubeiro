@@ -305,3 +305,46 @@ func TestLoQueSeMiraAManoLlevaSusDatos(t *testing.T) {
 		t.Errorf("líneas:\n%s", got)
 	}
 }
+
+// En el lab, la receta de dos regiones creó la vpc b en us-west-2 con un
+// paso «region: {region_b}» que usa una pieza, y comprobar la buscaba en
+// us-east-1: «no está».
+func TestUnPasoConRegionQueUsaUnaPiezaSeMiraEnSuRegion(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov + "regiones: [us-east-1, us-west-2]\n")},
+		"aws/recetas/b/receta.yaml": {Data: []byte(`receta: b
+titulo: b
+valores:
+  region_b: { titulo: región b, tipo: region, defecto: us-west-2 }
+pasos:
+  - id: vpc_b
+    titulo: vpc de la región b
+    region: "{region_b}"
+    usa: vpc
+`)},
+		"aws/piezas/vpc.yaml": {Data: []byte(`pieza: vpc
+titulo: vpc
+pasos:
+  - id: vpc
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values=b
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc
+    deshace: aws ec2 delete-vpc
+`)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws ec2 describe-vpcs --filters Name=tag:Name,Values=b --profile academy --region us-west-2 --output json": {Salida: []byte(`{"Vpcs":[{"VpcId":"vpc-b"}]}`)},
+		"aws ec2 describe-vpcs --filters Name=tag:Name,Values=b" + fin:                                              {Salida: []byte(`{"Vpcs":[]}`)},
+	}}
+	m := &ejecucion.Motor{Nube: nube, Lanzador: d, Contexto: ejecucion.Contexto{Nombre: "academy", Perfil: "academy", Region: "us-east-1"}}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["b"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	ls := (&Comprobador{Motor: m}).Receta(context.Background(), e, f, nil, nil)
+	if len(ls) != 1 || ls[0].Estado != Bien || ls[0].ID != "vpc-b" {
+		t.Errorf("líneas:\n%s\npedidas %v", lineas(ls), d.Pedidas)
+	}
+}

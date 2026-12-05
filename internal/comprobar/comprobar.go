@@ -84,7 +84,7 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 		case p.Usa != "":
 			ls = append(ls, c.pieza(ctx, p, f, g)...)
 		case p.Existe != "":
-			ls = append(ls, c.paso(ctx, e.Fichero, p, f, g))
+			ls = append(ls, c.paso(ctx, e.Fichero, p, f, g, ""))
 		}
 	}
 	for _, cp := range e.Valor.Comprobaciones {
@@ -123,7 +123,13 @@ func (c *Comprobador) pieza(ctx context.Context, p archivo.Paso, f *valores.Form
 	if len(falta) > 0 {
 		return []Linea{noSePuede(Linea{Titulo: titulo, Paso: p.ID}, falta)}
 	}
-	pf, err := c.Motor.FormDePieza(pz.Valor, p.Con, f, g, "")
+	// MOTIVO -> La región del paso de la receta vale para toda la pieza (la
+	// vpc de la región b); un paso de la pieza con la suya la sigue ganando.
+	region, err := c.region(c.entorno(nil, f, g, ""), p.Region)
+	if err != nil {
+		return []Linea{{Titulo: titulo, Paso: p.ID, Estado: NoSePuede, Detalle: err.Error()}}
+	}
+	pf, err := c.Motor.FormDePieza(pz.Valor, p.Con, f, g, region)
 	if err != nil {
 		return []Linea{{Titulo: titulo, Paso: p.ID, Estado: NoSePuede, Detalle: err.Error()}}
 	}
@@ -139,7 +145,7 @@ func (c *Comprobador) pieza(ctx context.Context, p archivo.Paso, f *valores.Form
 		if sp.Existe == "" || sp.Repite != "" || !pf.CumpleTodo(sp.Cuando) {
 			continue
 		}
-		l := c.paso(ctx, pz.Fichero, sp, pf, local)
+		l := c.paso(ctx, pz.Fichero, sp, pf, local, region)
 		if sp.Deshace.No() {
 			continue
 		}
@@ -233,8 +239,9 @@ func (c *Comprobador) lanzar(ctx context.Context, ent *valores.Entorno, plantill
 	return r, mostrada, ""
 }
 
-// paso mira si lo que crea un paso está, y recoge sus ids.
-func (c *Comprobador) paso(ctx context.Context, leer func(string) ([]byte, error), p archivo.Paso, f *valores.Formulario, g map[string]any) Linea {
+// paso mira si lo que crea un paso está, y recoge sus ids. porDefecto es la
+// región si el paso no dice la suya: la del paso de la receta que usa la pieza.
+func (c *Comprobador) paso(ctx context.Context, leer func(string) ([]byte, error), p archivo.Paso, f *valores.Formulario, g map[string]any, porDefecto string) Linea {
 	l := Linea{Titulo: p.Titulo, Paso: p.ID}
 	if l.Titulo == "" {
 		l.Titulo = p.ID
@@ -247,6 +254,9 @@ func (c *Comprobador) paso(ctx context.Context, leer func(string) ([]byte, error
 	if err != nil {
 		l.Estado, l.Detalle = NoSePuede, err.Error()
 		return l
+	}
+	if p.Region == "" && porDefecto != "" {
+		region = porDefecto
 	}
 	ent.Region = region
 	r, mostrada, fallo := c.lanzar(ctx, ent, p.Existe, region)
