@@ -304,6 +304,12 @@ func (v *Limpiar) Pintar(a *App) string {
 				}
 			}
 		}
+		if fs := v.ej.FicherosABorrar(); len(fs) > 0 {
+			for i := range fs {
+				fs[i] = ejecucion.Abreviar(fs[i])
+			}
+			b.WriteString("    " + texto("y sus ficheros: ") + gris(strings.Join(fs, " · ")) + "\n")
+		}
 		b.WriteString("\n  " + gris("no se toca: nada que esta ejecución no haya creado") + "\n\n")
 	}
 	b.WriteString("  " + amarillo("escribe "+v.ej.Numero+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n\n")

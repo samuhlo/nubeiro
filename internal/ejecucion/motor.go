@@ -689,7 +689,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 					return fallo(&ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
 				}
 				if _, err := os.Stat(ruta); err == nil {
-					return fallo(&ErrorTramo{Codigo: "FICHERO_EXISTE", Claro: "ya existe " + abreviar(ruta) + "; no se pisa. Cambia el nombre o muévelo"})
+					return fallo(&ErrorTramo{Codigo: "FICHERO_EXISTE", Claro: "ya existe " + Abreviar(ruta) + "; no se pisa. Cambia el nombre o muévelo"})
 				}
 				rutaSecreto = ruta
 			}
@@ -711,7 +711,7 @@ func (r *corrida) tramo(ctx context.Context, paso string, sp *archivo.Paso, t *T
 				// GUARD -> Vacío no se escribe: un fichero vacío bloquearía el
 				// reintento (no se pisa lo que ya existe).
 				if strings.TrimSpace(orden.Texto(v)) == "" {
-					return fallo(&ErrorTramo{Codigo: "FICHERO_VACIO", Claro: "aún no hay nada que guardar en " + abreviar(rutaSecreto) + "; vuelve a intentarlo en unos minutos"})
+					return fallo(&ErrorTramo{Codigo: "FICHERO_VACIO", Claro: "aún no hay nada que guardar en " + Abreviar(rutaSecreto) + "; vuelve a intentarlo en unos minutos"})
 				}
 				if err := escribirSecreto(rutaSecreto, orden.Texto(v)); err != nil {
 					return fallo(&ErrorTramo{Codigo: "FICHERO", Claro: "no se pudo escribir " + rutaSecreto + ": " + err.Error()})
@@ -830,7 +830,7 @@ guardados:
 		}
 	}
 	for _, f := range t.Ficheros {
-		partes = append(partes, "en "+abreviar(f))
+		partes = append(partes, "en "+Abreviar(f))
 	}
 	// Guardaba algo y no llegó nada: la ip pública de una máquina sin ella.
 	if len(partes) == 0 && len(sp.Guarda.Claves) > 0 {
@@ -840,7 +840,8 @@ guardados:
 }
 
 // abreviar escribe una ruta de tu carpeta personal con «~».
-func abreviar(ruta string) string {
+// Abreviar escribe una ruta de tu carpeta personal con «~».
+func Abreviar(ruta string) string {
 	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(ruta, home+string(os.PathSeparator)) {
 		return "~" + ruta[len(home):]
 	}

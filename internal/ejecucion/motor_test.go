@@ -1370,3 +1370,53 @@ pasos:
 		t.Error("ha dejado ./ficheros")
 	}
 }
+
+// Samu, 2026-12-05: «Borralas al limpiar». Las .pem que dejaba limpiar
+// impedían repetir la receta con los mismos nombres (FICHERO_EXISTE).
+func TestLimpiarBorraLosFicherosSecretos(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/clave/receta.yaml": {Data: []byte(`receta: clave
+titulo: clave
+pasos:
+  - id: clave
+    titulo: par de claves
+    orden: aws ec2 create-key-pair --key-name k
+    guarda: { clave_id: KeyPairId }
+    guarda_en_fichero: { ruta: "~/.ssh/k.pem", extrae: KeyMaterial }
+    deshace: aws ec2 delete-key-pair --key-name k
+`)},
+	}})
+	b := nuevoBanco(t)
+	b.motor.Nube = cat.Nubes["aws"]
+	b.responde("aws ec2 create-key-pair --key-name k"+fin, `{"KeyPairId":"key-1","KeyMaterial":"SECRETO"}`)
+	b.responde("aws ec2 delete-key-pair --key-name k"+fin, `{}`)
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := b.motor.Nube.Recetas["clave"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, b.motor.Nube.Proveedor)
+	ej, _ := b.motor.Nueva("clave", f)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatal(err)
+	}
+	ruta := filepath.Join(home, ".ssh", "k.pem")
+	if fs := ej.FicherosABorrar(); len(fs) != 1 || fs[0] != ruta {
+		t.Errorf("a borrar = %v", fs)
+	}
+	b.eventos = nil
+	if err := b.motor.Limpiar(context.Background(), ej, ej.Numero); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(ruta); err == nil {
+		t.Error("la .pem sigue ahí")
+	}
+	ultimo := b.eventos[len(b.eventos)-1]
+	if ultimo.Tipo != Borrado || ultimo.Titulo != "~/.ssh/k.pem" {
+		t.Errorf("evento = %+v", ultimo)
+	}
+	// Limpiar otra vez, sin el fichero, no falla.
+	if err := b.motor.Limpiar(context.Background(), ej, ej.Numero); err != nil {
+		t.Error(err)
+	}
+}

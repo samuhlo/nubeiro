@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"strings"
 	"time"
 
@@ -111,6 +113,15 @@ func (m *Motor) Limpiar(ctx context.Context, ej *Ejecucion, confirmacion string)
 				m.avisar(Evento{Tipo: Borrado, Paso: d.Paso, Titulo: d.Titulo, Region: d.Region})
 			}
 		}
+	}
+	// MOTIVO -> Al final y no con su paso: si limpiar se corta, la clave
+	// sigue ahí para entrar en lo que aún no se ha borrado.
+	for _, f := range ej.FicherosABorrar() {
+		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			ej.Guardar()
+			return fmt.Errorf("borrar %s: %w", Abreviar(f), err)
+		}
+		m.avisar(Evento{Tipo: Borrado, Titulo: Abreviar(f)})
 	}
 	ej.Estado, ej.Fin = Limpiada, m.ahora()
 	return ej.Guardar()

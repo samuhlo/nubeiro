@@ -172,6 +172,20 @@ func (e *Ejecucion) aDeshacer() []*Deshacer {
 	return ds
 }
 
+// FicherosABorrar son los ficheros secretos que escribió la ejecución (claves
+// privadas, la contraseña de windows): limpiar los borra al acabar.
+func (e *Ejecucion) FicherosABorrar() []string {
+	var fs []string
+	for _, p := range e.Pasos {
+		for _, t := range p.Tramos {
+			if t.Estado != Reutilizado {
+				fs = append(fs, t.Ficheros...)
+			}
+		}
+	}
+	return fs
+}
+
 // Guardar escribe ejecucion.json de una vez.
 // GUARD -> Temporal y renombrar: un corte no deja el estado a medio escribir.
 func (e *Ejecucion) Guardar() error {

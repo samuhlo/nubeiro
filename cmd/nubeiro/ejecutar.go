@@ -626,6 +626,12 @@ func (a *app) limpiar(args []string) int {
 		for i, d := range pendientes {
 			fmt.Fprintf(a.sal, "%5d  %s%s%s\n", i+1, d.Titulo, strings.Repeat(" ", ancho-utf8.RuneCountInString(d.Titulo)+3), strings.Join(d.Ordenes, " · "))
 		}
+		if fs := ej.FicherosABorrar(); len(fs) > 0 {
+			for i := range fs {
+				fs[i] = ejecucion.Abreviar(fs[i])
+			}
+			fmt.Fprintln(a.sal, "y sus ficheros: "+strings.Join(fs, " · "))
+		}
 		fmt.Fprintln(a.sal, "no se toca: nada que esta ejecución no haya creado")
 	}
 	conf := *confirmar
