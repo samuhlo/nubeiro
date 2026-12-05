@@ -274,12 +274,18 @@ func TestQuienLoUsa(t *testing.T) {
 }
 
 func TestMias(t *testing.T) {
-	ej := ejecucion.NuevaEn("", "0007", []*ejecucion.Paso{{ID: "vpc", Tramos: []*ejecucion.Tramo{{Resumen: "vpc-1", Guardados: map[string]any{"vpc_id": "vpc-1", "lista": []any{"sg-1", "sg-2"}}}}}})
+	borrar := []ejecucion.Deshacer{{Ordenes: []string{"aws ec2 delete-vpc"}}}
+	// En el lab, la vpc por defecto que una receta solo consultó salía como mía.
+	ej := ejecucion.NuevaEn("", "0007", []*ejecucion.Paso{
+		{ID: "vpc", Tramos: []*ejecucion.Tramo{{Resumen: "vpc-1", Deshacer: borrar, Guardados: map[string]any{"vpc_id": "vpc-1", "lista": []any{"sg-1", "sg-2"}}}}},
+		{ID: "defecto", Tramos: []*ejecucion.Tramo{{Resumen: "vpc-defecto", Guardados: map[string]any{"vpc_defecto": "vpc-defecto"}}}},
+		{ID: "grupo", Tramos: []*ejecucion.Tramo{{Estado: ejecucion.Reutilizado, Resumen: "sg-tuyo", Guardados: map[string]any{"grupo_id": "sg-tuyo"}}}},
+	})
 	ej.Estado = ejecucion.Hecha
 	limpia := ejecucion.NuevaEn("", "0003", []*ejecucion.Paso{{ID: "vpc", Tramos: []*ejecucion.Tramo{{Resumen: "vpc-viejo"}}}})
 	limpia.Estado = ejecucion.Limpiada
 	m := Mias([]*ejecucion.Ejecucion{ej, limpia})
-	if m["vpc-1"] != "0007" || m["sg-2"] != "0007" || m["vpc-viejo"] != "" {
+	if m["vpc-1"] != "0007" || m["sg-2"] != "0007" || m["vpc-viejo"] != "" || m["vpc-defecto"] != "" || m["sg-tuyo"] != "" {
 		t.Errorf("mías = %v", m)
 	}
 }

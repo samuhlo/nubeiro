@@ -466,6 +466,11 @@ func Mias(ejs []*ejecucion.Ejecucion) map[string]string {
 		}
 		for _, p := range e.Pasos {
 			for _, tr := range p.Tramos {
+				// MOTIVO -> Mío es lo que la ejecución creó y borrará al limpiar;
+				// lo reutilizado o solo consultado (la vpc por defecto) no.
+				if len(tr.Deshacer) == 0 {
+					continue
+				}
 				anotar(tr.Resumen, e.Numero)
 				for _, v := range tr.Guardados {
 					anotar(v, e.Numero)
