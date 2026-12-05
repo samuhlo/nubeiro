@@ -1190,3 +1190,47 @@ pasos:
 		t.Fatal(err)
 	}
 }
+
+// En el lab, la definición de Batch llevaba «arn:aws:iam::<cuenta>:role/LabRole»:
+// el formulario de la pieza no sabía la cuenta ni la región del contexto.
+func TestUnValorDeUnaPiezaSabeLaCuentaYLaRegion(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/lotes/receta.yaml": {Data: []byte(`receta: lotes
+titulo: lotes
+pasos:
+  - id: definicion
+    usa: def
+`)},
+		"aws/piezas/def.yaml": {Data: []byte(`pieza: def
+titulo: def
+valores:
+  rol_arn: { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole" }
+  sitio:   { titulo: sitio, defecto: "logs-{region}" }
+pasos:
+  - id: definicion
+    orden: aws batch register-job-definition --sitio {sitio} --container-properties file://{fichero:def.json}
+    deshace: "no"
+`)},
+		"aws/piezas/def.json": {Data: []byte(`{"executionRoleArn": "{rol_arn}"}`)},
+	}})
+	nube := cat.Nubes["aws"]
+	if avisos := nube.ValidarReceta("lotes", archivo.OpcionesValidar{}); len(avisos) > 0 {
+		t.Fatal(avisos)
+	}
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["lotes"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	f.PonerContexto("471200008830", "us-east-1")
+	ej, _ := b.motor.Nueva("lotes", f)
+	ruta := filepath.Join(b.dir, ej.Numero, "ficheros", "def.json")
+	b.responde("aws batch register-job-definition --sitio logs-us-east-1 --container-properties file://"+ruta+fin, `{}`)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatalf("%v · pedidas %v", err, b.doble.Pedidas)
+	}
+	if datos, _ := os.ReadFile(ruta); string(datos) != `{"executionRoleArn": "arn:aws:iam::471200008830:role/LabRole"}` {
+		t.Errorf("def.json = %s", datos)
+	}
+}

@@ -482,6 +482,11 @@ func (r *corrida) formPieza(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato]
 	if err != nil {
 		return nil, err
 	}
+	// MOTIVO -> Sin esto, un defecto como «arn:aws:iam::{cuenta}:role/LabRole»
+	// se queda en «<cuenta>» (visto en el lab con Batch).
+	if err := pf.PonerContexto(r.m.Contexto.Cuenta, region); err != nil {
+		return nil, err
+	}
 	ent := r.entorno(r.ej.Guardados, region)
 	ent.Elemento, ent.HayElemento = el, hayEl
 	pendientes := map[string]error{}
@@ -989,6 +994,9 @@ func ordenEspera(e *archivo.Espera) string {
 func (r *corrida) formPiezaPendiente(pz archivo.Pieza, con archivo.Ordenado[archivo.Dato], ent *valores.Entorno) (*valores.Formulario, error) {
 	pf, err := valores.Nuevo(&pz.Cabecera, r.f.Perfil(), r.m.Nube.Proveedor)
 	if err != nil {
+		return nil, err
+	}
+	if err := pf.PonerContexto(ent.Cuenta, ent.Region); err != nil {
 		return nil, err
 	}
 	for _, k := range con.Claves {
