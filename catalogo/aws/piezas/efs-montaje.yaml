@@ -2,6 +2,7 @@ pieza: efs-montaje
 titulo: crear un destino de montaje de efs
 sobre: efs
 grupo: almacenamiento
+programas: [aws, sleep]
 valores:
   efs_id:    { titulo: efs, tipo: recurso, de: efs }
   subred_id: { titulo: subred, tipo: recurso, de: subred }
@@ -31,3 +32,15 @@ pasos:
         hasta: "0"
         cada: 10s
         maximo: 10m
+  # MOTIVO -> «available» no basta: el nombre del efs tarda hasta 90 s en
+  # resolverse dentro de la vpc, y no hay nada que preguntar para saberlo. En
+  # el lab, una tarea de fargate lanzada justo después no arrancó
+  # (ResourceInitializationError: Failed to resolve fs-….efs…).
+  - id: dns
+    titulo: el nombre del efs se ve en la vpc
+    explica: >
+      AWS avisa de que el nombre DNS de un destino de montaje nuevo tarda
+      hasta 90 segundos en verse dentro de la VPC. Quien monte el EFS antes
+      falla al resolverlo.
+    orden: sleep 90
+    deshace: "no"

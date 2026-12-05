@@ -5,7 +5,7 @@ orden: 6
 proveedor: aws
 origen: MP5161 · UD3 puntuable (ECS, ECR, EFS)
 resumen: ecr, ecs, efs
-programas: [aws, docker, cat, curl]
+programas: [aws, docker, cat, curl, sleep]
 describe: >
   Una web en un contenedor: repositorio de ECR, la imagen construida y
   subida, un clúster de ECS y la tarea corriendo en Fargate con IP pública.
