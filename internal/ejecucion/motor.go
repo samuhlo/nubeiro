@@ -1162,7 +1162,14 @@ func (m *Motor) EjecutarPieza(ctx context.Context, ref string, con archivo.Orden
 	if region == "" {
 		region = m.Contexto.Region
 	}
-	ej := &Ejecucion{Guardados: map[string]any{}, Estado: EnMarcha}
+	// MOTIVO -> Sin ejecución no hay carpeta: sus ficheros caían en ./ficheros
+	// del directorio desde el que se lanzaba nubeiro.
+	dir, err := os.MkdirTemp("", "nubeiro-pieza-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	ej := &Ejecucion{Guardados: map[string]any{}, Estado: EnMarcha, dir: dir}
 	for k, v := range guardados {
 		ej.Guardados[k] = v
 	}

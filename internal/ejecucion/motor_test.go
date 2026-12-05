@@ -1342,3 +1342,31 @@ pasos:
 		t.Errorf("evento = %+v", ultimo)
 	}
 }
+
+// comprobar ejecuta piezas (leer por ssm) fuera de una ejecución: sus
+// ficheros caían en ./ficheros del directorio desde el que se lanzaba, y
+// uno acabó en el repositorio.
+func TestUnaPiezaSueltaNoDejaFicherosDondeEstas(t *testing.T) {
+	t.Chdir(t.TempDir())
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/piezas/ssm.yaml": {Data: []byte(`pieza: ssm
+titulo: ssm
+pasos:
+  - id: enviar
+    orden: aws ssm send-command --parameters file://{fichero:orden.json}
+    guarda: { id: Command.CommandId }
+    deshace: "no"
+`)},
+		"aws/piezas/orden.json": {Data: []byte(`{"commands": ["hostname"]}`)},
+	}})
+	b := nuevoBanco(t)
+	b.motor.Nube = cat.Nubes["aws"]
+	b.motor.Lanzador = &orden.Doble{Respuestas: map[string]orden.Respuesta{}}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	f, _ := valores.Nuevo(&archivo.Cabecera{}, perfil, b.motor.Nube.Proveedor)
+	b.motor.EjecutarPieza(context.Background(), "ssm", archivo.Ordenado[archivo.Dato]{}, f, nil, "")
+	if _, err := os.Stat("ficheros"); err == nil {
+		t.Error("ha dejado ./ficheros")
+	}
+}
