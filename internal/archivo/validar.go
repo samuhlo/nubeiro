@@ -133,6 +133,13 @@ func (n *Nube) validarRecurso(e Entrada[Recurso]) []Aviso {
 			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "detalle «" + d.Titulo + "»: «" + d.Recurso + "» no es un tipo de recurso"})
 		}
 	}
+	if d := r.Lista.Desde; d != "" {
+		if p, ok := n.BuscarRecurso(d); !ok {
+			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "«lista.desde: " + d + "» no es un tipo de recurso"})
+		} else if !slices.ContainsFunc(p.Valor.Detalle, func(x DetalleRecurso) bool { return x.Recurso == e.Nombre }) {
+			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "«lista.desde: " + d + "»: «" + d + "» no tiene un detalle con «recurso: " + e.Nombre + "», que dice cómo listarlos dentro"})
+		}
+	}
 	textos := append([]string{r.Consola, r.Lista.Orden, r.Ver.Orden, r.Etiquetar, r.Desetiquetar}, r.Borrar...)
 	for _, d := range r.Detalle {
 		textos = append(textos, d.Filtro)

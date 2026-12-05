@@ -227,6 +227,9 @@ func (x *Explorador) Lista(ctx context.Context, tipo, filtro string) (Lista, err
 		return Lista{}, fmt.Errorf("no hay ningún tipo de recurso «%s»", tipo)
 	}
 	r := e.Valor
+	if filtro == "" && r.Lista.Desde != "" {
+		return x.listaDesde(ctx, e.Nombre, r.Lista.Desde)
+	}
 	l := Lista{Tipo: e.Nombre, Columnas: r.Lista.Columnas.Claves}
 	linea := x.poner(strings.TrimSpace(r.Lista.Orden+" "+filtro), map[string]string{})
 	datos, mostrada, err := x.lanzarEn(ctx, linea, r.Lista.Region)
@@ -250,6 +253,39 @@ func (x *Explorador) Lista(ctx context.Context, tipo, filtro string) (Lista, err
 		l.Elementos = append(l.Elementos, el)
 	}
 	return l, nil
+}
+
+// listaDesde junta los recursos de un tipo que AWS solo lista dentro de otro
+// (tareas por clúster, trabajos por cola): los de cada padre, con el filtro
+// que el padre pone en su detalle.
+func (x *Explorador) listaDesde(ctx context.Context, tipo, desde string) (Lista, error) {
+	p, ok := x.Nube.BuscarRecurso(desde)
+	if !ok {
+		return Lista{}, fmt.Errorf("«%s» se lista desde «%s», que no es un tipo de recurso", tipo, desde)
+	}
+	filtro, ok := "", false
+	for _, d := range p.Valor.Detalle {
+		if d.Recurso == tipo {
+			filtro, ok = d.Filtro, true
+		}
+	}
+	if !ok {
+		return Lista{}, fmt.Errorf("«%s» no tiene en su detalle cómo listar «%s»", desde, tipo)
+	}
+	padres, err := x.Lista(ctx, desde, "")
+	todo := Lista{Tipo: tipo, Columnas: x.Nube.Recursos[tipo].Valor.Lista.Columnas.Claves, Orden: padres.Orden}
+	if err != nil {
+		return todo, err
+	}
+	for _, padre := range padres.Elementos {
+		l, err := x.Lista(ctx, tipo, x.poner(filtro, map[string]string{"id": padre.ID}))
+		todo.Orden += "\n" + l.Orden
+		if err != nil {
+			return todo, err
+		}
+		todo.Elementos = append(todo.Elementos, l.Elementos...)
+	}
+	return todo, nil
 }
 
 // texto saca un dato de un elemento con una expresión; vacío si no hay.

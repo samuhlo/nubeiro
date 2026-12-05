@@ -112,6 +112,83 @@ func TestTipos(t *testing.T) {
 	}
 }
 
+// Las tareas de ECS solo se listan dentro de un clúster: sin clúster
+// «default», `aws ecs list-tasks` falla con ClusterNotFoundException.
+const cluster = `recurso: cluster-ecs
+titulo: clúster ecs
+grupo: redes
+orden: 3
+lista:
+  orden: aws ecs list-clusters
+  elementos: "clusterArns[]"
+  id: "@"
+  nombre: "@"
+detalle:
+  - { titulo: tareas, recurso: tarea, filtro: "--cluster {id}" }
+`
+
+const tarea = `recurso: tarea
+titulo: tarea
+grupo: redes
+orden: 4
+lista:
+  orden: aws ecs list-tasks
+  desde: cluster-ecs
+  elementos: "taskArns[]"
+  id: "@"
+  nombre: "@"
+`
+
+func montarConPadre(t *testing.T, clusteres string) (*Explorador, *orden.Doble) {
+	t.Helper()
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":            {Data: []byte(prov)},
+		"aws/recursos/cluster-ecs.yaml": {Data: []byte(cluster)},
+		"aws/recursos/tarea.yaml":       {Data: []byte(tarea)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws ecs list-clusters" + fin:           {Salida: []byte(clusteres)},
+		"aws ecs list-tasks --cluster c1" + fin: {Salida: []byte(`{"taskArns":["t1","t2"]}`)},
+		"aws ecs list-tasks --cluster c2" + fin: {Salida: []byte(`{"taskArns":["t3"]}`)},
+		"aws ecs list-tasks" + fin:              {Codigo: 254, Error: []byte("An error occurred (ClusterNotFoundException) when calling the ListTasks operation: Cluster not found.")},
+	}}
+	return &Explorador{Nube: nube, Lanzador: d, Perfil: "academy", Region: "us-east-1"}, d
+}
+
+func TestUnTipoQueSoloSeListaDesdeOtro(t *testing.T) {
+	x, _ := montarConPadre(t, `{"clusterArns":["c1","c2"]}`)
+	l, err := x.Lista(context.Background(), "tarea", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, e := range l.Elementos {
+		ids = append(ids, e.ID)
+	}
+	if strings.Join(ids, ",") != "t1,t2,t3" {
+		t.Errorf("tareas = %v", ids)
+	}
+	if !strings.Contains(l.Orden, "--cluster c1") || !strings.Contains(l.Orden, "--cluster c2") {
+		t.Errorf("orden = %q", l.Orden)
+	}
+
+	x, _ = montarConPadre(t, `{"clusterArns":[]}`)
+	ts := x.Tipos(context.Background())
+	if ts[1].Nombre != "tarea" || ts[1].Err != "" || ts[1].Cuenta != 0 || ts[1].Resumen != "ninguno" {
+		t.Errorf("sin clústeres, tarea = %+v", ts[1])
+	}
+
+	// Desde un clúster, solo las suyas, con una sola orden.
+	x, d := montarConPadre(t, `{"clusterArns":["c1","c2"]}`)
+	l, err = x.Lista(context.Background(), "tarea", "--cluster c2")
+	if err != nil || len(l.Elementos) != 1 || len(d.Pedidas) != 1 {
+		t.Errorf("con filtro = %+v, %v, pedidas %v", l, err, d.Pedidas)
+	}
+}
+
 func TestLista(t *testing.T) {
 	x, _ := montar(t)
 	l, err := x.Lista(context.Background(), "subred", "")

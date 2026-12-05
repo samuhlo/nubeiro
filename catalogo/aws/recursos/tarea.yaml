@@ -5,9 +5,10 @@ plural: tareas
 grupo: contenedores y lotes
 orden: 4
 servicio: ECS
-explica: Sin clúster, son las del clúster «default»; desde un clúster se ven las suyas.
+explica: Se listan dentro de cada clúster; desde un clúster se ven las suyas.
 lista:
   orden: aws ecs list-tasks
+  desde: cluster-ecs
   elementos: "taskArns[]"
   id: "@"
   nombre: "@"

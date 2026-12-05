@@ -299,6 +299,7 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
+- `lista.desde: cluster-ecs` es para lo que AWS solo lista dentro de otro recurso (tareas por clúster, trabajos por cola): el explorador lista cada clúster y, dentro de cada uno, sus tareas con el filtro del `detalle` del clúster, que tiene que existir.
 - `lista.region: us-west-2` fija la región de un tipo que solo vive en una (el punto de acceso multirregión); `global: sí` dice que no es de una región (buckets).
 - En las órdenes de un tipo valen `{id}`, `{nombre}`, `{region}`, `{cuenta}`, y en etiquetar `{clave}` y `{valor}`.
 - Ojo con `--filters` en la orden de lista: las relaciones añaden el suyo y AWS CLI se queda con el último; un filtro propio del tipo va en `elementos` (`Reservations[].Instances[?State.Name != 'terminated'][]`).

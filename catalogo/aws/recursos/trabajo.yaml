@@ -5,9 +5,10 @@ plural: trabajos
 grupo: contenedores y lotes
 orden: 8
 servicio: Batch
-explica: Los trabajos se ven desde su cola.
+explica: Se listan dentro de cada cola; desde una cola se ven los suyos.
 lista:
   orden: aws batch list-jobs
+  desde: cola-batch
   elementos: "jobSummaryList[]"
   id: jobId
   nombre: jobName

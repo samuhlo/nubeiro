@@ -347,3 +347,24 @@ func TestUnTituloNoSeSustituye(t *testing.T) {
 		t.Errorf("avisos = %v", avisos)
 	}
 }
+
+func TestUnTipoQueSeListaDesdeOtroNecesitaSuDetalle(t *testing.T) {
+	n := nubeCon(recetaBuena)
+	n.Recursos["tarea"] = Entrada[Recurso]{Nombre: "tarea", Ruta: "aws/recursos/tarea.yaml",
+		Valor: Recurso{Nombre: "tarea", Lista: ListaRecurso{Orden: "aws ecs list-tasks", Desde: "vpc"}}}
+	avisos := n.validarRecurso(n.Recursos["tarea"])
+	if len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "«lista.desde: vpc»: «vpc» no tiene un detalle con «recurso: tarea»") {
+		t.Errorf("sin detalle, avisos = %v", avisos)
+	}
+	v := n.Recursos["vpc"]
+	v.Valor.Detalle = []DetalleRecurso{{Titulo: "tareas", Recurso: "tarea", Filtro: "--cluster {id}"}}
+	n.Recursos["vpc"] = v
+	if avisos := n.validarRecurso(n.Recursos["tarea"]); len(avisos) != 0 {
+		t.Errorf("con detalle, avisos = %v", avisos)
+	}
+	t2 := n.Recursos["tarea"]
+	t2.Valor.Lista.Desde = "clusterr"
+	if avisos := n.validarRecurso(t2); len(avisos) != 1 || !strings.Contains(avisos[0].Texto, "«lista.desde: clusterr» no es un tipo de recurso") {
+		t.Errorf("tipo que no existe, avisos = %v", avisos)
+	}
+}

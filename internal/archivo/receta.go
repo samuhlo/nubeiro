@@ -458,8 +458,11 @@ type ListaDeCampos struct {
 
 // ListaRecurso dice cómo listar los recursos de un tipo.
 type ListaRecurso struct {
-	Orden     string           `yaml:"orden"`
-	Region    string           `yaml:"region"`
+	Orden  string `yaml:"orden"`
+	Region string `yaml:"region"`
+	// Desde es el tipo dentro del que se listan (las tareas, por clúster):
+	// sin filtro, se lista dentro de cada uno con el filtro de su detalle.
+	Desde     string           `yaml:"desde"`
 	Elementos string           `yaml:"elementos"`
 	ID        string           `yaml:"id"`
 	Nombre    string           `yaml:"nombre"`
