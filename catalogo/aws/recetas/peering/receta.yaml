@@ -34,8 +34,10 @@ pasos:
     explica: >
       Se busca por nombre; si no hay ninguna con ese nombre, se mira como
       id. Su CIDR hace falta para las rutas y las reglas de la otra.
-    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_a}
-    guarda_si_existe: { vpc_a_id: "Vpcs[0].VpcId", cidr_a: "Vpcs[0].CidrBlock" }
+    # MOTIVO -> Por nombre o por id en el mismo «existe»: comprobar solo mira
+    # el «existe», y con un id no la encontraba.
+    existe: aws ec2 describe-vpcs
+    guarda_si_existe: { vpc_a_id: "Vpcs[?VpcId=='{vpc_a}' || Tags[?Key=='Name' && Value=='{vpc_a}']] | [0].VpcId", cidr_a: "Vpcs[?VpcId=='{vpc_a}' || Tags[?Key=='Name' && Value=='{vpc_a}']] | [0].CidrBlock" }
     orden: aws ec2 describe-vpcs --vpc-ids {vpc_a}
     guarda: { vpc_a_id: "Vpcs[0].VpcId", cidr_a: "Vpcs[0].CidrBlock" }
     deshace: "no"
@@ -44,8 +46,8 @@ pasos:
       InvalidVpcID.NotFound: { cambia: vpc_a, dice: no hay ninguna vpc con ese nombre ni ese id }
   - id: vpc_b
     titulo: vpc b
-    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc_b}
-    guarda_si_existe: { vpc_b_id: "Vpcs[0].VpcId", cidr_b: "Vpcs[0].CidrBlock" }
+    existe: aws ec2 describe-vpcs
+    guarda_si_existe: { vpc_b_id: "Vpcs[?VpcId=='{vpc_b}' || Tags[?Key=='Name' && Value=='{vpc_b}']] | [0].VpcId", cidr_b: "Vpcs[?VpcId=='{vpc_b}' || Tags[?Key=='Name' && Value=='{vpc_b}']] | [0].CidrBlock" }
     orden: aws ec2 describe-vpcs --vpc-ids {vpc_b}
     guarda: { vpc_b_id: "Vpcs[0].VpcId", cidr_b: "Vpcs[0].CidrBlock" }
     deshace: "no"
@@ -85,8 +87,8 @@ pasos:
   - id: grupo_a
     titulo: grupo de la vpc a
     cuando: grupos
-    existe: aws ec2 describe-security-groups --filters Name=group-name,Values={grupo_a} Name=vpc-id,Values={vpc_a_id}
-    guarda_si_existe: { grupo_a_id: "SecurityGroups[0].GroupId" }
+    existe: aws ec2 describe-security-groups --filters Name=vpc-id,Values={vpc_a_id}
+    guarda_si_existe: { grupo_a_id: "SecurityGroups[?GroupId=='{grupo_a}' || GroupName=='{grupo_a}'] | [0].GroupId" }
     orden: aws ec2 describe-security-groups --group-ids {grupo_a}
     guarda: { grupo_a_id: "SecurityGroups[0].GroupId" }
     deshace: "no"
@@ -96,8 +98,8 @@ pasos:
   - id: grupo_b
     titulo: grupo de la vpc b
     cuando: grupos
-    existe: aws ec2 describe-security-groups --filters Name=group-name,Values={grupo_b} Name=vpc-id,Values={vpc_b_id}
-    guarda_si_existe: { grupo_b_id: "SecurityGroups[0].GroupId" }
+    existe: aws ec2 describe-security-groups --filters Name=vpc-id,Values={vpc_b_id}
+    guarda_si_existe: { grupo_b_id: "SecurityGroups[?GroupId=='{grupo_b}' || GroupName=='{grupo_b}'] | [0].GroupId" }
     orden: aws ec2 describe-security-groups --group-ids {grupo_b}
     guarda: { grupo_b_id: "SecurityGroups[0].GroupId" }
     deshace: "no"

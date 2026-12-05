@@ -33,8 +33,10 @@ pasos:
     usa: quien-soy
   - id: vpc
     titulo: la vpc
-    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={vpc}
-    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    # MOTIVO -> Por nombre o por id en el mismo «existe»: comprobar solo mira
+    # el «existe», y con un id no la encontraba.
+    existe: aws ec2 describe-vpcs
+    guarda_si_existe: { vpc_id: "Vpcs[?VpcId=='{vpc}' || Tags[?Key=='Name' && Value=='{vpc}']] | [0].VpcId" }
     orden: aws ec2 describe-vpcs --vpc-ids {vpc}
     guarda: { vpc_id: "Vpcs[0].VpcId" }
     deshace: "no"
