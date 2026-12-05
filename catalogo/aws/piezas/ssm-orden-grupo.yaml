@@ -5,7 +5,21 @@ grupo: varios
 valores:
   asg_nombre: { titulo: auto scaling, tipo: recurso, de: auto-scaling }
   orden_ssm:  { titulo: orden, defecto: "hostname -f", explica: "Una línea de bash, sin comillas dobles." }
+  maquinas:   { titulo: máquinas que esperar en ssm, tipo: numero, defecto: 1 }
 pasos:
+  # MOTIVO -> Una orden por etiqueta va a las máquinas que ssm ve en ese
+  # momento: recién lanzadas aún no están y la orden «va bien» sin llegar a
+  # ninguna (visto en el lab: TargetCount 0).
+  - id: en_ssm
+    titulo: las máquinas del grupo están en ssm
+    orden: aws ssm describe-instance-information --filters Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
+    espera:
+      orden: aws ssm describe-instance-information --filters Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
+      extrae: "length(InstanceInformationList[?PingStatus=='Online']) >= `{maquinas}`"
+      hasta: "true"
+      cada: 10s
+      maximo: 10m
+    deshace: "no"
   - id: enviar
     titulo: orden por ssm en el grupo
     explica: >

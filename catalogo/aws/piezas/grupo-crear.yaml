@@ -17,5 +17,14 @@ pasos:
     guarda_si_existe: { grupo_id: "SecurityGroups[0].GroupId" }
     orden: aws ec2 create-security-group --group-name {grupo_nombre} --description {descripcion} --vpc-id {vpc_id} {etiquetas:security-group:grupo_nombre}
     guarda: { grupo_id: GroupId }
-    deshace: aws ec2 delete-security-group --group-id {grupo_id}
+    # MOTIVO -> Un balanceador, un endpoint o un efs borrados dejan un rato sus
+    # tarjetas de red con el grupo puesto, y borrarlo da DependencyViolation
+    # (visto en el lab tras borrar el alb, ya con su wait).
+    deshace:
+      - orden: aws ec2 describe-network-interfaces --filters Name=group-id,Values={grupo_id}
+        extrae: "length(NetworkInterfaces)"
+        hasta: "0"
+        cada: 10s
+        maximo: 10m
+      - aws ec2 delete-security-group --group-id {grupo_id}
     consola: grupo-seguridad

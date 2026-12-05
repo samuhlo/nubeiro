@@ -291,6 +291,16 @@ pasos:
       deseado: "{deseado}"
       maximo: "{maximo}"
       gracia: "{gracia}"
+  # MOTIVO -> Las máquinas están en marcha antes de que Apache conteste: sin
+  # esperar, el balanceador da 502 durante un minuto o dos (visto en el lab).
+  - id: destinos_sanos
+    titulo: los destinos están sanos
+    explica: >
+      El balanceador solo manda tráfico a un destino que pasa su prueba de
+      salud. Hasta que el user-data instala Apache, no la pasa.
+    orden: aws elbv2 describe-target-health --target-group-arn {tg_arn}
+    espera: aws elbv2 wait target-in-service --target-group-arn {tg_arn}
+    deshace: "no"
   - id: politica
     titulo: política de escalado
     cuando: politica
@@ -307,6 +317,7 @@ pasos:
     usa: ssm-orden-grupo
     con:
       asg_nombre: "{asg_nombre}"
+      maquinas: "{deseado}"
       orden_ssm: "dnf install -y stress-ng && (nohup stress-ng --cpu 0 --timeout {carga_segundos}s >/dev/null 2>&1 &)"
 
 comprobaciones:
