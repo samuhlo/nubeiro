@@ -64,7 +64,7 @@ variantes:
     ami_nombre: ami-web-apache
     copia: sí
     copia_nombre: ec2-web-copia
-    grupo_copia: sg-web
+    grupo_copia: SG-web
     puertos_copia: ["22", "80"]
   a1:
     describe: la actividad A1 de MP5161 (ec2, ebs y ami)
@@ -218,11 +218,21 @@ pasos:
       ami: "{imagen_id}"
       tipo: "{tipo}"
       clave: "{clave}"
-      disco_gib: "{raiz_gib}"
+      disco_gib: "{imagen_gib}"
       perfil_lab: "{perfil_lab}"
       web_texto: "{copia_nombre}"
     etiquetas: { funcion: "{funcion_copia}" }
     guarda: { copia_id: maquina_id, copia_ip: ip_publica }
+  # MOTIVO -> La AMI lleva también el segundo disco, y la copia lo recibe
+  # con DeleteOnTermination a no: al terminarla, el disco se quedaba suelto
+  # (visto en el lab con a1).
+  - id: copia_disco2
+    titulo: el segundo disco de la copia se borra con ella
+    cuando: [copia, segundo_disco]
+    orden: >
+      aws ec2 modify-instance-attribute --instance-id {copia_id}
+      --block-device-mappings file://{fichero:disco2-se-borra.json}
+    deshace: "no"
 
 comprobaciones:
   - titulo: la máquina responde por http

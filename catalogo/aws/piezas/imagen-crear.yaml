@@ -18,3 +18,13 @@ pasos:
     espera: aws ec2 wait image-available --image-ids {imagen_id}
     deshace: aws ec2 deregister-image --image-id {imagen_id} --delete-associated-snapshots
     consola: imagen
+  # MOTIVO -> Una máquina lanzada desde la AMI no puede tener el disco raíz
+  # más pequeño que su foto (InvalidBlockDeviceMapping): si se amplió antes de
+  # hacerla, las copias necesitan ese tamaño.
+  - id: tamaño
+    titulo: tamaño del disco de la ami
+    existe: aws ec2 describe-images --image-ids {imagen_id}
+    guarda_si_existe: { imagen_gib: "Images[0].BlockDeviceMappings[0].Ebs.VolumeSize" }
+    orden: aws ec2 describe-images --image-ids {imagen_id}
+    guarda: { imagen_gib: "Images[0].BlockDeviceMappings[0].Ebs.VolumeSize" }
+    deshace: "no"

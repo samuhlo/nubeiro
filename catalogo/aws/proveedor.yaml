@@ -81,7 +81,6 @@ errores:
     UnauthorizedOperation: no tienes permiso para esto en esta cuenta
     AccessDenied: no tienes permiso para esto en esta cuenta
     AccessDeniedException: no tienes permiso para esto en esta cuenta
-    InvalidParameterValue: un valor de la orden no vale
     DependencyViolation: otro recurso lo está usando; hay que quitar eso antes
     InvalidSubnet.Conflict: la subred pisa a otra que ya existe
     InvalidVpc.Range: el cidr no vale para una vpc
