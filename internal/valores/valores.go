@@ -314,6 +314,23 @@ func (f *Formulario) recalcular() error {
 			return err
 		}
 	}
+	// MOTIVO -> Un valor que no se pregunta vale su defecto, no lo que diga la
+	// variante: con «claves propias» a no, la máquina usa vockey y no la
+	// clave con nombre de lab-9-pasos. Se mira después, cuando los sí/no ya
+	// están calculados; la plantilla de la variante se queda para guardarla.
+	for _, v := range f.orden {
+		if v.Origen != Variante || v.Def.Cuando == "" || f.Visible(v.Nombre) {
+			continue
+		}
+		deVariante := v.Plantilla
+		v.Plantilla = v.Def.Defecto
+		delete(hechos, v.Nombre)
+		err := f.calcular(v, hechos, map[string]bool{})
+		v.Plantilla = deVariante
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

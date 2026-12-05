@@ -46,8 +46,8 @@ valores:
   privada_ip_fija:  { titulo: ip de la privada, defecto: 10.0.2.10, cuando: ip_fija }
   perfil_lab:       { titulo: perfil de instancia (LabInstanceProfile), tipo: si_no, defecto: sí, cuando: maquinas }
   claves_propias:   { titulo: claves propias en vez de vockey, tipo: si_no, defecto: no, cuando: maquinas, explica: "Un par de claves para cada máquina; la privada va a ~/.ssh con permisos 600." }
-  clave_publica:    { titulo: clave de la pública, defecto: "{perfil.defecto.clave}", cuando: maquinas }
-  clave_privada:    { titulo: clave de la privada, defecto: "{perfil.defecto.clave}", cuando: maquinas }
+  clave_publica:    { titulo: clave de la pública, defecto: "{perfil.defecto.clave}", cuando: claves_propias }
+  clave_privada:    { titulo: clave de la privada, defecto: "{perfil.defecto.clave}", cuando: claves_propias }
 
   bucket:           { titulo: bucket con un fichero, tipo: si_no, defecto: no }
   bucket_nombre:    { titulo: bucket · nombre, defecto: "proba-{cuenta}-{region}", cuando: bucket }

@@ -294,3 +294,43 @@ pasos:
 	f.PonerContexto("471200008830", "us-west-2")
 	comprobar(t, f, "bucket", "proba-471200008830-us-west-2", Receta)
 }
+
+// Samu, 2026-12-05: con «claves propias» a no, la máquina usa vockey aunque
+// la variante dé nombres de clave. Un valor que no se pregunta vale su
+// defecto, no lo que diga la variante.
+func TestUnValorQueNoSePreguntaValeSuDefecto(t *testing.T) {
+	r, err := archivo.LeerReceta([]byte(`receta: r
+titulo: r
+valores:
+  propias: { titulo: claves propias, tipo: si_no, defecto: no }
+  clave:   { titulo: clave, defecto: vockey, cuando: propias }
+variantes:
+  lab: { describe: lab, propias: sí, clave: clave-mia }
+pasos:
+  - id: a
+    orden: aws ec2 run-instances --key-name {clave}
+    deshace: "no"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Nuevo(&r.Cabecera, perfil(t), aws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.ElegirVariante("lab")
+	comprobar(t, f, "clave", "clave-mia", Variante)
+	f.Cambiar("propias", "no")
+	if got := f.Texto("clave"); got != "vockey" {
+		t.Errorf("con propias a no, clave = %q", got)
+	}
+	if p := f.ParaVariante().Mapa["clave"]; p.Texto != "clave-mia" {
+		t.Errorf("la variante guarda lo suyo: %q", p.Texto)
+	}
+	f.Cambiar("propias", "sí")
+	comprobar(t, f, "clave", "clave-mia", Variante)
+	// Uno que has escrito tú se queda aunque no se pregunte.
+	f.Cambiar("clave", "otra")
+	f.Cambiar("propias", "no")
+	comprobar(t, f, "clave", "otra", Tu)
+}

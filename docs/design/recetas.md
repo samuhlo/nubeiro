@@ -117,7 +117,7 @@ Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas 
 
 ### Claves de un valor
 
-`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada; y cualquier otro que no se pregunta vale su defecto, aunque la variante diga otro: con «claves propias» a no, las máquinas usan `vockey`), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
