@@ -259,3 +259,24 @@ func TestLoQueGuardaUnaPiezaNoSeLlamaComoUnValorDeLaReceta(t *testing.T) {
 		}
 	}
 }
+
+// En la cuenta del instituto (eu-south-2), la subred se buscaba en
+// us-east-1a: la zona por defecto salía de la región del perfil y no de la
+// del contexto.
+func TestLaZonaPorDefectoSigueLaRegionDelContexto(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	mirar := func(donde string, vs archivo.Ordenado[archivo.Valor]) {
+		for _, k := range vs.Claves {
+			v := vs.Mapa[k]
+			if v.De.Texto == "zonas" && strings.Contains(v.Defecto.Texto, "perfil.region") {
+				t.Errorf("%s · %s: la zona sale de la región del perfil: %s", donde, k, v.Defecto.Texto)
+			}
+		}
+	}
+	for n, e := range nube.Recetas {
+		mirar(n, e.Valor.Valores)
+	}
+	for n, e := range nube.Piezas {
+		mirar(n, e.Valor.Valores)
+	}
+}

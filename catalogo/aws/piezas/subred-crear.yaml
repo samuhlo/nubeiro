@@ -6,7 +6,7 @@ valores:
   vpc_id:        { titulo: vpc, tipo: recurso, de: vpc }
   subred_nombre: { titulo: subred · nombre, defecto: "{patron:subred:Publica}" }
   subred_cidr:   { titulo: subred · cidr, tipo: cidr, defecto: 10.0.1.0/24 }
-  zona:          { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona:          { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
 pasos:
   - id: subred
     titulo: subred

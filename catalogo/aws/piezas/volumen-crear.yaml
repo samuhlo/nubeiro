@@ -3,7 +3,7 @@ titulo: crear un volumen
 grupo: cómputo
 valores:
   volumen_nombre: { titulo: volumen · nombre, defecto: "disco-{perfil.alumno}" }
-  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a", explica: "La de la máquina a la que se va a adjuntar." }
+  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a", explica: "La de la máquina a la que se va a adjuntar." }
   gib:            { titulo: gib, tipo: numero, defecto: 8 }
   volumen_tipo:   { titulo: tipo, tipo: eleccion, de: [gp3, gp2, io1, st1, sc1], defecto: gp3 }
 pasos:

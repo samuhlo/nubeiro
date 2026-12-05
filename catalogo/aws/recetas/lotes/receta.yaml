@@ -12,7 +12,7 @@ describe: >
   elige: programarlo, un trabajo que falla con reintentos y leer los logs.
 
 valores:
-  zona:              { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona:              { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
   entorno_nombre:    { titulo: entorno · nombre, defecto: "{perfil.alumno}-batch-fargate-env" }
   max_vcpu:          { titulo: vcpu como mucho, tipo: numero, defecto: 1 }
   cola_nombre:       { titulo: cola · nombre, defecto: "{perfil.alumno}-batch-queue" }

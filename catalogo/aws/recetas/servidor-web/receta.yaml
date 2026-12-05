@@ -12,7 +12,7 @@ describe: >
   cambiar el tipo, alarma de CPU, una AMI y una copia lanzada desde ella.
 
 valores:
-  zona:            { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona:            { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
   maquina_nombre:  { titulo: máquina · nombre, defecto: "{patron:instancia:Web}" }
   tipo:            { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
   clave:           { titulo: clave, defecto: "{perfil.defecto.clave}" }

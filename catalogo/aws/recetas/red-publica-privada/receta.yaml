@@ -14,7 +14,7 @@ describe: >
 valores:
   vpc_nombre:       { titulo: vpc · nombre, defecto: "{patron:vpc}" }
   vpc_cidr:         { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16 }
-  zona:             { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona:             { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
   dns_nombres:      { titulo: nombres dns en la vpc, tipo: si_no, defecto: sí, avanzado: sí }
   publica_nombre:   { titulo: pública · nombre, defecto: "{patron:subred:Publica}" }
   publica_cidr:     { titulo: pública · cidr, tipo: cidr, dentro_de: vpc_cidr, defecto: 10.0.1.0/24 }

@@ -12,7 +12,7 @@ describe: >
   Administrator descifrada en un fichero que solo lees tú.
 
 valores:
-  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
   maquina_nombre: { titulo: máquina · nombre, defecto: "{patron:instancia:Windows}" }
   windows:        { titulo: versión de windows, tipo: eleccion, de: [Windows_Server-2025-English-Full-Base, Windows_Server-2022-English-Full-Base, Windows_Server-2019-English-Full-Base], defecto: Windows_Server-2025-English-Full-Base }
   tipo:           { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: t3.micro }

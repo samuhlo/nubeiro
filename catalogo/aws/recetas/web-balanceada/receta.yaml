@@ -17,8 +17,8 @@ valores:
   vpc_cidr:         { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16, cuando: vpc_nueva }
   igw_nombre:       { titulo: internet gateway · nombre, defecto: "IGW-{vpc_nombre}", cuando: vpc_nueva }
   subredes_defecto: { titulo: usar las subredes por defecto, tipo: si_no, defecto: no, cuando: no vpc_nueva }
-  zona_a:           { titulo: zona a, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
-  zona_b:           { titulo: zona b, tipo: eleccion, de: zonas, defecto: "{perfil.region}b" }
+  zona_a:           { titulo: zona a, tipo: eleccion, de: zonas, defecto: "{region}a" }
+  zona_b:           { titulo: zona b, tipo: eleccion, de: zonas, defecto: "{region}b" }
   subred_a_nombre:  { titulo: subred a · nombre, defecto: "{patron:subred:Alb-A}", cuando: no subredes_defecto }
   subred_a_cidr:    { titulo: subred a · cidr, tipo: cidr, defecto: 10.0.1.0/24, cuando: no subredes_defecto, explica: "Que no pise otra subred de la vpc: si lo hace, AWS no crea nada y se pide otro." }
   subred_b_nombre:  { titulo: subred b · nombre, defecto: "{patron:subred:Alb-B}", cuando: no subredes_defecto }

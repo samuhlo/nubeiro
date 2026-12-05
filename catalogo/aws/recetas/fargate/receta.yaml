@@ -14,7 +14,7 @@ describe: >
 
 valores:
   prefijo:        { titulo: prefijo de los nombres, defecto: "web-{perfil.alumno}", explica: "Minúsculas, cifras y guiones." }
-  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{perfil.region}a" }
+  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
   repo_nombre:    { titulo: repositorio · nombre, defecto: "{prefijo}-web" }
   etiqueta:       { titulo: etiqueta de la imagen, defecto: v1 }
   cpu:            { titulo: cpu (unidades), tipo: eleccion, de: ["256", "512", "1024"], defecto: "256" }
@@ -22,7 +22,8 @@ valores:
   app_titulo:     { titulo: APP_TITULO, defecto: "web de {perfil.alumno}" }
   app_version:    { titulo: APP_VERSION, defecto: config-A }
   rol_propio:     { titulo: crear el rol de la tarea, tipo: si_no, defecto: no, explica: "En Learner Lab no se pueden crear roles: se usa LabRole." }
-  rol:            { titulo: rol · nombre, defecto: LabRole, explica: "LabRole en Learner Lab; si se crea, el nombre del nuevo." }
+  rol_lab:        { titulo: rol que ya existe, defecto: LabRole, cuando: no rol_propio, avanzado: sí, explica: "LabRole en Learner Lab." }
+  rol_nuevo:      { titulo: rol nuevo · nombre, defecto: "{prefijo}-ecs-tarea", cuando: rol_propio }
 
   revision:       { titulo: revisión nueva con otra APP_VERSION, tipo: si_no, defecto: no }
   app_version_2:  { titulo: APP_VERSION nueva, defecto: config-B, cuando: revision }
@@ -70,11 +71,22 @@ pasos:
     con: { grupo_id: "{grupo_tarea_id}", puerto: "80" }
 
   # --- rol, repositorio e imagen ---
+  # MOTIVO -> Los dos caminos dejan rol_arn. Con un solo valor «rol» que
+  # valía LabRole, crear el rol propio creaba uno llamado LabRole (visto en
+  # seco en la cuenta del instituto).
   - id: rol
     titulo: rol de la tarea
     cuando: rol_propio
     usa: rol-tarea-crear
-    con: { rol_nombre: "{rol}" }
+    con: { rol_nombre: "{rol_nuevo}" }
+  - id: rol_lab
+    titulo: rol de la tarea
+    cuando: no rol_propio
+    existe: aws iam get-role --role-name {rol_lab}
+    guarda_si_existe: { rol_arn: Role.Arn }
+    orden: aws iam get-role --role-name {rol_lab}
+    guarda: { rol_arn: Role.Arn }
+    deshace: "no"
   - id: repositorio
     titulo: repositorio de ecr
     usa: ecr-repositorio
@@ -125,7 +137,7 @@ pasos:
       imagen: "{repo_uri}:{etiqueta}"
       cpu: "{cpu}"
       memoria: "{memoria}"
-      rol_arn: "arn:aws:iam::{cuenta}:role/{rol}"
+      rol_arn: "{rol_arn}"
       app_titulo: "{app_titulo}"
       app_version: "{app_version}"
       con_efs: "{efs}"
@@ -146,7 +158,7 @@ pasos:
       imagen: "{repo_uri}:{etiqueta}"
       cpu: "{cpu}"
       memoria: "{memoria}"
-      rol_arn: "arn:aws:iam::{cuenta}:role/{rol}"
+      rol_arn: "{rol_arn}"
       app_titulo: "{app_titulo}"
       app_version: "{app_version_2}"
       con_efs: "{efs}"
