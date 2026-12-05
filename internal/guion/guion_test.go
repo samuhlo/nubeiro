@@ -427,3 +427,61 @@ func TestUnPasoDeUnaPiezaEnOtraRegion(t *testing.T) {
 		t.Errorf("guion:\n%s", g)
 	}
 }
+
+// Visto al exportar las recetas del lab: «BUCKET='proba-<cuenta>-<region>'» y
+// «ROL='arn:aws:iam::<cuenta>:role/LabRole'». Lo que usa la cuenta o la región
+// se calcula en el guion.
+func TestLosValoresConCuentaYRegionSeCalculan(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/b/receta.yaml": {Data: []byte(`receta: b
+titulo: b
+valores:
+  bucket: { titulo: bucket, defecto: "proba-{cuenta}-{region}" }
+pasos:
+  - id: bucket
+    orden: aws s3 mb s3://{bucket}
+    deshace: "no"
+  - id: rol
+    usa: rol
+`)},
+		"aws/piezas/rol.yaml": {Data: []byte(`pieza: rol
+titulo: rol
+valores:
+  rol_arn: { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole" }
+pasos:
+  - id: rol
+    orden: aws batch register --rol {rol_arn}
+    deshace: "no"
+`)},
+	}}).Nubes["aws"]
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["b"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(g, "<cuenta>") || strings.Contains(g, "<region>") {
+		t.Errorf("queda algo sin calcular:\n%s", g)
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	os.MkdirAll(bin, 0o755)
+	os.WriteFile(filepath.Join(bin, "aws"), []byte(awsFalso), 0o755)
+	ruta := filepath.Join(dir, "b.sh")
+	os.WriteFile(ruta, []byte(g), 0o755)
+	llamadas := filepath.Join(dir, "llamadas")
+	cmd := exec.Command("bash", ruta)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+bin+":/usr/bin:/bin", "LLAMADAS="+llamadas)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("el guion falla: %v\n%s\n--- guion:\n%s", err, out, g)
+	}
+	hechas, _ := os.ReadFile(llamadas)
+	for _, trozo := range []string{"s3 mb s3://proba-471200008830-us-east-1 ", "batch register --rol arn:aws:iam::471200008830:role/LabRole "} {
+		if !strings.Contains(string(hechas), trozo) {
+			t.Errorf("falta %q en:\n%s\n--- guion:\n%s", trozo, hechas, g)
+		}
+	}
+}

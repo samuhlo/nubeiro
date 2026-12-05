@@ -13,6 +13,6 @@ pasos:
       replicación lo exige en los dos buckets. No se puede quitar, solo
       suspender.
     existe: aws s3api get-bucket-versioning --bucket {bucket_nombre}
-    guarda_si_existe: { versionado: "[Status][?@ == 'Enabled'] | [0]" }
+    guarda_si_existe: { versionado_estado: "[Status][?@ == 'Enabled'] | [0]" }
     orden: aws s3api put-bucket-versioning --bucket {bucket_nombre} --versioning-configuration Status=Enabled
     deshace: aws s3api put-bucket-versioning --bucket {bucket_nombre} --versioning-configuration Status=Suspended

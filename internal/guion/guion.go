@@ -66,6 +66,8 @@ func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.For
 	fmt.Fprintf(&b, "# exportado por nubeiro %s el %s. Corre solo, con bash y %s.\n", op.Version, op.Fecha, n.Proveedor.Programa)
 	b.WriteString("# Los valores están aquí arriba: cámbialos y vuelve a lanzarlo. Lo que ya\n# existe se reutiliza; nada se borra.\nset -euo pipefail\n\n")
 
+	var calculados []string
+	w.region = "\"${REGION}\""
 	b.WriteString("# --- valores ---\n")
 	fmt.Fprintf(&b, "PERFIL=%s\nREGION=%s\n", sq(op.Perfil), sq(op.Region))
 	for _, v := range f.Valores() {
@@ -76,6 +78,13 @@ func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.For
 				partes = append(partes, sq(x))
 			}
 			fmt.Fprintf(&b, "%s=(%s)\n%s_COMAS=%s\n", nombre, strings.Join(partes, " "), nombre, sq(strings.Join(v.Dato.Lista, ",")))
+			continue
+		}
+		if usaContexto(v) {
+			// MOTIVO -> La cuenta solo se sabe al correr: arriba queda vacío
+			// para poder cambiarlo, y se calcula en la preparación.
+			fmt.Fprintf(&b, "%s=''  # vacío: %s\n", nombre, v.Plantilla.Texto)
+			calculados = append(calculados, fmt.Sprintf("[ -n \"$%s\" ] || %s=%s", nombre, nombre, w.convertir(v.Plantilla.Texto, dentroDobles, true)))
 			continue
 		}
 		fmt.Fprintf(&b, "%s=%s\n", nombre, sq(v.Dato.Texto))
@@ -107,6 +116,9 @@ func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.For
 	}
 	if w.usaIP {
 		fmt.Fprintf(&b, "MI_IP=\"$(%s)/32\"\n", n.Proveedor.MiIP)
+	}
+	for _, l := range calculados {
+		b.WriteString(l + "\n")
 	}
 	b.WriteString("\n")
 	b.WriteString(cuerpo)
@@ -204,6 +216,8 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 	for _, v := range pf.Valores() {
 		if d, dado := p.Con.Mapa[v.Nombre]; dado {
 			w.linea(variable(v.Nombre) + "=" + w.convertir(d.Texto, dentroDobles, true))
+		} else if usaContexto(v) {
+			w.linea(variable(v.Nombre) + "=" + w.convertir(v.Plantilla.Texto, dentroDobles, true))
 		} else if v.Dato.Texto != "" {
 			w.linea(variable(v.Nombre) + "=" + sq(v.Texto()))
 		}
@@ -691,6 +705,24 @@ func archivoMarca(dentro string) archivo.Marca {
 // -----------------------------------------------------------------------------
 
 var noAlnum = regexp.MustCompile(`[^A-Za-z0-9]+`)
+
+// usaContexto dice si un valor sale de una plantilla con la cuenta o la
+// región, que en el guion se calculan al correr. Uno que has fijado tú no.
+func usaContexto(v *valores.Valor) bool {
+	if v.Origen == valores.Tu || v.Plantilla.EsLista {
+		return false
+	}
+	ms, err := archivo.Marcas(v.Plantilla.Texto)
+	if err != nil {
+		return false
+	}
+	for _, m := range ms {
+		if m.Clase == "" && (m.Nombre == "cuenta" || m.Nombre == "region") {
+			return true
+		}
+	}
+	return false
+}
 
 // variable es el nombre de bash de un valor o guardado: «vpc_id» → VPC_ID.
 // Los que chocarían con las del guion llevan V_ delante.

@@ -237,3 +237,25 @@ func TestLoQueSeCreaEnUnaSubredSeBuscaDentroDeElla(t *testing.T) {
 		}
 	}
 }
+
+// En el guion, los valores y lo guardado son variables de bash del mismo
+// espacio: la pieza de versionado guardaba «versionado», como el sí/no de la
+// receta bucket, y el guion lo dejaba vacío antes de mirarlo.
+func TestLoQueGuardaUnaPiezaNoSeLlamaComoUnValorDeLaReceta(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	for nombre, e := range nube.Recetas {
+		for _, p := range e.Valor.Pasos {
+			pz, ok := nube.Piezas[p.Usa]
+			if p.Usa == "" || !ok || len(p.Guarda.Claves) > 0 {
+				continue
+			}
+			for _, sp := range pz.Valor.Pasos {
+				for _, k := range append(append([]string{}, sp.Guarda.Claves...), sp.GuardaSiExiste.Claves...) {
+					if _, choca := e.Valor.Valores.Mapa[k]; choca {
+						t.Errorf("%s · %s: la pieza %s guarda «%s», que es un valor de la receta", nombre, p.ID, p.Usa, k)
+					}
+				}
+			}
+		}
+	}
+}
