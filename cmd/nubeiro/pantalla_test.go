@@ -126,3 +126,11 @@ func TestCosteDeS3CalculaConLaTarifaRecienGuardada(t *testing.T) {
 		}
 	}
 }
+
+func TestAbridorDeEnlaces(t *testing.T) {
+	for sistema, quiere := range map[string]string{"linux": "xdg-open", "darwin": "open", "freebsd": "xdg-open"} {
+		if da := abridorDeEnlaces(sistema); da != quiere {
+			t.Errorf("%s: %q, quiere %q", sistema, da, quiere)
+		}
+	}
+}

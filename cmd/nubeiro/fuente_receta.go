@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -113,7 +114,16 @@ func (f *fuente) Receta(nombre string) (pantalla.Receta, error) {
 }
 
 func (f *fuente) AbrirEnlace(url string) error {
-	return exec.Command("xdg-open", url).Start()
+	return exec.Command(abridorDeEnlaces(runtime.GOOS), url).Start()
+}
+
+// abridorDeEnlaces es el programa que abre una dirección en el navegador:
+// «open» en macOS y «xdg-open» en lo demás.
+func abridorDeEnlaces(sistema string) string {
+	if sistema == "darwin" {
+		return "open"
+	}
+	return "xdg-open"
 }
 
 func (f *fuente) VerOrdenes(ej *ejecucion.Ejecucion) tea.Cmd {
