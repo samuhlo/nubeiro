@@ -41,7 +41,7 @@ jobs:
           chmod 755 "release-assets/nubeiro-$RELEASE_VERSION-linux-amd64"
           test "$("release-assets/nubeiro-$RELEASE_VERSION-linux-amd64" version)" = "nubeiro $RELEASE_VERSION"
           ls -l release-assets
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'release-assets/*'
       - name: Publicar exactamente esos adjuntos
