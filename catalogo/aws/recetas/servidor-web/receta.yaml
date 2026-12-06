@@ -196,6 +196,20 @@ pasos:
     usa: volumen-ampliar
     con: { volumen_id: "{disco2_id}", gib: "{disco2_gib_nuevo}" }
 
+  # MOTIVO -> Ampliar un volumen no agranda lo de dentro. Con el perfil de
+  # instancia se le dice por Systems Manager; sin él queda como comprobación
+  # a mano.
+  - id: raiz_crecer
+    titulo: agrandar la raíz por dentro
+    cuando: [ampliar_raiz, no cambios_en_copia, perfil_lab]
+    usa: disco-crecer
+    con: { maquina_id: "{base_id}", punto: / }
+  - id: disco2_crecer
+    titulo: agrandar el segundo disco por dentro
+    cuando: [ampliar_disco2, no cambios_en_copia, perfil_lab]
+    usa: disco-crecer
+    con: { maquina_id: "{base_id}", punto: "{disco2_punto}" }
+
   # --- tipo y alarma ---
   - id: tipo
     titulo: cambiar el tipo
@@ -316,6 +330,24 @@ pasos:
     orden: aws ec2 describe-instances --instance-ids {copia_id}
     guarda: { copia_ip: "Reservations[0].Instances[0].PublicIpAddress" }
     deshace: "no"
+  - id: copia_raiz_crecer
+    titulo: agrandar por dentro la raíz de la copia
+    cuando: [ampliar_raiz, cambios_en_copia, perfil_lab]
+    usa: disco-crecer
+    con: { maquina_id: "{copia_id}", punto: / }
+  - id: copia_disco2_crecer
+    titulo: agrandar por dentro el disco de la copia
+    cuando: [ampliar_disco2, cambios_en_copia, perfil_lab]
+    usa: disco-crecer
+    con: { maquina_id: "{copia_id}", punto: "{disco2_punto}" }
+  - id: copia_por_dentro
+    titulo: la copia, vista por dentro
+    explica: >
+      La prueba de que los cambios han llegado: las cpu y la memoria que ve
+      el sistema, sus discos con el tamaño nuevo y Apache en marcha.
+    cuando: [cambios_en_copia, perfil_lab]
+    usa: maquina-por-dentro
+    con: { maquina_id: "{copia_id}", servicios: httpd }
 
 comprobaciones:
   - titulo: la máquina responde por http

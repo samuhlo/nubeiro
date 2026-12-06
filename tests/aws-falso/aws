@@ -78,6 +78,17 @@ if operacion == "wait":
 if clave == "sts get-caller-identity":
     decir({"Account": "471200008830", "Arn": "arn:aws:sts::471200008830:assumed-role/voclabs/user3141592"})
 
+# Systems Manager: la máquina está conectada y lo que se lanza dentro va bien.
+if clave == "ssm describe-instance-information":
+    decir({"InstanceInformationList": [{"PingStatus": "Online"}]})
+if clave == "ssm send-command":
+    decir({"Command": {"CommandId": nuevo("cmd")}})
+if clave == "ssm get-command-invocation":
+    decir({"Status": "Success", "StandardOutputContent": "aws falso: hecho dentro de %s\n" % opcion("--instance-id"),
+           "StandardErrorContent": ""})
+if clave == "ec2 describe-volumes-modifications":
+    decir({"VolumesModifications": [{"ModificationState": "optimizing"}]})
+
 # Al limpiar, un grupo de seguridad espera a que ninguna tarjeta de red lo use.
 if clave == "ec2 describe-network-interfaces":
     decir({"NetworkInterfaces": []})

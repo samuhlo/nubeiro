@@ -791,6 +791,7 @@ Con `--ordenes`:
 - `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
 - En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
 - Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
+- Lo que un paso guarda con varias líneas (lo que dijo una orden lanzada dentro de una máquina) sale entero: la primera línea en la fila y el resto debajo, sangrado como las órdenes.
 - Lo que ya existía sale `[ok]   vpc   vpc-0a1b2c3d · ya existía, se reutiliza`; lo que un sí/no deja fuera, `[--]   nat gateway   no se hace`.
 
 ```
@@ -845,7 +846,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro receta hoja <nombre>` | escribe la hoja de valores de una receta o pieza, con `--variante` y `--valor` ya puestos; `-o fichero` |
 | `nubeiro piezas` | lista las piezas por servicio, cada una una vez, bajo el primero de los suyos: nombre, título, servicios, `sobre <tipo>` y `[serie]` o `[propia]` |
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
-| `nubeiro entrar <máquina> [--por <máquina>] [--usuario u] [--clave f] [-- orden…]` | entra por ssh en una máquina, dicha por su nombre o su id, con el fichero de su par de claves, su usuario y su ip de ahora; con `--por`, a través de otra que sí tiene ip pública; con `-- orden`, lanza esa orden dentro y vuelve. `--ordenes` enseña el `ssh`; `--en-seco` no entra. No deja ejecución |
+| `nubeiro entrar <máquina> [--por <máquina>] [--usuario u] [--clave f] [-- orden…]` | entra por ssh en una máquina, dicha por su nombre o su id, con el fichero de su par de claves, su usuario y su ip de ahora; con `--por`, a través de otra que sí tiene ip pública; con `-- orden`, lanza esa orden dentro y vuelve; con `--pieza <pieza> [--valor k=v]`, el guion de una pieza de máquina, y con `--guion <fichero>`, uno tuyo, los dos como root y enseñando lo que dicen. `--ordenes` enseña el `ssh`; `--en-seco` no entra. No deja ejecución |
 | `nubeiro copiar <máquina> <origen>… <destino>` | copia por scp con las mismas opciones; lo que está en la máquina empieza por `:` |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |

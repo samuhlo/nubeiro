@@ -202,6 +202,9 @@ func (a *app) ayuda() int {
       --por <máquina>         a través de otra, si no tiene ip pública
       --usuario u · --clave <fichero> · --ordenes · --en-seco
       -- <orden>              lanza esa orden dentro en vez de abrir una sesión
+      --pieza <pieza>         lanza dentro, como root, el guion de una pieza de máquina
+                              (disco-montar, disco-crecer…), con sus --valor clave=dato
+      --guion <fichero>       lanza dentro, como root, un guion de bash tuyo
   nubeiro copiar <máquina> <origen>… <destino>
                               copia por scp; lo que está en la máquina empieza por «:»
   nubeiro etiquetar <tipo> <id> clave=valor|-clave

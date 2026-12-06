@@ -329,10 +329,13 @@ type Espera struct {
 	Extrae  string
 	Hasta   string
 	FallaSi string
-	Cada    time.Duration
-	Maximo  time.Duration
-	Guarda  Ordenado[string]
-	Linea   int
+	// Dice saca de la respuesta qué pasó cuando la espera acaba en FallaSi
+	// (lo que escribió una orden lanzada dentro de una máquina).
+	Dice   string
+	Cada   time.Duration
+	Maximo time.Duration
+	Guarda Ordenado[string]
+	Linea  int
 }
 
 type esperaPregunta struct {
@@ -340,6 +343,7 @@ type esperaPregunta struct {
 	Extrae  string           `yaml:"extrae"`
 	Hasta   string           `yaml:"hasta"`
 	FallaSi string           `yaml:"falla_si"`
+	Dice    string           `yaml:"dice"`
 	Cada    time.Duration    `yaml:"cada"`
 	Maximo  time.Duration    `yaml:"maximo"`
 	Guarda  Ordenado[string] `yaml:"guarda"`
@@ -355,7 +359,7 @@ func (e *Espera) UnmarshalYAML(n *yaml.Node) error {
 	if err := DecodificarNodo(n, &p); err != nil {
 		return err
 	}
-	*e = Espera{Orden: p.Orden, Extrae: p.Extrae, Hasta: p.Hasta, FallaSi: p.FallaSi,
+	*e = Espera{Orden: p.Orden, Extrae: p.Extrae, Hasta: p.Hasta, FallaSi: p.FallaSi, Dice: p.Dice,
 		Cada: p.Cada, Maximo: p.Maximo, Guarda: p.Guarda, Linea: n.Line}
 	return nil
 }

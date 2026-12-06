@@ -515,6 +515,9 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		if p.Espera.Extrae != "" {
 			v.expresion(donde, p.Espera.Linea, despues, p.Espera.Extrae)
 		}
+		if p.Espera.Dice != "" {
+			v.expresion(donde, p.Espera.Linea, despues, p.Espera.Dice)
+		}
 		propios = append(propios, p.Espera.Guarda.Claves...)
 		despues = despues.con(p.Espera.Guarda.Claves...)
 	}

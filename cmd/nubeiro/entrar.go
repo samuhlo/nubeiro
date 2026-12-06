@@ -16,6 +16,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // =============================================================================
@@ -28,6 +29,8 @@ import (
 type opcionesEntrar struct {
 	usuario, clave, por, region, contexto string
 	ordenes, enSeco                       bool
+	guion, pieza                          string   // un guion tuyo, o el de una pieza de máquina
+	valores                               []string // los valores de esa pieza
 }
 
 func (o *opcionesEntrar) flags(fs *flag.FlagSet) {
@@ -38,6 +41,9 @@ func (o *opcionesEntrar) flags(fs *flag.FlagSet) {
 	fs.StringVar(&o.contexto, "contexto", "", "contexto")
 	fs.BoolVar(&o.ordenes, "ordenes", false, "enseña la orden")
 	fs.BoolVar(&o.enSeco, "en-seco", false, "enseña la orden y no entra")
+	fs.StringVar(&o.guion, "guion", "", "fichero de bash que corre dentro, como root")
+	fs.StringVar(&o.pieza, "pieza", "", "pieza de máquina cuyo guion corre dentro")
+	fs.Func("valor", "clave=dato de la pieza", func(s string) error { o.valores = append(o.valores, s); return nil })
 }
 
 // acceso es una máquina ya lista para entrar: las opciones de ssh que valen
@@ -64,9 +70,28 @@ func (a *app) entrar(args []string) int {
 	if err != nil || len(sueltos) != 1 {
 		return a.fallo(2, "FALTA_MAQUINA", "reason", "di en cuál: nubeiro entrar <máquina> [--por <máquina>] [-- orden]")
 	}
+	// Un guion entra por la entrada estándar y corre como root, igual que
+	// cuando una pieza lo manda por Systems Manager.
+	var guion []byte
+	switch {
+	case o.guion != "" && o.pieza != "", (o.guion != "" || o.pieza != "") && len(dentro) > 0:
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "una sola de --guion, --pieza y «-- orden»")
+	case o.guion != "":
+		if guion, err = os.ReadFile(o.guion); err != nil {
+			return a.fallo(2, "GUION_NO_SE_LEE", "guion", o.guion, "reason", err.Error())
+		}
+	case o.pieza != "":
+		var codigo int
+		if guion, codigo = a.guionDePieza(o.pieza, o.valores); codigo != 0 {
+			return codigo
+		}
+	}
 	ac, err := a.prepararAcceso(sueltos[0], "entrar", o)
 	if err != nil {
 		return a.informar(err)
+	}
+	if guion != nil {
+		return a.entrarConGuion(ac, guion, o)
 	}
 	lanzar := append(append([]string{"ssh"}, ac.opcion...), ac.destino)
 	lanzar = append(lanzar, dentro...)
@@ -80,6 +105,69 @@ func (a *app) entrar(args []string) int {
 		// MOTIVO -> Sin orden, lo que devuelve ssh es cómo acabó lo último
 		// que se tecleó en la sesión: no es un fallo de nubeiro.
 		return a.fallo(1, "ORDEN_FALLA", "máquina", ac.a.Como(), "salida", strconv.Itoa(salida), "reason", "la orden terminó mal dentro de la máquina")
+	}
+	return 0
+}
+
+// guionDePieza es el guion de una pieza de máquina (su «<pieza>.sh») con los
+// valores puestos: lo mismo que la pieza manda por Systems Manager.
+func (a *app) guionDePieza(nombre string, pares []string) ([]byte, int) {
+	h, err := a.hogar()
+	if err != nil {
+		return nil, a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	nube, e, ok := buscarReceta(a.catalogo(), nombre)
+	if !ok {
+		return nil, a.fallo(1, "NO_EXISTE", "pieza", nombre, "reason", "no hay ninguna pieza «"+nombre+"»; mira «nubeiro piezas»")
+	}
+	if _, err := e.Fichero(nombre + ".sh"); err != nil {
+		return nil, a.fallo(1, "SIN_GUION", "pieza", nombre, "reason", "esa pieza no lleva un guion para dentro de una máquina ("+nombre+".sh)")
+	}
+	f, err := valores.Nuevo(&e.Valor.Cabecera, h.Perfil, nube.Proveedor)
+	if err != nil {
+		return nil, a.fallo(1, "RECETA_ROTA", "pieza", nombre, "reason", err.Error())
+	}
+	if codigo := a.ponerValores(f, opcionesEjecutar{valores: pares}); codigo != 0 {
+		return nil, codigo
+	}
+	ent := &valores.Entorno{Form: f, Guardados: map[string]any{}, LeerFichero: e.Fichero}
+	guion, err := ent.Contenido(nombre + ".sh")
+	if err != nil {
+		return nil, a.fallo(1, "GUION_NO_SALE", "pieza", nombre, "reason", err.Error())
+	}
+	return []byte(guion), 0
+}
+
+// entrarConGuion lanza un guion dentro de la máquina por ssh y enseña lo que
+// dijo.
+func (a *app) entrarConGuion(ac *acceso, guion []byte, o opcionesEntrar) int {
+	args := append(append([]string{"ssh"}, ac.opcion...), ac.destino, "sudo", "bash", "-s")
+	if o.enSeco {
+		a.lanzarAcceso(ac, args, o)
+		fmt.Fprint(a.sal, string(guion))
+		return 0
+	}
+	if err := a.dejarEntrar(ac); err != nil {
+		return a.informar(err)
+	}
+	if o.ordenes {
+		ac.filas[len(ac.filas)-1].Ordenes = []string{orden.Mostrar(args, nil)}
+	}
+	fmt.Fprintln(a.sal, ac.cab)
+	plano.Escribir(a.sal, ac.filas)
+	r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: args, Entrada: guion})
+	if err != nil {
+		return a.fallo(1, "NO_SE_LANZA", "programa", "ssh", "reason", err.Error())
+	}
+	fmt.Fprint(a.sal, string(r.Salida))
+	if len(r.Error) > 0 {
+		fmt.Fprint(a.sal, string(r.Error))
+	}
+	switch {
+	case r.Codigo == 255:
+		return a.fallo(1, "NO_SE_ENTRA", "máquina", ac.a.Como(), "reason", "ssh no ha podido conectar; "+ac.a.SiNoConecta)
+	case r.Codigo != 0:
+		return a.fallo(1, "ORDEN_FALLA", "máquina", ac.a.Como(), "salida", strconv.Itoa(r.Codigo), "reason", "el guion terminó mal dentro de la máquina")
 	}
 	return 0
 }

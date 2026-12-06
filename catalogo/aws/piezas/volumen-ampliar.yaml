@@ -15,4 +15,13 @@ pasos:
       Un volumen EBS solo crece. Después, dentro de la máquina, hay que
       ampliar la partición y el sistema de ficheros (growpart, xfs_growfs).
     orden: aws ec2 modify-volume --volume-id {volumen_id} --size {gib}
+    # MOTIVO -> El tamaño nuevo no se ve dentro de la máquina hasta que el
+    # cambio sale de «modifying»; agrandar antes el sistema de archivos no
+    # haría nada. AWS CLI no trae «wait» para esto.
+    espera:
+      orden: aws ec2 describe-volumes-modifications --volume-ids {volumen_id}
+      extrae: "VolumesModifications[0].ModificationState != 'modifying'"
+      hasta: "true"
+      cada: 5s
+      maximo: 5m
     deshace: "no"

@@ -953,7 +953,17 @@ func (r *corrida) esperar(ctx context.Context, paso string, e *archivo.Espera, t
 			}
 			return nil
 		case fallaSi != "" && estado == fallaSi:
-			return &ErrorTramo{Codigo: "ESPERA_FALLA", Claro: "la espera terminó en «" + estado + "»"}
+			e2 := &ErrorTramo{Codigo: "ESPERA_FALLA", Claro: "la espera terminó en «" + estado + "»"}
+			if e.Dice != "" {
+				// Lo que dijo: la primera línea en la razón y todo en el mensaje.
+				if v, err := orden.Extraer(res.JSON, e.Dice); err == nil && v != nil {
+					if dicho := strings.TrimSpace(orden.Texto(v)); dicho != "" {
+						e2.Mensaje = dicho
+						e2.Claro += ": " + strings.SplitN(dicho, "\n", 2)[0]
+					}
+				}
+			}
+			return e2
 		case llevado+cada > maximo:
 			return &ErrorTramo{Codigo: "ESPERA_AGOTADA", Claro: fmt.Sprintf("tras %s sigue en «%s» y se buscaba «%s»", contexto.Duracion(maximo), estado, hasta)}
 		}

@@ -1,0 +1,63 @@
+pieza: disco-montar
+titulo: formatear y montar un disco dentro de la máquina
+describe: >
+  Dentro de la máquina: si el disco está vacío le pone un sistema de archivos,
+  lo monta donde digas y lo deja en fstab por su UUID, para que siga montado
+  al reiniciar. Va por Systems Manager, sin ssh.
+servicios: [ssm, ec2]
+sobre: maquina
+grupo: cómputo
+resumen: mkfs si está vacío, fstab por uuid, mount
+valores:
+  maquina_id:  { titulo: máquina, tipo: recurso, de: maquina }
+  dispositivo: { titulo: disco, defecto: /dev/sdf, explica: "Como se adjuntó. En Linux puede verse como /dev/xvdf o /dev/nvme1n1: se prueban los tres." }
+  punto:       { titulo: dónde se monta, defecto: /datos }
+  fs:          { titulo: sistema de archivos, tipo: eleccion, de: [xfs, ext4], defecto: xfs, explica: "Solo cuenta si el disco está vacío: uno con datos no se formatea." }
+pasos:
+  # MOTIVO -> Una máquina recién arrancada tarda en aparecer en Systems
+  # Manager: hasta entonces la orden no le llega (visto en el lab con las del
+  # auto scaling).
+  - id: en_ssm
+    titulo: la máquina está en ssm
+    explica: >
+      Systems Manager lanza órdenes dentro de la máquina sin ssh ni puerto
+      abierto. Hace falta que tenga el agente (Amazon Linux lo trae) y un
+      perfil de instancia con permiso (LabInstanceProfile); se espera a que
+      aparezca conectada.
+    orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+    espera:
+      orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+      extrae: "length(InstanceInformationList[?PingStatus=='Online'])"
+      hasta: "1"
+      cada: 10s
+      maximo: 5m
+    deshace: "no"
+  - id: enviar
+    titulo: formatear y montar
+    explica: >
+      Un disco recién adjuntado está vacío: hay que darle un sistema de
+      archivos y montarlo. En fstab va por UUID y con nofail: no depende del
+      nombre del dispositivo, y si un día falta, la máquina arranca igual.
+    orden: >
+      aws ssm send-command --instance-ids {maquina_id} --document-name AWS-RunShellScript
+      --parameters file://{fichero:disco-montar.json}
+    guarda: { comando_id: Command.CommandId }
+    # La espera pregunta, en vez de usar «wait»: si lo de dentro acaba mal,
+    # se enseña lo que dijo.
+    espera:
+      orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+      extrae: Status
+      hasta: Success
+      falla_si: Failed
+      dice: "join(' ', [StandardOutputContent, StandardErrorContent])"
+      cada: 5s
+      maximo: 10m
+    deshace: "no"
+  - id: salida
+    titulo: lo que dijo
+    explica: >
+      Solo se lee: lo que escribió por pantalla dentro de la máquina. Sirve de
+      prueba de que quedó hecho.
+    orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+    guarda: { salida: StandardOutputContent }
+    deshace: "no"

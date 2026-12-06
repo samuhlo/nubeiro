@@ -217,7 +217,36 @@ Hay servicios sin subórdenes `wait` (S3 Control, Batch). Para esos, `espera` es
       --details Name={mrap_nombre}
 ```
 
-`hasta` es el valor que se busca; `falla_si`, opcional, uno que corta la espera con error. Si se pausa o se cae la sesión, `seguir` retoma la espera sin repetir la orden.
+`hasta` es el valor que se busca; `falla_si`, opcional, uno que corta la espera con error; `dice`, opcional, una expresión que saca de la respuesta qué pasó, para contarlo en ese error (su primera línea en la razón y todo en el mensaje). Si se pausa o se cae la sesión, `seguir` retoma la espera sin repetir la orden.
+
+### Dentro de una máquina
+
+Lo que se hace dentro de una máquina (formatear y montar un disco, agrandar un sistema de archivos) son piezas como las demás: su guion de bash va en un fichero junto a la pieza, con sus valores entre llaves, y la pieza lo manda por Systems Manager y enseña lo que dijo.
+
+```yaml
+# disco-crecer.json
+{"commands": ["echo {fichero64:disco-crecer.sh} | base64 -d | bash"]}
+```
+
+```yaml
+  - id: enviar
+    orden: >
+      aws ssm send-command --instance-ids {maquina_id} --document-name AWS-RunShellScript
+      --parameters file://{fichero:disco-crecer.json}
+    guarda: { comando_id: Command.CommandId }
+    espera:
+      orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+      extrae: Status
+      hasta: Success
+      falla_si: Failed
+      dice: "join(' ', [StandardOutputContent, StandardErrorContent])"
+    deshace: "no"
+```
+
+- El guion se llama como la pieza (`disco-crecer.sh`). Así `nubeiro entrar <máquina> --pieza disco-crecer --valor punto=/` manda el mismo guion por ssh, para una máquina sin perfil de instancia.
+- Dentro del guion, las llaves son de nubeiro: `${VARIABLE}` y `$(orden)` valen; un `{ …; }` de bash o un `awk '{print $1}'`, no.
+- Corre como root, por los dos caminos.
+- Lo que un paso guarda con varias líneas (la salida de la máquina) se enseña entero: la primera línea en su fila y el resto debajo.
 
 ### Variantes
 

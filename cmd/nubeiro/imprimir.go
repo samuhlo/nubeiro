@@ -66,6 +66,19 @@ func (im *impresora) titulo(e ejecucion.Evento) string {
 }
 
 func (im *impresora) linea(marca, titulo, texto string) {
+	// MOTIVO -> Lo que dice una orden lanzada dentro de una máquina trae
+	// varias líneas: la primera va en la fila y el resto debajo, sangrado
+	// como las órdenes, para que cada línea de la salida siga siendo una fila
+	// o algo que cuelga de ella.
+	texto, resto, _ := strings.Cut(strings.TrimRight(texto, "\n"), "\n")
+	defer func() {
+		if resto == "" {
+			return
+		}
+		for _, l := range strings.Split(resto, "\n") {
+			fmt.Fprintln(im.sal, strings.TrimRight("       "+l, " "))
+		}
+	}()
 	relleno := im.ancho + 3 - utf8.RuneCountInString(titulo)
 	if texto == "" {
 		fmt.Fprintln(im.sal, strings.TrimRight(fmt.Sprintf("%-7s%s", marca, titulo), " "))

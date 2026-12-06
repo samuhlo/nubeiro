@@ -42,6 +42,7 @@ Conexión, aceptación, etiqueta, rutas en los dos sentidos, reglas de SG y NACL
 Máquina con Apache por user-data, grupo de seguridad y etiquetas.
 Sí/no, y también como piezas sueltas después: segundo disco (creado, adjuntado y, en una máquina nueva, formateado y montado por user-data, con xfs o ext4 y donde se diga) · ampliar un volumen · cambiar el tipo (parar, cambiar, arrancar) · crear una AMI · lanzar una copia desde la AMI · alarma de CPU en CloudWatch.
 Ampliar los discos y cambiar el tipo cae en la máquina, antes de la AMI, o en la copia, después de lanzarla (`cambios_en_copia`).
+Con el perfil de instancia, tras ampliar un disco su sistema de archivos se agranda por dentro (pieza `disco-crecer`) y, si los cambios van en la copia, al final se enseña por dentro: cpu, memoria, discos y Apache. Sin perfil, eso queda como comprobación a mano.
 - `practica-02`: `ec2-web-base` · AL2023 · t3.micro · `vockey` · SG 22 y 80 · disco raíz 8→10 GiB · `ami-web-apache` · `ec2-web-copia` con `SG-web` (AWS no deja que un grupo se llame `sg-…`).
 - `a1`: `ec2-base` t2.micro en us-east-1d · `disco_aux` gp3 de 8 GiB con ext4 en `/mnt/disco_aux` · `ami-servidor-web` · `ec2-web`, y en ella, como dice el enunciado («En ec2-web ampliar disco_aux de 8 a 12 GiB y cambiar a un tipo con más vCPU y RAM»), el disco a 12 GiB y t2.micro→t2.medium · `SG-EC2-Base` (22), `SG-EC2-Web` (22, 80, 443) · etiquetas `proyecto=MP5161-UD2`, `funcion=…`, `responsable=Samuel-Lopez-Lopez` · alarma CPU > 80 %.
 
@@ -153,6 +154,7 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 | almacenamiento | bucket · subir fichero · subir una carpeta · web estática · lectura pública · ciclo de vida de las versiones viejas · aviso de cambios a sns · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
+| dentro de la máquina | formatear y montar un disco (fstab por UUID) · agrandar el sistema de archivos tras ampliar un disco · ver la máquina por dentro (cpu, memoria, discos, servicios) · cargar la cpu un rato. Van por Systems Manager; el mismo guion entra por ssh con `nubeiro entrar --pieza` |
 | varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · tema de sns · correo al tema |
 
 ## Tipos de recurso del explorador

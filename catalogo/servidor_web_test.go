@@ -111,6 +111,17 @@ func TestA1AmpliaYCambiaElTipoEnLaCopia(t *testing.T) {
 	}
 	// Tras parar y arrancar la copia, su ip pública es otra.
 	laOrden(t, plan, "describe-instances", "--instance-ids '<copia_id>'")
+	// Ampliar el volumen no agranda lo de dentro: con el perfil de instancia
+	// se hace por ssm, y al final la copia se enseña por dentro.
+	_, crecer := laOrden(t, plan, "ssm send-command", "--instance-ids '<copia_id>'", "disco-crecer.json")
+	_, dentro := laOrden(t, plan, "ssm send-command", "--instance-ids '<copia_id>'", "maquina-por-dentro.json")
+	if crecer < tipo || dentro < crecer {
+		t.Errorf("cambia de tipo en el %d, agranda por dentro en el %d y se mira por dentro en el %d", tipo, crecer, dentro)
+	}
+	_, _, sinPerfil := planDe(t, "servidor-web", "a1", map[string]string{"perfil_lab": "no"})
+	if hayOrden(sinPerfil, "ssm send-command") {
+		t.Error("sin perfil de instancia no hay ssm: lo de dentro queda a mano")
+	}
 }
 
 // Sin pedirlo, ampliar y cambiar el tipo siguen cayendo en la máquina, antes

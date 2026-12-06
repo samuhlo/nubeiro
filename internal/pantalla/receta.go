@@ -868,8 +868,9 @@ var giro = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇
 
 // estadoPaso es lo que la vista sabe de un paso mientras corre.
 type estadoPaso struct {
-	estado  string // «», «corre», «hecho», «saltado», «fallado»
+	estado  string // «», «corre», «hecho», «saltado», «fallado», «a mano»
 	texto   string
+	dicho   string // el resto de un texto de varias líneas: va debajo
 	ordenes []string
 	inicio  time.Time
 	fin     time.Time
@@ -972,7 +973,9 @@ func (v *Ejecutando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				e.texto = "esperando"
 			}
 		case ejecucion.HechoTipo, ejecucion.Reutiliza:
-			e.texto = m.Texto
+			// Lo que dice una orden lanzada dentro de una máquina trae
+			// varias líneas: la primera va en la fila y el resto debajo.
+			e.texto, e.dicho, _ = strings.Cut(strings.TrimRight(m.Texto, "\n"), "\n")
 			if m.Tipo == ejecucion.Reutiliza {
 				e.texto = strings.TrimPrefix(m.Texto+" · ya existe · se reutiliza", " · ")
 			}
@@ -1222,6 +1225,11 @@ func pintarPasos(plan []ejecucion.PasoPlan, pasos map[string]*estadoPaso, conOrd
 		if conExplica && p.Explica != "" {
 			for _, l := range partir(strings.ToLower(strings.TrimSpace(p.Explica)), 70) {
 				b.WriteString("      " + texto(l) + "\n")
+			}
+		}
+		if e.dicho != "" {
+			for _, l := range strings.Split(e.dicho, "\n") {
+				b.WriteString(strings.TrimRight("      "+texto(l), " ") + "\n")
 			}
 		}
 		if conOrdenes {

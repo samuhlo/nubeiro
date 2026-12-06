@@ -118,6 +118,16 @@ nubeiro copiar ec2-web index.html styles.css :/home/ec2-user/   # lo que está e
 nubeiro copiar ec2-web :/var/log/cloud-init-output.log .
 ```
 
+Lo de dentro que piden los enunciados son piezas, que van por Systems Manager y enseñan lo que dice la máquina:
+
+```bash
+nubeiro pieza disco-montar --valor maquina_id=i-0ab1 --valor punto=/mnt/disco_aux --valor fs=ext4
+nubeiro pieza disco-crecer --valor maquina_id=i-0ab1 --valor punto=/mnt/disco_aux   # tras ampliar el volumen
+nubeiro pieza maquina-por-dentro --valor maquina_id=i-0ab1                          # cpu, memoria, discos, servicios
+nubeiro entrar ec2-web --pieza disco-montar --valor punto=/mnt/disco_aux            # lo mismo por ssh, sin perfil de instancia
+nubeiro entrar ec2-web --guion mi-guion.sh                                           # un guion tuyo, como root
+```
+
 La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
 
 ## Comprobar
