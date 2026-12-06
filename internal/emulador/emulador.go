@@ -235,6 +235,18 @@ func (m *Motor) Estado(ctx context.Context) ([]contexto.Paso, error) {
 	return append(pasos, p), nil
 }
 
+// Doctor mira, sin arrancar nada, si el equipo puede con el emulador: sus
+// programas y la imagen. Devuelve lo que se ve y, si falta algo, el fallo.
+func (m *Motor) Doctor(ctx context.Context) (string, error) {
+	if err := m.faltan(); err != nil {
+		return "", err
+	}
+	if r, _, err := m.lanzar(ctx, m.Def.Imagen.Hay, nil); err != nil || r.Codigo != 0 {
+		return m.Def.Titulo + " · imagen sin construir: se hace al arrancar", nil
+	}
+	return m.titulo(ctx) + " · imagen " + m.Def.Imagen.Nombre, nil
+}
+
 func programaDe(linea string) string {
 	if campos := strings.Fields(linea); len(campos) > 0 {
 		return campos[0]

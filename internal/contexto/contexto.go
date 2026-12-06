@@ -334,6 +334,9 @@ func MirarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c C
 	case errors.As(err, &f) && s.Emulador && contieneAlguno(f.Mensaje, clase.Parado):
 		s.Estado, s.Motivo = Parado, f.Claro
 		return s
+	case errors.As(err, &f) && s.Emulador && contieneAlguno(f.Mensaje, clase.DeOtro):
+		s.Estado, s.Motivo = SinConectar, f.Claro
+		return s
 	case errors.As(err, &f) && f.Caducada:
 		s.Estado, s.Motivo = Caducada, f.Claro
 		return s
@@ -384,7 +387,7 @@ func (s Sesion) Texto() string {
 		case Parado:
 			return "parado"
 		case SinConectar:
-			return "claves de otro arranque"
+			return "perfil de otro arranque"
 		case SinEndpoint:
 			return "sin endpoint"
 		}

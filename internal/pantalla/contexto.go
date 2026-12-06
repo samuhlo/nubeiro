@@ -12,7 +12,8 @@ import (
 // =============================================================================
 // [UI] 001 · CONTEXTO
 // Los contextos con su sesión; elegir uno, pegar credenciales, iniciar sso o
-// crear uno nuevo. «v» enseña la orden de quién soy de cada uno.
+// crear uno nuevo. «v» enseña la orden de quién soy de cada uno. Un emulador
+// no se conecta: se arranca y se para.
 // =============================================================================
 
 // Contextos es la vista 001.
@@ -81,6 +82,17 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		f := v.filas[v.cursor]
+		switch {
+		case f.Emulador && (tecla == "p" || tecla == "s"):
+			a.Aviso = "«" + f.Nombre + "» no se conecta: a lo arranca y x lo para"
+			return nil
+		case tecla == "a" || tecla == "x":
+			if !f.Emulador {
+				a.Aviso = "«" + f.Nombre + "» es una cuenta, no un emulador"
+				return nil
+			}
+			return manejarEmulador(a, f.Nombre, map[string]string{"a": "arrancar", "x": "parar"}[tecla])
+		}
 		switch tecla {
 		case "enter":
 			if err := a.F.Usar(f.Nombre); err != nil {
@@ -121,8 +133,25 @@ func (v *Contextos) Pintar(a *App) string {
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	if v.cursor < len(v.filas) && v.filas[v.cursor].Emulador {
+		b.WriteString("\n" + a.pie("enter usar", "a arrancar", "x parar", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	} else {
+		b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	}
 	return b.String()
+}
+
+// manejarEmulador arranca o para el emulador y enseña cómo fue.
+func manejarEmulador(a *App, nombre, que string) tea.Cmd {
+	r := &Resultado{nombre: nombre, que: que, espera: "esperando a que termine…"}
+	if que == "arrancar" {
+		r.espera = "arrancando… la primera vez construye la imagen y tarda un minuto"
+	}
+	a.pila = append(a.pila, r)
+	return func() tea.Msg {
+		pasos, err := a.F.Emulador(nombre, que)
+		return conectado{pasos: pasos, err: err}
+	}
 }
 
 // -----------------------------------------------------------------------------
@@ -337,6 +366,7 @@ type Resultado struct {
 	err    error
 	listo  bool
 	ver    bool
+	espera string // lo que dice mientras no ha terminado
 }
 
 func (v *Resultado) Nombre() string        { return "contexto" }
@@ -365,7 +395,11 @@ func (v *Resultado) Pintar(a *App) string {
 	b.WriteString(a.cabecera("contexto", linea, real) + "\n\n")
 	b.WriteString(titulo("001", "contexto", v.nombre+" · "+v.que) + "\n\n")
 	if !v.listo {
-		b.WriteString("  " + gris("esperando a que termine…") + "\n")
+		espera := v.espera
+		if espera == "" {
+			espera = "esperando a que termine…"
+		}
+		b.WriteString("  " + gris(espera) + "\n")
 	}
 	if v.err != nil {
 		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")

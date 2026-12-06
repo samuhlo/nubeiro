@@ -12,7 +12,7 @@ Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AW
 
 | Orden | Qué hace |
 | :--- | :--- |
-| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas. No crea nada. |
+| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas; si usas el emulador, también docker y su versión. No crea nada. |
 | `nubeiro instalar aws` | Instala AWS CLI si falta, en `~/.local/share/nubeiro/programas/aws` con su enlace en `~/.local/bin`. Si ya está, dice su versión. |
 | `nubeiro actualizar` | Baja la versión más nueva de tu canal y la pone en uso. |
 | `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |

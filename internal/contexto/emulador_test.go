@@ -22,6 +22,7 @@ func conEmulador() archivo.Proveedor {
 			Emulador: true,
 			Endpoint: "aws configure get endpoint_url --profile {perfil}",
 			Parado:   []string{"Could not connect to the endpoint URL"},
+			DeOtro:   []string{"SSL validation failed"},
 		},
 	}
 	return p
@@ -54,8 +55,13 @@ func TestSesionDeUnEmulador(t *testing.T) {
 	}
 
 	d.Respuestas[quienSoyEmulador] = orden.Respuesta{Codigo: 254, Error: []byte("aws: [ERROR]: An error occurred (InvalidClientTokenId) when calling the GetCallerIdentity operation: The security token included in the request is invalid.")}
-	if s := MirarSesion(context.Background(), d, p, elEmulador, time.Now()); s.Estado != SinConectar || s.Texto() != "claves de otro arranque" {
+	if s := MirarSesion(context.Background(), d, p, elEmulador, time.Now()); s.Estado != SinConectar || s.Texto() != "perfil de otro arranque" {
 		t.Errorf("claves viejas: sesión = %+v, texto = %q", s, s.Texto())
+	}
+	// Corre un emulador que no es el del perfil: el certificado no es el suyo.
+	d.Respuestas[quienSoyEmulador] = orden.Respuesta{Codigo: 255, Error: []byte("aws: [ERROR]: SSL validation failed for https://127.0.0.1:9297/ [Errno 2] No such file or directory")}
+	if s := MirarSesion(context.Background(), d, p, elEmulador, time.Now()); s.Estado != SinConectar || s.Texto() != "perfil de otro arranque" {
+		t.Errorf("certificado de otro: sesión = %+v, texto = %q", s, s.Texto())
 	}
 }
 

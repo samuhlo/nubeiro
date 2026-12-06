@@ -330,6 +330,9 @@ contextos:
       endpoint: aws configure get endpoint_url --profile {perfil}
       # lo que dice aws cuando en ese puerto no contesta nadie
       parado: ["Could not connect to the endpoint URL"]
+      # lo que dice cuando contesta un emulador que no es el del perfil: el
+      # certificado de cada arranque es distinto
+      de_otro: ["SSL validation failed"]
       # programas que aquí no se lanzan, y por qué
       no_lanza:
         curl: la dirección que da el emulador es inventada y en internet es de otro

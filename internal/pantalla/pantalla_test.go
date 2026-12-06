@@ -27,6 +27,13 @@ type falsa struct {
 	por       string   // preferencia de cómo agrupar las recetas
 	falta     string   // el programa de la nube que falta
 	sistema   []string // lo pedido a OrdenSistema
+	emulador  string   // si no está vacío, hay un emulador en ese estado
+	emulados  []string // lo pedido a Emulador
+}
+
+func (f *falsa) Emulador(nombre, que string) ([]contexto.Paso, error) {
+	f.emulados = append(f.emulados, nombre+" "+que)
+	return f.pasos, nil
 }
 
 func (f *falsa) Version() string { return "0.1.0" }
@@ -60,12 +67,16 @@ func (f *falsa) OrdenSistema(que string) (*exec.Cmd, error) {
 	return exec.Command("true"), nil
 }
 func (f *falsa) Contextos() ([]FilaContexto, error) {
-	return []FilaContexto{
+	cs := []FilaContexto{
 		{Nombre: "academy", Resumen: "learner lab · us-east-1", Estado: "conectado · 3 h 12 min", Origen: "~/.aws", Actual: true,
 			Orden: "aws sts get-caller-identity --profile academy --region us-east-1 --output json --no-cli-pager"},
 		{Nombre: "instituto", Resumen: "sso · eu-north-1", Estado: "sesión caducada", Origen: "~/.aws", SSO: true},
 		{Nombre: "personal", Resumen: "perfil · eu-west-1 · real", Estado: "sin conectar", Origen: "~/.aws", Real: true},
-	}, nil
+	}
+	if f.emulador != "" {
+		cs = append(cs, FilaContexto{Nombre: "emulador", Resumen: "emulador · us-east-1", Estado: f.emulador, Origen: "~/.aws", Emulador: true})
+	}
+	return cs, nil
 }
 func (f *falsa) Usar(n string) error { f.usados = append(f.usados, n); return nil }
 func (f *falsa) Pegado(string) ([]archivo.ClaveCredencial, string, error) {
@@ -194,6 +205,13 @@ func correr(a *App, cmd tea.Cmd) {
 }
 
 func tecla(a *App, t string) {
+	_, cmd := a.Update(teclaDe(t))
+	correr(a, cmd)
+}
+
+// teclaDe es la pulsación, sin mandarla: para mirar la pantalla antes de que
+// termine lo que arranca.
+func teclaDe(t string) tea.KeyPressMsg {
 	var k tea.KeyPressMsg
 	switch t {
 	case "enter":
@@ -210,8 +228,7 @@ func tecla(a *App, t string) {
 		r := []rune(t)[0]
 		k = tea.KeyPressMsg{Code: r, Text: t}
 	}
-	_, cmd := a.Update(k)
-	correr(a, cmd)
+	return k
 }
 
 func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }

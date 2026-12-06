@@ -101,6 +101,9 @@ type Clase struct {
 	Endpoint string `yaml:"endpoint"`
 	// Parado son los textos de error que quieren decir que no contesta nadie.
 	Parado []string `yaml:"parado"`
+	// DeOtro son los que quieren decir que contesta un emulador que no es el
+	// del perfil: su certificado es de otro arranque.
+	DeOtro []string `yaml:"de_otro"`
 	// NoLanza son los programas que no se lanzan en un contexto de esta
 	// clase, cada uno con su porqué.
 	NoLanza map[string]string `yaml:"no_lanza"`

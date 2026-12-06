@@ -12,6 +12,7 @@ import (
 
 	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/emulador"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
@@ -112,9 +113,6 @@ func (a *app) emulador(args []string) int {
 
 // motorEmulador monta el motor del emulador del primer proveedor que lo tiene.
 func (a *app) motorEmulador() (*emulador.Motor, error) {
-	if _, err := a.hogar(); err != nil {
-		return nil, &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
-	}
 	cat := a.catalogo()
 	for _, nombre := range cat.Nombres() {
 		n := cat.Nubes[nombre]
@@ -177,6 +175,9 @@ func (a *app) esperar(ctx context.Context, d time.Duration) error {
 // guardarEmulador deja el contexto del emulador en contextos.yaml. No lo
 // elige: arrancar el emulador no cambia dónde se trabaja.
 func (a *app) guardarEmulador(nombre string, g contexto.Guardado) error {
+	if _, err := a.hogar(); err != nil {
+		return &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
+	}
 	ruta := a.rutas.ArchivoContextos()
 	arch, err := contexto.LeerArchivo(ruta)
 	if err != nil {
@@ -199,4 +200,32 @@ func falloEmulador(err error) (*errorOrden, bool) {
 		return nil, false
 	}
 	return &errorOrden{1, f.Codigo, []string{f.Clave, f.Valor, "reason", f.Razon}}, true
+}
+
+// doctorEmulador es la fila del emulador en doctor. Solo la hay si existe un
+// contexto de emulador: quien no lo usa no necesita docker.
+func (a *app) doctorEmulador(ctx context.Context) (doctor.Fila, bool) {
+	m, err := a.motorEmulador()
+	if err != nil {
+		return doctor.Fila{}, false
+	}
+	arch, err := contexto.LeerArchivo(a.rutas.ArchivoContextos())
+	if err != nil {
+		return doctor.Fila{}, false
+	}
+	if g, ok := arch.Contextos[m.Def.Contexto]; !ok || g.Clase != m.Def.Clase {
+		return doctor.Fila{}, false
+	}
+	fila := doctor.Fila{Clave: "emulador", Origen: m.Def.Programas[0]}
+	valor, err := m.Doctor(ctx)
+	var f *emulador.Fallo
+	switch {
+	case errors.As(err, &f):
+		fila.Estado, fila.Codigo, fila.Razon = doctor.Mal, f.Codigo, f.Razon
+	case err != nil:
+		fila.Estado, fila.Codigo, fila.Razon = doctor.Mal, "EMULADOR_NO_SE_MIRA", err.Error()
+	default:
+		fila.Valor = valor
+	}
+	return fila, true
 }

@@ -38,6 +38,8 @@ type Fuente interface {
 	// (sso); nil si se conecta pegando.
 	Sesion(nombre string) (*exec.Cmd, error)
 	TrasSesion(nombre string) ([]contexto.Paso, error)
+	// Emulador arranca o para («arrancar», «parar») el emulador de ese contexto.
+	Emulador(nombre, que string) ([]contexto.Paso, error)
 
 	// Recetas son las recetas que montan algo; Calculos, lo que solo calcula:
 	// la calculadora.
@@ -130,6 +132,8 @@ type FilaContexto struct {
 	Actual  bool
 	Real    bool
 	SSO     bool
+	// Emulador: no es una cuenta; se arranca y se para, no se conecta.
+	Emulador bool
 }
 
 // Vista es una pantalla de la pila.

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -133,7 +134,7 @@ func TestRecetaConClavesDeOtroArranque(t *testing.T) {
 	if codigo := p.correr("receta", "web", "--si"); codigo != 1 {
 		t.Errorf("código %d", codigo)
 	}
-	if got, want := p.err.String(), "[ERR] :: EMULADOR_SIN_PERFIL :: contexto: emulador · reason: claves de otro arranque · ponlo al día con «nubeiro emulador arrancar»\n"; got != want {
+	if got, want := p.err.String(), "[ERR] :: EMULADOR_SIN_PERFIL :: contexto: emulador · reason: perfil de otro arranque · ponlo al día con «nubeiro emulador arrancar»\n"; got != want {
 		t.Errorf("errores = %q", got)
 	}
 }
@@ -471,5 +472,64 @@ func TestEmuladorOrdenQueNoExiste(t *testing.T) {
 	equipoConDocker(t, p)
 	if codigo := p.correr("emulador", "reiniciar"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: ORDEN_NO_VALE ::") {
 		t.Errorf("código %d · %q", codigo, p.err)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// la pantalla y doctor
+// -----------------------------------------------------------------------------
+
+func TestLaPantallaEnsenaElEmuladorAunqueNoSeHayaArrancadoNunca(t *testing.T) {
+	p := nuevaPrueba(t)
+	equipoConDocker(t, p)
+	if codigo := p.correr("-once", "-vista", "contexto"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !regexp.MustCompile(`(?m)^    emulador +emulador · us-east-1 +sin arrancar +\[catálogo\]$`).MatchString(p.sal.String()) {
+		t.Errorf("pantalla:\n%s", p.sal)
+	}
+
+	// Arrancado desde la pantalla, queda como un contexto más, con su estado.
+	f := &fuente{a: p.app}
+	pasos, err := f.Emulador("emulador", "arrancar")
+	if err != nil || len(pasos) == 0 || pasos[len(pasos)-1].Clave != "contexto" {
+		t.Fatalf("arrancar: %v · %+v", err, pasos)
+	}
+	p.responde(dockerCorre, "d6f1\n")
+	p.responde("aws configure list-profiles", "academy\nud4\nemulador\n")
+	p.responde("aws configure get region --profile emulador", "us-east-1\n")
+	p.correr("-once", "-vista", "contexto")
+	if !regexp.MustCompile(`(?m)^    emulador +emulador · us-east-1 +en marcha +\[~/.aws\]$`).MatchString(p.sal.String()) || strings.Contains(p.sal.String(), "[catálogo]") {
+		t.Errorf("tras arrancar:\n%s", p.sal)
+	}
+	if _, err := f.Emulador("emulador", "parar"); err != nil || !p.pedida(dockerPara) {
+		t.Errorf("parar: %v", err)
+	}
+	// Un fallo llega con su razón, no con su código.
+	p.hay = func(programa string) bool { return programa != "docker" }
+	if _, err := f.Emulador("emulador", "arrancar"); err == nil || err.Error() != "«docker» no está instalado y el emulador lo necesita" {
+		t.Errorf("sin docker: %v", err)
+	}
+}
+
+func TestDoctorMiraElEmuladorSoloSiHayContextoDeEmulador(t *testing.T) {
+	p := nuevaPrueba(t)
+	equipoConDocker(t, p)
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.8 Linux/7.2 source/x86_64\n")
+	p.correr("doctor")
+	if strings.Contains(p.sal.String(), "emulador") || p.pedida(dockerHay) {
+		t.Errorf("sin contexto de emulador, doctor no lo mira:\n%s", p.sal)
+	}
+
+	p.correr("emulador", "arrancar")
+	p.responde(dockerHay, "[{}]")
+	p.correr("doctor")
+	if !regexp.MustCompile(`(?m)^\[ok\]   emulador +AWS Emulator 1\.0\.1046 · imagen nubeiro-aws-emulator +\[docker\]$`).MatchString(p.sal.String()) {
+		t.Errorf("con contexto de emulador:\n%s%s", p.sal, p.err)
+	}
+
+	p.hay = func(programa string) bool { return programa != "docker" }
+	if codigo := p.correr("doctor"); codigo != 1 || !strings.Contains(p.err.String()+p.sal.String(), "[ERR] :: FALTA_PROGRAMA :: comprobación: emulador · reason: «docker» no está instalado y el emulador lo necesita") {
+		t.Errorf("sin docker: código %d\n%s%s", codigo, p.sal, p.err)
 	}
 }
