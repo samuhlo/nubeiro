@@ -1,9 +1,9 @@
 # nubeiro · opciones, e IA con tu suscripción
 
 Estado: activo · Rama: opciones-e-ia · Tests: `scripts/check.sh`
-Autorización: plan ahora; implementación en la sesión siguiente (Samu, 2026-12-06: «Monta el plan, saca version, hago clear y montamos todo esto»). Fusionar, tags y publicar esperan a que Samu lo pida.
+Autorización: implementación de todo el plan y del actualizador (Samu, 2026-12-06: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final»). Fusionar, tags y publicar esperan a que Samu lo pida.
 Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
-Siguiente: T1 (opciones en modo plano) y T5 (los motores de IA como datos); después T6 y T7, que son lo que Samu llama lo más importante.
+Siguiente: T2 (identidades).
 
 Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: ADR 0007 · Trabajo anterior, en espera de lab: `docs/work/2026-12-06-enunciados-nuevos.md`.
 
@@ -12,6 +12,7 @@ Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: A
 1. «un apartado de opciones nubeiro, para personalizar ciertas cosas, como comandos por defecto ( por ejemplo, el nombre de tags, o sufijos para las nomclaturas de tareas como samuh, o si me pide el examen, samuel_lopez ... esas cosas )» → `perfil.yaml`, `preferencias.yaml`, la pantalla de ajustes y una orden `nubeiro opciones` → cambiar el sufijo de `samuh` a `samuel_lopez` desde opciones hace que `nubeiro receta red-publica-privada --en-seco` nombre la VPC `VPC-samuel_lopez`, sin editar ningún archivo; añadir una etiqueta por defecto (`proyecto=examen`) la lleva a todo lo que se crea; volver a la identidad de antes es una orden.
 2. «la mas importante, una que me permita como Pi, hacer login a mi suscripcion de OpenAI y de Claude, seleccionar el modelo y el esfuerzo» → opciones · IA, `agente` en `preferencias.yaml`, `nubeiro pregunta|arreglo|enunciado|receta nueva --desde` → desde opciones se entra con la cuenta (se abre el navegador), se ve si la sesión vale, se elige modelo de una lista y esfuerzo; después `nubeiro pregunta hola` contesta con ese modelo. Sin haber entrado, las órdenes con IA dicen cómo entrar. Las de antes siguen valiendo con la línea `agente:` escrita a mano.
 3. «Luego montare un lab y podras hacer las pruebas pertinentes, para ver si funciona un flujo completo» → todo lo de este trabajo y lo del anterior que espera lab → un enunciado real, de principio a fin, en Learner Lab: conectar, `nubeiro enunciado`, hoja, en seco, encargo, receta, piezas de máquina, `comprobar`, `entrar`, `llega` y `encargo limpiar` sin restos; cada tropiezo, una tarea.
+4. «un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final» → la pantalla (inicio y sistema), `nubeiro actualizar`, `doctor` → con una versión más nueva publicada en el canal, nubeiro lo dice al abrirse y se actualiza desde dentro con una tecla, sin salir a escribir la orden; sin red o sin versión nueva, no molesta ni tarda. `nubeiro actualizar` y `volver` siguen como están.
 
 Lo que ya existe y este trabajo toca, cada cosa con sus pruebas en verde: `perfil.yaml` y `preferencias.yaml` escritos a mano siguen leyéndose igual, con sus comentarios; los patrones de nombres y las etiquetas del perfil; las etiquetas de un encargo (ganan a las del perfil con la misma clave); la línea `agente:` de ADR 0007 y las cuatro órdenes con IA; la vista de sistema (012) y el menú de ajustes.
 
@@ -48,7 +49,7 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 ## Tareas
 
 ### B1 · opciones
-- [ ] T1 · Opciones en modo plano — `nubeiro opciones` enseña lo que hay, por apartados, con su origen; `nubeiro opciones <clave> <dato>` cambia una y valida el dato; el archivo conserva sus comentarios. Pedidos: P1. Blocked by: none.
+- [x] T1 · Opciones en modo plano — `go test ./cmd/nubeiro -run TestOpciones` y `./internal/archivo -run "Poner|Quitar|Renombrar"`: cambiar `alumno` deja `perfil.yaml` igual salvo esa línea y el `--en-seco` de la red nombra `VPC-samuel_lopez`.
 - [ ] T2 · Identidades — guardar varias (`samuh`, `samuel_lopez`), ver cuál está en uso y cambiar con una orden; el sufijo nuevo llega a todos los nombres por patrón; `--identidad` para una sola orden. Pedidos: P1. Blocked by: T1.
 - [ ] T3 · Etiquetas, patrones y valores por defecto — poner y quitar una etiqueta por defecto, cambiar su nombre, cambiar el patrón de un tipo de recurso y los valores por defecto (tipo, clave, disco, región), todo desde opciones. Pedidos: P1. Blocked by: T1.
 - [ ] T4 · La identidad de un encargo — `encargo abrir <nombre> --identidad <identidad>` hace que lo que se lance dentro use ese sufijo y esas etiquetas, aunque la identidad en uso sea otra. Pedidos: P1. Blocked by: T2.
@@ -63,7 +64,8 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 - [ ] T9 · IA en la vista de opciones — entrar (suelta la terminal y vuelve), el estado de la sesión, modelo con búsqueda y esfuerzo. Pedidos: P2. Blocked by: T6, T7, T8.
 
 ### B4 · cierre
-- [ ] T10 · Documentos — guía, terminal, brief, glosario («opciones», «identidad», «motor»), ADR 0007 con los motores, y la skill si cambia alguna orden que nombra. Va con cada tarea; aquí, el repaso final. Pedidos: P1, P2. Blocked by: T1–T9.
+- [ ] T12 · Actualizador dentro de nubeiro — como el del launcher de n_ein: avisa de que hay versión nueva y la pone en uso desde la pantalla. Va al final, por petición de Samu. Pedidos: P4. Blocked by: T9.
+- [ ] T10 · Documentos — guía, terminal, brief, glosario («opciones», «identidad», «motor»), ADR 0007 con los motores, y la skill si cambia alguna orden que nombra. Va con cada tarea; aquí, el repaso final. Pedidos: P1, P2. Blocked by: T1–T9, T12.
 - [ ] T11 · Ensayo en el lab, flujo completo — con la IA elegida y un lab abierto: un enunciado real de principio a fin, y lo que el trabajo anterior dejó esperando lab. Cada tropiezo, una tarea aquí. Pedidos: P3. Blocked by: T7 — espera: lab de Samu.
 
 ## Orden sugerido
@@ -75,3 +77,5 @@ T1 y T5 primero, que no dependen de nada. Después T6 y T7, lo que Samu pidió c
 - 2026-12-06 · Petición: «Me gustaria que tuviera un apartado de opciones nubeiro, para personalizar ciertas cosas, como comandos por defecto ( por ejemplo, el nombre de tags, o sufijos para las nomclaturas de tareas como samuh, o si me pide el examen, samuel_lopez ... esas cosas ). Pero la mas importante, una que me permita como Pi, hacer login a mi suscripcion de OpenAI y de Claude, seleccionar el modelo y el esfuerzo. Monta el plan, saca version, hago clear y montamos todo esto. Luego montare un lab y podras hacer las pruebas pertinentes, para ver si funciona un flujo completo.»
 - 2026-12-06 · La versión que Samu pidió sacar, la 0.1.0-alpha.3, está publicada con el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md` (PR #8, `1c828b6`). Este trabajo parte de ahí: la próxima entrega es la 0.1.0-alpha.4, y `VERSION` y `bootstrap_tag` cambian juntos cuando Samu la pida.
 - 2026-12-06 · Pendiente de que Samu confirme: que la IA entre con el programa de cada suscripción (Claude Code y Pi) y no con un inicio de sesión propio de nubeiro. Es la primera de «Propuestas» y condiciona T5, T6 y T7.
+- 2026-12-06 · Samu: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final». Da paso a la implementación con las propuestas tal como están (la IA entra con el programa de cada suscripción) y añade el pedido 4 (T12).
+- 2026-12-06 · Mirado al construir: el Pi del launcher entra con el proveedor `openai` («Sign in with ChatGPT»), no `openai-codex`; el motor `openai` usa ese. Claude Code no tiene orden para listar modelos: sus alias van escritos en el archivo del motor.

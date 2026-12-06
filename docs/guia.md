@@ -236,6 +236,20 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 
+## Opciones: personalizar sin abrir archivos
+
+`perfil.yaml` (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y `preferencias.yaml` (cómo se comporta nubeiro) se pueden editar a mano, y también desde nubeiro:
+
+```bash
+nubeiro opciones                          # todas, por apartados, con su origen
+nubeiro opciones alumno                   # una sola
+nubeiro opciones alumno samuel_lopez      # la cambia: los nombres nuevos acaban en samuel_lopez
+nubeiro opciones defecto.disco.gib 20
+nubeiro opciones ver_ordenes siempre
+```
+
+Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. Un dato que no vale no se guarda y se dice por qué. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
+
 ## Pantalla completa
 
 `nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
@@ -249,7 +263,7 @@ La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mi
 | `~/.local/share/nubeiro/` | El programa: la versión en uso y la anterior. |
 | `~/.aws/` | Las credenciales, donde las pone AWS CLI. |
 
-La primera vez nubeiro escribe `perfil.yaml` y `preferencias.yaml`; después no los toca, tampoco al actualizar.
+La primera vez nubeiro escribe `perfil.yaml` y `preferencias.yaml`; después solo cambia la línea de la opción que tú cambies (`nubeiro opciones`), y al actualizar no los toca.
 
 ## Códigos de salida
 

@@ -1,5 +1,6 @@
 # perfil de nubeiro: quién eres, cómo se llaman tus recursos y qué se usa
-# por defecto. Edítalo cuando quieras; nubeiro no lo vuelve a escribir.
+# por defecto. Edítalo cuando quieras, o cambia una clave con «nubeiro opciones»:
+# nubeiro solo toca la línea de esa clave.
 #
 # Los {…} se sustituyen al usarlos: {alumno} es el valor de abajo y {papel}
 # lo pone cada receta (publica, privada, web…).

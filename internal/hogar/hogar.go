@@ -36,7 +36,7 @@ func (r Rutas) ArchivoContextos() string    { return filepath.Join(r.Config, "co
 
 // Abrir prepara el hogar: crea las carpetas que falten, escribe perfil y
 // preferencias desde las plantillas si no existen, y los lee. Lo que ya
-// existe no se toca.
+// existe no se toca: solo cambia al cambiar una opción (opciones.go).
 func Abrir(r Rutas, p Plantillas, usuario string) (*Hogar, error) {
 	for _, d := range []string{r.Config, r.Estado, r.Ejecuciones} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -92,8 +92,14 @@ type Perfil struct {
 	Etiquetas      Pares             `yaml:"etiquetas"`
 	Patrones       map[string]string `yaml:"patrones"`
 	Defecto        map[string]any    `yaml:"defecto"`
+	// Identidades son las identidades guardadas, por nombre, e Identidad la
+	// que está en uso; vacía, vale lo escrito arriba (identidad.go).
+	Identidades map[string]Identidad `yaml:"identidades"`
+	Identidad   string               `yaml:"identidad"`
 
 	datos map[string]any // el archivo entero, para Dato
+	base  *Identidad     // lo escrito arriba, antes de aplicar ninguna identidad
+	enUso string         // la identidad guardada que está puesta, si alguna
 }
 
 // LeerPerfil lee perfil.yaml sin crear nada. Si no existe, el error cumple
@@ -122,7 +128,8 @@ func LeerPerfilDe(datos []byte) (Perfil, error) {
 	if err := yaml.Unmarshal(datos, &p.datos); err != nil {
 		return p, err
 	}
-	return p, nil
+	p.base = &Identidad{Alumno: p.Alumno, NombreCompleto: p.NombreCompleto, Etiquetas: p.Etiquetas}
+	return p.Con(p.Identidad)
 }
 
 // Dato devuelve un dato del perfil por su ruta con puntos («defecto.disco.gib»),
@@ -199,8 +206,20 @@ type Preferencias struct {
 	RecetasPor string `yaml:"recetas_por"`
 	// Agente es la orden del programa de IA que nubeiro lanza cuando se le
 	// pide ayuda: recibe la petición por la entrada y contesta por la salida
-	// («claude -p --tools ""»). Vacío: nubeiro no llama a ninguno.
+	// («claude -p --tools ""»). Escrita, gana al motor elegido en IA.
 	Agente string `yaml:"agente"`
+	// IA es el motor de IA elegido, con su modelo y su esfuerzo.
+	IA IA `yaml:"ia"`
+
+	datos map[string]any // el archivo entero, para saber qué está escrito
+}
+
+// IA es con qué motor de IA se pregunta, con qué modelo y con cuánto esfuerzo.
+// Vacío el motor, nubeiro no llama a ninguno.
+type IA struct {
+	Motor    string `yaml:"motor"`
+	Modelo   string `yaml:"modelo"`
+	Esfuerzo string `yaml:"esfuerzo"`
 }
 
 // RecetasPorValidos son las maneras de agrupar las recetas.
@@ -230,20 +249,32 @@ func LeerPreferencias(r Rutas) (Preferencias, error) {
 	if err != nil {
 		return p, err
 	}
-	if err := archivo.Decodificar(datos, &p); err != nil {
+	p, err = LeerPreferenciasDe(datos)
+	if err != nil {
 		return p, fmt.Errorf("%s: %w", r.ArchivoPreferencias(), err)
+	}
+	return p, nil
+}
+
+// LeerPreferenciasDe lee unas preferencias ya cargadas en memoria.
+func LeerPreferenciasDe(datos []byte) (Preferencias, error) {
+	p := Preferencias{VerOrdenes: APeticion, RecetasPor: RecetasPorValidos[0]}
+	if err := archivo.Decodificar(datos, &p); err != nil {
+		return p, err
+	}
+	if err := yaml.Unmarshal(datos, &p.datos); err != nil {
+		return p, err
 	}
 	switch p.VerOrdenes {
 	case "":
 		p.VerOrdenes = APeticion
 	case APeticion, Siempre:
 	default:
-		return p, fmt.Errorf("%s: ver_ordenes «%s» no vale; es «%s» o «%s»",
-			r.ArchivoPreferencias(), p.VerOrdenes, APeticion, Siempre)
+		return p, fmt.Errorf("ver_ordenes «%s» no vale; es «%s» o «%s»", p.VerOrdenes, APeticion, Siempre)
 	}
 	por, vale := LeerRecetasPor(p.RecetasPor)
 	if !vale {
-		return p, fmt.Errorf("%s: recetas_por «%s» no vale; es «tema», «módulo» o «servicio»", r.ArchivoPreferencias(), p.RecetasPor)
+		return p, fmt.Errorf("recetas_por «%s» no vale; es «tema», «módulo» o «servicio»", p.RecetasPor)
 	}
 	p.RecetasPor = por
 	return p, nil

@@ -168,6 +168,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.entrar(args[1:])
 	case "copiar":
 		return a.copiar(args[1:])
+	case "opciones":
+		return a.opciones(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -261,6 +263,8 @@ func (a *app) ayuda() int {
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
 
 // ajustes
+  nubeiro opciones            lo que hay en tu perfil y tus preferencias, por apartados (--json)
+  nubeiro opciones <clave> [<dato>]  enseña una, o la cambia: solo se toca su línea del archivo
   nubeiro contexto [nombre]   lista los contextos o cambia al que digas
       --real sí|no            marca el contexto como real (avisa y pide confirmación)
       --region <región>       fija la región del contexto
