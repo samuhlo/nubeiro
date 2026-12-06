@@ -289,6 +289,7 @@ errores:
     RequestExpired: la sesión ha caducado o el reloj va desfasado
     SesionSSOCaducada: la sesión de sso ha caducado
     EsperaAgotada: se acabó el tiempo de espera y el recurso no llegó al estado buscado
+    NotImplemented: esta operación no está hecha; en el emulador pasa con lo que aún no emula
     UnauthorizedOperation: no tienes permiso para esto en esta cuenta
     AccessDenied: no tienes permiso para esto en esta cuenta
     AccessDeniedException: no tienes permiso para esto en esta cuenta
@@ -320,6 +321,21 @@ contextos:
         - { titulo: vockey, orden: aws ec2 describe-key-pairs --key-names vockey, origen: EC2 }
     sso:
       inicia: aws sso login --profile {perfil}   # abre el navegador y enseña un código
+    # el emulador oficial de aws (aws emulator), en este equipo: no es una
+    # cuenta. nubeiro lo arranca y lo para; su perfil lleva el endpoint, el
+    # certificado y las claves de cada arranque (ADR 0008).
+    emulador:
+      emulador: sí
+      # a dónde apunta el perfil: si no es este equipo, no se lanza nada
+      endpoint: aws configure get endpoint_url --profile {perfil}
+      # lo que dice aws cuando en ese puerto no contesta nadie
+      parado: ["Could not connect to the endpoint URL"]
+      # programas que aquí no se lanzan, y por qué
+      no_lanza:
+        curl: la dirección que da el emulador es inventada y en internet es de otro
+        ssh: en el emulador no hay máquina en la que entrar, y su ip en internet es de otro
+        scp: en el emulador no hay máquina a la que copiar, y su ip en internet es de otro
+        docker: el registro de imágenes sería el de aws de verdad, no el del emulador
   # cómo se guardan unas credenciales pegadas: donde las pondría «aws configure»
   conectar:
     donde: ~/.aws/credentials

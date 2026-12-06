@@ -22,6 +22,7 @@ import (
 
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/orden"
@@ -79,6 +80,7 @@ func main() {
 			}
 		}
 	}
+	a.lanzador = a.conGuardia(a.lanzador)
 	a.entrega = instaladorDelSistema(a.rutas)
 	a.baseProgramas = os.Getenv("NUBEIRO_PROGRAMAS_BASE_URL")
 	// MOTIVO -> El programa de la nube que instala nubeiro queda junto a su
@@ -353,6 +355,21 @@ func (a *app) catalogo() *archivo.Catalogo {
 		}
 	}
 	return cat
+}
+
+// conGuardia pone delante del lanzador el guardia de los contextos de
+// emulador: por él sale todo, así que ningún camino se lo salta.
+func (a *app) conGuardia(l orden.Lanzador) orden.Lanzador {
+	provs, err := a.proveedores()
+	if err != nil {
+		return l
+	}
+	return &contexto.Guardia{
+		Lanzador:    l,
+		Proveedores: provs,
+		Contextos:   func() (contexto.Archivo, error) { return contexto.LeerArchivo(a.rutas.ArchivoContextos()) },
+		Ahora:       a.ahora,
+	}
 }
 
 // proveedores son los proveedores del catálogo, en orden.

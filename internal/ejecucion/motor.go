@@ -81,6 +81,26 @@ type Motor struct {
 	Hasta string
 	// Encargo es el encargo abierto: las ejecuciones nuevas quedan dentro.
 	Encargo string
+	// NoLanza son los programas que no se lanzan en este contexto, con su
+	// porqué: en un emulador, lo que saldría hacia una dirección inventada.
+	NoLanza map[string]string
+}
+
+// CodigoNoSeLanza es el código del fallo de una orden que no se lanza aquí.
+const CodigoNoSeLanza = "NO_SE_LANZA"
+
+// NoSeLanza dice si esa orden es de un programa que no se lanza en este
+// contexto, y por qué.
+func (m *Motor) NoSeLanza(linea string) (string, bool) {
+	campos := strings.Fields(linea)
+	if len(campos) == 0 {
+		return "", false
+	}
+	porque, ok := m.NoLanza[campos[0]]
+	if !ok {
+		return "", false
+	}
+	return "aquí no se lanza «" + campos[0] + "»: " + porque, true
 }
 
 // ErrPausa es una ejecución parada a petición; sigue con «seguir».
@@ -649,6 +669,9 @@ func (r *corrida) lanzarCon(ctx context.Context, paso string, t *Tramo, ent *val
 	}
 	if campos := strings.Fields(linea); len(campos) > 0 && !contiene(r.programas, campos[0]) {
 		return orden.Resultado{}, &ErrorTramo{Codigo: "PROGRAMA", Claro: "la receta no declara «" + campos[0] + "» en «programas»"}
+	}
+	if claro, no := r.m.NoSeLanza(linea); no {
+		return orden.Resultado{}, &ErrorTramo{Codigo: CodigoNoSeLanza, Claro: claro, Orden: linea}
 	}
 	e := r.ejecutor(region, registrar)
 	o := orden.Orden{Titulo: t.Titulo, Linea: linea, Entrada: entrada}

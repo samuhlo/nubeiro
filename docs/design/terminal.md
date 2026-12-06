@@ -66,7 +66,7 @@ Va en la cabecera de todas las vistas. Dice dónde va a caer lo que hagas.
 academy · us-east-1 · 4712…8830 · 3 h 12 min
 ```
 
-Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. En un contexto marcado como real, toda la línea va en amarillo.
+Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. Un emulador en marcha enseña su cuenta, `0000…0000`; si no, `parado`. En un contexto marcado como real, toda la línea va en amarillo.
 
 ## 000 · inicio
 
@@ -125,7 +125,7 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
   ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
     instituto     sso · eu-north-1              sesión caducada          [~/.aws]
     personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
-    emulador      local · us-east-1             parado                   [contextos]
+    emulador      emulador · us-east-1          parado                   [~/.aws]
 
   enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
 ```

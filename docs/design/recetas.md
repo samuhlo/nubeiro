@@ -576,6 +576,24 @@ contextos:
       - aws configure set region {region} --profile {perfil}
 ```
 
+Un emulador es otra clase de contexto (ADR 0008). No es una cuenta: es un programa que corre en este equipo y al que apunta el perfil. El proveedor dice cómo se pregunta a dónde apunta, qué dice el programa cuando no contesta nadie y qué programas no se lanzan ahí:
+
+```yaml
+contextos:
+  clases:
+    emulador:
+      emulador: sí
+      endpoint: aws configure get endpoint_url --profile {perfil}   # si no es este equipo, no se lanza nada
+      parado: ["Could not connect to the endpoint URL"]            # el texto de «no contesta nadie»
+      no_lanza:                                                    # programa: por qué no
+        curl: la dirección que da el emulador es inventada y en internet es de otro
+```
+
+- La sesión de un contexto así dice `en marcha`, `parado`, `claves de otro arranque` o `sin endpoint`, y no se conecta: `nubeiro conectar` contesta `NO_SE_CONECTA`.
+- Antes de cada orden del programa que nombre ese perfil, nubeiro pregunta el `endpoint`. Si no es `127.0.0.1`, `localhost` o `::1`, la orden no sale. Lo mirado vale diez segundos.
+- Sin sesión, el fallo es `EMULADOR_PARADO` (no contesta) o `EMULADOR_SIN_PERFIL` (claves de otro arranque, o perfil sin endpoint), y los dos dicen cómo arrancarlo.
+- Un paso cuya orden empieza por un programa de `no_lanza` falla con `NO_SE_LANZA` y su porqué. Una comprobación así no falla: queda «a mano». `nubeiro entrar` y `copiar` contestan `NO_SE_LANZA`.
+
 Las órdenes de `escribe` se lanzan tal cual (sin `anade`). Los valores pegados son secretos: en pantalla salen como `ASIA············` y en «ver órdenes» como `<oculto>`; no se apuntan en ningún registro. Si quién soy no contesta, se para ahí y el contexto no queda conectado. Si falta LabRole o vockey, queda conectado y lo dice.
 
 Una clase que inicia sesión con una orden propia lo dice con `inicia`; esa orden se lanza conectada a la terminal (abre el navegador, enseña un código) y después se comprueba igual:
