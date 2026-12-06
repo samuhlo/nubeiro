@@ -83,13 +83,7 @@ func (a *app) recetaNuevaDesde(nombre string, que []string) int {
 	dir := filepath.Join(a.rutas.Config, prov, "recetas", nombre)
 	ruta := filepath.Join(dir, "receta.yaml")
 	escribir := func(respuesta string) error {
-		cuerpo := respuesta
-		if _, tras, hay := strings.Cut(respuesta, "```yaml"); hay {
-			cuerpo, _, _ = strings.Cut(tras, "```")
-		} else if _, tras, hay := strings.Cut(respuesta, "```"); hay {
-			cuerpo, _, _ = strings.Cut(tras, "```")
-		}
-		cuerpo = strings.TrimLeft(cuerpo, "\n")
+		cuerpo := strings.TrimLeft(bloqueYAML(respuesta), "\n")
 		// GUARD -> La receta se llama como se pidió, diga lo que diga el agente.
 		if reNombreReceta.MatchString(cuerpo) {
 			cuerpo = reNombreReceta.ReplaceAllString(cuerpo, "receta: "+nombre)

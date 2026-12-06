@@ -74,6 +74,8 @@ internal/valores       tipos, patrones de nombres, variantes, validación de CID
 internal/ejecucion     motor: pasos, existe, guarda, espera, seguir, limpiar
 internal/explorar      listar, detalle, relaciones, acciones
 internal/comprobar     comprobaciones e informe
+internal/encargo       los encargos: qué ejecuciones van juntas y cuál está abierto
+skills/                la skill que enseña a un agente a manejar nubeiro, dentro del ejecutable
 internal/pantalla      vistas de pantalla completa
 internal/plano         salida línea a línea y JSON
 internal/entrega       versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)

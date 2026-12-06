@@ -828,6 +828,7 @@ Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` 
 | `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
 | `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |
 | `ver <tipo> <id> --json` | una sola: `{"tipo":"recurso","recurso","id","nombre","campos":[{"titulo","valor","recurso"}],"listas":[…],"relacionados":[{"titulo","recurso","elementos":[{"id","nombre"}]}],"consola","ejecucion"}` |
+| `encargo comprobar --json` | por cada ejecución, `{"tipo":"ejecucion","numero","receta","titulo","comprobaciones"}` (`false` en una orden libre, que no trae) y después las líneas de su `comprobar` |
 | `comprobar <receta\|n> --json` | una `{"tipo":"comprobacion","estado","titulo","detalle","paso","id"}` por comprobación (`estado`: `bien`, `mal`, `a mano`, `no se puede`) y `{"tipo":"fin","bien","mal","a_mano","no_se_puede"}` |
 
 Una clave sin dato no sale (`sobre` en una pieza que parte de cero, `ejecucion` en un recurso que no creó nubeiro). `ejecucion` es el número de la ejecución que lo creó.

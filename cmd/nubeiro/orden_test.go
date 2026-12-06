@@ -68,6 +68,13 @@ func TestOrdenLibreDentroDeUnEncargo(t *testing.T) {
 	if codigo := p.correr("encargo", "comprobar"); codigo != 0 || !strings.Contains(p.sal.String(), "[--]   ejecución 0001   orden libre · no trae comprobaciones") {
 		t.Errorf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
+	// Con --json no sale nada que no sea json, y cada ejecución dice cuál es.
+	if codigo := p.correr("encargo", "comprobar", "--json"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if l := laDe(t, lineasJSON(t, p.sal.String()), "ejecucion", "numero", "0001"); l["comprobaciones"] != false || l["titulo"] != "orden libre" {
+		t.Errorf("encargo comprobar --json: %v", l)
+	}
 	p.correr("encargo", "guion")
 	if !strings.Contains(p.sal.String(), "aws rds describe-db-instances"+awsAcademy) {
 		t.Errorf("guion:\n%s", p.sal)

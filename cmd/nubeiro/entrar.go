@@ -239,7 +239,7 @@ func cortarEn(args []string, marca string) (antes, despues []string) {
 // prepararAcceso busca la máquina (y aquella por la que se salta), mira que
 // se pueda entrar y arma las opciones de ssh. No pinta nada: el fallo sale
 // como error, para el modo plano y para la pantalla.
-func (a *app) prepararAcceso(que, orden string, o opcionesEntrar) (*acceso, error) {
+func (a *app) prepararAcceso(que, para string, o opcionesEntrar) (*acceso, error) {
 	h, err := a.hogar()
 	if err != nil {
 		return nil, &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
@@ -253,7 +253,7 @@ func (a *app) prepararAcceso(que, orden string, o opcionesEntrar) (*acceso, erro
 	if err != nil {
 		return nil, err
 	}
-	ac := &acceso{a: m, cab: "nubeiro · " + t.linea() + " · " + orden + " · " + m.Como()}
+	ac := &acceso{a: m, cab: "nubeiro · " + t.linea() + " · " + para + " · " + m.Como()}
 	if o.usuario != "" {
 		m.Usuario = o.usuario
 	}
@@ -274,12 +274,14 @@ func (a *app) prepararAcceso(que, orden string, o opcionesEntrar) (*acceso, erro
 		ac.claves = append(ac.claves, claveSalto)
 		// El salto es otro ssh, con su propia clave, que solo hace de túnel.
 		tunel := append(append([]string{"ssh"}, a.opcionesSSH(claveSalto, s.ID)...), "-W", "%h:%p", s.Usuario+"@"+s.Direccion)
-		salto = []string{"-o", "ProxyCommand=" + strings.Join(tunel, " ")}
+		// BLINDAJE -> ssh pasa el ProxyCommand a un shell: cada trozo va
+		// citado, o una ruta de clave con espacios partiría la orden.
+		salto = []string{"-o", "ProxyCommand=" + orden.Mostrar(tunel, nil)}
 		direccion = m.Privada
 		ac.filas = append(ac.filas, plano.Fila{Marca: plano.Ok, Clave: "por", Valor: s.Como() + " · " + s.ID + " · " + s.Direccion, Origen: s.Servicio})
 	}
 	if direccion == "" {
-		return nil, &errorOrden{1, "SIN_IP_PUBLICA", []string{"máquina", m.Como(), "reason", "no tiene ip pública; entra a través de otra que sí: nubeiro " + orden + " " + que + " --por <máquina>"}}
+		return nil, &errorOrden{1, "SIN_IP_PUBLICA", []string{"máquina", m.Como(), "reason", "no tiene ip pública; entra a través de otra que sí: nubeiro " + para + " " + que + " --por <máquina>"}}
 	}
 	clave, err := a.claveDe(m, o.clave)
 	if err != nil {

@@ -1,9 +1,9 @@
 # nubeiro · resolver enunciados nuevos, con agentes y con IA dentro
 
-Estado: activo · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
+Estado: en espera · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
 Autorización: implementación del plan entero (Samu, 2026-12-06: «Dale con todo»). Fusionar en `main`, tags y publicar siguen esperando a que Samu lo pida.
 Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
-Siguiente: T19 (piezas de RDS, DynamoDB e IAM) y T8 (el encargo en la pantalla). Lo demás espera a Samu: el ensayo en el lab (T3 y cada «en el lab» de arriba), poner `agente` en sus preferencias y una versión instalada que traiga todo esto.
+Siguiente: todo espera a Samu. El ensayo en el lab (T3 y cada «en el lab» de las tareas: nada de lo nuevo ha tocado una cuenta de verdad), poner `agente: claude -p --tools ""` en sus preferencias para probar la IA, e instalar la skill en n_ein (`dist/nubeiro skill --en ~/.n_ein/preview/claude/skills`, o con la próxima versión).
 
 Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
 
@@ -82,6 +82,9 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 ### B6 · practicar
 - [x] T20 · Simulacros — `go test ./cmd/nubeiro -run Simulacro` en verde: `nubeiro simulacros` los lista; `simulacro <nombre>` enseña el enunciado sin nombrar receta ni órdenes; `--corregir` pasa las comprobaciones de su receta con los valores del simulacro sobre lo que haya en la cuenta (se busca por nombre: da igual cómo se montó); `--solucion` enseña la receta en seco. Tres de serie: `servidor-desde-imagen` (A1), `web-que-escala` (A2) y `red-con-bastion` (lab de VPC). Cambio sobre el plan: el simulacro no trae comprobaciones propias, usa las de una receta; así no hay dos sitios que mantener. Corregir uno montado a mano — espera: lab de Samu.
 - [x] T21 · Cronología de un escalado — `go test ./cmd/nubeiro -run Cronologia` y `-tags aws ./catalogo` en verde: la pieza `auto-scaling-cronologia` enseña la capacidad del grupo, sus actividades y los cambios de estado de las alarmas de su política, de la más vieja a la más nueva y solo las de ese grupo. Con un escalado de verdad — espera: lab de Samu.
+
+### B7 · revisión
+- [x] T22 · Revisión del conjunto — sonda con el binario contra `tests/aws-falso`: encargo con etiquetas, `servidor-web` con una hoja escrita desde el enunciado de A1 parada con `--hasta ami` (17 de 30) y seguida hasta 30, una orden libre con su `--deshace`, guion del encargo (54 órdenes) y `encargo limpiar` sin restos. Corregido: el salto de `entrar --por` citaba mal una clave con espacios en su ruta; `encargo comprobar --json` escribía una fila de texto; README y brief sin las órdenes nuevas.
 
 ## Orden sugerido
 

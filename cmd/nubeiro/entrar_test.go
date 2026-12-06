@@ -122,6 +122,25 @@ func TestEntrarEnUnaPrivadaPorOtra(t *testing.T) {
 	}
 }
 
+// BLINDAJE -> El ProxyCommand lo lee un shell: una clave en una carpeta con
+// espacios no puede partir la orden del salto.
+func TestElSaltoCitaUnaClaveConEspacios(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMaquinas(t, p)
+	// Las claves, en un home cuyo nombre lleva un espacio.
+	casa := filepath.Join(t.TempDir(), "mi casa")
+	os.MkdirAll(filepath.Join(casa, ".ssh"), 0o700)
+	for _, clave := range []string{"labsuser.pem", "clave-privada.pem"} {
+		os.WriteFile(filepath.Join(casa, ".ssh", clave), []byte("clave"), 0o600)
+	}
+	p.home = casa
+	p.correr("entrar", "ec2-privada", "--por", "ec2-web")
+	lanzada := p.doble.Pedidas[len(p.doble.Pedidas)-1]
+	if !strings.Contains(lanzada, "ProxyCommand=ssh -i '"+filepath.Join(casa, ".ssh", "labsuser.pem")+"' -o IdentitiesOnly=yes") {
+		t.Errorf("la clave del salto no va citada:\n%s", lanzada)
+	}
+}
+
 func TestEntrarDiceLoQueFalta(t *testing.T) {
 	p := nuevaPrueba(t)
 	conMaquinas(t, p)

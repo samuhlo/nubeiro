@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -352,14 +353,23 @@ func (a *app) encargoComprobar(args []string) int {
 	if codigo != 0 {
 		return codigo
 	}
+	comoJSON := slices.Contains(opciones, "--json") || slices.Contains(opciones, "-json")
 	peor := 0
 	for _, e := range suyas {
 		if e.Estado == ejecucion.Limpiada {
 			continue
 		}
+		// Con --json, antes de las líneas de cada ejecución va cuál es: las
+		// de «comprobar» no lo dicen.
+		if comoJSON {
+			a.escribirJSON(map[string]any{"tipo": "ejecucion", "numero": e.Numero, "receta": e.Receta, "titulo": e.Titulo,
+				"comprobaciones": e.Receta != ordenLibre})
+		}
 		if e.Receta == ordenLibre {
 			// Una orden libre no sale de ninguna receta: no hay qué comprobar.
-			plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Nada, Clave: "ejecución " + e.Numero, Valor: e.Titulo + " · no trae comprobaciones"}})
+			if !comoJSON {
+				plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Nada, Clave: "ejecución " + e.Numero, Valor: e.Titulo + " · no trae comprobaciones"}})
+			}
 			continue
 		}
 		peor = max(peor, a.comprobar(append([]string{e.Numero}, opciones...)))

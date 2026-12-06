@@ -100,17 +100,26 @@ en seco · no se lanza nada
 nubeiro                          # pantalla completa
 nubeiro doctor                   # AWS CLI, reloj y carpetas
 nubeiro conectar <contexto>      # pega credenciales y comprueba quién eres
+nubeiro buscar <texto>           # recetas, acciones y tipos de recurso; vale «target group»
 nubeiro recetas                  # las recetas, por grupo
-nubeiro receta <nombre>          # montar; --variante, --valor, --hoja, --si, --en-seco, --ordenes, --explica, --json
+nubeiro receta <nombre>          # montar; --variante, --valor, --hoja, --hasta, --si, --en-seco, --ordenes, --explica, --json
 nubeiro receta hoja <nombre>     # sus valores en un fichero, para rellenarlos de una vez
 nubeiro receta leer <nombre>     # la receta como documento
 nubeiro receta guion <nombre>    # la receta como guion de bash
-nubeiro skill --en <carpeta>     # la skill para que un agente (n_ein) maneje nubeiro
+nubeiro pieza <nombre>           # una sola acción
+nubeiro orden -- aws …           # una orden libre, apuntada como una ejecución
+nubeiro encargo abrir <nombre>   # juntar lo que se lance: comprobar, guion y limpiar de todo
 nubeiro ejecuciones              # lo que se ha ejecutado
 nubeiro seguir <n>               # retomar una ejecución a medias
 nubeiro limpiar <n>              # borrar lo que creó
 nubeiro ver [tipo] [id]          # explorar lo que hay
 nubeiro comprobar <receta|n>     # ¿está bien?
+nubeiro llega <recurso>          # por qué no llego a una máquina o a un balanceador
+nubeiro entrar <máquina>         # ssh con su clave y su ip; copiar <máquina> … hace el scp
+nubeiro simulacro <nombre>       # un enunciado para practicar; --corregir, --solucion
+nubeiro enunciado <fichero>      # con ia: de un enunciado, su receta y su hoja de valores
+nubeiro pregunta <texto>         # con ia: cómo hacer algo; arreglo <n>, por qué falló
+nubeiro skill --en <carpeta>     # la skill para que un agente (n_ein) maneje nubeiro
 nubeiro actualizar               # la versión nueva de tu canal
 ```
 

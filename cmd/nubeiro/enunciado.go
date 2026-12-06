@@ -209,6 +209,20 @@ func nubeRecetas(n *archivo.Nube) map[string]archivo.Entrada[archivo.Receta] {
 	return n.Recetas
 }
 
+// bloqueYAML saca el yaml de lo que contesta el agente: lo de dentro de su
+// bloque de código si lo trae, o todo si contestó sin él.
+func bloqueYAML(respuesta string) string {
+	if _, tras, hay := strings.Cut(respuesta, "```yaml"); hay {
+		cuerpo, _, _ := strings.Cut(tras, "```")
+		return cuerpo
+	}
+	if _, tras, hay := strings.Cut(respuesta, "```"); hay {
+		cuerpo, _, _ := strings.Cut(tras, "```")
+		return cuerpo
+	}
+	return respuesta
+}
+
 // lineaMala es una línea propuesta que no vale, con su porqué.
 type lineaMala struct{ clave, dato, porque string }
 
@@ -216,13 +230,7 @@ type lineaMala struct{ clave, dato, porque string }
 // de su bloque de yaml, si lo trae) y las pone en el formulario como si las
 // escribiera una persona. Devuelve las que valen y las que no.
 func aplicarPropuesta(f *valores.Formulario, respuesta string) (buenas []archivo.LineaHoja, malas []lineaMala) {
-	cuerpo := respuesta
-	if _, tras, hay := strings.Cut(respuesta, "```yaml"); hay {
-		cuerpo, _, _ = strings.Cut(tras, "```")
-	} else if _, tras, hay := strings.Cut(respuesta, "```"); hay {
-		cuerpo, _, _ = strings.Cut(tras, "```")
-	}
-	lineas, err := archivo.LeerHoja([]byte(cuerpo))
+	lineas, err := archivo.LeerHoja([]byte(bloqueYAML(respuesta)))
 	if err != nil {
 		return nil, []lineaMala{{"(toda la respuesta)", "", "no es una hoja: " + err.Error()}}
 	}
