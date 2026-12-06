@@ -1,6 +1,6 @@
 # AWS Emulator: lo que hay que saber para usarlo desde nubeiro
 
-Fecha: 2026-12-06 · Para: `docs/work/2026-12-06-emulador.md` · Fuentes: la guía oficial y el repositorio de AWS, leídos hoy. Probado ese mismo día en main-pc (ver «Probado en main-pc»); en el Mac mini, todavía no.
+Fecha: 2026-12-06 · Para: `docs/work/2026-12-06-emulador.md` · Fuentes: la guía oficial y el repositorio de AWS, leídos hoy. Probado ese mismo día en main-pc y en el Mac mini (ver «Probado en main-pc» y «Probado en el Mac mini»).
 
 AWS Emulator es el emulador oficial de las API de AWS. Salió el 11 de noviembre de 2026. Es un programa local, sin cuenta y sin coste, escrito en Rust, con licencia CC0-1.0 [blog, repo].
 
@@ -153,9 +153,21 @@ El guion de `bucket` (`nubeiro receta guion bucket`) corre tal cual.
 - `docker` está en `/usr/local/bin`, que no está en el `PATH` de una orden lanzada por ssh.
 - El puerto 9297 está libre y no hay `~/.aws`.
 
+## Probado en el Mac mini
+
+El 2026-12-06, a mano y por ssh desde main-pc, con la misma versión 1.0.1046.
+
+- La imagen arm64 se construye igual, con el paquete `aarch64`: 41 s, 2,21 GB.
+- Arranca sin `--user` y contesta en un segundo. Los ficheros que deja el emulador (usuario 1000 del contenedor) quedan en la carpeta montada de macOS a nombre de quien lo arranca, con permisos 0600.
+- Con tope de 1 GiB: 376 MiB al arrancar y 414 MiB tras `bucket` y `servidor-web`. Lo demás que corre allí no se movió.
+- Solo escucha en el `127.0.0.1` del Mac mini (lo publica colima).
+- El túnel (`ssh -f -N -L 127.0.0.1:9297:127.0.0.1:9297 macmini`) se abre en 130 ms. Por él, la salud contesta con el certificado traído de allí, y nubeiro tal como está pasa `bucket` (3,3 s) y `servidor-web` (22 s): lo mismo que con el emulador aquí.
+- Las claves y el certificado se traen con `ssh macmini cat`. Con ellos en la misma ruta de aquí, el perfil es idéntico al de un emulador local.
+- `docker stop` allí lo deja sin contenedor y sin ficheros; `ssh -O exit` cierra el túnel y el puerto queda libre aquí.
+- Tres trampas: `docker` está en `/usr/local/bin`, que no está en el `PATH` de una orden por ssh; la shell de entrada es fish, así que lo seguro es mandar un guion a `sh -s` por la entrada; y la ruta del zócalo de control de ssh no puede pasar de 108 bytes.
+
 ## Sin saber
 
-- En el Mac mini: si la imagen aarch64 se construye igual, si el emulador (usuario 1000 del contenedor) puede escribir sus ficheros en la carpeta montada de macOS, y cuánto tarda el túnel.
 - Las puntuaciones de fidelidad por servicio de la página de versiones. Lo que importa aquí, qué recetas pasan, lo dirá el ensayo del catálogo (T6).
 - Cuánta memoria pide con las recetas grandes (fargate, lotes, web balanceada).
 - Cada cuánto conviene reconstruir la imagen: el paquete de `LTS/latest` del día 6 era del día 4.
