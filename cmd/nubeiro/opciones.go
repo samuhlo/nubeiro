@@ -12,25 +12,39 @@ import (
 
 // =============================================================================
 // [FLOW] OPCIONES
-// nubeiro opciones [<clave> [<dato>]]
-// Lo que hay en perfil.yaml y en preferencias.yaml, por apartados, y cambiar
-// una clave sin abrir el archivo: solo se toca su línea.
+// nubeiro opciones [<clave> [<dato>|--quitar|--renombrar <nombre>]]
+// Lo que hay en perfil.yaml y en preferencias.yaml, por apartados, y cambiar,
+// quitar o renombrar una clave sin abrir el archivo: solo se tocan sus líneas.
 // =============================================================================
 
 func (a *app) opciones(args []string) int {
 	fs := flag.NewFlagSet("opciones", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	comoJSON := fs.Bool("json", false, "una línea json por opción")
+	quitar := fs.Bool("quitar", false, "borra la clave")
+	renombrar := fs.String("renombrar", "", "nombre nuevo de una etiqueta o de un patrón")
 	sueltos, err := leerOpciones(fs, args)
-	if err != nil || len(sueltos) > 2 {
-		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro opciones [<clave> [<dato>]] [--json]")
+	if err != nil || len(sueltos) > 2 || ((*quitar || *renombrar != "") && (len(sueltos) != 1 || (*quitar && *renombrar != ""))) {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro opciones [<clave> [<dato>|--quitar|--renombrar <nombre>]] [--json]")
 	}
 	h, err := a.hogar()
 	if err != nil {
 		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
 	}
-	switch len(sueltos) {
-	case 0:
+	switch {
+	case *quitar:
+		if err := hogar.QuitarOpcion(a.rutas, sueltos[0]); err != nil {
+			return a.opcionNoVale(err)
+		}
+		plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Ok, Clave: sueltos[0], Valor: "quitada"}})
+		return 0
+	case *renombrar != "":
+		o, err := hogar.RenombrarOpcion(a.rutas, sueltos[0], *renombrar)
+		if err != nil {
+			return a.opcionNoVale(err)
+		}
+		return a.enseñarOpcion(o, *comoJSON)
+	case len(sueltos) == 0:
 		ops := h.Opciones()
 		if *comoJSON {
 			for _, o := range ops {
@@ -51,7 +65,7 @@ func (a *app) opciones(args []string) int {
 		plano.Escribir(a.sal, filas)
 		fmt.Fprintln(a.sal, "cambia una: nubeiro opciones <clave> <dato>")
 		return 0
-	case 1:
+	case len(sueltos) == 1:
 		o, ok := h.Opcion(sueltos[0])
 		if !ok {
 			return a.opcionNoVale(h.SinOpcion(sueltos[0]))

@@ -275,6 +275,8 @@ func (a *app) ayuda() int {
 // ajustes
   nubeiro opciones            lo que hay en tu perfil y tus preferencias, por apartados (--json)
   nubeiro opciones <clave> [<dato>]  enseña una, o la cambia: solo se toca su línea del archivo
+      --quitar                borra una etiqueta, un patrón o un valor por defecto
+      --renombrar <nombre>    cambia el nombre de una etiqueta o de un patrón
   nubeiro identidad           lista tus identidades: sufijo, nombre completo y etiquetas (--json)
   nubeiro identidad <nombre>  pone en uso esa; la de base se llama como su alumno
   nubeiro identidad guardar <nombre>  guarda otra, o cambia una guardada

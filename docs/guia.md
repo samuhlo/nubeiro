@@ -246,9 +246,14 @@ nubeiro opciones alumno                   # una sola
 nubeiro opciones alumno samuel_lopez      # la cambia: los nombres nuevos acaban en samuel_lopez
 nubeiro opciones defecto.disco.gib 20
 nubeiro opciones ver_ordenes siempre
+nubeiro opciones etiquetas.proyecto examen          # una etiqueta más en todo lo que se cree
+nubeiro opciones etiquetas.Owner --renombrar Propietario
+nubeiro opciones etiquetas.proyecto --quitar
+nubeiro opciones patrones.vpc "red-{alumno}"        # cómo se llaman las VPC
+nubeiro opciones patrones.bucket "cubo-{alumno}"    # un patrón para un tipo que no lo tenía
 ```
 
-Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. Un dato que no vale no se guarda y se dice por qué. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
+Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. `--quitar` borra una etiqueta, un patrón o un valor por defecto (o deja una preferencia como viene de serie) y `--renombrar` cambia el nombre de una etiqueta o de un patrón. Un dato que no vale no se guarda y se dice por qué. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
 
 ### Identidades: el sufijo de casa y el del examen
 

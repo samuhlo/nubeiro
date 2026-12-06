@@ -142,7 +142,7 @@ func TestOpcionesNoGuardaLoQueNoVale(t *testing.T) {
 		{[]string{"patrones.vpc", "VPC-{alumno"}, "[ERR] :: OPCION_NO_VALE :: opción: patrones.vpc · dato: VPC-{alumno · reason: hay una llave sin cerrar\n"},
 		{[]string{"alumnos", "x"}, "[ERR] :: OPCION_DESCONOCIDA :: opción: alumnos · reason: no hay ninguna opción con ese nombre; mira «nubeiro opciones»\n"},
 		{[]string{"defecto", "x"}, "[ERR] :: OPCION_NO_VALE :: opción: defecto · dato: x · reason: es un grupo: di cuál de sus claves (defecto.ami, defecto.clave, defecto.disco.gib, defecto.disco.tipo, defecto.tipo)\n"},
-		{[]string{"alumno", "a", "b"}, "[ERR] :: OPCION_NO_VALE :: reason: nubeiro opciones [<clave> [<dato>]] [--json]\n"},
+		{[]string{"alumno", "a", "b"}, "[ERR] :: OPCION_NO_VALE :: reason: nubeiro opciones [<clave> [<dato>|--quitar|--renombrar <nombre>]] [--json]\n"},
 	} {
 		if codigo := p.correr(append([]string{"opciones"}, c.args...)...); codigo != 2 || p.err.String() != c.want || p.sal.String() != "" {
 			t.Errorf("%v: código %d, salida %q\nerrores: %squiero:  %s", c.args, codigo, p.sal, p.err, c.want)
@@ -169,5 +169,86 @@ func TestOpcionesRespetaUnPerfilEscritoAMano(t *testing.T) {
 	p.correr("opciones", "patrones.vpc")
 	if p.sal.String() != "[ok]   patrones.vpc   red-{alumno}   [perfil]\n" {
 		t.Errorf("salida %q%s", p.sal, p.err)
+	}
+}
+
+func TestOpcionesPonerQuitarYRenombrarEtiquetas(t *testing.T) {
+	p := nuevaPrueba(t)
+	// Una etiqueta por defecto nueva llega a todo lo que se crea.
+	if codigo := p.correr("opciones", "etiquetas.proyecto", "examen"); codigo != 0 || p.sal.String() != "[ok]   etiquetas.proyecto   examen   [perfil]\n" {
+		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if want := strings.Replace(perfilDeSerie(), "  Owner: \"{alumno}\"\n", "  Owner: \"{alumno}\"\n  proyecto: examen\n", 1); p.leer(t, "perfil.yaml") != want {
+		t.Errorf("perfil.yaml:\n%s", p.leer(t, "perfil.yaml"))
+	}
+	seco := enSecoDeLaRed(t, p)
+	if n := strings.Count(seco, "{Key=Owner,Value=samuh},{Key=proyecto,Value=examen}]"); n != strings.Count(seco, "--tag-specifications") || n == 0 {
+		t.Errorf("la etiqueta no llega a todo lo que se crea (%d):\n%s", n, seco)
+	}
+	// Cambiarle el nombre deja su dato.
+	if codigo := p.correr("opciones", "etiquetas.Owner", "--renombrar", "Propietario"); codigo != 0 || p.sal.String() != "[ok]   etiquetas.Propietario   {alumno}   [perfil]\n" {
+		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "{Key=Propietario,Value=samuh},{Key=proyecto,Value=examen}]") || strings.Contains(seco, "Key=Owner") {
+		t.Errorf("tras renombrar:\n%s", seco)
+	}
+	// Y quitarla la quita de lo que se cree después.
+	if codigo := p.correr("opciones", "etiquetas.proyecto", "--quitar"); codigo != 0 || p.sal.String() != "[ok]   etiquetas.proyecto   quitada\n" {
+		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if want := strings.Replace(perfilDeSerie(), "Owner:", "Propietario:", 1); p.leer(t, "perfil.yaml") != want {
+		t.Errorf("perfil.yaml:\n%s", p.leer(t, "perfil.yaml"))
+	}
+	if seco := enSecoDeLaRed(t, p); strings.Contains(seco, "proyecto") {
+		t.Errorf("tras quitar:\n%s", seco)
+	}
+}
+
+func TestOpcionesCambiaPatronesYValoresPorDefecto(t *testing.T) {
+	p := nuevaPrueba(t)
+	for _, par := range [][2]string{{"patrones.vpc", "red-{alumno}"}, {"patrones.subred", "sub-{papel}-{alumno}"}, {"region", "eu-west-1"}} {
+		if codigo := p.correr("opciones", par[0], par[1]); codigo != 0 {
+			t.Fatalf("%s: código %d\n%s%s", par[0], codigo, p.sal, p.err)
+		}
+	}
+	seco := enSecoDeLaRed(t, p)
+	for _, trozo := range []string{"Value=red-samuh}", "Value=sub-Publica-samuh}", "Value=sub-Privada-samuh}"} {
+		if !strings.Contains(seco, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, seco)
+		}
+	}
+	// Un patrón nuevo para un tipo que el perfil no traía, y fuera otra vez.
+	if codigo := p.correr("opciones", "patrones.bucket", "cubo-{alumno}"); codigo != 0 || !strings.Contains(p.leer(t, "perfil.yaml"), "  grupo-seguridad: \"SG-{papel}-{alumno}\"\n  bucket: \"cubo-{alumno}\"\n") {
+		t.Errorf("código %d\n%s%s", codigo, p.err, p.leer(t, "perfil.yaml"))
+	}
+	if codigo := p.correr("opciones", "patrones.bucket", "--quitar"); codigo != 0 || strings.Contains(p.leer(t, "perfil.yaml"), "bucket") {
+		t.Errorf("código %d\n%s%s", codigo, p.err, p.leer(t, "perfil.yaml"))
+	}
+	// Los valores por defecto los leen las recetas con {perfil.defecto.…}.
+	for _, par := range [][2]string{{"defecto.tipo", "t3.small"}, {"defecto.clave", "mi-clave"}, {"defecto.disco.gib", "20"}} {
+		if codigo := p.correr("opciones", par[0], par[1]); codigo != 0 {
+			t.Fatalf("%s: código %d\n%s%s", par[0], codigo, p.sal, p.err)
+		}
+	}
+	p.responde("aws ec2 describe-images --owners amazon --filters Name=name,Values=al2023-ami-2023.*-x86_64 Name=state,Values=available --query 'sort_by(Images,&CreationDate)[-1].ImageId'"+awsAcademy, `"ami-0abc"`)
+	p.correr("receta", "servidor-web", "--en-seco")
+	for _, trozo := range []string{"--instance-type t3.small", "--key-name mi-clave"} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en el servidor web en seco:\n%.3000s%s", trozo, p.sal, p.err)
+		}
+	}
+	// Lo que no se puede: quitar el sufijo, o renombrar lo que no es etiqueta ni patrón.
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"alumno", "--quitar"}, "[ERR] :: OPCION_NO_VALE :: opción: alumno · dato:  · reason: no se puede quitar\n"},
+		{[]string{"defecto.tipo", "--renombrar", "clase"}, "[ERR] :: OPCION_NO_VALE :: opción: defecto.tipo · dato: clase · reason: solo cambian de nombre las etiquetas y los patrones\n"},
+		{[]string{"patrones.vpc", "--renombrar", "subred"}, "[ERR] :: OPCION_NO_VALE :: opción: patrones.vpc · dato: subred · reason: ya hay «patrones.subred»\n"},
+		{[]string{"patrones.vpc", "x", "--quitar"}, "[ERR] :: OPCION_NO_VALE :: reason: nubeiro opciones [<clave> [<dato>|--quitar|--renombrar <nombre>]] [--json]\n"},
+	} {
+		if codigo := p.correr(append([]string{"opciones"}, c.args...)...); codigo != 2 || p.err.String() != c.want {
+			t.Errorf("%v: código %d\nerrores: %squiero:  %s", c.args, codigo, p.err, c.want)
+		}
 	}
 }
