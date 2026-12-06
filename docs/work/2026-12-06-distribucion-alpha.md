@@ -3,7 +3,7 @@
 Estado: activo · Rama: distribucion · Tests: `go test ./...` (`make test`); al cerrar T7, `scripts/check.sh` y `scripts/installer-e2e.sh`
 Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo»). Integrar v1 en `main` (D5, sin respuesta) y publicar el tag se preguntan con la candidata lista.
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
-Siguiente: T6 (macOS) y T7, `install.sh` y la prueba de instalación en local.
+Siguiente: T10 a T12 (repositorio y comprobaciones en GitHub, que también cierran T6) y, mientras corren, T8 y T9.
 
 Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
 
@@ -53,7 +53,7 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - [x] T4 · `nubeiro instalar` — `go test -race ./internal/entrega ./cmd/nubeiro`: instala contra un servidor de pruebas, deja el enlace y `instalacion.json`; suma torcida, binario que no arranca o que dice otra versión, enlace ajeno y descarga sin HTTPS no instalan nada; `--en-seco` no escribe en `~/.local`.
 - [x] T5 · `actualizar`, `volver` y `desinstalar` — mismas pruebas: al día no descarga, el canal no baja de versión sin `--version`, se guardan la versión en uso y la anterior, `volver` las cambia, y `desinstalar` deja `~/.config/nubeiro` y `~/.local/state/nubeiro` salvo con `--todo`.
 - [ ] T6 · macOS — `open` en vez de `xdg-open` y lo que salga al compilar y probar allí. Blocked by: none.
-- [ ] T7 · Paquete y prueba de instalación en local — `install.sh`, `scripts/build-release.sh`, `scripts/check.sh` y `scripts/installer-e2e.sh`: hogar limpio con espacios en la ruta, PATH sin Go, `aws` de mentira, instalar, repetir, rechazar bytes corruptos, actualizar desde una versión anterior, volver y desinstalar. Blocked by: T5.
+- [x] T7 · Paquete y prueba de instalación en local — `scripts/build-release.sh 0.1.0-alpha.1 && scripts/installer-e2e.sh dist/releases 0.1.0-alpha.1` pasa sus 10 pasos en Omarchy (en seco, instalador con bytes cambiados, hogar vacío con espacios, catálogo del binario, actualizar, repetir, versión con suma ajena, volver, lo del usuario byte a byte, desinstalar); `scripts/check.sh` en verde, sin shellcheck en este equipo.
 - [ ] T8 · Documentación — `docs/guia.md` (uso, orden por orden), `docs/distribucion.md` (versiones, instalación, comprobaciones, cómo se publica), ADR 0006, nota en el ADR 0004, `AGENTS.md` (el README lo enlaza y no existe), términos nuevos en `GLOSSARY.md`, `LICENSE` según D4. Blocked by: T5.
 - [ ] T9 · README con el estilo de la casa — cabecera `./NUBEIRO.sh`, `QUICK_START`, la fricción, qué hace, las órdenes, requisitos, estructura y estado; capturas de la portada y de una receta en `docs/assets/`. Blocked by: T7, T8.
 - [ ] T10 · Repositorio en GitHub — crear `samuhlo/nubeiro`, subir, descripción y temas, Pages con origen Actions, Dependabot para Go y Actions, aviso de secretos al subir; `LICENSE` MIT también en `samuhlo/n_ein`. Blocked by: T1.
