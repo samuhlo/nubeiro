@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -305,5 +307,36 @@ func TestLaVistaDeOpcionesLeeYCambiaLoMismoQueLaOrden(t *testing.T) {
 	p.correr("-once")
 	if !strings.Contains(p.sal.String(), "o  Opciones      samuel_lopez · sin") {
 		t.Errorf("inicio:\n%s", p.sal)
+	}
+}
+
+// Un perfil que es un enlace (dotfiles) se cambia en su sitio: el enlace
+// sigue siendo un enlace y el archivo de verdad conserva sus permisos.
+func TestOpcionesCambiaUnPerfilEnlazadoEnSuSitio(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.correr("opciones")
+	enlace := filepath.Join(p.rutas.Config, "perfil.yaml")
+	deVerdad := filepath.Join(t.TempDir(), "perfil.yaml")
+	if err := os.Rename(enlace, deVerdad); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(deVerdad, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(deVerdad, enlace); err != nil {
+		t.Fatal(err)
+	}
+	if codigo := p.correr("opciones", "alumno", "samuel_lopez"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if info, err := os.Lstat(enlace); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("el enlace ya no es un enlace: %v %v", info, err)
+	}
+	b, _ := os.ReadFile(deVerdad)
+	if !strings.Contains(string(b), "alumno: samuel_lopez") {
+		t.Errorf("el archivo de verdad no cambió:\n%s", b)
+	}
+	if info, _ := os.Stat(deVerdad); info.Mode().Perm() != 0o640 {
+		t.Errorf("permisos: %v", info.Mode().Perm())
 	}
 }

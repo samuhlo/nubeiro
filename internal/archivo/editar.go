@@ -363,7 +363,14 @@ func (t *texto) finDeLineas(i int) int {
 	return len(t.datos)
 }
 
+// sinLineas quita unas líneas. Si iban separadas por una línea en blanco de
+// lo de arriba y lo de abajo, se va también una de las dos: no quedan dos
+// seguidas donde había un grupo, ni una suelta al final del archivo.
 func (t *texto) sinLineas(desde, hasta int) []byte {
+	enBlanco := func(i int) bool { return i >= len(t.lineas) || strings.TrimSpace(t.linea(i)) == "" }
+	if desde > 0 && enBlanco(desde-1) && enBlanco(hasta+1) {
+		desde--
+	}
 	return t.reemplazar(t.lineas[desde], t.finDeLineas(hasta), "")
 }
 

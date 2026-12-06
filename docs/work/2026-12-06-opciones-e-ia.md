@@ -1,9 +1,9 @@
 # nubeiro · opciones, e IA con tu suscripción
 
-Estado: activo · Rama: opciones-e-ia · Tests: `scripts/check.sh`
+Estado: en espera · Rama: opciones-e-ia · Tests: `scripts/check.sh`
 Autorización: implementación de todo el plan y del actualizador (Samu, 2026-12-06: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final»). Fusionar, tags y publicar esperan a que Samu lo pida.
 Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
-Siguiente: T10 (repaso final de documentos) y T11 cuando Samu tenga lab.
+Siguiente: T11, con Samu: abrir un lab y, antes, entrar con las dos cuentas (`nubeiro ia entrar claude` en su terminal de siempre, que no tiene sesión, y `nubeiro ia entrar openai`, que abre el navegador). Con eso se prueba `pregunta` con Pi de verdad y el flujo completo de un enunciado.
 
 Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: ADR 0007 · Trabajo anterior, en espera de lab: `docs/work/2026-12-06-enunciados-nuevos.md`.
 
@@ -70,7 +70,7 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 
 ### B4 · cierre
 - [x] T12 · Actualizador dentro de nubeiro — `go test ./internal/pantalla -run "TestSistemaDice|TestSistemaAlDia|TestElInicioAvisa"` y `./cmd/nubeiro -run "TestNovedad|TestVolverYReabrir"` contra un servidor de releases de prueba: sale una versión, el inicio la avisa, `u` la instala y nubeiro se reabre en ella; sin red no tarda ni insiste. Contra el canal de verdad, la vista de sistema dijo `al día · mirado hoy 20:39`. Actualizar de verdad a una versión nueva espera a que se publique la siguiente.
-- [ ] T10 · Documentos — guía, terminal, brief, glosario («opciones», «identidad», «motor»), ADR 0007 con los motores, y la skill si cambia alguna orden que nombra. Va con cada tarea; aquí, el repaso final. Pedidos: P1, P2. Blocked by: T1–T9, T12.
+- [x] T10 · Documentos — `rg` de lo cambiado en README, `docs/` y la skill: guía (opciones, identidades, con IA, pantalla, instalar), `terminal.md` (nueve vistas, 012, 015, tabla de órdenes), `recetas.md` (formato de `ia.yaml`), brief, glosario, ADR 0007, `distribucion.md`, AGENTS y la skill; `go test ./cmd/nubeiro -run "TestLaSkill|TestAyuda"` en verde.
 - [ ] T11 · Ensayo en el lab, flujo completo — con la IA elegida y un lab abierto: un enunciado real de principio a fin, y lo que el trabajo anterior dejó esperando lab. Cada tropiezo, una tarea aquí. Pedidos: P3. Blocked by: T7 — espera: lab de Samu.
 
 ## Orden sugerido
@@ -84,3 +84,5 @@ T1 y T5 primero, que no dependen de nada. Después T6 y T7, lo que Samu pidió c
 - 2026-12-06 · Pendiente de que Samu confirme: que la IA entre con el programa de cada suscripción (Claude Code y Pi) y no con un inicio de sesión propio de nubeiro. Es la primera de «Propuestas» y condiciona T5, T6 y T7.
 - 2026-12-06 · Samu: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final». Da paso a la implementación con las propuestas tal como están (la IA entra con el programa de cada suscripción) y añade el pedido 4 (T12).
 - 2026-12-06 · Mirado al construir: el Pi del launcher entra con el proveedor `openai` («Sign in with ChatGPT»), no `openai-codex`; el motor `openai` usa ese. Claude Code no tiene orden para listar modelos: sus alias van escritos en el archivo del motor.
+- 2026-12-06 · Revisión antes de cerrar (`review`, de `84ae94d` a la rama): tres defectos encontrados probando y corregidos con su prueba. Ir y volver de identidad dejaba una línea en blanco más cada vez al final de `perfil.yaml`; una identidad guardada con el nombre de la de base la tapaba sin vuelta atrás; y un `perfil.yaml` enlazado (dotfiles) se cambiaba por un archivo suelto. De paso: quitar una opción en la pantalla pide `d` dos veces, y el fallo de un motor se lee también de su salida (claude dice ahí «Not logged in»).
+- 2026-12-06 · Sin comprobar de verdad, y por qué: preguntar con `openai` (hay que entrar con el navegador en la carpeta de nubeiro; las órdenes de Pi están sacadas de su `--help` y de su documentación 1.8.0, y `auth check` y `--list-models` probados sin sesión); `e` en la pantalla hasta el final (mismo motivo); actualizar a una versión nueva desde la pantalla (no hay ninguna más nueva publicada: probado contra un servidor de releases de prueba, y contra el canal de verdad solo «al día»).

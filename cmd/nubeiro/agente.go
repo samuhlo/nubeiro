@@ -58,7 +58,12 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 	}
 	razon := "no contestó nada"
 	if r.Codigo != 0 {
-		razon = "terminó con salida " + strconv.Itoa(r.Codigo) + ": " + strings.TrimSpace(string(r.Error))
+		// Hay programas que dicen el fallo por la salida y no por la de errores.
+		dijo := strings.TrimSpace(string(r.Error))
+		if dijo == "" {
+			dijo = respuesta
+		}
+		razon = "terminó con salida " + strconv.Itoa(r.Codigo) + ": " + dijo
 	}
 	return "", &errorOrden{1, "AGENTE_FALLA", []string{"agente", args[0], "reason", razon}}
 }

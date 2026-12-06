@@ -141,6 +141,17 @@ func TestOpcionesNuevaQuitarYRenombrar(t *testing.T) {
 	if len(f.renombradas) != 1 || f.renombradas[0] != [2]string{"etiquetas.proyecto", "curso"} {
 		t.Errorf("renombradas: %v", f.renombradas)
 	}
+	// Quitar pide la tecla dos veces; otra tecla en medio lo deja.
+	tecla(a, "d")
+	if len(f.quitadas) != 0 || !strings.Contains(pantalla(a), "d otra vez para quitar etiquetas.curso") {
+		t.Fatalf("d una vez ya quita, o no avisa: %v\n%s", f.quitadas, pantalla(a))
+	}
+	tecla(a, "k")
+	tecla(a, "j")
+	tecla(a, "d")
+	if len(f.quitadas) != 0 {
+		t.Fatalf("d, otra tecla y d no es dos veces: %v", f.quitadas)
+	}
 	tecla(a, "d")
 	if len(f.quitadas) != 1 || f.quitadas[0] != "etiquetas.curso" || !strings.Contains(pantalla(a), "quitada: etiquetas.curso (era «examen»)") {
 		t.Errorf("quitadas: %v\n%s", f.quitadas, pantalla(a))
@@ -160,6 +171,7 @@ func TestOpcionesNuevaQuitarYRenombrar(t *testing.T) {
 	}
 	// Lo que no es de un grupo ni se quita ni cambia de nombre.
 	irA(t, a, "alumno")
+	tecla(a, "d")
 	tecla(a, "d")
 	tecla(a, "r")
 	if len(f.quitadas) != 1 || len(f.renombradas) != 1 || a.arriba().(*Opciones).modo != "" {

@@ -288,7 +288,7 @@ nubeiro opciones patrones.vpc "red-{alumno}"        # cómo se llaman las VPC
 nubeiro opciones patrones.bucket "cubo-{alumno}"    # un patrón para un tipo que no lo tenía
 ```
 
-Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. `--quitar` borra una etiqueta, un patrón o un valor por defecto (o deja una preferencia como viene de serie) y `--renombrar` cambia el nombre de una etiqueta o de un patrón. Un dato que no vale no se guarda y se dice por qué. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
+Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. `--quitar` borra una etiqueta, un patrón o un valor por defecto (o deja una preferencia como viene de serie) y `--renombrar` cambia el nombre de una etiqueta o de un patrón. Un dato que no vale no se guarda y se dice por qué; uno que empieza por guion va detrás de `--` (`nubeiro opciones etiquetas.x -- -dato`). Si el archivo es un enlace a otro sitio (unos dotfiles), se cambia el de verdad y el enlace se queda. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
 
 ### Identidades: el sufijo de casa y el del examen
 

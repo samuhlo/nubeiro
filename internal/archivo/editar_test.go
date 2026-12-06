@@ -148,3 +148,26 @@ func TestRenombrarCambiaLaClaveYDejaSuDato(t *testing.T) {
 		t.Errorf("renombrar encima de otra: %v", err)
 	}
 }
+
+// Poner una clave al final y quitarla deja el archivo como estaba: ir y
+// volver muchas veces no lo llena de líneas en blanco.
+func TestPonerYQuitarAlFinalDejaElArchivoComoEstaba(t *testing.T) {
+	datos := []byte(yamlEditable)
+	for range 3 {
+		con, err := Poner(datos, []string{"identidad"}, "examen")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if datos, err = Quitar(con, []string{"identidad"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if string(datos) != yamlEditable {
+		t.Errorf("tras tres idas y vueltas:\n%q", datos)
+	}
+	// La línea en blanco que separa dos grupos que se quedan no se toca.
+	fuera, err := Quitar([]byte("a: 1\n\nb: 2\n\nc: 3\n"), []string{"b"})
+	if err != nil || string(fuera) != "a: 1\n\nc: 3\n" {
+		t.Errorf("quitar el de en medio: %q %v", fuera, err)
+	}
+}

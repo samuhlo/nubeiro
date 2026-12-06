@@ -74,8 +74,14 @@ func TestIdentidadParaUnaSolaOrden(t *testing.T) {
 	if seco := enSecoDeLaRed(t, p, "--identidad", "examen"); !strings.Contains(seco, "Value=VPC-samuel_lopez},{Key=Owner,Value=samuel_lopez},{Key=proyecto,Value=examen}]") {
 		t.Errorf("con --identidad:\n%s", seco)
 	}
-	if seco := enSecoDeLaRed(t, p, "--identidad=examen"); !strings.Contains(seco, "Value=VPC-samuel_lopez}") {
-		t.Errorf("con --identidad=:\n%s", seco)
+	for _, forma := range []string{"--identidad=examen", "-identidad=examen", "-identidad"} {
+		args := []string{forma}
+		if !strings.Contains(forma, "=") {
+			args = append(args, "examen")
+		}
+		if seco := enSecoDeLaRed(t, p, args...); !strings.Contains(seco, "Value=VPC-samuel_lopez}") {
+			t.Errorf("con %s:\n%s", forma, seco)
+		}
 	}
 	// Solo esa vez: la siguiente vuelve a la que está en uso, y el archivo no cambia.
 	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuh}") {
@@ -264,5 +270,39 @@ func TestEncargoSinIdentidadUsaLaQueEsteEnUso(t *testing.T) {
 	p.correr("identidad", "examen")
 	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuel_lopez}") {
 		t.Errorf("con la del examen en uso:\n%s", seco)
+	}
+}
+
+// Una identidad guardada no puede llamarse como la de base, ni la de base
+// tomar el nombre de una guardada: la taparía y no habría cómo volver a ella.
+func TestUnaIdentidadGuardadaNoTapaALaDeBase(t *testing.T) {
+	p := nuevaPrueba(t)
+	guardarExamen(t, p)
+	if codigo := p.correr("identidad", "guardar", "samuh", "--alumno", "otro"); codigo != 2 ||
+		p.err.String() != "[ERR] :: OPCION_NO_VALE :: identidad: samuh · reason: es la de base: se cambia con «nubeiro opciones alumno <sufijo>», o guarda otra con otro nombre\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+	if codigo := p.correr("opciones", "alumno", "examen"); codigo != 2 ||
+		p.err.String() != "[ERR] :: OPCION_NO_VALE :: opción: alumno · dato: examen · reason: ya hay una identidad guardada que se llama «examen», y la de base se llama como su alumno\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+	// Con la guardada en uso, su sufijo sí puede ser cualquiera.
+	p.correr("identidad", "examen")
+	if codigo := p.correr("opciones", "alumno", "examen"); codigo != 0 {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+}
+
+// Ir y volver de identidad deja perfil.yaml byte a byte como estaba.
+func TestCambiarDeIdentidadYVolverNoEnsuciaElPerfil(t *testing.T) {
+	p := nuevaPrueba(t)
+	guardarExamen(t, p)
+	antes := p.leer(t, "perfil.yaml")
+	for range 3 {
+		p.correr("identidad", "examen")
+		p.correr("identidad", "samuh")
+	}
+	if p.leer(t, "perfil.yaml") != antes {
+		t.Errorf("perfil.yaml:\n%q\nantes:\n%q", p.leer(t, "perfil.yaml"), antes)
 	}
 }

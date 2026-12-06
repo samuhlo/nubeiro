@@ -36,19 +36,19 @@ func (a *app) identidadDeLaOrden(args []string) ([]string, int) {
 	if falta {
 		return nil, a.fallo(2, "OPCION_NO_VALE", "reason", "di cuál: --identidad <nombre>")
 	}
-	a.identidad = pedida
-	if a.identidad != "" {
-		if _, err := a.hogar(); err != nil {
-			pedida := a.identidad
-			a.identidad = ""
-			if h, err2 := a.hogar(); err2 == nil {
-				if _, err3 := h.Perfil.Con(pedida); err3 != nil {
-					return nil, a.fallo(2, "IDENTIDAD_DESCONOCIDA", "identidad", pedida, "reason", err3.Error())
-				}
-			}
-			return nil, a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
-		}
+	if pedida == "" {
+		return resto, 0
 	}
+	// GUARD -> Se mira antes de repartir: una identidad que no existe es una
+	// orden que no se entiende (2), no un hogar roto (1).
+	h, err := a.hogar()
+	if err != nil {
+		return nil, a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	if _, err := h.Perfil.Con(pedida); err != nil {
+		return nil, a.fallo(2, "IDENTIDAD_DESCONOCIDA", "identidad", pedida, "reason", err.Error())
+	}
+	a.identidad = pedida
 	return resto, 0
 }
 
@@ -59,6 +59,9 @@ func sacarOpcion(args []string, nombre string) (resto []string, dato string, fal
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		pegado, esPegado := strings.CutPrefix(strings.TrimPrefix(arg, "-"), "-"+nombre+"=")
+		if !esPegado {
+			pegado, esPegado = strings.CutPrefix(arg, "-"+nombre+"=")
+		}
 		switch {
 		case arg == "--":
 			return append(resto, args[i:]...), dato, false

@@ -58,10 +58,14 @@ type Opciones struct {
 	buscando bool
 	filtro   string
 
+	// porQuitar es la clave sobre la que se pulsó d una vez: la segunda la quita.
+	porQuitar string
+
 	// motores es lo último mirado de los motores de ia; iaMirada dice si ya
-	// se miró alguna vez.
+	// se miró alguna vez, e iaErr por qué no se pudieron mirar.
 	motores  []MotorIA
 	iaMirada bool
+	iaErr    error
 }
 
 // iaMirada llega con el estado de los motores, que se mira aparte porque
@@ -227,7 +231,7 @@ func (v *Opciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return v.mirarIA(a)
 		}
 	case iaMirada:
-		v.iaMirada = true
+		v.iaMirada, v.iaErr = true, m.err
 		if m.err == nil {
 			v.motores = m.motores
 		}
@@ -268,6 +272,8 @@ func (v *Opciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		if v.modo != "" {
 			return v.escribir(a, m)
 		}
+		porQuitar := v.porQuitar
+		v.porQuitar = ""
 		tecla := m.String()
 		if mover(&v.cursor, len(v.ops), tecla) {
 			return nil
@@ -317,6 +323,13 @@ func (v *Opciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				a.Aviso = "esta no se quita: cámbiala con enter"
 				return nil
 			}
+			// GUARD -> Quitar es una sola tecla sobre el archivo de quien usa
+			// nubeiro: se pide dos veces, y cualquier otra tecla lo deja.
+			if porQuitar != o.Clave {
+				v.porQuitar = o.Clave
+				a.Aviso = "d otra vez para quitar " + o.Clave
+				return nil
+			}
 			if err := a.F.QuitarOpcion(o.Clave); err != nil {
 				a.Aviso = err.Error()
 				return nil
@@ -337,7 +350,11 @@ func (v *Opciones) cambiar(a *App, o hogar.Opcion) tea.Cmd {
 		for _, m := range v.motores {
 			lista = append(lista, eleccion{dato: m.Nombre, nota: m.Estado})
 		}
-		if len(lista) == 0 {
+		switch {
+		case v.iaErr != nil:
+			a.Aviso = v.iaErr.Error()
+			return nil
+		case len(lista) == 0:
 			a.Aviso = "todavía se están mirando los motores"
 			return nil
 		}
@@ -596,8 +613,11 @@ func (v *Opciones) ficha(o hogar.Opcion, n int) []string {
 	// En el apartado de ia, cómo está cada motor: es lo que dice si se puede
 	// preguntar ya o hay que entrar antes.
 	out = append(out, "")
-	if !v.iaMirada {
+	switch {
+	case !v.iaMirada:
 		return append(out, gris("mirando la sesión de los motores…"))
+	case v.iaErr != nil:
+		return append(out, parrafo(v.iaErr.Error(), n)...)
 	}
 	var ms []Par
 	for _, m := range v.motores {

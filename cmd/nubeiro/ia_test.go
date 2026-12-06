@@ -270,6 +270,11 @@ func TestSinSesionLasOrdenesConIADicenComoEntrar(t *testing.T) {
 	if codigo := p.correr("pregunta", "hola"); codigo != 1 || p.err.String() != "[ERR] :: AGENTE_FALLA :: agente: claude · reason: terminó con salida 1: Not logged in · Please run /login\n" {
 		t.Errorf("código %d, %s", codigo, p.err)
 	}
+	// El fallo se lee también de la salida, que es donde lo dice claude.
+	p.doble.Respuestas[claudePregunta] = orden.Respuesta{Codigo: 1, Salida: []byte("Credit balance is too low\n")}
+	if codigo := p.correr("pregunta", "hola"); codigo != 1 || p.err.String() != "[ERR] :: AGENTE_FALLA :: agente: claude · reason: terminó con salida 1: Credit balance is too low\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
 	// Y uno que termina bien sin decir nada, también.
 	p.responde(claudePregunta, "\n")
 	if codigo := p.correr("pregunta", "hola"); codigo != 1 || p.err.String() != "[ERR] :: AGENTE_FALLA :: agente: claude · reason: no contestó nada\n" {

@@ -325,6 +325,9 @@ func (h *Hogar) dondeVa(clave, dato string) (cambio, error) {
 		case !reAlumno.MatchString(dato):
 			return noVale(c, "va dentro de los nombres de los recursos: solo letras, números, «-», «_» y «.»")
 		}
+		if _, guardada := p.Identidades[dato]; guardada && len(c.ruta) == 1 {
+			return noVale(c, "ya hay una identidad guardada que se llama «"+dato+"», y la de base se llama como su alumno")
+		}
 		return c, nil
 	case clave == "nombre_completo":
 		return cambio{ruta: enIdentidad("nombre_completo", "", "nombre_completo"), dato: dato}, nil
@@ -424,9 +427,10 @@ func GuardarIdentidad(r Rutas, nombre string, id Identidad) error {
 	switch {
 	case !reIdentidad.MatchString(nombre) || nombre == "guardar" || nombre == "quitar":
 		return &NoVale{Clave: nombre, Razon: "ese nombre no vale: letras, números, «-» y «_», y ni «guardar» ni «quitar»"}
-	case nombre == base && h.Perfil.Identidades[nombre].Alumno == "" && id.Alumno == "":
-		// La de base se cambia en su sitio: arriba, con opciones.
-		return &NoVale{Clave: nombre, Razon: "es la de base: cámbiala con «nubeiro opciones alumno <sufijo>»"}
+	case nombre == base:
+		// GUARD -> Una guardada con el nombre de la de base la taparía, y ya
+		// no habría cómo volver a ella.
+		return &NoVale{Clave: nombre, Razon: "es la de base: se cambia con «nubeiro opciones alumno <sufijo>», o guarda otra con otro nombre"}
 	case id.Alumno == "" && id.NombreCompleto == "" && len(id.Etiquetas) == 0:
 		return &NoVale{Clave: nombre, Razon: "di qué cambia en ella: --alumno, --nombre-completo o --etiqueta clave=valor"}
 	}
@@ -528,7 +532,16 @@ func (h *Hogar) escribir(c cambio, clave string, cambiar func([]byte) ([]byte, e
 }
 
 // guardar escribe el archivo entero de una vez: o queda el nuevo o el de antes.
+// MOTIVO -> Si el archivo es un enlace (unos dotfiles), se escribe el de
+// verdad y con sus permisos: cambiar una opción no rompe el enlace.
 func guardar(ruta string, datos []byte) error {
+	if real, err := filepath.EvalSymlinks(ruta); err == nil {
+		ruta = real
+	}
+	modo := os.FileMode(0o600)
+	if info, err := os.Stat(ruta); err == nil {
+		modo = info.Mode().Perm()
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(ruta), ".opciones-*")
 	if err != nil {
 		return err
@@ -538,7 +551,7 @@ func guardar(ruta string, datos []byte) error {
 		tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := tmp.Chmod(modo); err != nil {
 		tmp.Close()
 		return err
 	}
