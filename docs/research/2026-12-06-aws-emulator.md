@@ -1,6 +1,6 @@
 # AWS Emulator: lo que hay que saber para usarlo desde nubeiro
 
-Fecha: 2026-12-06 · Para: `docs/work/2026-12-06-emulador.md` · Fuentes: la guía oficial y el repositorio de AWS, leídos hoy. Nada de esto está probado en casa todavía: lo prueba la tarea T1.
+Fecha: 2026-12-06 · Para: `docs/work/2026-12-06-emulador.md` · Fuentes: la guía oficial y el repositorio de AWS, leídos hoy. Probado ese mismo día en main-pc (ver «Probado en main-pc»); en el Mac mini, todavía no.
 
 AWS Emulator es el emulador oficial de las API de AWS. Salió el 11 de noviembre de 2026. Es un programa local, sin cuenta y sin coste, escrito en Rust, con licencia CC0-1.0 [blog, repo].
 
@@ -102,15 +102,63 @@ AWS Emulator es el emulador oficial de las API de AWS. Salió el 11 de noviembre
 - **Lo que una receta no podrá hacer ahí**: entrar en una máquina o copiarle ficheros, mirar si una web contesta, lo de dentro por SSM, los access point multirregión (S3 Control), y la receta de MP5162 con sus dos regiones salvo con dos emuladores.
 - **Pasar en el emulador no dice que el lab lo permita**: no reproduce los permisos de `LabRole`.
 
+## Probado en main-pc
+
+El 2026-12-06, con la versión 1.0.1046 (del 2026-12-04) en contenedor, Docker 29.9.2 sobre Linux x86_64, AWS CLI 2.37.9 y nubeiro tal como estaba en `6444d80`, con un perfil de AWS CLI hecho a mano en un `HOME` de ensayo.
+
+### La imagen y el arranque
+
+- Construir la imagen tarda 41 s y ocupa 2,39 GB; el paquete son 212 MB. `aws-emulator -v` da versión, fecha y commit.
+- Con `docker run -d --rm --name … --user "$(id -u):$(id -g)"` y lo demás como en la guía, `/__admin/health` contesta `ok` a los 0,5 s.
+- En reposo usa 218 MiB. Con las tres recetas de abajo y unas cuarenta órdenes sueltas se movió entre 220 y 400 MiB: lejos del tope de 2 GiB.
+- `--telemetry off` queda dicho en el registro: «telemetry: disabled».
+- `docker stop` tarda 0,2 s: parada limpia, el contenedor desaparece (`--rm`) y los ficheros de `~/.aws/emulator/9297/` se borran. La carpeta queda, vacía.
+- `--idle-timeout 20` lo paró solo a los 21 s de la última llamada, igual de limpio. **Mirar `/__admin/health` no cuenta como llamada**: una pantalla puede preguntar el estado sin mantenerlo despierto.
+- Cada arranque nace vacío: lo creado antes ya no está.
+
+### El certificado y el perfil
+
+- El certificado es autofirmado (`CN=rcgen self signed cert`) y vale para `localhost`, `127.0.0.1` y `::1`, nada más. **Desde otro equipo, el túnel es el único camino.**
+- Un perfil con `region`, `endpoint_url`, `ca_bundle` y `s3.signature_version = s3v4` en `~/.aws/config`, y las dos claves en `~/.aws/credentials`, basta. Las órdenes de nubeiro, con su `--profile emulador --region us-east-1` de siempre, funcionan sin tocar nada, y copiadas a la terminal también.
+- nubeiro lo lista como un contexto más, «conectado», con la cuenta `000000000000`.
+- Las dos variables de la guía no hacen falta para el catálogo. `AWS_EC2_METADATA_DISABLED` ya va en todas las órdenes de nubeiro. `AWS_DISABLE_HOST_PREFIX_INJECTION` no cambia nada de lo que el catálogo usa: ni la variable ni `disable_host_prefix_injection` en el perfil hacen llegar S3 Control, que sigue saliendo hacia `https://000000000000.127.0.0.1:9297` y da «Could not connect to the endpoint URL».
+
+### Las recetas
+
+| Receta | Ejecutar | Comprobar | Limpiar |
+| --- | --- | --- | --- |
+| `bucket` | 3 de 3, 2,5 s | 3 bien | todo borrado |
+| `red-publica-privada` | 48 de 48, tras crear a mano lo del lab | 22 bien, 1 mal (http), 1 a mano | todo borrado |
+| `servidor-web` | 30 de 30, 21 s | 4 bien, 1 mal (http) | todo borrado |
+
+El guion de `bucket` (`nubeiro receta guion bucket`) corre tal cual.
+
+- **Una máquina pasa de `pending` a `running`** en unos 15 s y `aws ec2 wait instance-running` termina. Los `wait` de VPC y subred también.
+- **Está el parámetro público de SSM** de Amazon Linux 2023 (`/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64`) y `resolve:ssm:` vale en `run-instances`. De Windows solo hay `Windows_Server-2022-English-Full-Base`; el catálogo pide la de 2025.
+- **Hay VPC por defecto**, con una subred por zona (`us-east-1a` a `us-east-1f`).
+- **No está lo que el lab trae puesto**: ni `LabRole`, ni `LabInstanceProfile`, ni el par de claves `vockey`. `run-instances` mira que el perfil de instancia exista y falla con `InvalidParameterValue`. Hay que crearlos tras cada arranque.
+- **Las IP públicas son inventadas** (`3.0.0.2`, `3.0.0.3`) y en internet son de otro. La comprobación «responde por http» sale hacia ahí y falla a los 5 s (`salida 28`); `nubeiro entrar`, `copiar` y `llega` irían a una máquina ajena.
+- **No separa regiones**: con `--region eu-south-2` se ve la misma VPC.
+- Los 18 servicios del catálogo contestan a una orden de listar; `pricing` también.
+- Una operación sin hacer: `An error occurred (NotImplemented) when calling the GetCostAndUsage operation: operation GetCostAndUsage is scaffolded but not implemented in this emulator`.
+
+### Parado, o con claves viejas
+
+- Parado, AWS CLI dice `Could not connect to the endpoint URL: "https://127.0.0.1:9297/"`, también si falta el certificado. nubeiro lo da por «desconocido» y aconseja `nubeiro conectar emulador`, que no arregla nada.
+- Con las claves de otro arranque: `InvalidClientTokenId`. nubeiro dice «sin conectar» y aconseja lo mismo.
+
+### El Mac mini, mirado sin tocar
+
+- macOS arm64, Docker 29.5.2 sobre colima. La máquina de colima tiene 4 CPU y **3 GiB**, y lo que ya corre allí usa unos 660 MiB: el tope de 2 GiB de la guía no cabe con holgura.
+- `docker` está en `/usr/local/bin`, que no está en el `PATH` de una orden lanzada por ssh.
+- El puerto 9297 está libre y no hay `~/.aws`.
+
 ## Sin saber
 
-- Para qué nombres vale el certificado. Si solo vale para `127.0.0.1`, el túnel es el único camino desde otro equipo.
-- Qué servicios del catálogo pasan y cuánto: no he podido leer las puntuaciones de la página de versiones. Son `ec2`, `s3api`, `batch`, `elbv2`, `ssm`, `iam`, `ecs`, `efs`, `dynamodb`, `rds`, `autoscaling`, `ecr`, `sns`, `scheduler`, `budgets`, `cloudwatch`, `logs`, `sts`.
-- Si una máquina pasa de `pending` a `running` y si `aws ec2 wait` termina.
-- Si están las imágenes (AMI) y los parámetros públicos de SSM que usan las recetas.
-- Si `AWS_DISABLE_HOST_PREFIX_INJECTION` y `AWS_EC2_METADATA_DISABLED` tienen equivalente en el perfil o tienen que ir en el entorno de cada orden.
-- Cuánta memoria pide con una receta entera montada.
-- Qué versión es la última y cada cuánto conviene reconstruir la imagen.
+- En el Mac mini: si la imagen aarch64 se construye igual, si el emulador (usuario 1000 del contenedor) puede escribir sus ficheros en la carpeta montada de macOS, y cuánto tarda el túnel.
+- Las puntuaciones de fidelidad por servicio de la página de versiones. Lo que importa aquí, qué recetas pasan, lo dirá el ensayo del catálogo (T6).
+- Cuánta memoria pide con las recetas grandes (fargate, lotes, web balanceada).
+- Cada cuánto conviene reconstruir la imagen: el paquete de `LTS/latest` del día 6 era del día 4.
 
 ## Fuentes
 
