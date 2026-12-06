@@ -40,9 +40,11 @@ Conexión, aceptación, etiqueta, rutas en los dos sentidos, reglas de SG y NACL
 
 ### 3 · servidor web
 Máquina con Apache por user-data, grupo de seguridad y etiquetas.
-Sí/no, y también como piezas sueltas después: segundo disco (creado, adjuntado y, en una máquina nueva, formateado y montado por user-data) · ampliar un volumen · cambiar el tipo (parar, cambiar, arrancar) · crear una AMI · lanzar una copia desde la AMI · alarma de CPU en CloudWatch.
+Sí/no, y también como piezas sueltas después: segundo disco (creado, adjuntado y, en una máquina nueva, formateado y montado por user-data, con xfs o ext4 y donde se diga) · ampliar un volumen · cambiar el tipo (parar, cambiar, arrancar) · crear una AMI · lanzar una copia desde la AMI · alarma de CPU en CloudWatch.
+Ampliar los discos y cambiar el tipo cae en la máquina, antes de la AMI, o en la copia, después de lanzarla (`cambios_en_copia`).
+Con el perfil de instancia, tras ampliar un disco su sistema de archivos se agranda por dentro (pieza `disco-crecer`) y, si los cambios van en la copia, al final se enseña por dentro: cpu, memoria, discos y Apache. Sin perfil, eso queda como comprobación a mano.
 - `practica-02`: `ec2-web-base` · AL2023 · t3.micro · `vockey` · SG 22 y 80 · disco raíz 8→10 GiB · `ami-web-apache` · `ec2-web-copia` con `SG-web` (AWS no deja que un grupo se llame `sg-…`).
-- `a1`: `ec2-base` t2.micro en us-east-1d · `disco_aux` gp3 8→12 GiB · `ami-servidor-web` · `ec2-web` · t2.micro→t2.medium · `SG-EC2-Base` (22), `SG-EC2-Web` (22, 80, 443) · etiquetas `proyecto=MP5161-UD2`, `funcion=…`, `responsable=Samuel-Lopez-Lopez` · alarma CPU > 80 %.
+- `a1`: `ec2-base` t2.micro en us-east-1d · `disco_aux` gp3 de 8 GiB con ext4 en `/mnt/disco_aux` · `ami-servidor-web` · `ec2-web`, y en ella, como dice el enunciado («En ec2-web ampliar disco_aux de 8 a 12 GiB y cambiar a un tipo con más vCPU y RAM»), el disco a 12 GiB y t2.micro→t2.medium · `SG-EC2-Base` (22), `SG-EC2-Web` (22, 80, 443) · etiquetas `proyecto=MP5161-UD2`, `funcion=…`, `responsable=Samuel-Lopez-Lopez` · alarma CPU > 80 %.
 
 ### 4 · web balanceada
 Dos subredes públicas en dos zonas (en VPC nueva o en la por defecto), grupo del balanceador y grupo de los servidores encadenados (80 a los servidores solo desde el SG del ALB), plantilla de lanzamiento, grupo de destino, ALB con su listener.
@@ -148,15 +150,29 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 |---|---|
 | red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl (y de ping) · asociar nacl · endpoint (de gateway o de interfaz) · peering (crear, aceptar) |
 | cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla · máquina desde plantilla · máquina windows |
-| balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado |
+| balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado · la cronología de un auto scaling (sus actividades y los cambios de sus alarmas, en orden) |
 | almacenamiento | bucket · subir fichero · subir una carpeta · web estática · lectura pública · ciclo de vida de las versiones viejas · aviso de cambios a sns · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
+| bases de datos | grupo de subredes de rds · base de datos en rds (mariadb, mysql o postgresql; la contraseña la gestiona rds en secrets manager) · tabla de dynamodb (con o sin clave de ordenación) · poner un elemento. **Sin pasar por un lab** |
+| identidad | usuario de iam · grupo de iam · meter un usuario en un grupo · dar una política a un grupo. En Learner Lab IAM está cerrado: valen en la cuenta del instituto. **Sin pasar por un lab** |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
+| dentro de la máquina | formatear y montar un disco (fstab por UUID) · agrandar el sistema de archivos tras ampliar un disco · ver la máquina por dentro (cpu, memoria, discos, servicios) · cargar la cpu un rato. Van por Systems Manager; el mismo guion entra por ssh con `nubeiro entrar --pieza` |
+| por qué no llego | a una máquina (encendida y sana, ip pública, ruta a internet, grupo de seguridad, nacl) · a un balanceador (activo, de cara a internet, listener, grupo de seguridad, destinos sanos). Solo miran; son lo que pasa `nubeiro llega` |
 | varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · tema de sns · correo al tema |
 
 ## Tipos de recurso del explorador
 
-vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns
+vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · base de datos · tabla de dynamodb · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns · usuario de iam · grupo de iam · rol de iam
+
+## Simulacros
+
+Enunciados al estilo de los puntuables, con otros nombres y otros números, para practicar sin instrucciones. Cada uno se corrige con la receta que lo resolvería.
+
+| Simulacro | Se parece a | Receta |
+|---|---|---|
+| `servidor-desde-imagen` | MP5161 · A1 | 3 servidor web |
+| `web-que-escala` | MP5161 · A2 | 4 web balanceada |
+| `red-con-bastion` | MP5163 · laboratorio de VPC | 1 red pública y privada |
 
 ## Valores que cambian entre enunciados
 
@@ -192,4 +208,4 @@ Son los que el formulario pone delante. El resto va en «avanzado».
 
 ## Lo que falta de MP5162
 
-- El módulo se llama de bases de datos, pero lo guardado hasta ahora es almacenamiento (S3). Si llega una práctica de RDS o DynamoDB, entra aquí como receta nueva.
+- El módulo se llama de bases de datos, pero lo guardado hasta ahora es almacenamiento (S3). Para cuando llegue una práctica de RDS o DynamoDB ya hay piezas y tipos de recurso (2026-12-06), escritos contra los modelos de AWS CLI y sin pasar por un lab: la primera práctica dirá qué les falta, y de ella saldrá la receta.

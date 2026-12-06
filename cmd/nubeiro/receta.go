@@ -38,6 +38,8 @@ func (a *app) receta(args []string) int {
 		return a.recetaLeer(args[1:])
 	case "guion":
 		return a.recetaGuion(args[1:])
+	case "hoja":
+		return a.recetaHoja(args[1:])
 	case "editar":
 		return a.recetaEditar(args[1:])
 	case "nueva":
@@ -146,6 +148,7 @@ func (a *app) recetaComprobar(args []string) int {
 				contar(len(n.Recursos), "tipo de recurso", "tipos de recurso"),
 				contar(len(n.Listas), "lista", "listas"),
 				contar(len(n.Tarifas), "tarifa", "tarifas"),
+				contar(len(n.Simulacros), "simulacro", "simulacros"),
 			}, " · ")})
 			avisos = append(avisos, n.ValidarTodo(op)...)
 		}
@@ -266,12 +269,10 @@ func (a *app) recetaGuion(args []string) int {
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}
-	if o.variante != "" {
-		if err := f.ElegirVariante(o.variante); err != nil {
-			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
-		}
+	if codigo := a.elegirVariante(f, o.variante); codigo != 0 {
+		return codigo
 	}
-	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}
 	g, err := guion.Escribir(nube, e, f, guion.Opciones{Perfil: t.c.Perfil, Region: t.c.Region, Version: version, Fecha: a.ahora().Format("2006-01-02")})
@@ -366,7 +367,13 @@ var reNombre = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 // recetaNueva crea una receta desde la plantilla del proveedor y la abre.
 func (a *app) recetaNueva(args []string) int {
 	if len(args) == 0 {
-		return a.fallo(2, "FALTA_RECETA", "reason", "di cómo se llama: nubeiro receta nueva <nombre>")
+		return a.fallo(2, "FALTA_RECETA", "reason", "di cómo se llama: nubeiro receta nueva <nombre> [--desde <descripción o fichero>]")
+	}
+	if len(args) > 1 {
+		if args[1] != "--desde" || len(args) < 3 {
+			return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro receta nueva <nombre> [--desde <descripción o fichero>]")
+		}
+		return a.recetaNuevaDesde(args[0], args[2:])
 	}
 	ruta, err := a.crearReceta(args[0])
 	if err != nil {

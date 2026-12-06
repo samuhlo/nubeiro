@@ -39,6 +39,9 @@ const (
 	Reutilizado EstadoPaso = "reutilizado"
 	Saltado     EstadoPaso = "saltado"
 	Fallado     EstadoPaso = "fallado"
+	// AMano es un paso que hace una persona, ya dicho y a la espera de que
+	// lo haga: al seguir se da por hecho.
+	AMano EstadoPaso = "a mano"
 )
 
 // Terminado dice si el paso o tramo no hay que volver a hacerlo.
@@ -55,6 +58,7 @@ type Ejecucion struct {
 	Region    string          `json:"region"`
 	Cuenta    string          `json:"cuenta,omitempty"`
 	Variante  string          `json:"variante,omitempty"`
+	Encargo   string          `json:"encargo,omitempty"` // el encargo abierto cuando se lanzó
 	Valores   []ValorGuardado `json:"valores"`
 	Estado    EstadoEjecucion `json:"estado"`
 	Inicio    time.Time       `json:"inicio"`

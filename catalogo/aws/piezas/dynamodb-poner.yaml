@@ -1,0 +1,23 @@
+pieza: dynamodb-poner
+titulo: poner un elemento en una tabla de dynamodb
+describe: >
+  Guarda un elemento en una tabla de DynamoDB. Si ya había uno con esa
+  clave, lo sustituye.
+servicios: [dynamodb]
+sobre: tabla-dynamodb
+grupo: almacenamiento
+resumen: un elemento, escrito como json de dynamodb
+valores:
+  tabla_nombre: { titulo: tabla, tipo: recurso, de: tabla-dynamodb }
+  # Sin valor por defecto: un json lleva llaves, que en un defecto serían
+  # sustituciones. Se da con --valor o en una hoja.
+  dato_json:    { titulo: elemento en json, explica: "En el json de DynamoDB cada dato dice su tipo (S texto, N número, BOOL); por ejemplo, id en S con «1» y nombre en S con «prueba»." }
+pasos:
+  - id: poner
+    titulo: elemento
+    explica: >
+      Un elemento es un conjunto de atributos; tiene que traer los de la
+      clave de la tabla. Poner uno con una clave que ya existe lo sustituye
+      entero.
+    orden: aws dynamodb put-item --table-name {tabla_nombre} --item {dato_json}
+    deshace: "no"

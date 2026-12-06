@@ -168,6 +168,13 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 		w.linea("if " + prueba(p.Cuando...) + "; then")
 		w.sangria += "  "
 	}
+	if p.Manual != "" {
+		// Un paso a mano: el guion lo dice y espera a que la persona lo haga.
+		w.linea("echo " + w.convertir("a mano: "+strings.Join(strings.Fields(p.Manual), " "), dentroDobles, true))
+		w.linea("read -r -p 'enter cuando esté hecho: ' _")
+		w.cerrar(p, antes)
+		return
+	}
 	w.etqPaso = p.Etiquetas
 	w.region = "\"${REGION}\""
 	if p.Region != "" {

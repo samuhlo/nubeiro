@@ -90,7 +90,7 @@ func (v *Acciones) acciones() []FilaReceta {
 		if v.servicio != "" && !es(f, v.servicio) {
 			continue
 		}
-		if v.buscar != "" && !strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+strings.Join(f.Servicios, " ")), strings.ToLower(v.buscar)) {
+		if v.buscar != "" && !coincide(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.Describe+" "+strings.Join(f.Servicios, " "), v.buscar) {
 			continue
 		}
 		out = append(out, f)

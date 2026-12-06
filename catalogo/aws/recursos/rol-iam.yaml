@@ -1,0 +1,29 @@
+# Tipo de recurso «rol-iam» para el explorador. Formato en docs/design/recetas.md.
+recurso: rol-iam
+titulo: rol de iam
+que_es: >
+  Unos permisos que alguien asume durante un rato: un servicio (una máquina,
+  una tarea) o una persona. En Learner Lab solo se usan los que ya hay
+  (LabRole).
+plural: roles de iam
+grupo: varios
+orden: 6
+servicio: IAM
+global: sí
+lista:
+  orden: aws iam list-roles
+  elementos: "Roles[]"
+  id: RoleName
+  nombre: RoleName
+  columnas:
+    creado: CreateDate
+ver:
+  orden: aws iam get-role --role-name {id}
+  elemento: Role
+  campos:
+    - { titulo: arn, valor: Arn }
+    - { titulo: descripción, valor: Description }
+    - { titulo: creado, valor: CreateDate }
+    - { titulo: quién puede asumirlo, valor: "join(' · ', AssumeRolePolicyDocument.Statement[].Principal.Service | [?type(@)=='string'] || `[]`)" }
+consola: "iam/home#/roles/details/{id}"
+borrar: aws iam delete-role --role-name {id}

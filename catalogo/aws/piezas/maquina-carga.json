@@ -1,0 +1,1 @@
+{"commands": ["echo {fichero64:maquina-carga.sh} | base64 -d | bash"]}

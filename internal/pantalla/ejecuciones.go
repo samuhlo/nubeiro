@@ -21,6 +21,8 @@ import (
 // Ejecuciones es la vista 010.
 type Ejecuciones struct {
 	cursor  int
+	solo    bool // solo las del encargo abierto
+	todas   []*ejecucion.Ejecucion
 	ejs     []*ejecucion.Ejecucion
 	err     error
 	cargado bool
@@ -46,8 +48,8 @@ func (v *Ejecuciones) Cargar(a *App) tea.Msg {
 func (v *Ejecuciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case ejecucionesCargadas:
-		v.ejs, v.err, v.linea, v.real, v.cargado = m.ejs, m.err, m.linea, m.real, true
-		v.cursor = min(v.cursor, max(len(v.ejs)-1, 0))
+		v.todas, v.err, v.linea, v.real, v.cargado = m.ejs, m.err, m.linea, m.real, true
+		v.filtrar(a)
 	case tea.KeyPressMsg:
 		tecla := m.String()
 		if mover(&v.cursor, len(v.ejs), tecla) {
@@ -58,6 +60,14 @@ func (v *Ejecuciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return tea.Quit
 		case "esc":
 			return a.Cambiar("inicio")
+		case "e":
+			if a.encargo() == "" {
+				a.Aviso = "no hay ningún encargo abierto: nubeiro encargo abrir <nombre>"
+				return nil
+			}
+			v.solo = !v.solo
+			v.filtrar(a)
+			return nil
 		}
 		if len(v.ejs) == 0 {
 			return nil
@@ -112,6 +122,21 @@ func (v *Ejecuciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	return nil
 }
 
+// filtrar deja a la vista todas las ejecuciones o solo las del encargo
+// abierto.
+func (v *Ejecuciones) filtrar(a *App) {
+	v.ejs = v.todas
+	if e := a.encargo(); v.solo && e != "" {
+		v.ejs = nil
+		for _, ej := range v.todas {
+			if ej.Encargo == e {
+				v.ejs = append(v.ejs, ej)
+			}
+		}
+	}
+	v.cursor = min(v.cursor, max(len(v.ejs)-1, 0))
+}
+
 // planDe es el plan de la receta, o nada si no se puede calcular.
 func planDe(r Receta) []ejecucion.PasoPlan {
 	p, _ := r.Plan()
@@ -136,6 +161,9 @@ func fichaEjecucion(e *ejecucion.Ejecucion, ahora time.Time, n int) []string {
 	}
 	if e.Variante != "" {
 		ps = append(ps, Par{"variante", e.Variante})
+	}
+	if e.Encargo != "" {
+		ps = append(ps, Par{"encargo", e.Encargo})
 	}
 	var tuyos []string
 	for _, v := range e.Valores {
@@ -190,7 +218,11 @@ func noVacios(ts ...string) []string {
 func (v *Ejecuciones) Pintar(a *App) string {
 	var b strings.Builder
 	b.WriteString(a.cabecera("ejecuciones", v.linea, v.real) + "\n\n")
-	b.WriteString(titulo("010", "ejecuciones", "") + "\n\n")
+	detalle := ""
+	if e := a.encargo(); v.solo && e != "" {
+		detalle = "encargo " + e
+	}
+	b.WriteString(titulo("010", "ejecuciones", detalle) + "\n\n")
 	switch {
 	case !v.cargado:
 		b.WriteString("  " + gris("leyendo las ejecuciones…") + "\n")
@@ -222,7 +254,15 @@ func (v *Ejecuciones) Pintar(a *App) string {
 	for _, l := range a.columnas(lineas, v.cursor, 8, ficha) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + a.pie("enter ver", "s seguir", "b comprobar", "o órdenes", "L limpiar", "esc inicio", "q salir") + "\n")
+	teclas := []string{"enter ver", "s seguir", "b comprobar", "o órdenes", "L limpiar"}
+	if a.encargo() != "" {
+		if v.solo {
+			teclas = append(teclas, "e todas")
+		} else {
+			teclas = append(teclas, "e solo el encargo")
+		}
+	}
+	b.WriteString("\n" + a.pie(append(teclas, "esc inicio", "q salir")...) + "\n")
 	return b.String()
 }
 

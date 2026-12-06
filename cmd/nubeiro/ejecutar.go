@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/samuhlo/nubeiro/internal/archivo"
@@ -33,6 +34,8 @@ import (
 // opcionesEjecutar son las opciones comunes de receta y seguir.
 type opcionesEjecutar struct {
 	variante, contexto, region, confirmar string
+	hoja                                  string // fichero con valores, antes de los --valor
+	hasta                                 string // id del paso tras el que para
 	valores                               []string
 	si, ordenes, explica, enSeco, json    bool
 	informe                               bool
@@ -43,6 +46,8 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 	fs.StringVar(&o.contexto, "contexto", "", "contexto")
 	fs.StringVar(&o.region, "region", "", "región")
 	fs.StringVar(&o.confirmar, "confirmar", "", "confirmación escrita")
+	fs.StringVar(&o.hoja, "hoja", "", "hoja de valores")
+	fs.StringVar(&o.hasta, "hasta", "", "para tras ese paso")
 	fs.Func("valor", "clave=dato", func(s string) error { o.valores = append(o.valores, s); return nil })
 	fs.BoolVar(&o.si, "si", false, "sin preguntar")
 	fs.BoolVar(&o.ordenes, "ordenes", false, "enseña las órdenes")
@@ -65,15 +70,17 @@ func (a *app) recetas(args []string) int {
 	fs := flag.NewFlagSet("recetas", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	pedido := fs.String("por", "tema", "tema, modulo o servicio")
+	comoJSON := fs.Bool("json", false, "una línea json por receta")
 	sueltos, err := leerOpciones(fs, args)
 	por, vale := hogar.LeerRecetasPor(*pedido)
 	if err != nil || len(sueltos) != 0 || !vale {
-		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro recetas [--por tema|modulo|servicio]")
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro recetas [--por tema|modulo|servicio] [--json]")
 	}
 	cat := a.catalogo()
 	type fila struct {
 		grupo, nombre, titulo, servicios, variantes, origen, fuente string
 		orden, posicion                                             int
+		json                                                        map[string]any
 	}
 	var filas []fila
 	for _, prov := range cat.Nombres() {
@@ -111,6 +118,9 @@ func (a *app) recetas(args []string) int {
 					f.posicion = i
 				}
 			}
+			if *comoJSON {
+				f.json = recetaJSON(n, nombre, e)
+			}
 			filas = append(filas, f)
 		}
 	}
@@ -123,6 +133,12 @@ func (a *app) recetas(args []string) int {
 		}
 		return archivo.AntesEnSuGrupo(filas[i].orden, filas[i].nombre, filas[j].orden, filas[j].nombre)
 	})
+	if *comoJSON {
+		for _, f := range filas {
+			a.escribirJSON(f.json)
+		}
+		return 0
+	}
 	fmt.Fprintln(a.sal, "nubeiro · recetas")
 	if len(filas) == 0 {
 		fmt.Fprintln(a.sal, "  ninguna")
@@ -149,6 +165,26 @@ func (a *app) recetas(args []string) int {
 		fmt.Fprintln(a.sal, b.String())
 	}
 	return 0
+}
+
+// recetaJSON es una receta en la lista con --json: lo que hace falta para
+// elegirla sin abrirla.
+func recetaJSON(n *archivo.Nube, nombre string, e archivo.Entrada[archivo.Receta]) map[string]any {
+	r := e.Valor
+	variantes := []map[string]string{}
+	for _, k := range r.Variantes.Claves {
+		variantes = append(variantes, map[string]string{"nombre": k, "describe": r.Variantes.Mapa[k].Describe})
+	}
+	servicios := n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, ""))
+	if servicios == nil {
+		servicios = []string{}
+	}
+	m := map[string]any{"tipo": "receta", "nombre": nombre, "titulo": r.Titulo, "grupo": r.Grupo, "modulo": moduloDe(r.Origen),
+		"origen": r.Origen, "fuente": e.Fuente, "servicios": servicios, "variantes": variantes}
+	if d := strings.Join(strings.Fields(r.Describe), " "); d != "" {
+		m["describe"] = d
+	}
+	return m
 }
 
 // buscarReceta busca una receta por nombre en todas las nubes.
@@ -249,6 +285,7 @@ func (a *app) motor(n *archivo.Nube, t trabajo, avisar func(ejecucion.Evento)) *
 		Dormir:     a.dormir,
 		Hay:        a.hay,
 		Avisar:     avisar,
+		Encargo:    a.encargos().Abierto(),
 		Reconectar: reconectar,
 		MiIP: func() (string, error) {
 			args, err := orden.Partir(n.Proveedor.MiIP)
@@ -308,12 +345,11 @@ func (a *app) recetaEjecutar(args []string) int {
 		return a.fallo(1, "RECETA_ROTA", "receta", nombre, "reason", err.Error())
 	}
 	f.PonerContexto(t.s.Cuenta, t.c.Region)
-	if o.variante != "" {
-		if err := f.ElegirVariante(o.variante); err != nil {
-			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
-		}
+	if codigo := a.elegirVariante(f, o.variante); codigo != 0 {
+		return codigo
 	}
-	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+	a.proponerDelEncargo(f, h, o.contexto, o.region)
+	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}
 	if !o.si && !o.enSeco && !o.json {
@@ -326,10 +362,31 @@ func (a *app) recetaEjecutar(args []string) int {
 		return 2
 	}
 
+	if codigo := a.mirarHasta(entrada.Valor.Pasos, o.hasta); codigo != 0 {
+		return codigo
+	}
 	m := a.motor(nube, t, nil)
+	m.Hasta = o.hasta
 	plan, err := m.Plan(nombre, f)
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
+	}
+	if o.enSeco && o.json {
+		for _, p := range plan {
+			l := map[string]any{"tipo": "plan", "numero": p.Numero, "paso": p.ID, "titulo": p.Titulo, "hace": p.Hace}
+			if e := strings.Join(strings.Fields(p.Explica), " "); e != "" {
+				l["explica"] = e
+			}
+			switch {
+			case p.Manual != "":
+				l["manual"] = p.Manual
+			case p.Hace:
+				l["ordenes"] = p.Ordenes
+			}
+			a.escribirJSON(l)
+		}
+		a.escribirJSON(map[string]any{"tipo": "fin", "estado": "en seco", "receta": nombre, "contexto": t.c.Nombre, "region": t.c.Region, "pasos": len(plan)})
+		return 0
 	}
 	if o.enSeco {
 		fmt.Fprintln(a.sal, "nubeiro · "+contexto.Linea(t.c, t.s)+" · "+nombre)
@@ -361,9 +418,42 @@ func (a *app) recetaEjecutar(args []string) int {
 	return a.correrEjecucionCon(m, ej, f, t, im, o)
 }
 
-// ponerValores aplica los --valor clave=dato.
-func (a *app) ponerValores(f *valores.Formulario, pares []string) int {
-	for _, par := range pares {
+// mirarHasta comprueba que el paso de --hasta es de la receta, antes de crear
+// una ejecución que no iba a saber dónde parar.
+func (a *app) mirarHasta(pasos []archivo.Paso, hasta string) int {
+	if hasta == "" {
+		return 0
+	}
+	var ids []string
+	for _, p := range pasos {
+		if p.ID == hasta {
+			return 0
+		}
+		ids = append(ids, p.ID)
+	}
+	return a.fallo(2, "PASO_NO_EXISTE", "paso", hasta, "reason", "la receta no tiene ningún paso «"+hasta+"»; tiene: "+strings.Join(ids, ", "))
+}
+
+// elegirVariante pone los valores de una variante, si se pide alguna.
+func (a *app) elegirVariante(f *valores.Formulario, variante string) int {
+	if variante == "" {
+		return 0
+	}
+	if err := f.ElegirVariante(variante); err != nil {
+		return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", variante, "reason", err.Error())
+	}
+	return 0
+}
+
+// ponerValores aplica la hoja (--hoja) y después los --valor clave=dato, que
+// ganan.
+func (a *app) ponerValores(f *valores.Formulario, o opcionesEjecutar) int {
+	if o.hoja != "" {
+		if codigo := a.ponerHoja(f, o.hoja); codigo != 0 {
+			return codigo
+		}
+	}
+	for _, par := range o.valores {
 		k, v, ok := strings.Cut(par, "=")
 		if !ok {
 			return a.fallo(2, "OPCION_NO_VALE", "opción", "--valor "+par, "reason", "se escribe clave=dato")
@@ -413,6 +503,9 @@ func (a *app) pintarPlan(plan []ejecucion.PasoPlan, conOrdenes, conExplica bool)
 			for _, l := range partirTexto(strings.ToLower(strings.TrimSpace(p.Explica)), 70) {
 				fmt.Fprintln(a.sal, "       "+l)
 			}
+		}
+		if p.Manual != "" && p.Hace {
+			fmt.Fprintln(a.sal, "       a mano: "+p.Manual)
 		}
 		if conOrdenes && p.Hace {
 			for _, o := range p.Ordenes {
@@ -514,7 +607,11 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		if t.calculo {
 			fmt.Fprintln(a.sal, "nubeiro · calculadora · "+ej.Titulo)
 		} else {
-			fmt.Fprintln(a.sal, "nubeiro · "+t.linea()+" · ejecución "+ej.Numero)
+			cab := "nubeiro · " + t.linea() + " · ejecución " + ej.Numero
+			if ej.Encargo != "" {
+				cab += " · encargo " + ej.Encargo
+			}
+			fmt.Fprintln(a.sal, cab)
 		}
 	}
 	err := m.Ejecutar(context.Background(), ej, f)
@@ -524,10 +621,32 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 			hechos++
 		}
 	}
+	// Parar donde se pidió, o en un paso a mano, no es un fallo.
+	var parada *ejecucion.Parada
+	if errors.As(err, &parada) {
+		err = nil
+	}
 	if im.json {
 		fin := map[string]any{"tipo": "fin", "ejecucion": ej.Numero, "estado": ej.Estado, "hechos": hechos, "pasos": len(ej.Pasos)}
+		if parada != nil {
+			p := map[string]string{"paso": parada.Paso, "sigue": "nubeiro seguir " + ej.Numero}
+			if parada.Manual != "" {
+				p["manual"] = parada.Manual
+			}
+			fin["parada"] = p
+		}
 		if err != nil {
 			fin["error"] = err.Error()
+			// El paso que falló y, si la receta trae uno, su arreglo: lo que
+			// un agente necesita para corregir el valor y seguir.
+			var ep *ejecucion.ErrorPaso
+			if errors.As(err, &ep) {
+				fin["paso"] = ep.Paso
+				if ar := ep.Fallo.Arreglo; ar != nil && ar.Cambia != "" {
+					fin["arreglo"] = map[string]string{"cambia": ar.Cambia, "dice": ar.Dice,
+						"sigue": "nubeiro seguir " + ej.Numero + " --valor " + ar.Cambia + "=…"}
+				}
+			}
 		}
 		im.escribirJSON(fin)
 		if err != nil {
@@ -535,7 +654,14 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		}
 		return 0
 	}
-	if err == nil {
+	switch {
+	case parada != nil && parada.Manual != "":
+		fmt.Fprintf(a.sal, "parada en «%s» · hazlo y sigue con: nubeiro seguir %s\n", parada.Titulo, ej.Numero)
+		return 0
+	case parada != nil:
+		fmt.Fprintf(a.sal, "parada tras «%s» · %d de %d · sigue con: nubeiro seguir %s\n", parada.Titulo, hechos, len(ej.Pasos), ej.Numero)
+		return 0
+	case err == nil:
 		if !t.calculo {
 			fmt.Fprintf(a.sal, "hecha · %d de %d · ejecución %s\n", hechos, len(ej.Pasos), ej.Numero)
 		}
@@ -564,6 +690,9 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 			dice = "prueba otro valor"
 		}
 		fmt.Fprintf(a.sal, "arreglo: %s · cambia «%s»: nubeiro seguir %s --valor %s=…\n", dice, ar.Cambia, ej.Numero, ar.Cambia)
+	}
+	if ar := ep.Fallo.Arreglo; (ar == nil || ar.Cambia == "") && !ep.Fallo.Caducada && ej.Receta != ordenLibre {
+		fmt.Fprintln(a.sal, "la receta no trae arreglo para esto · pregunta: nubeiro arreglo "+ej.Numero)
 	}
 	fmt.Fprintln(a.sal, "lo creado se queda como está · sigue con: nubeiro seguir "+ej.Numero)
 	return 1
@@ -621,6 +750,9 @@ func (a *app) seguir(args []string) int {
 	case ejecucion.Limpiada:
 		return a.fallo(1, "LIMPIADA", "ejecución", ej.Numero, "reason", "está limpiada; para volver a montarla, lanza la receta otra vez")
 	}
+	if ej.Receta == ordenLibre {
+		return a.fallo(1, "NO_SE_SIGUE", "ejecución", ej.Numero, "reason", "es una orden libre que falló: no creó nada; corrígela y vuelve a lanzarla")
+	}
 	nube := a.catalogo().Nubes[ej.Proveedor]
 	if nube == nil {
 		return a.fallo(1, "SIN_PROVEEDOR", "reason", "no hay proveedor «"+ej.Proveedor+"»")
@@ -634,13 +766,17 @@ func (a *app) seguir(args []string) int {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}
 	f.PonerContexto(t.s.Cuenta, t.c.Region)
-	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}
 	ej.ApuntarValores(f)
 	entrada, _ := nube.Ejecutable(ej.Receta)
+	if codigo := a.mirarHasta(entrada.Valor.Pasos, o.hasta); codigo != 0 {
+		return codigo
+	}
 	im := nuevaImpresora(a.sal, entrada.Valor.Pasos, o.ordenes, o.explica, o.json)
 	m := a.motor(nube, t, im.evento)
+	m.Hasta = o.hasta
 	return a.correrEjecucionCon(m, ej, f, t, im, o)
 }
 
@@ -720,10 +856,34 @@ func (a *app) limpiar(args []string) int {
 }
 
 // ejecuciones lista las ejecuciones, de la más nueva a la más vieja.
-func (a *app) ejecuciones() int {
+//
+//	nubeiro ejecuciones [--json]
+func (a *app) ejecuciones(args []string) int {
+	comoJSON, codigo := a.soloJSON("ejecuciones", args)
+	if codigo != 0 {
+		return codigo
+	}
 	ejs, err := ejecucion.Ejecuciones(a.rutas.Ejecuciones)
 	if err != nil {
 		return a.fallo(1, "EJECUCIONES_ROTAS", "reason", err.Error())
+	}
+	if comoJSON {
+		for _, e := range ejs {
+			hechos := 0
+			for _, p := range e.Pasos {
+				if p.Estado.Terminado() {
+					hechos++
+				}
+			}
+			l := map[string]any{"tipo": "ejecucion", "numero": e.Numero, "receta": e.Receta, "titulo": e.Titulo,
+				"estado": e.Estado, "hechos": hechos, "pasos": len(e.Pasos), "contexto": e.Contexto, "region": e.Region,
+				"inicio": e.Inicio.UTC().Format(time.RFC3339)}
+			if e.Encargo != "" {
+				l["encargo"] = e.Encargo
+			}
+			a.escribirJSON(l)
+		}
+		return 0
 	}
 	fmt.Fprintln(a.sal, "nubeiro · ejecuciones")
 	if len(ejs) == 0 {
@@ -732,20 +892,30 @@ func (a *app) ejecuciones() int {
 	}
 	var filas [][]string
 	for _, e := range ejs {
-		hechos := 0
-		for _, p := range e.Pasos {
-			if p.Estado.Terminado() {
-				hechos++
-			}
+		fila := a.filaEjecucion(e)
+		if e.Encargo != "" {
+			fila[len(fila)-1] += " · encargo " + e.Encargo
 		}
-		estado := fmt.Sprintf("%s · %d de %d", e.Estado, hechos, len(e.Pasos))
-		if e.Estado == ejecucion.Limpiada {
-			estado = string(e.Estado)
-		}
-		filas = append(filas, []string{"", e.Numero, e.Titulo, ejecucion.Cuando(e.Inicio, a.ahora()), estado, e.Contexto})
+		filas = append(filas, fila)
 	}
 	plano.Tabla(a.sal, filas)
 	return 0
+}
+
+// filaEjecucion es una ejecución en una lista: número, qué, cuándo, cómo
+// quedó y dónde.
+func (a *app) filaEjecucion(e *ejecucion.Ejecucion) []string {
+	hechos := 0
+	for _, p := range e.Pasos {
+		if p.Estado.Terminado() {
+			hechos++
+		}
+	}
+	estado := fmt.Sprintf("%s · %d de %d", e.Estado, hechos, len(e.Pasos))
+	if e.Estado == ejecucion.Limpiada {
+		estado = string(e.Estado)
+	}
+	return []string{"", e.Numero, e.Titulo, ejecucion.Cuando(e.Inicio, a.ahora()), estado, e.Contexto}
 }
 
 // leerLinea lee una línea de la entrada; false si se acabó.

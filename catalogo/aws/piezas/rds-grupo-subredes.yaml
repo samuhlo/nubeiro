@@ -1,0 +1,25 @@
+pieza: rds-grupo-subredes
+titulo: crear un grupo de subredes para una base de datos
+describe: >
+  Dice a RDS en qué subredes puede poner una base de datos. Hacen falta al
+  menos dos, en zonas distintas, aunque la base de datos viva en una sola.
+servicios: [rds]
+grupo: almacenamiento
+resumen: dos subredes de zonas distintas para rds
+valores:
+  grupo_subredes: { titulo: grupo de subredes · nombre, defecto: "bd-{perfil.alumno}" }
+  subredes:       { titulo: subredes, tipo: lista, defecto: [], explica: "Los ids de al menos dos subredes de zonas distintas, separados por comas." }
+pasos:
+  - id: grupo
+    titulo: grupo de subredes
+    explica: >
+      RDS no se pone en una subred suelta: se le da un grupo de subredes de la
+      misma VPC, en al menos dos zonas, y elige dentro. Privadas, si a la base
+      de datos solo se entra desde dentro.
+    existe: aws rds describe-db-subnet-groups --db-subnet-group-name {grupo_subredes}
+    guarda_si_existe: { grupo_subredes_nombre: "DBSubnetGroups[0].DBSubnetGroupName" }
+    orden: >
+      aws rds create-db-subnet-group --db-subnet-group-name {grupo_subredes}
+      --db-subnet-group-description "subredes de {grupo_subredes}" --subnet-ids {subredes}
+    guarda: { grupo_subredes_nombre: DBSubnetGroup.DBSubnetGroupName }
+    deshace: aws rds delete-db-subnet-group --db-subnet-group-name {grupo_subredes}

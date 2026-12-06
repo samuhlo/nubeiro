@@ -1,0 +1,61 @@
+pieza: maquina-carga
+titulo: cargar la cpu de una máquina un rato
+describe: >
+  Pone todas las cpu de una máquina al cien por cien durante unos segundos y
+  acaba sola. Sirve para ver saltar una alarma de cpu. Va por Systems Manager
+  y no espera a que termine.
+servicios: [ssm, ec2]
+sobre: maquina
+grupo: cómputo
+resumen: un «yes» por cpu, con límite de tiempo
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+  segundos:   { titulo: segundos, tipo: numero, defecto: 600 }
+pasos:
+  # MOTIVO -> Una máquina recién arrancada tarda en aparecer en Systems
+  # Manager: hasta entonces la orden no le llega (visto en el lab con las del
+  # auto scaling).
+  - id: en_ssm
+    titulo: la máquina está en ssm
+    explica: >
+      Systems Manager lanza órdenes dentro de la máquina sin ssh ni puerto
+      abierto. Hace falta que tenga el agente (Amazon Linux lo trae) y un
+      perfil de instancia con permiso (LabInstanceProfile); se espera a que
+      aparezca conectada.
+    orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+    espera:
+      orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+      extrae: "length(InstanceInformationList[?PingStatus=='Online'])"
+      hasta: "1"
+      cada: 10s
+      maximo: 5m
+    deshace: "no"
+  - id: enviar
+    titulo: lanzar la carga
+    explica: >
+      Un «yes» por cada cpu, con salida a /dev/null y un límite de tiempo:
+      la cpu sube al cien por cien y baja sola. No hace tráfico ni toca el
+      disco.
+    orden: >
+      aws ssm send-command --instance-ids {maquina_id} --document-name AWS-RunShellScript
+      --parameters file://{fichero:maquina-carga.json}
+    guarda: { comando_id: Command.CommandId }
+    # La espera pregunta, en vez de usar «wait»: si lo de dentro acaba mal,
+    # se enseña lo que dijo.
+    espera:
+      orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+      extrae: Status
+      hasta: Success
+      falla_si: Failed
+      dice: "join(' ', [StandardOutputContent, StandardErrorContent])"
+      cada: 5s
+      maximo: 10m
+    deshace: "no"
+  - id: salida
+    titulo: lo que dijo
+    explica: >
+      Solo se lee: lo que escribió por pantalla dentro de la máquina. Sirve de
+      prueba de que quedó hecho.
+    orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+    guarda: { salida: StandardOutputContent }
+    deshace: "no"

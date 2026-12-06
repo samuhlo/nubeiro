@@ -1,0 +1,60 @@
+pieza: rds-crear
+titulo: crear una base de datos en rds
+describe: >
+  Crea una base de datos relacional pequeña (MariaDB, MySQL o PostgreSQL) y
+  espera a que esté disponible. La contraseña del administrador la crea y la
+  guarda RDS en Secrets Manager: no pasa por nubeiro ni queda en sus órdenes.
+servicios: [rds]
+sobre: base-datos
+grupo: almacenamiento
+resumen: una instancia pequeña, sin copias ni varias zonas
+valores:
+  bd_nombre:     { titulo: base de datos · nombre, defecto: "bd-{perfil.alumno}", explica: "En minúsculas, con cifras y guiones." }
+  motor:         { titulo: motor, tipo: eleccion, de: [mariadb, mysql, postgres], defecto: mariadb }
+  clase:         { titulo: clase, defecto: db.t3.micro }
+  gib:           { titulo: almacenamiento · gib, tipo: numero, defecto: 20 }
+  usuario:       { titulo: usuario administrador, defecto: admin }
+  publica:       { titulo: se llega desde internet, tipo: si_no, defecto: no, explica: "A no, solo se entra desde dentro de su VPC." }
+  en_subredes:   { titulo: en un grupo de subredes propio, tipo: si_no, defecto: no, explica: "A no, RDS usa el de la VPC por defecto." }
+  grupo_subredes: { titulo: grupo de subredes, defecto: "bd-{perfil.alumno}", cuando: en_subredes }
+  con_grupo:     { titulo: con un grupo de seguridad propio, tipo: si_no, defecto: no }
+  grupo_id:      { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad, cuando: con_grupo }
+pasos:
+  - id: bd
+    titulo: base de datos
+    explica: >
+      Una instancia de RDS: AWS pone la máquina, el motor y el disco, y se le
+      llega por su endpoint. Aquí va pequeña y barata: una sola zona y sin
+      copias automáticas. La contraseña la gestiona RDS en Secrets Manager.
+    existe: aws rds describe-db-instances --db-instance-identifier {bd_nombre}
+    guarda_si_existe: { bd_id: "DBInstances[0].DBInstanceIdentifier" }
+    orden: >
+      aws rds create-db-instance --db-instance-identifier {bd_nombre} --engine {motor}
+      --db-instance-class {clase} --allocated-storage {gib} --master-username {usuario}
+      --manage-master-user-password --no-multi-az --backup-retention-period 0
+    opciones:
+      publica: --publicly-accessible
+      no publica: --no-publicly-accessible
+      en_subredes: --db-subnet-group-name {grupo_subredes}
+      con_grupo: --vpc-security-group-ids {grupo_id}
+    guarda: { bd_id: DBInstance.DBInstanceIdentifier }
+    espera: aws rds wait db-instance-available --db-instance-identifier {bd_id}
+    deshace:
+      - aws rds delete-db-instance --db-instance-identifier {bd_id} --skip-final-snapshot --delete-automated-backups
+      - aws rds wait db-instance-deleted --db-instance-identifier {bd_id}
+    consola: base-datos
+  - id: endpoint
+    titulo: endpoint
+    explica: >
+      Solo se lee: el nombre de dns y el puerto por los que se llega a la base
+      de datos. Es lo que se le da al cliente (mysql, psql).
+    existe: aws rds describe-db-instances --db-instance-identifier {bd_id}
+    guarda_si_existe: { bd_endpoint: "DBInstances[0].Endpoint.Address", bd_puerto: "DBInstances[0].Endpoint.Port" }
+    orden: aws rds describe-db-instances --db-instance-identifier {bd_id}
+    guarda: { bd_endpoint: "DBInstances[0].Endpoint.Address", bd_puerto: "DBInstances[0].Endpoint.Port" }
+    deshace: "no"
+comprobaciones:
+  - titulo: la base de datos está disponible
+    orden: aws rds describe-db-instances --db-instance-identifier {bd_id}
+    extrae: "DBInstances[0].DBInstanceStatus"
+    es: available

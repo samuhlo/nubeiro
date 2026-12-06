@@ -1,0 +1,39 @@
+# Tipo de recurso «base-datos» para el explorador. Formato en docs/design/recetas.md.
+recurso: base-datos
+titulo: base de datos
+que_es: >
+  Una base de datos relacional de RDS (MariaDB, MySQL, PostgreSQL) que AWS
+  mantiene: copias, parches y arranque. Se le llega por su endpoint.
+plural: bases de datos
+grupo: almacenamiento
+orden: 4
+servicio: RDS
+lista:
+  orden: aws rds describe-db-instances
+  elementos: "DBInstances[]"
+  id: DBInstanceIdentifier
+  nombre: DBInstanceIdentifier
+  columnas:
+    motor: Engine
+    clase: DBInstanceClass
+    estado: DBInstanceStatus
+ver:
+  orden: aws rds describe-db-instances --db-instance-identifier {id}
+  elemento: "DBInstances[0]"
+  campos:
+    - { titulo: motor, valor: "join(' ', [Engine, EngineVersion])" }
+    - { titulo: clase, valor: DBInstanceClass }
+    - { titulo: estado, valor: DBInstanceStatus }
+    - { titulo: endpoint, valor: Endpoint.Address }
+    - { titulo: puerto, valor: "to_string(Endpoint.Port)" }
+    - { titulo: almacenamiento gib, valor: "to_string(AllocatedStorage)" }
+    - { titulo: pública, valor: "to_string(PubliclyAccessible)" }
+    - { titulo: varias zonas, valor: "to_string(MultiAZ)" }
+    - { titulo: usuario, valor: MasterUsername }
+    - { titulo: vpc, valor: DBSubnetGroup.VpcId, recurso: vpc }
+  listas:
+    - { titulo: grupos de seguridad, elementos: "VpcSecurityGroups[]", texto: "join(' · ', [VpcSecurityGroupId, Status])" }
+consola: "rds/home?region={region}#database:id={id};is-cluster=false"
+borrar:
+  - aws rds delete-db-instance --db-instance-identifier {id} --skip-final-snapshot --delete-automated-backups
+  - aws rds wait db-instance-deleted --db-instance-identifier {id}

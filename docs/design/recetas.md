@@ -156,6 +156,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `etiquetas` | etiquetas de lo que crea este paso, además de las del perfil y las de la receta (`funcion: web`). Las de la receta llegan también a lo que crean sus piezas; una etiqueta que queda vacía no se pone |
 | `consola` | qué página de la consola abre el enlace de este recurso |
 | `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces: con `guarda`, a la receta solo le llega lo renombrado; sin él, todo lo que guarda la pieza. La pieza solo ve sus valores y lo que guardan sus pasos, no lo guardado por la receta; sus ficheros van junto a la pieza |
+| `manual` | en vez de `orden`: algo que haces tú (entrar en una máquina y montar un disco). La ejecución para ahí, dice el texto con sus datos puestos (`ssh ec2-user@{base_ip}`) y, al seguir, lo da por hecho. Solo lleva su texto, su `cuando` y su `explica`. En el guion es un `echo` y una espera a que pulses enter; en `comprobar` sale «a mano» |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
 | `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada; si el dato viene vacío (la contraseña de Windows tarda unos minutos), falla sin escribir nada y se puede volver a intentar. La línea del paso dice dónde quedó. «limpiar» lo borra al terminar, cuando ya no queda nada en la nube para lo que sirva |
 | `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
@@ -216,13 +217,59 @@ Hay servicios sin subórdenes `wait` (S3 Control, Batch). Para esos, `espera` es
       --details Name={mrap_nombre}
 ```
 
-`hasta` es el valor que se busca; `falla_si`, opcional, uno que corta la espera con error. Si se pausa o se cae la sesión, `seguir` retoma la espera sin repetir la orden.
+`hasta` es el valor que se busca; `falla_si`, opcional, uno que corta la espera con error; `dice`, opcional, una expresión que saca de la respuesta qué pasó, para contarlo en ese error (su primera línea en la razón y todo en el mensaje). Si se pausa o se cae la sesión, `seguir` retoma la espera sin repetir la orden.
+
+### Dentro de una máquina
+
+Lo que se hace dentro de una máquina (formatear y montar un disco, agrandar un sistema de archivos) son piezas como las demás: su guion de bash va en un fichero junto a la pieza, con sus valores entre llaves, y la pieza lo manda por Systems Manager y enseña lo que dijo.
+
+```yaml
+# disco-crecer.json
+{"commands": ["echo {fichero64:disco-crecer.sh} | base64 -d | bash"]}
+```
+
+```yaml
+  - id: enviar
+    orden: >
+      aws ssm send-command --instance-ids {maquina_id} --document-name AWS-RunShellScript
+      --parameters file://{fichero:disco-crecer.json}
+    guarda: { comando_id: Command.CommandId }
+    espera:
+      orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+      extrae: Status
+      hasta: Success
+      falla_si: Failed
+      dice: "join(' ', [StandardOutputContent, StandardErrorContent])"
+    deshace: "no"
+```
+
+- El guion se llama como la pieza (`disco-crecer.sh`). Así `nubeiro entrar <máquina> --pieza disco-crecer --valor punto=/` manda el mismo guion por ssh, para una máquina sin perfil de instancia.
+- Dentro del guion, las llaves son de nubeiro: `${VARIABLE}` y `$(orden)` valen; un `{ …; }` de bash o un `awk '{print $1}'`, no.
+- Corre como root, por los dos caminos.
+- Lo que un paso guarda con varias líneas (la salida de la máquina) se enseña entero: la primera línea en su fila y el resto debajo.
 
 ### Variantes
 
 Un juego de valores con nombre. Sirve para guardar «lo que me pidieron en la práctica X»: se elige la variante y el formulario sale relleno con esos valores, que se pueden seguir cambiando. Samu puede guardar una variante nueva desde la pantalla de valores.
 
 Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/variantes/<receta>.yaml`, con la misma forma (`nombre: { describe, valor: dato… }`). Así no se toca el archivo de la receta, que puede ser de serie. Se juntan con las de la receta al cargar; una guardada con el mismo nombre gana. Se guardan los valores de la variante elegida y los que has escrito tú.
+
+### Hoja de valores
+
+Los valores de una receta en un fichero suelto, para rellenarlos de una vez con lo que pide un enunciado. Tiene la forma de una variante sin nombre: `valor: dato` por línea, con una lista entre corchetes.
+
+```yaml
+# hoja de valores · servidor web · variante a1
+maquina_nombre: ec2-base # máquina · nombre [variante]
+segundo_disco: sí # segundo disco [variante]
+puertos_copia: [22, 80, 443] # puertos de la copia [variante] · solo si copia
+```
+
+`nubeiro receta hoja <nombre>` la escribe con todos los valores, también los avanzados y los que un sí/no deja fuera; el comentario dice qué es cada uno, de dónde sale y cuándo cuenta. `--hoja <fichero>` la aplica después de la variante y antes de los `--valor`.
+
+- Solo se fija lo que la hoja cambia respecto a lo que había antes de leerla: esas líneas pasan a `[tú]`. Una línea igual a lo que ya había, o borrada, se sigue calculando, así que lo que sale de otro valor (`cpu-alta-{maquina_nombre}`) lo sigue.
+- Una hoja puede traer solo algunas líneas. Es lo que escribe un agente a partir de un enunciado.
+- Un valor que la receta no tiene, o un dato que no vale para su tipo, es un error con su línea y no se lanza nada.
 
 ### Tipos de valor
 
@@ -250,6 +297,7 @@ Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/vari
 - **Programas.** Antes de empezar se mira que estén instalados los de `programas`; una orden de un programa no declarado no se lanza.
 - **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
 
+- **Parar donde se dice.** Con `--hasta <paso>` la ejecución para tras ese paso aunque queden más, y un paso `manual` la para siempre. No es un fallo: queda «a medias», sale con 0 y `seguir` continúa. Sirve para hacer algo a mano en mitad de una receta: montar hasta la máquina, hacer lo de dentro, y seguir con la AMI.
 - **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite y una espera a medias se retoma sin lanzar otra vez su orden.
 - **Limpiar.** Solo tras escribir el número de la ejecución. Borra lo que creó, en orden inverso y cada cosa en su región; las órdenes de un mismo `deshace` van en el orden escrito. Si un borrado falla, para; lo hecho queda apuntado y al volver a limpiar sigue por ahí. Lo que ya no existe (códigos de `errores.no_existe` del proveedor, `*NotFound` vale para todos los que acaban así) cuenta como borrado. Al terminar, la ejecución queda «limpiada».
 
@@ -312,6 +360,24 @@ etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
 desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 ```
 
+- `entrar` dice cómo se entra por ssh a un recurso de ese tipo; solo lo lleva la máquina. Sus datos son expresiones sobre el elemento de la lista:
+
+  ```yaml
+  entrar:
+    usuario: ec2-user
+    direccion: PublicIpAddress
+    privada: PrivateIpAddress        # para entrar a través de otra máquina
+    clave: KeyName                   # el nombre de su par de claves
+    estado: State.Name
+    encendida: running               # el estado en el que se puede entrar
+    ficheros: ["~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem"]   # dónde buscar la clave privada
+    alias: { vockey: labsuser }      # un par cuyo fichero se llama de otra manera
+    si_parada: "arráncala con: nubeiro pieza maquina-arrancar --valor maquina_id={id} --si"
+    si_no_conecta: mira que su grupo de seguridad deje el 22 desde tu ip
+  ```
+
+  Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh.
+- `llega: maquina-llega` señala la pieza que mira por qué no se llega a un recurso de ese tipo. Es una pieza cuyos pasos solo leen (`existe` igual a `orden`, para recoger la subred y los grupos) y cuyo trabajo está en sus `comprobaciones`, cada una con su `pista`. `nubeiro llega <recurso>` la pasa con el recurso puesto en el valor que es de su tipo.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
 - `lista.desde: cluster-ecs` es para lo que AWS solo lista dentro de otro recurso (tareas por clúster, trabajos por cola): el explorador lista cada clúster y, dentro de cada uno, sus tareas con el filtro del `detalle` del clúster, que tiene que existir.
@@ -319,9 +385,34 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 - En las órdenes de un tipo valen `{id}`, `{nombre}`, `{region}`, `{cuenta}`, y en etiquetar `{clave}` y `{valor}`.
 - Ojo con `--filters` en la orden de lista: las relaciones añaden el suyo y AWS CLI se queda con el último; un filtro propio del tipo va en `elementos` (`Reservations[].Instances[?State.Name != 'terminated'][]`).
 
-El catálogo trae los 34 tipos de `catalogo.md`; una prueba compila todas sus expresiones.
+El catálogo trae los tipos de `catalogo.md`; una prueba compila todas sus expresiones.
 
 Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
+
+## Simulacro
+
+Un enunciado para practicar sin instrucciones. Dice qué tiene que quedar montado y no cómo; lo corrige la receta que lo resolvería, con los valores del simulacro, sobre lo que haya en la cuenta.
+
+```yaml
+simulacro: servidor-desde-imagen
+titulo: un servidor web lanzado desde una imagen
+origen: al estilo de MP5161 · A1
+tiempo: 60 min
+receta: servidor-web          # con qué se corrige y cuál es su solución
+variante: a1                  # opcional: de qué variante parte
+valores:                      # los nombres y números del enunciado, en el orden en que se ponen
+  maquina_nombre: srv-molde
+  ami: sí
+  copia: sí
+enunciado: |
+  ENCARGO …
+  REQUISITOS
+  01 …
+```
+
+- Vive en `<proveedor>/simulacros/<nombre>.yaml`. `receta comprobar` mira que la receta exista y tenga esa variante y esos valores.
+- Los valores van en orden: un sí/no antes que lo que depende de él (`ami` antes que `copia`).
+- El enunciado no nombra la receta ni las órdenes. Los nombres que fija son los que busca la corrección, así que tienen que estar todos en `valores`.
 
 ## Tarifa y cálculo
 
@@ -531,6 +622,17 @@ instalacion:
 
 En `escribe` y en `ordenes`, `{descarga}` es lo descargado (la carpeta, si era un zip), `{carpeta}` donde queda instalado (`~/.local/share/nubeiro/programas/<programa>`), `{enlaces}` donde van los enlaces (`~/.local/bin`) y `{fichero}` el fichero de `escribe`. Al terminar tiene que haber en `{enlaces}` un enlace con el nombre del programa que apunte a `{carpeta}`; si no, la instalación cuenta como fallida y no deja nada.
 
+Y cómo llama su consola a las cosas, para buscar con esas palabras:
+
+```yaml
+palabras:
+  target group: grupo de destino
+  launch template: plantilla
+  key pair: par de claves
+```
+
+Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la de la derecha, que es como lo dice el catálogo. Sin tildes ni mayúsculas.
+
 ## Cómo se comprueba
 
 «Comprobar» (de una ejecución o de una receta contra lo que hay, aunque se montara a mano):
@@ -541,6 +643,8 @@ En `escribe` y en `ordenes`, `{descarga}` es lo descargado (la carpeta, si era u
    - `orden` (o `usa` una pieza que solo mira): falla → `✗` con el error; si no, se mira lo de `extrae` (o la salida entera) con `contiene`, con `es` (`es: null` quiere decir «que no haya nada») o, sin ninguno, que responda;
    - `total`: el total de ese grupo y escenario del cálculo, con `es` (a medio céntimo).
 3. Lo que depende de algo que no se ha encontrado sale «no se puede» y dice de qué depende. Nunca sale `✓` sin haberlo mirado.
+
+Una comprobación puede llevar `pista`: qué hacer si no cumple. Se añade a su razón, con sus datos puestos (`pista: "ábrelo: nubeiro pieza regla-mi-ip --valor grupo_id={grupo_id} --si"`).
 
 ## Comprobar un archivo
 

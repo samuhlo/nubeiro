@@ -124,6 +124,9 @@ func (n *Nube) ValidarTodo(op OpcionesValidar) []Aviso {
 			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "la lista no dice con qué orden se pide"})
 		}
 	}
+	for _, nombre := range claves(n.Simulacros) {
+		avisos = append(avisos, n.validarSimulacro(n.Simulacros[nombre])...)
+	}
 	for _, nombre := range claves(n.Tarifas) {
 		avisos = append(avisos, n.validarTarifa(n.Tarifas[nombre])...)
 	}
@@ -439,16 +442,18 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	}
 
 	hace := 0
-	for _, s := range []bool{p.Orden != "", p.Usa != "", p.Calcula != nil} {
+	for _, s := range []bool{p.Orden != "", p.Usa != "", p.Calcula != nil, p.Manual != ""} {
 		if s {
 			hace++
 		}
 	}
 	switch {
 	case hace == 0 && p.Espera == nil:
-		v.error(p.Linea, donde+": no tiene orden, ni usa, ni calcula, ni espera")
+		v.error(p.Linea, donde+": no tiene orden, ni usa, ni calcula, ni manual, ni espera")
 	case hace > 1:
-		v.error(p.Linea, donde+": tiene más de una de orden, usa y calcula; es una sola")
+		v.error(p.Linea, donde+": tiene más de una de orden, usa, calcula y manual; es una sola")
+	case p.Manual != "" && (p.Repite != "" || p.Espera != nil || p.Existe != ""):
+		v.error(p.Linea, donde+": un paso a mano solo lleva su texto, su «cuando» y su «explica»")
 	}
 	v.cuando(donde, p.Linea, p.Cuando)
 	v.region(donde, p.Linea, p.Region)
@@ -474,6 +479,9 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	if p.Orden != "" {
 		v.textos(donde, p.Linea, antes, p.Orden)
 		v.programa(donde, p.Linea, p.Orden)
+	}
+	if p.Manual != "" {
+		v.textos(donde, p.Linea, antes, p.Manual)
 	}
 	for _, c := range p.Opciones.Claves {
 		for _, x := range CuandoDeOpcion(c) {
@@ -509,6 +517,9 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 		v.textos(donde, p.Espera.Linea, despues, p.Espera.FallaSi)
 		if p.Espera.Extrae != "" {
 			v.expresion(donde, p.Espera.Linea, despues, p.Espera.Extrae)
+		}
+		if p.Espera.Dice != "" {
+			v.expresion(donde, p.Espera.Linea, despues, p.Espera.Dice)
 		}
 		propios = append(propios, p.Espera.Guarda.Claves...)
 		despues = despues.con(p.Espera.Guarda.Claves...)
@@ -649,6 +660,9 @@ func (v *validador) comprobacion(c Comprobacion, a ambito) {
 		v.error(c.Linea, donde+": tiene más de una de orden, manual, usa y total; es una sola")
 	}
 	v.cuando(donde, c.Linea, c.Cuando)
+	if c.Pista != "" {
+		v.textos(donde, c.Linea, a, c.Pista)
+	}
 	if _, ok := v.cab.Variantes.Mapa[c.Variante]; c.Variante != "" && !ok {
 		v.error(c.Linea, fmt.Sprintf("%s: la receta no tiene ninguna variante «%s»", donde, c.Variante))
 	}

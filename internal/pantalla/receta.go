@@ -203,7 +203,7 @@ func (v *Recetas) visibles() []FilaReceta {
 	}
 	var out []FilaReceta
 	for _, f := range fs {
-		if strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.OrigenEntero+" "+f.Origen+" "+strings.Join(f.Servicios, " ")), strings.ToLower(v.buscar)) {
+		if coincide(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.Describe+" "+f.OrigenEntero+" "+f.Origen+" "+strings.Join(f.Servicios, " "), v.buscar) {
 			out = append(out, f)
 		}
 	}
@@ -820,6 +820,12 @@ func (v *Plan) Pintar(a *App) string {
 			}
 			b.WriteString("\n")
 		}
+		if p.Manual != "" && p.Hace {
+			// Un paso a mano se ve siempre: conviene saberlo antes de crear.
+			for _, l := range partir("a mano: "+p.Manual, 70) {
+				b.WriteString("       " + gris(l) + "\n")
+			}
+		}
 		if (v.todas || v.ver[i]) && p.Hace {
 			for _, o := range p.Ordenes {
 				b.WriteString("       " + gris("$ "+o) + "\n")
@@ -862,8 +868,9 @@ var giro = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇
 
 // estadoPaso es lo que la vista sabe de un paso mientras corre.
 type estadoPaso struct {
-	estado  string // «», «corre», «hecho», «saltado», «fallado»
+	estado  string // «», «corre», «hecho», «saltado», «fallado», «a mano»
 	texto   string
+	dicho   string // el resto de un texto de varias líneas: va debajo
 	ordenes []string
 	inicio  time.Time
 	fin     time.Time
@@ -883,6 +890,7 @@ type Ejecutando struct {
 	ver     bool // órdenes y error entero del fallo
 	err     error
 	fallo   *ejecucion.ErrorPaso
+	parada  *ejecucion.Parada // paró en un paso a mano: lo que hay que hacer
 	termino bool
 	pausada bool
 	cursor  int // opción del fallo
@@ -920,7 +928,7 @@ func (v *Ejecutando) arrancar(a *App) tea.Cmd {
 		v.inicio = time.Now()
 		v.todas = a.F.VerSiempre()
 	}
-	v.err, v.fallo, v.termino, v.pausada, v.borrar = nil, nil, false, false, false
+	v.err, v.fallo, v.parada, v.termino, v.pausada, v.borrar = nil, nil, nil, false, false, false
 	v.parar.Store(false)
 	v.eventos = make(chan tea.Msg, 64)
 	canal := v.eventos
@@ -965,7 +973,9 @@ func (v *Ejecutando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				e.texto = "esperando"
 			}
 		case ejecucion.HechoTipo, ejecucion.Reutiliza:
-			e.texto = m.Texto
+			// Lo que dice una orden lanzada dentro de una máquina trae
+			// varias líneas: la primera va en la fila y el resto debajo.
+			e.texto, e.dicho, _ = strings.Cut(strings.TrimRight(m.Texto, "\n"), "\n")
 			if m.Tipo == ejecucion.Reutiliza {
 				e.texto = strings.TrimPrefix(m.Texto+" · ya existe · se reutiliza", " · ")
 			}
@@ -976,16 +986,23 @@ func (v *Ejecutando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			e.estado, e.texto, e.fin = "saltado", "no se hace", time.Now()
 		case ejecucion.FallaTipo:
 			e.estado, e.texto, e.fin = "fallado", m.Texto, time.Now()
+		case ejecucion.AManoTipo:
+			e.estado, e.texto, e.fin = "a mano", "a mano", time.Now()
 		}
 		return esperar(v.eventos)
 	case finMsg:
 		v.termino = true
 		var ep *ejecucion.ErrorPaso
+		var pa *ejecucion.Parada
 		switch {
 		case m.err == nil:
 			a.pila[len(a.pila)-1] = &Hecho{r: v.r, ej: v.ej, plan: v.plan, dura: time.Since(v.inicio)}
 		case errors.Is(m.err, ejecucion.ErrPausa):
 			v.pausada = true
+		case errors.As(m.err, &pa):
+			// Un paso a mano: no es un fallo. Se dice qué hay que hacer y la
+			// misma tecla que sigue una pausa lo da por hecho.
+			v.pausada, v.parada = true, pa
 		case errors.As(m.err, &ep):
 			v.fallo = ep
 		default:
@@ -1131,6 +1148,12 @@ func (v *Ejecutando) Pintar(a *App) string {
 			}
 			b.WriteString("  " + marca + rellenar(texto(o.texto), 34) + gris(o.tecla) + "\n")
 		}
+	case v.pausada && v.parada != nil && v.parada.Manual != "":
+		b.WriteString("  " + amarillo("a mano · "+v.parada.Titulo) + "\n")
+		for _, l := range partir(v.parada.Manual, 70) {
+			b.WriteString("    " + texto(l) + "\n")
+		}
+		b.WriteString("\n  " + texto("ejecución "+v.ej.Numero+" guardada · x hecho, sigue · d deshacer · q salir") + "\n")
 	case v.pausada:
 		b.WriteString("  " + texto("pausada · ejecución "+v.ej.Numero+" guardada · x sigue · d deshacer · q salir") + "\n")
 	case v.err != nil:
@@ -1186,6 +1209,8 @@ func pintarPasos(plan []ejecucion.PasoPlan, pasos map[string]*estadoPaso, conOrd
 			t = gris(p.Titulo)
 		case "fallado":
 			marca, t = amarillo("✗"), texto(p.Titulo)
+		case "a mano":
+			t = texto(p.Titulo)
 		}
 		tiempo := ""
 		if !e.inicio.IsZero() {
@@ -1200,6 +1225,11 @@ func pintarPasos(plan []ejecucion.PasoPlan, pasos map[string]*estadoPaso, conOrd
 		if conExplica && p.Explica != "" {
 			for _, l := range partir(strings.ToLower(strings.TrimSpace(p.Explica)), 70) {
 				b.WriteString("      " + texto(l) + "\n")
+			}
+		}
+		if e.dicho != "" {
+			for _, l := range strings.Split(e.dicho, "\n") {
+				b.WriteString(strings.TrimRight("      "+texto(l), " ") + "\n")
 			}
 		}
 		if conOrdenes {

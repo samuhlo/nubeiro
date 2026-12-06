@@ -1,0 +1,62 @@
+# Simulacro al estilo de una actividad puntuable de balanceo y auto scaling.
+simulacro: web-que-escala
+titulo: una web balanceada que escala sola
+origen: al estilo de MP5161 · A2
+tiempo: 75 min
+receta: web-balanceada
+valores:
+  vpc_nueva: sí
+  vpc_nombre: VPC-Escala
+  vpc_cidr: 10.30.0.0/16
+  igw_nombre: IGW-Escala
+  zona_a: us-east-1a
+  zona_b: us-east-1b
+  subred_a_nombre: Escala-Publica-A
+  subred_a_cidr: 10.30.1.0/24
+  subred_b_nombre: Escala-Publica-B
+  subred_b_cidr: 10.30.2.0/24
+  tabla_nombre: RT-Escala
+  grupo_alb: SG-Escala-ALB
+  grupo_web: SG-Escala-Web
+  con_clave: no
+  imds: required
+  plantilla_nombre: LT-Escala
+  tg_nombre: TG-Escala
+  alb_nombre: ALB-Escala
+  auto_scaling: sí
+  asg_nombre: ASG-Escala
+  minimo: 1
+  deseado: 2
+  maximo: 3
+  politica: sí
+  politica_nombre: CPU-Escala-60
+  cpu_objetivo: 60
+  proyecto: simulacro-escala
+enunciado: |
+  ENCARGO
+  Publica una web sencilla detrás de un balanceador, repartida en dos zonas,
+  que añada servidores cuando la CPU suba y los quite cuando baje. Región
+  us-east-1.
+
+  REQUISITOS
+  R1  Red propia. VPC-Escala (10.30.0.0/16) con dos subredes públicas,
+      Escala-Publica-A (10.30.1.0/24, us-east-1a) y Escala-Publica-B
+      (10.30.2.0/24, us-east-1b), su internet gateway IGW-Escala y una tabla
+      de rutas RT-Escala común a las dos. La VPC por defecto no se toca.
+  R2  Plantilla de lanzamiento LT-Escala: Amazon Linux 2023, t3.micro, Apache
+      por user-data, metadatos solo con IMDSv2, sin par de claves.
+  R3  Seguridad. SG-Escala-ALB deja entrar por HTTP desde cualquier sitio.
+      SG-Escala-Web deja entrar por HTTP solo desde SG-Escala-ALB. No hay
+      puerto 22 abierto en ningún sitio.
+  R4  Balanceo. Un balanceador de aplicación ALB-Escala en las dos subredes,
+      con un listener HTTP:80 que manda al grupo de destino TG-Escala.
+  R5  Auto scaling. ASG-Escala con la plantilla, las dos subredes y el grupo
+      de destino: mínimo 1, deseado 2, máximo 3.
+  R6  Escalado. Una política de seguimiento de objetivo, CPU-Escala-60, que
+      mantenga la CPU media del grupo en el 60 %.
+  R7  Todo lo creado lleva la etiqueta Project=simulacro-escala.
+
+  EVIDENCIAS
+  El nombre DNS del balanceador contesta por HTTP y todos los destinos están
+  sanos. Explica en dos líneas qué hace la política cuando la CPU sube y por
+  qué baja más despacio de lo que sube.

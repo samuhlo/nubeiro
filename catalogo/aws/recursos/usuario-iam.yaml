@@ -1,0 +1,27 @@
+# Tipo de recurso «usuario-iam» para el explorador. Formato en docs/design/recetas.md.
+recurso: usuario-iam
+titulo: usuario de iam
+que_es: >
+  Una identidad con nombre dentro de la cuenta: una persona o un programa,
+  con sus claves y los permisos que le den sus grupos y sus políticas.
+plural: usuarios de iam
+grupo: varios
+orden: 4
+servicio: IAM
+global: sí
+lista:
+  orden: aws iam list-users
+  elementos: "Users[]"
+  id: UserName
+  nombre: UserName
+  columnas:
+    creado: CreateDate
+ver:
+  orden: aws iam get-user --user-name {id}
+  elemento: User
+  campos:
+    - { titulo: arn, valor: Arn }
+    - { titulo: creado, valor: CreateDate }
+    - { titulo: último acceso con contraseña, valor: PasswordLastUsed }
+consola: "iam/home#/users/details/{id}"
+borrar: aws iam delete-user --user-name {id}

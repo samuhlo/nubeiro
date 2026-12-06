@@ -43,5 +43,20 @@ consola: "ec2/home?region={region}#InstanceDetails:instanceId={id}"
 borrar:
   - aws ec2 terminate-instances --instance-ids {id}
   - aws ec2 wait instance-terminated --instance-ids {id}
+# La pieza que mira por qué no se llega a una máquina («nubeiro llega»).
+llega: maquina-llega
+# Cómo se entra por ssh («nubeiro entrar», «nubeiro copiar»). vockey es la
+# clave que trae el Learner Lab: su fichero se descarga como labsuser.pem.
+entrar:
+  usuario: ec2-user
+  direccion: PublicIpAddress
+  privada: PrivateIpAddress
+  clave: KeyName
+  estado: State.Name
+  encendida: running
+  ficheros: ["~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem", "~/Descargas/{clave}.pem"]
+  alias: { vockey: labsuser }
+  si_parada: "arráncala con: nubeiro pieza maquina-arrancar --valor maquina_id={id} --si"
+  si_no_conecta: mira que su grupo de seguridad deje el 22 desde tu ip
 etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
 desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

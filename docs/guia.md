@@ -37,6 +37,15 @@ nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y 
 
 `--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
 
+## Buscar
+
+```bash
+nubeiro buscar target group      # recetas, acciones y tipos de recurso que tienen que ver
+nubeiro buscar ampliar disco
+```
+
+Vale con las palabras de la consola de AWS («target group», «launch template», «key pair») y con las del catálogo («grupo de destino»), sin mirar tildes ni mayúsculas. Cada línea dice cómo lanzarlo. En la pantalla, `f` busca igual en las listas.
+
 ## Recetas: una práctica entera
 
 ```bash
@@ -51,14 +60,25 @@ nubeiro receta peering --en-seco                  # lo que haría, con sus órde
 | :--- | :--- |
 | `--variante <v>` | Los valores de una práctica guardada. |
 | `--valor clave=dato` | Cambia un valor; se puede repetir. |
+| `--hoja <fichero>` | Los valores de una hoja de valores. Los `--valor` ganan. |
+| `--hasta <paso>` | Para tras ese paso, para hacer algo a mano; `nubeiro seguir <n>` continúa. |
 | `--si` | No pregunta. |
 | `--en-seco` | Enseña lo que haría y no lanza nada. |
 | `--ordenes` · `--explica` | Las órdenes de AWS CLI lanzadas · el porqué de cada paso. |
-| `--json` | Una línea JSON por paso, para guiones y agentes. |
+| `--json` | Una línea JSON por paso, para guiones y agentes. También vale al leer: `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar` y `--en-seco`. |
 | `--contexto c` · `--region r` | Otro contexto u otra región para esta vez. |
 | `--confirmar <contexto>` | La confirmación que pide un contexto real, sin teclado. |
 
 Por defecto nubeiro no enseña órdenes: hace el trabajo y termina con nombres, ids y enlaces a la consola. Antes de crear, cada paso mira si ya existe un recurso con ese nombre y, si existe, lo reutiliza y lo dice.
+
+Cuando un enunciado trae muchos nombres propios, la **hoja de valores** los pasa de una vez:
+
+```bash
+nubeiro receta hoja servidor-web --variante a1 -o a1.yaml   # todos sus valores, uno por línea, con qué es cada uno
+nubeiro receta servidor-web --hoja a1.yaml --en-seco         # lo que haría con la hoja ya cambiada
+```
+
+Solo cuenta lo que cambias: una línea que dejas como salió se sigue calculando (si cambias el nombre de la máquina, lo que se llama como ella la sigue). La hoja puede traer solo unas pocas líneas.
 
 Para estudiar o cambiar una receta:
 
@@ -84,6 +104,32 @@ nubeiro limpiar 7            # borra, en orden inverso, lo que creó la 7 y nada
 
 Nada se borra al fallar, y limpiar pide escribir el número (`--confirmar 7` sin teclado).
 
+## Encargos: un ejercicio hecho con varias cosas
+
+Un enunciado nuevo rara vez cabe en una sola receta: se resuelve con una receta y varias acciones sueltas, y cada una deja su ejecución. Un **encargo** las junta.
+
+```bash
+nubeiro encargo abrir a1 --etiqueta proyecto=MP5161-UD2   # lo que lances ahora queda dentro, con esas etiquetas
+nubeiro receta servidor-web --hoja a1.yaml --si
+nubeiro pieza alarma-cpu --valor maquina_id=i-0ab1 --si
+nubeiro encargo ver                # sus ejecuciones, de la primera a la última
+nubeiro encargo comprobar          # las comprobaciones de todas
+nubeiro encargo guion -o a1.sh     # todas las órdenes lanzadas, en orden
+nubeiro encargo limpiar            # borra lo de todas, de la última a la primera, tras escribir «a1»
+nubeiro encargo cerrar             # lo siguiente ya no es suyo
+```
+
+Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola. Con un encargo abierto, una acción que pide un recurso (una máquina, una VPC) trae puesto el último de ese tipo que el encargo creó, con origen `[encargo]`: no hay que copiar el id, y `--valor` lo cambia.
+
+Para lo que el catálogo no tiene, una **orden libre** lanza cualquier orden de `aws` y la deja apuntada como una ejecución más, dentro del encargo abierto:
+
+```bash
+nubeiro orden --deshace "aws rds delete-db-instance --db-instance-identifier bd --skip-final-snapshot" \
+  -- aws rds create-db-instance --db-instance-identifier bd --db-instance-class db.t3.micro --engine mariadb …
+```
+
+Va al contexto y a la región de siempre (no hace falta `--profile` ni `--region`), con las opciones de una receta (`--si`, `--en-seco`, `--json`, `--region`). Con `--deshace`, `limpiar` sabe borrarla; sin él, queda apuntada pero se borra a mano.
+
 ## Explorar y actuar sobre lo que hay
 
 ```bash
@@ -97,6 +143,39 @@ nubeiro etiquetar vpc vpc-0a1b2c3d Proyecto=web -Borrador   # pone y quita etiqu
 nubeiro borrar vpc vpc-0a1b2c3d   # tras escribir su nombre (--confirmar <nombre>)
 ```
 
+## Entrar en una máquina
+
+```bash
+nubeiro entrar ec2-web                              # ssh con su clave, su usuario y su ip de ahora
+nubeiro entrar ec2-web -- systemctl is-active httpd # lanza esa orden dentro y vuelve
+nubeiro entrar ec2-privada --por ec2-publica        # sin ip pública: salta a través de otra
+nubeiro copiar ec2-web index.html styles.css :/home/ec2-user/   # lo que está en la máquina empieza por «:»
+nubeiro copiar ec2-web :/var/log/cloud-init-output.log .
+```
+
+Lo de dentro que piden los enunciados son piezas, que van por Systems Manager y enseñan lo que dice la máquina:
+
+```bash
+nubeiro pieza disco-montar --valor maquina_id=i-0ab1 --valor punto=/mnt/disco_aux --valor fs=ext4
+nubeiro pieza disco-crecer --valor maquina_id=i-0ab1 --valor punto=/mnt/disco_aux   # tras ampliar el volumen
+nubeiro pieza maquina-por-dentro --valor maquina_id=i-0ab1                          # cpu, memoria, discos, servicios
+nubeiro entrar ec2-web --pieza disco-montar --valor punto=/mnt/disco_aux            # lo mismo por ssh, sin perfil de instancia
+nubeiro entrar ec2-web --guion mi-guion.sh                                           # un guion tuyo, como root
+```
+
+Para contar un escalado, `nubeiro pieza auto-scaling-cronologia --valor asg_nombre=ASG-A2-Web` enseña en orden las actividades del grupo y los cambios de estado de las alarmas de su política, con sus horas en UTC.
+
+La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
+
+## ¿Por qué no llego?
+
+```bash
+nubeiro llega ec2-web --puerto 80     # a una máquina: encendida, ip pública, ruta, grupo de seguridad, nacl
+nubeiro llega alb-web                 # a un balanceador: activo, listener, grupo de seguridad, destinos sanos
+```
+
+Recorre de fuera adentro lo que tiene que cumplirse y dice dónde se corta, con qué hacer en cada caso. Solo mira: no cambia nada. Si todo cumple y sigue sin contestar, lo que queda es de dentro de la máquina.
+
 ## Comprobar
 
 ```bash
@@ -106,6 +185,17 @@ nubeiro comprobar 7 --informe             # las de la ejecución 7, con un infor
 
 Vale aunque se haya montado a mano. Dice qué está bien, qué falta y qué tiene que mirar una persona.
 
+## Simulacros: practicar sin instrucciones
+
+```bash
+nubeiro simulacros                                 # los enunciados que hay
+nubeiro simulacro servidor-desde-imagen            # el enunciado: qué tiene que quedar, no cómo
+nubeiro simulacro servidor-desde-imagen --corregir # mira lo que has montado y dice qué cumple
+nubeiro simulacro servidor-desde-imagen --solucion # cómo lo haría nubeiro, sin lanzar nada
+```
+
+Un simulacro es un enunciado al estilo de los puntuables, con otros nombres y otros números. Móntalo como quieras (en la consola, con `aws` o con nubeiro): al corregir, nubeiro busca cada cosa por su nombre en la cuenta. Los tuyos van en `~/.config/nubeiro/aws/simulacros/`.
+
 ## Costes
 
 ```bash
@@ -113,6 +203,38 @@ nubeiro coste                                        # la calculadora: qué se p
 nubeiro coste s3 --variante ud2-costes --si          # no toca la nube: cantidades por tarifa
 nubeiro tarifa actualizar s3                          # pide los precios a la nube, enseña qué cambia y los guarda
 ```
+
+## Desde un agente
+
+nubeiro trae dentro la skill que enseña a un agente a manejarlo: partir un enunciado en requisitos, elegir receta y piezas, escribir la hoja de valores, enseñar el plan en seco, ejecutar tras tu sí, comprobar y decir cómo limpiar.
+
+```bash
+nubeiro skill                                          # la skill, por la salida
+nubeiro skill --en ~/.n_ein/preview/claude/skills      # la deja donde n_ein lee sus skills
+```
+
+Después, en n_ein, basta con pegar el enunciado. El agente trabaja con la línea de órdenes de esta guía y con `--json`; las credenciales las pegas tú (`nubeiro conectar`), y en un contexto real la confirmación también es tuya. La skill es la de la versión instalada: tras actualizar nubeiro, vuelve a sacarla.
+
+## Con IA
+
+nubeiro puede pedir ayuda a una IA: un programa al que le entra una petición de texto y contesta texto. Se dice cuál en `~/.config/nubeiro/preferencias.yaml`:
+
+```yaml
+agente: claude -p --tools ""
+```
+
+```bash
+nubeiro enunciado A1.pdf -o a1.yaml                    # qué receta lo cubre, qué queda fuera y su hoja de valores
+nubeiro receta nueva cola-mensajes --desde una cola sqs con su cola de errores   # escribe la receta y la revisa
+nubeiro pregunta cómo monto un bucket con versiones   # contesta con las órdenes de nubeiro
+nubeiro arreglo 7                                      # por qué falló la ejecución 7 y cómo seguir
+```
+
+`enunciado` lee un enunciado (texto, o pdf si está `pdftotext`) y te deja una hoja de valores con sus nombres y números, más la lista de requisitos con cómo se hace cada uno (la receta, una pieza, dentro de la máquina, a mano). Lo que proponga y no valga para la receta se queda fuera y se dice. La hoja se mira y se lanza como cualquier otra.
+
+`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como receta propia y la pasa por el mismo validador que `receta comprobar`; si sale con errores, se los devuelve una vez. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
+
+La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 
 ## Pantalla completa
 

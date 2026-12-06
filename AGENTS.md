@@ -7,6 +7,7 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 - `scripts/check.sh`: format, vet, race tests, catalogue against the installed AWS CLI, shell scripts. Run it before closing any code change.
 - `scripts/build-release.sh "$(cat VERSION)" && scripts/installer-e2e.sh dist/releases "$(cat VERSION)"`: required when touching `install.sh`, `internal/entrega`, `cmd/nubeiro/entrega.go` or `scripts/`.
 - A recipe counts as done only after it ran and was cleaned in a real account; say which ones were not.
+- `tests/aws-falso/aws`: a fake `aws` to rehearse a whole recipe, or an agent driving nubeiro, with no account. Put its folder first in `PATH`, set `AWS_FALSO_DIR` and point `HOME` at an empty folder. It proves the engine runs the steps, not that AWS accepts them.
 
 ## Where things are
 
@@ -15,6 +16,7 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 - `docs/design/terminal.md`: every screen. Read before changing `internal/pantalla` or `internal/plano`.
 - `docs/distribucion.md`: versions, channels, installer, release procedure. Read before touching `VERSION`, tags or `.github/workflows`.
 - `docs/adr/`: decisions in force. `docs/work/`: open and closed jobs.
+- `skills/nubeiro/SKILL.md`: what an agent outside this repo knows about nubeiro; `nubeiro skill` ships it. When a command, option or output it names changes, change it in the same commit (a test checks the names).
 
 ## Rules that no file enforces
 

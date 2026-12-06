@@ -198,6 +198,10 @@ type Paso struct {
 	Existe         string           `yaml:"existe"`
 	GuardaSiExiste Ordenado[string] `yaml:"guarda_si_existe"`
 	Orden          string           `yaml:"orden"`
+	// Manual es lo que hace una persona en vez de una orden (entrar en la
+	// máquina y montar un disco): la ejecución para aquí, lo dice y, al
+	// seguir, lo da por hecho.
+	Manual string `yaml:"manual"`
 	// Opciones se añaden a Orden según un sí/no: «ip_fija: --private-ip-address
 	// {ip_privada}» (o «no ip_fija: …»).
 	Opciones Ordenado[string] `yaml:"opciones"`
@@ -325,10 +329,13 @@ type Espera struct {
 	Extrae  string
 	Hasta   string
 	FallaSi string
-	Cada    time.Duration
-	Maximo  time.Duration
-	Guarda  Ordenado[string]
-	Linea   int
+	// Dice saca de la respuesta qué pasó cuando la espera acaba en FallaSi
+	// (lo que escribió una orden lanzada dentro de una máquina).
+	Dice   string
+	Cada   time.Duration
+	Maximo time.Duration
+	Guarda Ordenado[string]
+	Linea  int
 }
 
 type esperaPregunta struct {
@@ -336,6 +343,7 @@ type esperaPregunta struct {
 	Extrae  string           `yaml:"extrae"`
 	Hasta   string           `yaml:"hasta"`
 	FallaSi string           `yaml:"falla_si"`
+	Dice    string           `yaml:"dice"`
 	Cada    time.Duration    `yaml:"cada"`
 	Maximo  time.Duration    `yaml:"maximo"`
 	Guarda  Ordenado[string] `yaml:"guarda"`
@@ -351,7 +359,7 @@ func (e *Espera) UnmarshalYAML(n *yaml.Node) error {
 	if err := DecodificarNodo(n, &p); err != nil {
 		return err
 	}
-	*e = Espera{Orden: p.Orden, Extrae: p.Extrae, Hasta: p.Hasta, FallaSi: p.FallaSi,
+	*e = Espera{Orden: p.Orden, Extrae: p.Extrae, Hasta: p.Hasta, FallaSi: p.FallaSi, Dice: p.Dice,
 		Cada: p.Cada, Maximo: p.Maximo, Guarda: p.Guarda, Linea: n.Line}
 	return nil
 }
@@ -388,10 +396,12 @@ type Comprobacion struct {
 	Con      Ordenado[Dato] `yaml:"con"`
 	Cuando   Cuando         `yaml:"cuando"`
 	Variante string         `yaml:"variante"` // solo se pasa con esa variante (las cifras de un ejercicio)
-	Total    *TotalCalculo  `yaml:"total"`
-	Es       any            `yaml:"-"`
-	HayEs    bool           `yaml:"-"` // «es» estaba escrito, aunque fuera «null»
-	Linea    int            `yaml:"-"`
+	// Pista es qué hacer si no cumple; se añade a su razón.
+	Pista string        `yaml:"pista"`
+	Total *TotalCalculo `yaml:"total"`
+	Es    any           `yaml:"-"`
+	HayEs bool          `yaml:"-"` // «es» estaba escrito, aunque fuera «null»
+	Linea int           `yaml:"-"`
 }
 
 // TotalCalculo señala un total de un cálculo.
@@ -446,6 +456,32 @@ type Recurso struct {
 	Etiquetar    string `yaml:"etiquetar"`
 	Desetiquetar string `yaml:"desetiquetar"`
 	Explica      string `yaml:"explica"`
+	// Entrar dice cómo se entra por ssh a un recurso de este tipo (una
+	// máquina). Sin él, «nubeiro entrar» no lo ofrece.
+	Entrar *EntrarRecurso `yaml:"entrar"`
+	// Llega es la pieza que mira por qué no se llega a un recurso de este
+	// tipo: solo lee y trae comprobaciones («nubeiro llega»).
+	Llega string `yaml:"llega"`
+}
+
+// EntrarRecurso es de dónde salen los datos para entrar por ssh a un
+// recurso: expresiones sobre su elemento de la lista.
+type EntrarRecurso struct {
+	Usuario   string `yaml:"usuario"`   // con quién se entra si no se dice otro
+	Direccion string `yaml:"direccion"` // la dirección pública
+	Privada   string `yaml:"privada"`   // la privada, para entrar a través de otra máquina
+	Clave     string `yaml:"clave"`     // el nombre de su par de claves
+	Estado    string `yaml:"estado"`
+	Encendida string `yaml:"encendida"` // el estado en el que se puede entrar
+	// Ficheros son los sitios donde buscar la clave privada; «{clave}» es el
+	// nombre del par (o su alias).
+	Ficheros []string `yaml:"ficheros"`
+	// Alias: un par de claves cuyo fichero se llama de otra manera.
+	Alias map[string]string `yaml:"alias"`
+	// SiParada y SiNoConecta son la pista que se da en cada caso; «{id}» es
+	// el recurso.
+	SiParada    string `yaml:"si_parada"`
+	SiNoConecta string `yaml:"si_no_conecta"`
 }
 
 // VerRecurso dice cómo traer un recurso y qué enseñar de él.

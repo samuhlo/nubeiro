@@ -1,0 +1,45 @@
+pieza: auto-scaling-cronologia
+titulo: la cronología de un auto scaling
+describe: >
+  Lo que le ha pasado a un grupo de auto scaling, en orden: sus actividades
+  (cada máquina que lanzó o terminó, y por qué) y los cambios de estado de
+  las alarmas de su política. Es lo que se cuenta al demostrar un escalado.
+  Solo mira: no cambia nada.
+servicios: [autoscaling, cloudwatch]
+sobre: auto-scaling
+grupo: balanceo
+resumen: actividades y alarmas, de la más vieja a la más nueva
+valores:
+  asg_nombre: { titulo: auto scaling, tipo: recurso, de: auto-scaling }
+  cuantas:    { titulo: cuántas actividades, tipo: numero, defecto: 20 }
+pasos:
+  - id: capacidad
+    titulo: capacidad
+    explica: >
+      Solo se lee: el mínimo, el deseado y el máximo del grupo, y cuántas
+      máquinas tiene en servicio ahora.
+    orden: aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names {asg_nombre}
+    guarda:
+      capacidad: "AutoScalingGroups[0].join(' · ', [join(' ', ['mínimo', to_string(MinSize)]), join(' ', ['deseado', to_string(DesiredCapacity)]), join(' ', ['máximo', to_string(MaxSize)]), join(' ', [to_string(length(Instances[?LifecycleState=='InService'])), 'en servicio'])])"
+    deshace: "no"
+  - id: actividades
+    titulo: actividades
+    explica: >
+      Solo se lee: cada lanzamiento y cada terminación, con su hora (en UTC)
+      y su causa. La causa dice qué alarma cambió la capacidad deseada y de
+      cuánto a cuánto.
+    orden: aws autoscaling describe-scaling-activities --auto-scaling-group-name {asg_nombre} --max-items {cuantas}
+    guarda:
+      actividades: "join(`\"\\n\"`, reverse(Activities)[].join(' · ', [StartTime, StatusCode, Description]))"
+    deshace: "no"
+  - id: alarmas
+    titulo: alarmas de la política
+    explica: >
+      Solo se lee: los cambios de estado de las alarmas que la política de
+      seguimiento creó sola (AlarmHigh sube el grupo, AlarmLow lo baja), con
+      su hora en UTC. Sube rápido y baja despacio: la alarma baja pide más
+      minutos seguidos.
+    orden: aws cloudwatch describe-alarm-history --history-item-type StateUpdate --max-items 100
+    guarda:
+      alarmas: "join(`\"\\n\"`, reverse(AlarmHistoryItems[?starts_with(AlarmName, 'TargetTracking-{asg_nombre}')])[].join(' · ', [Timestamp, AlarmName, HistorySummary]))"
+    deshace: "no"

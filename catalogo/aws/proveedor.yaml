@@ -5,6 +5,55 @@ version_minima: "2.15"
 version:
   orden: aws --version
   patron: 'aws-cli/([0-9.]+)'
+# cómo llama la consola de AWS a lo que el catálogo dice en castellano: con
+# esto, buscar «target group» encuentra «grupo de destino».
+palabras:
+  instance: máquina
+  ec2 instance: máquina
+  security group: grupo de seguridad
+  sg: grupo de seguridad
+  subnet: subred
+  route table: tabla de rutas
+  elastic ip: ip elástica
+  eip: ip elástica
+  key pair: par de claves
+  volume: volumen
+  ebs: volumen
+  snapshot: instantánea
+  image: imagen
+  ami: imagen
+  launch template: plantilla
+  load balancer: balanceador
+  alb: balanceador
+  target group: grupo de destino
+  asg: auto scaling
+  scaling policy: política
+  alarm: alarma
+  tag: etiqueta
+  task definition: definición de tarea
+  task: tarea
+  repository: repositorio
+  access point: access point
+  job queue: cola
+  job definition: definición de trabajo
+  compute environment: entorno
+  schedule: programación
+  lifecycle: ciclo de vida
+  replication: replicación
+  versioning: versionado
+  static website: web
+  topic: tema
+  budget: presupuesto
+  database: base de datos
+  db instance: base de datos
+  table: tabla
+  user: usuario
+  role: rol
+  policy: política
+  resize: ampliar
+  mount: montar
+  filesystem: sistema de archivos
+
 # cómo instala nubeiro AWS CLI cuando falta: como usuario, sin sudo, en su
 # carpeta y con los enlaces junto al de nubeiro. Es el instalador oficial, con
 # las opciones de «instalar sin sudo» de su documentación. «{descarga}» es lo
@@ -157,6 +206,22 @@ servicios:
     que_es: >
       Quién eres y qué puedes hacer: usuarios, roles y permisos. Un rol es
       lo que deja a un servicio (una tarea de ecs) actuar en tu nombre.
+    recursos: [usuario-iam, grupo-iam, rol-iam]
+  - servicio: rds
+    titulo: RDS
+    grupo: bases de datos
+    que_es: >
+      Bases de datos relacionales (mariadb, mysql, postgresql) que aws
+      mantiene: tú pones los datos y él las copias, los parches y el
+      arranque.
+    recursos: [base-datos]
+  - servicio: dynamodb
+    titulo: DynamoDB
+    grupo: bases de datos
+    que_es: >
+      Tablas nosql sin servidor: cada elemento se guarda y se busca por su
+      clave, y se paga por lo que se lee y se escribe.
+    recursos: [tabla-dynamodb]
 
 # orden de los grupos en la lista de recetas
 grupos: [redes, cómputo, balanceo, contenedores y lotes, almacenamiento, costes, varios]

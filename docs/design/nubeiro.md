@@ -32,6 +32,8 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 9 | Estilo de terminal de n_ein | Samu | terminal |
 | 10 | Solo nube: Docker, Git, KVM y cron quedan fuera | Samu | «Lo que queda fuera» |
 | 11 | nubeiro también estima costes, con tarifas en archivo | Samu | catálogo · receta 12 |
+| 12 | La IA puede ir dentro de nubeiro, y n_ein lo maneja con una skill | Samu, 2026-12-06 | ADR 0007 · `docs/work/2026-12-06-enunciados-nuevos.md` |
+| 13 | Dentro de las máquinas: entrar, copiar y piezas cortas; nada más | Samu, 2026-12-06 | «Lo que queda fuera» |
 
 Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
 
@@ -72,6 +74,8 @@ internal/valores       tipos, patrones de nombres, variantes, validación de CID
 internal/ejecucion     motor: pasos, existe, guarda, espera, seguir, limpiar
 internal/explorar      listar, detalle, relaciones, acciones
 internal/comprobar     comprobaciones e informe
+internal/encargo       los encargos: qué ejecuciones van juntas y cuál está abierto
+skills/                la skill que enseña a un agente a manejar nubeiro, dentro del ejecutable
 internal/pantalla      vistas de pantalla completa
 internal/plano         salida línea a línea y JSON
 internal/entrega       versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)
@@ -83,10 +87,11 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
-  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio)
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; agente: la orden del programa de ia, o nada)
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/
+  encargos/              un encargo por archivo, y cuál está abierto
   ejecuciones/0007/
     ejecucion.json       receta, valores, pasos con estado e ids, horas
     ordenes.sh           las órdenes lanzadas, en orden, repetibles
@@ -139,14 +144,13 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 ### Después
 
 - **Emulador:** contexto con endpoint local, arrancarlo y pararlo, y usarlo para probar recetas sin gastar lab.
-- **n_ein:** salida `--json` estable y una skill que enseñe al agente a usar nubeiro.
+- **n_ein e IA dentro:** una skill que enseñe al agente a usar nubeiro, `--json` también al leer, y nubeiro llamando a un agente para montar recetas y resolver fallos. Ya no es «después»: es el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md`.
 - **Second brain:** informes y notas de práctica hacia el vault.
 - **Otras nubes:** Google Cloud cuando el máster llegue ahí; luego las que hagan falta.
 - **Fuera de casa:** pendrive, o web en el VPS hablando con el Mac mini. Sin decidir.
 
 ### Nunca
 
-- IA dentro de nubeiro. Para eso está n_ein.
 - Una capa que haga parecer iguales a las nubes.
 - Un motor de reconciliación tipo Terraform. Si hace falta infraestructura declarativa, se usa OpenTofu.
 
@@ -166,7 +170,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 
 ## Lo que queda fuera, a propósito
 
-- Lo que pasa dentro de las máquinas (SSH, montar discos, subir ficheros). Las recetas lo dejan hecho por user-data cuando se puede; si basta con lanzar una orden y leer lo que contesta, se hace por SSM; y si no, lo señalan como paso manual.
+- Gestionar la configuración de las máquinas. Las recetas dejan lo de dentro hecho por user-data cuando se puede; si basta con lanzar una orden y leer lo que contesta, se hace por SSM; y si no, lo señalan como paso manual. Desde el 2026-12-06 entran, y nada más: entrar por SSH, copiar ficheros y piezas cortas que corren dentro (montar un disco, crecer el sistema de archivos).
 - Las capturas y la memoria. nubeiro da enlaces e informe.
 - El gasto real. Los costes de nubeiro son una estimación con precios de lista; no lee la factura.
 - Las prácticas del curso que no son de nube (Docker local, compose, Git, cron, KVM, subredes a mano). Decidido por Samu el 2026-12-04: solo nube. `docker` se usa únicamente donde una receta de nube lo necesita (subir una imagen a ECR).

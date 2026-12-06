@@ -1,0 +1,67 @@
+pieza: balanceador-llega
+titulo: por qué no llego a un balanceador
+describe: >
+  Recorre lo que tiene que cumplirse para que un balanceador conteste desde
+  tu equipo y dice dónde se corta: que esté activo y de cara a internet, que
+  escuche en el puerto, que su grupo de seguridad deje entrar y que tenga
+  destinos sanos detrás. Solo mira: no cambia nada.
+servicios: [elb, ec2]
+programas: [aws, curl]
+sobre: balanceador
+grupo: balanceo
+resumen: estado, listener, grupo de seguridad, destinos sanos
+valores:
+  balanceador_arn: { titulo: balanceador, tipo: recurso, de: balanceador }
+  puerto:          { titulo: puerto, tipo: numero, defecto: 80 }
+pasos:
+  - id: balanceador
+    titulo: balanceador
+    explica: >
+      Solo se lee: su nombre de dns y los grupos de seguridad que lleva.
+    existe: aws elbv2 describe-load-balancers --load-balancer-arns {balanceador_arn}
+    guarda_si_existe:
+      dns: "LoadBalancers[0].DNSName"
+      grupos: "LoadBalancers[0].SecurityGroups"
+      grupo_primero: "LoadBalancers[0].SecurityGroups[0]"
+    orden: aws elbv2 describe-load-balancers --load-balancer-arns {balanceador_arn}
+    guarda:
+      dns: "LoadBalancers[0].DNSName"
+      grupos: "LoadBalancers[0].SecurityGroups"
+      grupo_primero: "LoadBalancers[0].SecurityGroups[0]"
+    deshace: "no"
+  - id: listener
+    titulo: listener del puerto
+    explica: >
+      Solo se lee: a qué grupo de destino manda el listener de ese puerto.
+    existe: aws elbv2 describe-listeners --load-balancer-arn {balanceador_arn}
+    guarda_si_existe: { tg_arn: "Listeners[?Port==`{puerto}`] | [0].DefaultActions[0].TargetGroupArn" }
+    orden: aws elbv2 describe-listeners --load-balancer-arn {balanceador_arn}
+    guarda: { tg_arn: "Listeners[?Port==`{puerto}`] | [0].DefaultActions[0].TargetGroupArn" }
+    deshace: "no"
+comprobaciones:
+  - titulo: está activo
+    orden: aws elbv2 describe-load-balancers --load-balancer-arns {balanceador_arn}
+    extrae: "LoadBalancers[0].State.Code"
+    es: active
+    pista: recién creado tarda unos minutos en pasar de «provisioning» a «active»
+  - titulo: es de cara a internet
+    orden: aws elbv2 describe-load-balancers --load-balancer-arns {balanceador_arn}
+    extrae: "LoadBalancers[0].Scheme"
+    es: internet-facing
+    pista: es interno; solo contesta dentro de su vpc
+  - titulo: su grupo de seguridad deja entrar al puerto
+    orden: aws ec2 describe-security-group-rules --filters "Name=group-id,Values={grupos}"
+    extrae: "length(SecurityGroupRules[?!IsEgress && (IpProtocol=='-1' || (FromPort<=`{puerto}` && ToPort>=`{puerto}`)) && (CidrIpv4=='0.0.0.0/0' || CidrIpv4=='{mi_ip}')]) > `0`"
+    es: true
+    pista: "ábrelo: nubeiro pieza regla-anadir --valor grupo_id={grupo_primero} --valor puerto={puerto} --si"
+  - titulo: tiene destinos sanos
+    orden: aws elbv2 describe-target-health --target-group-arn {tg_arn}
+    extrae: "length(TargetHealthDescriptions[?TargetHealth.State=='healthy']) > `0`"
+    es: true
+    pista: >
+      ninguno sano y el balanceador da 502 o 503: mira que el grupo de las
+      máquinas deje entrar al puerto desde el grupo del balanceador y que la
+      ruta de salud conteste 200 (nubeiro ver grupo-destino {tg_arn})
+  - titulo: contesta por http
+    orden: curl -s -m 5 -I http://{dns}:{puerto}
+    contiene: "HTTP/"

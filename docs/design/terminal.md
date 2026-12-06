@@ -58,6 +58,8 @@ Dónde está cada una: 001 contexto (`v`, `V`: la orden de quién soy de cada un
 
 ## La línea de contexto
 
+Con un encargo abierto, la línea de contexto de todas las vistas termina en `· encargo a1`: lo que se lance desde cualquiera queda dentro. En ejecuciones (010), la ficha de cada una dice su encargo y `e` deja a la vista solo las del encargo abierto.
+
 Va en la cabecera de todas las vistas. Dice dónde va a caer lo que hagas.
 
 ```
@@ -309,6 +311,21 @@ Con las órdenes a la vista (`V`), cada paso enseña lo que se lanzó de verdad:
 
 Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa: nunca corta una orden a mitad (el recurso quedaría creado sin apuntar), se para al terminar lo que está haciendo o en la espera; al seguir (`x`), se retoma la espera sin repetir la orden.
 
+Un paso a mano también para, sin ser un fallo: su línea dice `a mano`, debajo sale lo que hay que hacer y `x` lo da por hecho y sigue.
+
+```
+  ✓ máquina          i-0ab1cd2ef   38 s
+  · montar el disco  a mano
+
+  a mano · montar el disco
+    entra en la máquina (ssh ec2-user@54.91.155.98) y monta el disco en
+    /mnt/disco_aux
+
+  ejecución 0007 guardada · x hecho, sigue · d deshacer · q salir
+```
+
+En «lo que va a pasar» (004) un paso a mano enseña siempre su texto, para saberlo antes de crear.
+
 En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la sesión ha caducado»: se conecta en la vista de contexto y `r` reintenta. (En modo plano, nubeiro reconecta solo.)
 
 ### Cuando falla un paso
@@ -452,6 +469,7 @@ Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nad
 ```
 
 - `→` salta al recurso relacionado. Así se recorre una infraestructura sin copiar ids.
+- `e` entra por ssh en el recurso, si su tipo dice cómo (una máquina): suelta la terminal, y al salir se vuelve aquí. Con las órdenes a la vista (`v`), al volver enseña el `ssh` que se usó. El pie solo ofrece `e entrar por ssh` en esos tipos.
 - Las acciones son las piezas que actúan sobre ese tipo de recurso. Cada tipo tiene las suyas:
 
   | Recurso | Acciones |
@@ -770,10 +788,13 @@ Con `--ordenes`:
 ```
 
 - Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes (`vpc · cidr [10.0.0.0/16]: `); enter lo deja. Los avanzados y los que un sí/no deja fuera no se preguntan. Un valor que no vale sale como `[ERR] :: VALOR_NO_VALE :: …` y se vuelve a preguntar. Después enseña lo que va a crear y pide `¿crear? [s/N]`.
-- `--valor clave=dato` cambia un valor (se puede repetir). `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
+- `--valor clave=dato` cambia un valor (se puede repetir). `--hoja <fichero>` pone los de una hoja de valores (`nubeiro receta hoja <nombre> [-o fichero]` la escribe); va después de la variante y antes de los `--valor`. Una hoja con un valor que la receta no tiene, o con un dato que no vale, sale como `[ERR] :: HOJA_NO_VALE :: hoja: … · línea: … · reason: …` y no se lanza nada. `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
+- `--hasta <paso>` para tras ese paso (su `id`, que sale en `--en-seco --json`): `parada tras «ami» · 15 de 25 · sigue con: nubeiro seguir 0007`, con salida 0. Un paso a mano para igual: `[--]   montar el disco   a mano: …` y `parada en «montar el disco» · hazlo y sigue con: nubeiro seguir 0007`; al seguir sale `[ok]   montar el disco   hecho a mano`. Un `--hasta` que no es de la receta es `[ERR] :: PASO_NO_EXISTE` y no crea ejecución.
 - `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
 - En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
+- Si un paso falla sin arreglo en la receta, debajo del `[ERR]` sale `la receta no trae arreglo para esto · pregunta: nubeiro arreglo 0007`.
 - Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
+- Lo que un paso guarda con varias líneas (lo que dijo una orden lanzada dentro de una máquina) sale entero: la primera línea en la fila y el resto debajo, sangrado como las órdenes.
 - Lo que ya existía sale `[ok]   vpc   vpc-0a1b2c3d · ya existía, se reutiliza`; lo que un sí/no deja fuera, `[--]   nat gateway   no se hace`.
 
 ```
@@ -792,6 +813,26 @@ escribe 0007 para borrar: 0007
 
 Cada cosa sale una vez como `borrando`, aunque se borre con varias órdenes (terminar y esperar), y como `borrado` al acabar; con `--ordenes`, sus órdenes van debajo.
 
+### `--json`
+
+Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` y por la salida no sale nada más; los fallos siguen saliendo como `[ERR]` por la salida de errores y los códigos de salida no cambian. Lo admiten las órdenes que leen o ejecutan; las que borran (`limpiar`, `borrar`) no.
+
+| Orden | Líneas |
+|---|---|
+| `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}` |
+| `buscar <texto> --json` | `{"tipo":"receta"\|"pieza"\|"tipo_recurso","nombre","titulo","lanzar"}` |
+| `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
+| `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso (`"manual"` en vez de `ordenes` si es a mano) y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
+| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"},"parada":{"paso","manual","sigue"}}`; `paso` y `arreglo` solo si falló; `parada`, si paró tras `--hasta` o en un paso a mano (no es un fallo: sin `error`, salida 0) |
+| `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio","encargo"}` |
+| `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
+| `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |
+| `ver <tipo> <id> --json` | una sola: `{"tipo":"recurso","recurso","id","nombre","campos":[{"titulo","valor","recurso"}],"listas":[…],"relacionados":[{"titulo","recurso","elementos":[{"id","nombre"}]}],"consola","ejecucion"}` |
+| `encargo comprobar --json` | por cada ejecución, `{"tipo":"ejecucion","numero","receta","titulo","comprobaciones"}` (`false` en una orden libre, que no trae) y después las líneas de su `comprobar` |
+| `comprobar <receta\|n> --json` | una `{"tipo":"comprobacion","estado","titulo","detalle","paso","id"}` por comprobación (`estado`: `bien`, `mal`, `a mano`, `no se puede`) y `{"tipo":"fin","bien","mal","a_mano","no_se_puede"}` |
+
+Una clave sin dato no sale (`sobre` en una pieza que parte de cero, `ejecucion` en un recurso que no creó nubeiro). `ejecucion` es el número de la ejecución que lo creó.
+
 `--confirmar 0007` sirve para no tener que escribirlo (scripts, agentes). Si un borrado falla, lo borrado queda apuntado y `nubeiro limpiar 0007` sigue por ahí.
 
 ## Órdenes
@@ -803,25 +844,41 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
-| `nubeiro recetas [--por tema\|modulo\|servicio]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
+| `nubeiro buscar <texto…> [--json]` | busca a la vez en recetas (también en lo que hacen sus pasos), acciones y tipos de recurso, sin mirar tildes ni mayúsculas y con las palabras de la consola del proveedor (`palabras` en `proveedor.yaml`: «target group» encuentra «grupo de destino»). Cada línea dice cómo lanzarlo. Sin nada, lo dice y sale con 0. En la pantalla, `f` busca igual |
+| `nubeiro recetas [--por tema\|modulo\|servicio] [--json]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
+| `nubeiro receta hoja <nombre>` | escribe la hoja de valores de una receta o pieza, con `--variante` y `--valor` ya puestos; `-o fichero` |
 | `nubeiro piezas` | lista las piezas por servicio, cada una una vez, bajo el primero de los suyos: nombre, título, servicios, `sobre <tipo>` y `[serie]` o `[propia]` |
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
+| `nubeiro entrar <máquina> [--por <máquina>] [--usuario u] [--clave f] [-- orden…]` | entra por ssh en una máquina, dicha por su nombre o su id, con el fichero de su par de claves, su usuario y su ip de ahora; con `--por`, a través de otra que sí tiene ip pública; con `-- orden`, lanza esa orden dentro y vuelve; con `--pieza <pieza> [--valor k=v]`, el guion de una pieza de máquina, y con `--guion <fichero>`, uno tuyo, los dos como root y enseñando lo que dicen. `--ordenes` enseña el `ssh`; `--en-seco` no entra. No deja ejecución |
+| `nubeiro copiar <máquina> <origen>… <destino>` | copia por scp con las mismas opciones; lo que está en la máquina empieza por `:` |
+| `nubeiro orden [--deshace "aws …"]… -- aws <servicio> <operación> …` | una orden libre: lanza esa orden tal cual, en el contexto y la región de siempre, y la deja como una ejecución más (apuntada, dentro del encargo abierto). Cada `--deshace` es una orden que `limpiar` lanzará para borrarla. Con las opciones de una receta. Solo lanza el programa de la nube |
+| `nubeiro llega <máquina o balanceador> [--puerto n]` | por qué no llego: busca el recurso por su nombre o su id y pasa las comprobaciones de la pieza que su tipo señala (`llega` en su archivo), de fuera adentro. Lo que no cumple sale como `[ERR] :: NO_CUMPLE` con su pista de qué hacer. Solo lee. `--ordenes`, `--json` |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
 | `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
+| `nubeiro enunciado <fichero\|-> [--receta r] [--variante v] [-o hoja]` | con el agente, pasa un enunciado (texto, pdf con `pdftotext`, o la entrada) a las palabras de nubeiro: una petición elige la receta y dice cómo se hace cada requisito; otra rellena su hoja de valores. Cada línea propuesta pasa por lo mismo que un `--valor`; lo que no vale se le devuelve una vez para que lo corrija y, si sigue sin valer, se queda fuera y se dice. Escribe la hoja y la orden para verla en seco. No lanza nada |
+| `nubeiro receta nueva <nombre> --desde <descripción o fichero>` | el agente escribe la receta: recibe el nombre, la descripción, las piezas (con lo que piden y lo que guardan), la plantilla, una receta de ejemplo y el formato. Lo que devuelve se guarda como receta propia con ese nombre y pasa por el validador; con errores, se le devuelven una vez. Sale con 1 si quedan errores. No pisa una receta que ya existe ni lanza nada |
+| `nubeiro pregunta <texto…>` | pregunta al agente cómo hacer algo con nubeiro; le manda la pregunta, cómo se usa nubeiro y el resumen del catálogo, y enseña lo que contesta. Sin `agente` en las preferencias: `[ERR] :: SIN_AGENTE` con la línea que hay que poner |
+| `nubeiro arreglo <n>` | pregunta al agente por qué falló la ejecución y cómo seguir: `causa`, `arreglo` y, si propone un valor, una fila que dice si vale para la receta y la orden `nubeiro seguir <n> --valor …`. No sigue por su cuenta |
+| `nubeiro simulacros` | lista los simulacros: nombre, título, tiempo, a qué práctica se parece |
+| `nubeiro simulacro <nombre> [--corregir\|--solucion]` | el enunciado, sin su solución; con `--corregir`, las comprobaciones de su receta con los valores del simulacro sobre lo que haya en la cuenta (como `comprobar`: `--json`, `--ordenes`, sale con 1 si algo no cumple); con `--solucion`, la receta en seco y la orden para que la monte nubeiro |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
 | `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |
+| `nubeiro encargo abrir <nombre> [--etiqueta k=v]…` | abre un encargo (lo crea si es nuevo): las ejecuciones que se lancen quedan dentro, sus etiquetas se suman a las del perfil, y un valor que pide un recurso y está vacío trae el último de ese tipo que el encargo creó (`[encargo]`). La cabecera de cada ejecución lo dice: `· ejecución 0007 · encargo a1` |
+| `nubeiro encargo` · `cerrar` · `ver [nombre]` | lista los encargos (`▸` el abierto), cierra el abierto, o lista las ejecuciones de uno |
+| `nubeiro encargo comprobar\|guion\|limpiar [nombre]` | sobre todas sus ejecuciones: pasa sus comprobaciones; junta sus órdenes lanzadas en un guion (`-o fichero`); o las limpia de la última a la primera, tras escribir el nombre del encargo (`--confirmar <nombre>`). Sin nombre, el abierto |
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
+| `nubeiro skill [--en <carpeta>]` | escribe la skill que enseña a un agente a manejar nubeiro, o la deja en `<carpeta>/nubeiro/SKILL.md`. Va dentro del ejecutable: es siempre la de esa versión |
 | `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
 | `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |
 | `nubeiro volver` | pone en uso la versión anterior |
 | `nubeiro desinstalar [--todo]` | quita el programa, con el AWS CLI que instaló nubeiro; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
 
-Opciones comunes: `--si`, `--valor k=v`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.
+Opciones comunes: `--si`, `--valor k=v`, `--hoja f`, `--hasta paso`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

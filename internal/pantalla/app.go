@@ -61,6 +61,9 @@ type Fuente interface {
 	NuevaReceta(nombre string) (*exec.Cmd, error)
 	// TrasEditar dice cómo ha quedado una receta.
 	TrasEditar(nombre string) string
+	// Entrar da la orden de ssh para entrar en un recurso (suelta la
+	// terminal) y cómo se enseña.
+	Entrar(region, id string) (*exec.Cmd, string, error)
 	// Explorador mira la cuenta del contexto actual en una región (vacía: la
 	// del contexto); da también la línea de contexto.
 	Explorador(region string) (x *explorar.Explorador, linea string, real bool, err error)
@@ -155,8 +158,19 @@ type App struct {
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
+// coincide es cómo buscan las listas (f): sin tildes ni mayúsculas y, si la
+// fuente lo sabe, con las palabras de la consola del proveedor («target
+// group» encuentra «grupo de destino»).
+var coincide = archivo.Proveedor{}.Coincide
+
 func Nueva(f Fuente, vista string) (*App, error) {
 	a := &App{F: f, Ancho: 80, Alto: 24}
+	coincide = archivo.Proveedor{}.Coincide
+	if c, ok := f.(interface {
+		Coincide(texto, buscado string) bool
+	}); ok {
+		coincide = c.Coincide
+	}
 	v, err := a.vista(vista)
 	if err != nil {
 		return nil, err

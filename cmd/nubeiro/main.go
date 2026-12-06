@@ -9,6 +9,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -47,6 +48,10 @@ type app struct {
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
+
+	// piezaSuelta es una pieza montada al vuelo (una orden libre): se suma al
+	// catálogo mientras dura la orden.
+	piezaSuelta *archivo.Pieza
 
 	lector   *bufio.Reader
 	lectorDe io.Reader
@@ -121,13 +126,13 @@ func (a *app) ejecutar(args []string) int {
 	case "limpiar":
 		return a.limpiar(args[1:])
 	case "ejecuciones":
-		return a.ejecuciones()
+		return a.ejecuciones(args[1:])
 	case "comprobar":
 		return a.comprobar(args[1:])
 	case "ver":
 		return a.ver(args[1:])
 	case "piezas":
-		return a.piezas()
+		return a.piezas(args[1:])
 	case "pieza":
 		if len(args) < 2 {
 			return a.fallo(2, "FALTA_PIEZA", "reason", "di qué pieza: nubeiro pieza <nombre>; mira «nubeiro piezas»")
@@ -139,6 +144,30 @@ func (a *app) ejecutar(args []string) int {
 		return a.borrar(args[1:])
 	case "tarifa":
 		return a.tarifa(args[1:])
+	case "skill":
+		return a.skill(args[1:])
+	case "encargo":
+		return a.encargo(args[1:])
+	case "orden":
+		return a.orden(args[1:])
+	case "buscar":
+		return a.buscar(args[1:])
+	case "llega":
+		return a.llega(args[1:])
+	case "enunciado":
+		return a.enunciado(args[1:])
+	case "pregunta":
+		return a.pregunta(args[1:])
+	case "arreglo":
+		return a.arreglo(args[1:])
+	case "simulacros":
+		return a.simulacros(args[1:])
+	case "simulacro":
+		return a.simulacro(args[1:])
+	case "entrar":
+		return a.entrar(args[1:])
+	case "copiar":
+		return a.copiar(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -161,37 +190,73 @@ func (a *app) ayuda() int {
       -once                   pinta una vez y sale
 
 // montar
+  nubeiro buscar <texto>      busca en recetas, acciones y tipos de recurso a la vez; vale
+                              «target group» y vale «grupo de destino» (--json)
   nubeiro recetas             lista las recetas, con los servicios que usa cada una
       --por tema|modulo|servicio  agrupadas por tema (lo normal), por módulo o por servicio
   nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace
       --variante <v>          los valores de una práctica guardada
       --valor clave=dato      cambia un valor (se puede repetir)
+      --hoja <fichero>        los valores de una hoja; los --valor ganan
+      --hasta <paso>          para tras ese paso; nubeiro seguir <n> continúa
       --si                    no pregunta: valores por defecto y sin confirmar
       --ordenes · --explica   enseña las órdenes lanzadas · el porqué de cada paso
       --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada
-      --json                  una línea json por paso
+      --json                  una línea json por paso; también en recetas, piezas, ver,
+                              ejecuciones, comprobar y --en-seco
       --contexto c · --region r · --confirmar <contexto real>
   nubeiro receta leer <nombre>       la receta como documento, para estudiarla
   nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
+  nubeiro receta hoja <nombre>       sus valores en un fichero, para rellenarlos de una vez (-o fichero)
   nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
   nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
+      --desde <descripción>          la escribe el agente desde lo que le cuentes (o un fichero)
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro piezas              lista las piezas: las acciones sueltas del menú «acciones»
   nubeiro pieza <nombre>      una sola acción, con las mismas opciones que receta
+  nubeiro orden -- aws …      lanza una orden de aws tal cual, para lo que el catálogo no tiene:
+                              queda apuntada como una ejecución (y dentro del encargo abierto)
+      --deshace "aws …"       cómo se deshace, para que limpiar la borre (se puede repetir)
   nubeiro coste               la calculadora: lista los cálculos de coste
   nubeiro coste <nombre>      pide las cantidades y calcula con la tarifa; no toca la nube
       --variante · --valor · --si · --ordenes (enseña las cuentas) · --informe
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
 
+// con ia (el agente de preferencias.yaml; propone, no lanza nada)
+  nubeiro enunciado <fichero> de un enunciado (texto o pdf) saca qué receta lo cubre, qué queda
+                              fuera y una hoja de valores con sus nombres (--receta r · -o hoja)
+  nubeiro pregunta <texto>    pregunta cómo hacer algo con nubeiro
+  nubeiro arreglo <n>         por qué falló una ejecución y cómo seguir
+
+// practicar
+  nubeiro simulacros          lista los enunciados para practicar sin instrucciones
+  nubeiro simulacro <nombre>  el enunciado: qué tiene que quedar montado, no cómo
+      --corregir              pasa sus comprobaciones sobre lo que hayas montado, como sea
+      --solucion              enseña cómo lo haría nubeiro, sin lanzar nada
+
 // revisar
   nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno
       --region r · --mias · --ordenes
+  nubeiro entrar <máquina>    entra por ssh con su clave, su usuario y su ip de ahora
+      --por <máquina>         a través de otra, si no tiene ip pública
+      --usuario u · --clave <fichero> · --ordenes · --en-seco
+      -- <orden>              lanza esa orden dentro en vez de abrir una sesión
+      --pieza <pieza>         lanza dentro, como root, el guion de una pieza de máquina
+                              (disco-montar, disco-crecer…), con sus --valor clave=dato
+      --guion <fichero>       lanza dentro, como root, un guion de bash tuyo
+  nubeiro copiar <máquina> <origen>… <destino>
+                              copia por scp; lo que está en la máquina empieza por «:»
+  nubeiro llega <recurso>     por qué no llego a una máquina o a un balanceador: mira, de fuera
+                              adentro, dónde se corta (--puerto n; el 22 si no se dice)
   nubeiro etiquetar <tipo> <id> clave=valor|-clave
   nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
   nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
       --variante · --valor · --ordenes · --informe
   nubeiro ejecuciones         lista las ejecuciones
+  nubeiro encargo abrir <n>   abre un encargo: lo que lances queda dentro (--etiqueta clave=valor)
+  nubeiro encargo             lista los encargos · cerrar · ver [n] · comprobar [n] · guion [n]
+  nubeiro encargo limpiar [n] borra lo de todas sus ejecuciones, tras escribir su nombre
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
 
@@ -211,6 +276,8 @@ func (a *app) ayuda() int {
                               si falta aws cli, lo instala (--solo-nubeiro: no)
   nubeiro desinstalar         quita el programa y deja tu configuración y tus ejecuciones
       --todo                  las quita también, tras escribir nubeiro (--confirmar nubeiro)
+  nubeiro skill               la skill que enseña a un agente (n_ein) a manejar nubeiro
+      --en <carpeta>          la deja en <carpeta>/nubeiro/SKILL.md
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto
 
@@ -255,13 +322,37 @@ func (a *app) fallo(codigo int, cod string, pares ...string) int {
 	return codigo
 }
 
+// escribirJSON escribe una línea JSON: con --json, cada cosa es una línea y
+// no sale nada más por la salida.
+func (a *app) escribirJSON(v any) {
+	b, _ := json.Marshal(v)
+	fmt.Fprintln(a.sal, string(b))
+}
+
+// soloJSON lee las opciones de una orden que solo admite --json.
+func (a *app) soloJSON(orden string, args []string) (bool, int) {
+	fs := flag.NewFlagSet(orden, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	comoJSON := fs.Bool("json", false, "una línea json por cosa")
+	if sueltos, err := leerOpciones(fs, args); err != nil || len(sueltos) != 0 {
+		return false, a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro "+orden+" [--json]")
+	}
+	return *comoJSON, 0
+}
+
 // catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,
 // que ganan si se llaman igual.
 func (a *app) catalogo() *archivo.Catalogo {
-	return archivo.Cargar(
+	cat := archivo.Cargar(
 		archivo.Fuente{Nombre: "serie", FS: catalogo.FS, Raiz: "catalogo"},
 		archivo.Fuente{Nombre: "propia", FS: os.DirFS(a.rutas.Config), Raiz: a.conTilde(a.rutas.Config)},
 	)
+	if pz := a.piezaSuelta; pz != nil {
+		if n := cat.Nubes[pz.Proveedor]; n != nil {
+			n.Piezas[pz.Nombre] = archivo.Entrada[archivo.Pieza]{Valor: *pz, Nombre: pz.Nombre, Fuente: "al vuelo"}
+		}
+	}
+	return cat
 }
 
 // proveedores son los proveedores del catálogo, en orden.
@@ -280,12 +371,22 @@ func (a *app) proveedores() ([]archivo.Proveedor, error) {
 	return provs, nil
 }
 
-// hogar abre el hogar, creándolo la primera vez.
+// hogar abre el hogar, creándolo la primera vez. Con un encargo abierto, sus
+// etiquetas se suman a las del perfil: llegan a todo lo que se cree dentro.
 func (a *app) hogar() (*hogar.Hogar, error) {
-	return hogar.Abrir(a.rutas, hogar.Plantillas{
+	h, err := hogar.Abrir(a.rutas, hogar.Plantillas{
 		Perfil:       catalogo.PlantillaPerfil,
 		Preferencias: catalogo.PlantillaPreferencias,
 	}, a.usuario)
+	if err != nil {
+		return h, err
+	}
+	if e, ok := a.encargoAbierto(); ok {
+		for _, et := range e.Etiquetas {
+			h.Perfil.Etiquetas = append(h.Perfil.Etiquetas, hogar.Par{Clave: et.Clave, Valor: et.Valor})
+		}
+	}
+	return h, nil
 }
 
 // leerOpciones lee opciones y argumentos mezclados («contexto ud4 --real sí»):

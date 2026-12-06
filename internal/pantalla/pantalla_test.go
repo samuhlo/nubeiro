@@ -18,6 +18,7 @@ import (
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
 type falsa struct {
+	entrado   string // región e id del último recurso en el que se entró
 	usados    []string
 	pegados   []string
 	pasos     []contexto.Paso
@@ -87,8 +88,12 @@ func (f *falsa) Calculos() ([]FilaReceta, error) {
 	return []FilaReceta{{Nombre: "coste-s3", Titulo: "coste de s3", Servicios: []string{"S3"}, Orden: "nubeiro coste s3",
 		Describe: "Lo que cuesta al mes guardar datos en S3.", NombresVariantes: []string{"ud2-costes"}}}, nil
 }
-func (f *falsa) Receta(string) (Receta, error)           { return nil, errors.New("no") }
-func (f *falsa) AbrirEnlace(string) error                { return nil }
+func (f *falsa) Receta(string) (Receta, error) { return nil, errors.New("no") }
+func (f *falsa) AbrirEnlace(string) error      { return nil }
+func (f *falsa) Entrar(region, id string) (*exec.Cmd, string, error) {
+	f.entrado = region + "|" + id
+	return exec.Command("true"), "ssh -i ~/.ssh/labsuser.pem ec2-user@54.1.2.3", nil
+}
 func (f *falsa) VerOrdenes(*ejecucion.Ejecucion) tea.Cmd { return nil }
 
 func unaVez(t *testing.T, vista string) string {

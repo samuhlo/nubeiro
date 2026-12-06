@@ -1,0 +1,29 @@
+# Tipo de recurso «tabla-dynamodb» para el explorador. Formato en docs/design/recetas.md.
+recurso: tabla-dynamodb
+titulo: tabla de dynamodb
+que_es: >
+  Una tabla NoSQL: cada elemento se guarda y se busca por su clave, sin
+  esquema fijo para lo demás. No hay servidor que mantener.
+plural: tablas de dynamodb
+grupo: almacenamiento
+orden: 5
+servicio: DynamoDB
+lista:
+  orden: aws dynamodb list-tables
+  elementos: "TableNames[]"
+  id: "@"
+  nombre: "@"
+ver:
+  orden: aws dynamodb describe-table --table-name {id}
+  elemento: Table
+  campos:
+    - { titulo: estado, valor: TableStatus }
+    - { titulo: elementos, valor: "to_string(ItemCount)" }
+    - { titulo: cobro, valor: "BillingModeSummary.BillingMode || 'PROVISIONED'" }
+    - { titulo: arn, valor: TableArn }
+  listas:
+    - { titulo: clave, elementos: "KeySchema[]", texto: "join(' · ', [AttributeName, KeyType])" }
+consola: "dynamodbv2/home?region={region}#table?name={id}"
+borrar:
+  - aws dynamodb delete-table --table-name {id}
+  - aws dynamodb wait table-not-exists --table-name {id}

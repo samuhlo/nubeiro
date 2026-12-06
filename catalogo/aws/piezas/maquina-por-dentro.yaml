@@ -1,0 +1,61 @@
+pieza: maquina-por-dentro
+titulo: ver una máquina por dentro
+describe: >
+  Lo que la máquina dice de sí misma: cuántas cpu y cuánta memoria ve, sus
+  discos, dónde están montados y si sus servicios están en marcha. Sirve de
+  prueba tras cambiar el tipo o ampliar un disco. Va por Systems Manager.
+servicios: [ssm, ec2]
+sobre: maquina
+grupo: cómputo
+resumen: nproc, free, lsblk, df y servicios
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+  servicios:  { titulo: servicios que mirar, defecto: httpd, explica: "Separados por espacios." }
+pasos:
+  # MOTIVO -> Una máquina recién arrancada tarda en aparecer en Systems
+  # Manager: hasta entonces la orden no le llega (visto en el lab con las del
+  # auto scaling).
+  - id: en_ssm
+    titulo: la máquina está en ssm
+    explica: >
+      Systems Manager lanza órdenes dentro de la máquina sin ssh ni puerto
+      abierto. Hace falta que tenga el agente (Amazon Linux lo trae) y un
+      perfil de instancia con permiso (LabInstanceProfile); se espera a que
+      aparezca conectada.
+    orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+    espera:
+      orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+      extrae: "length(InstanceInformationList[?PingStatus=='Online'])"
+      hasta: "1"
+      cada: 10s
+      maximo: 5m
+    deshace: "no"
+  - id: enviar
+    titulo: mirar por dentro
+    explica: >
+      La consola dice el tipo de la máquina y el tamaño de sus discos;
+      lo que ve el sistema de dentro (nproc, free, lsblk, df) es la prueba de
+      que el cambio llegó.
+    orden: >
+      aws ssm send-command --instance-ids {maquina_id} --document-name AWS-RunShellScript
+      --parameters file://{fichero:maquina-por-dentro.json}
+    guarda: { comando_id: Command.CommandId }
+    # La espera pregunta, en vez de usar «wait»: si lo de dentro acaba mal,
+    # se enseña lo que dijo.
+    espera:
+      orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+      extrae: Status
+      hasta: Success
+      falla_si: Failed
+      dice: "join(' ', [StandardOutputContent, StandardErrorContent])"
+      cada: 5s
+      maximo: 10m
+    deshace: "no"
+  - id: salida
+    titulo: lo que dijo
+    explica: >
+      Solo se lee: lo que escribió por pantalla dentro de la máquina. Sirve de
+      prueba de que quedó hecho.
+    orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+    guarda: { salida: StandardOutputContent }
+    deshace: "no"

@@ -281,6 +281,11 @@ func (e *Entorno) fichero(nombre string) (string, error) {
 	return e.EscribirFichero(nombre, []byte(hecho))
 }
 
+// Contenido es un fichero de junto a la receta con sus sustituciones hechas,
+// sin escribirlo en ningún sitio (el guion de una pieza de máquina, para
+// mandarlo por ssh).
+func (e *Entorno) Contenido(nombre string) (string, error) { return e.contenido(nombre, nil) }
+
 // base64 es el fichero con sus sustituciones hechas, en base64.
 func (e *Entorno) base64(nombre string, abiertos []string) (string, error) {
 	datos, err := e.contenido(nombre, abiertos)

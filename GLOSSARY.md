@@ -8,23 +8,27 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **región** — la del contexto, salvo en los pasos que dicen otra. Una receta puede usar varias, cada una con su **apodo** para los nombres (`Virginia`, `Oregon`).
 - **real** — marca de un contexto que cuesta dinero o es de trabajo. Avisa en amarillo y pide confirmación también al crear.
 - **perfil** — `perfil.yaml`: quién eres, patrones de nombres, etiquetas y valores por defecto. No confundir con el perfil de AWS CLI, que aquí se llama siempre «perfil de AWS CLI».
-- **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`.
+- **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`. Una **orden libre** es una que escribes tú entera (`nubeiro orden -- aws …`), para lo que el catálogo no tiene: queda apuntada como una ejecución.
 - **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o dentro de una receta; en la pantalla se ve como **acción**.
 - **receta** — archivo que describe una práctica entera como secuencia de pasos.
-- **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`.
+- **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`. Un paso **a mano** es algo que haces tú: la ejecución para ahí, lo dice y sigue cuando se lo pides.
 - **valor** — un dato que la receta necesita. Siempre tiene valor por defecto y origen.
-- **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`.
+- **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[encargo]` (lo último que el encargo abierto creó de ese tipo), `[tú]`.
 - **patrón** — plantilla de nombre por tipo de recurso, por ejemplo `VPC-{alumno}`.
 - **variante** — juego de valores con nombre dentro de una receta; normalmente los de una práctica concreta.
+- **hoja de valores** — los valores de una receta en un fichero suelto, para rellenarlos de una vez con lo que pide un enunciado. Como una variante sin nombre y sin guardar; lo que cambia queda con origen `[tú]`.
 - **tipo de recurso** — archivo que dice cómo listar, ver y manejar una clase de recurso en el explorador.
 - **acción** — lo que hace una pieza cuando se lanza: una sola operación, sin receta. En la pantalla las piezas se llaman así: en el menú «Acciones», agrupadas por el tipo de recurso del que parten, y en el explorador, sobre el recurso elegido. «Pieza» queda para el archivo y para el modo plano (`nubeiro pieza`).
 - **ejecución** — una pasada de una receta, con número. Guarda valores, ids creados y órdenes lanzadas.
+- **encargo** — las ejecuciones de un mismo ejercicio, juntas: lo que se lanza mientras está abierto queda dentro, con sus etiquetas, y se comprueba, se exporta o se limpia entero. No confundir con **receta**: la receta dice qué hacer; el encargo junta lo hecho.
 - **seguir** — retomar una ejecución desde el paso que falló.
 - **limpiar** — borrar, en orden inverso, lo que creó una ejecución y nada más.
 - **comprobación** — una pregunta a la nube con una respuesta esperada. Si nubeiro no puede hacerla, es «a mano».
 - **tarifa** — archivo con precios de lista de un servicio, con fecha y fuente. Se edita o se refresca desde la nube (`nubeiro tarifa actualizar`).
 - **calculadora** — la parte de nubeiro que estima costes: una entrada propia del menú y `nubeiro coste`. Enseña los cálculos, que no son recetas para quien usa nubeiro ni dejan ejecución.
 - **cálculo** — paso que multiplica cantidades por una tarifa, y también el archivo cuyos pasos son todos así (`coste-s3`), que es lo que ofrece la calculadora. No toca la nube. Sus **escenarios** son alternativas que se comparan (clases de almacenamiento), no se suman.
+- **agente** — el programa de IA que nubeiro lanza cuando se le pide ayuda (`agente` en `preferencias.yaml`): le entra una petición de texto y contesta texto. Propone; no lanza nada (ADR 0007). No confundir con un agente de fuera que maneja nubeiro por su línea de órdenes, como n_ein con la skill.
+- **simulacro** — un enunciado para practicar sin instrucciones: dice qué tiene que quedar montado, no cómo. Lo corrige la receta que lo resolvería, sobre lo que haya en la cuenta.
 - **explica** — el texto de un paso que dice qué es y por qué se hace.
 - **ficha** — lo que la pantalla enseña a la derecha de una lista sobre lo señalado: qué es, sin pulsar nada. La hay de receta, de servicio, de acción, de tipo de recurso, de ejecución y de cada entrada del inicio.
 - **esquema** — el dibujo, en texto, de lo que monta una receta. Está en su archivo y se ve en su ficha, al leerla y en el informe.

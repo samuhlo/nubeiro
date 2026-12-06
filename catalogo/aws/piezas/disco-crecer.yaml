@@ -1,0 +1,61 @@
+pieza: disco-crecer
+titulo: agrandar el sistema de archivos tras ampliar un disco
+describe: >
+  Dentro de la máquina: después de ampliar un volumen, hace que el sistema de
+  archivos ocupe el sitio nuevo (la partición primero, si la hay). Va por
+  Systems Manager, sin ssh.
+servicios: [ssm, ec2]
+sobre: maquina
+grupo: cómputo
+resumen: growpart y xfs_growfs o resize2fs
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+  punto:      { titulo: dónde está montado, defecto: /datos, explica: "El disco raíz es «/»." }
+pasos:
+  # MOTIVO -> Una máquina recién arrancada tarda en aparecer en Systems
+  # Manager: hasta entonces la orden no le llega (visto en el lab con las del
+  # auto scaling).
+  - id: en_ssm
+    titulo: la máquina está en ssm
+    explica: >
+      Systems Manager lanza órdenes dentro de la máquina sin ssh ni puerto
+      abierto. Hace falta que tenga el agente (Amazon Linux lo trae) y un
+      perfil de instancia con permiso (LabInstanceProfile); se espera a que
+      aparezca conectada.
+    orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+    espera:
+      orden: aws ssm describe-instance-information --filters Key=InstanceIds,Values={maquina_id}
+      extrae: "length(InstanceInformationList[?PingStatus=='Online'])"
+      hasta: "1"
+      cada: 10s
+      maximo: 5m
+    deshace: "no"
+  - id: enviar
+    titulo: agrandar
+    explica: >
+      Ampliar un volumen no agranda lo de dentro: falta decírselo al
+      sistema de archivos. xfs se agranda con xfs_growfs y ext4 con resize2fs;
+      si está en una partición (el disco raíz), antes crece la partición.
+    orden: >
+      aws ssm send-command --instance-ids {maquina_id} --document-name AWS-RunShellScript
+      --parameters file://{fichero:disco-crecer.json}
+    guarda: { comando_id: Command.CommandId }
+    # La espera pregunta, en vez de usar «wait»: si lo de dentro acaba mal,
+    # se enseña lo que dijo.
+    espera:
+      orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+      extrae: Status
+      hasta: Success
+      falla_si: Failed
+      dice: "join(' ', [StandardOutputContent, StandardErrorContent])"
+      cada: 5s
+      maximo: 10m
+    deshace: "no"
+  - id: salida
+    titulo: lo que dijo
+    explica: >
+      Solo se lee: lo que escribió por pantalla dentro de la máquina. Sirve de
+      prueba de que quedó hecho.
+    orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
+    guarda: { salida: StandardOutputContent }
+    deshace: "no"

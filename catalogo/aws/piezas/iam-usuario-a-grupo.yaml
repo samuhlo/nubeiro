@@ -1,0 +1,19 @@
+pieza: iam-usuario-a-grupo
+titulo: meter un usuario en un grupo de iam
+describe: >
+  Mete un usuario de IAM en un grupo: desde ese momento tiene los permisos
+  del grupo.
+servicios: [iam]
+sobre: grupo-iam
+grupo: varios
+resumen: un usuario dentro de un grupo
+valores:
+  grupo_iam:      { titulo: grupo, tipo: recurso, de: grupo-iam }
+  usuario_nombre: { titulo: usuario, tipo: recurso, de: usuario-iam }
+pasos:
+  - id: meter
+    titulo: usuario en el grupo
+    explica: >
+      Un usuario puede estar en varios grupos y recibe los permisos de todos.
+    orden: aws iam add-user-to-group --group-name {grupo_iam} --user-name {usuario_nombre}
+    deshace: aws iam remove-user-from-group --group-name {grupo_iam} --user-name {usuario_nombre}

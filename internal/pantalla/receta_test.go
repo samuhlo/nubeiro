@@ -47,6 +47,7 @@ type recetaFalsa struct {
 	variants   archivo.Ordenado[archivo.Variante]
 	real       bool
 	falla      bool // la primera vez, la máquina falla con un arreglo
+	aMano      bool // la primera vez, la máquina es un paso a mano
 	vueltas    int
 	guardada   string
 	comprobada *ejecucion.Ejecucion
@@ -94,6 +95,11 @@ func (r *recetaFalsa) Ejecutar(_ context.Context, ej *ejecucion.Ejecucion, avisa
 		}
 		avisar(ejecucion.Evento{Tipo: ejecucion.Empieza, Paso: p.ID, Titulo: p.Titulo})
 		avisar(ejecucion.Evento{Tipo: ejecucion.OrdenTipo, Paso: p.ID, Orden: "aws ec2 " + p.ID})
+		if p.ID == "maquina" && r.aMano && r.vueltas == 1 {
+			p.Estado = ejecucion.AMano
+			avisar(ejecucion.Evento{Tipo: ejecucion.AManoTipo, Paso: p.ID, Texto: "entra en la máquina y monta el disco en /datos"})
+			return &ejecucion.Parada{Paso: p.ID, Titulo: p.Titulo, Manual: "entra en la máquina y monta el disco en /datos"}
+		}
 		if p.ID == "maquina" && r.falla && r.vueltas == 1 {
 			e := &ejecucion.ErrorTramo{Codigo: "UnauthorizedOperation", Claro: "este lab no deja usar t3.large", Orden: "aws ec2 run-instances --instance-type t3.large",
 				Arreglo: &archivo.Arreglo{Cambia: "tipo", Dice: "este lab no deja usar ese tipo"}}
@@ -263,6 +269,30 @@ func TestRecetasPorModuloYPorServicio(t *testing.T) {
 	}
 }
 
+// palabrasDeFuera es una fuente que sabe cómo llama la consola a las cosas.
+type palabrasDeFuera struct{ conReceta }
+
+func (f *palabrasDeFuera) Coincide(texto, buscado string) bool {
+	return archivo.Proveedor{Palabras: map[string]string{"server": "servidor"}}.Coincide(texto, buscado)
+}
+
+func TestBuscarSinTildesYConLasPalabrasDeLaConsola(t *testing.T) {
+	a := abrir(t, &palabrasDeFuera{}, "recetas")
+	for _, l := range []string{"f", "s", "e", "r", "v", "e", "r", "enter"} {
+		teclaTodo(a, l)
+	}
+	if p := pantalla(a); !strings.Contains(p, "servidor web") || strings.Contains(p, "peering") {
+		t.Errorf("«server» encuentra «servidor web»:\n%s", p)
+	}
+	b := abrir(t, &conReceta{}, "recetas")
+	for _, l := range []string{"f", "P", "Ú", "B", "L", "I", "C", "A", "enter"} {
+		teclaTodo(b, l)
+	}
+	if p := pantalla(b); !strings.Contains(p, "red pública y privada") || strings.Contains(p, "servidor web") {
+		t.Errorf("sin mirar tildes ni mayúsculas:\n%s", p)
+	}
+}
+
 func TestBuscarReceta(t *testing.T) {
 	a := abrir(t, &conReceta{}, "recetas")
 	for _, l := range []string{"f", "w", "e", "b", "enter"} {
@@ -390,6 +420,33 @@ func TestUnFalloProponeElArregloYSigue(t *testing.T) {
 	}
 }
 
+func TestUnPasoAManoParaLoDiceYSigue(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	r.aMano = true
+	a := abrir(t, &conReceta{r: r}, "recetas")
+	teclaTodo(a, "enter")
+	teclaTodo(a, "x")
+	teclaTodo(a, "x")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		"  ✓ vpc       vpc-0a1b2c3d",
+		"  · máquina   a mano",
+		"  a mano · máquina\n    entra en la máquina y monta el disco en /datos",
+		"ejecución 0007 guardada · x hecho, sigue · d deshacer · q salir",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	if strings.Contains(p, "✗") {
+		t.Errorf("un paso a mano no es un fallo:\n%s", p)
+	}
+	teclaTodo(a, "x")
+	if !strings.Contains(pantalla(a), "// 006  HECHO · 2 de 2") {
+		t.Errorf("tras seguir:\n%s", pantalla(a))
+	}
+}
+
 func TestCrearEnUnaCuentaRealPideElNombre(t *testing.T) {
 	r := nuevaRecetaFalsa(t)
 	r.real = true
@@ -484,6 +541,49 @@ func (r *recetaLimpia) Limpiar(_ context.Context, ej *ejecucion.Ejecucion, conf 
 	}
 	avisar(ejecucion.Evento{Tipo: ejecucion.Borrado, Titulo: "~/.ssh/clave.pem"})
 	return nil
+}
+
+// conEncargo es una fuente con un encargo abierto.
+type conEncargo struct{ conEjecuciones }
+
+func (f *conEncargo) EncargoAbierto() string { return "a1" }
+
+func TestElEncargoAbiertoSeVeYFiltraLasEjecuciones(t *testing.T) {
+	ejs := ejecucionesDePrueba(t)
+	ejs[0].Encargo = "a1"
+	f := &conEncargo{conEjecuciones{conReceta: conReceta{r: nuevaRecetaFalsa(t)}, ejs: ejs}}
+	a := abrir(t, f, "ejecuciones")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		" · encargo a1\n", // al final de la línea de contexto de cualquier vista
+		"encargo    a1",   // en la ficha de la ejecución señalada
+		"e solo el encargo",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	if !strings.Contains(p, "0006  servidor web") {
+		t.Fatalf("antes de filtrar salen todas:\n%s", p)
+	}
+	teclaTodo(a, "e")
+	p = pantalla(a)
+	if strings.Contains(p, "0006  servidor web") || !strings.Contains(p, "0007  red pública y privada") || !strings.Contains(p, "// 010  EJECUCIONES · encargo a1") {
+		t.Errorf("solo las del encargo:\n%s", p)
+	}
+	teclaTodo(a, "e")
+	if !strings.Contains(pantalla(a), "0006  servidor web") {
+		t.Errorf("e otra vez las enseña todas:\n%s", pantalla(a))
+	}
+}
+
+// Sin encargo abierto, ni se nombra ni se ofrece.
+func TestSinEncargoNoSeOfrece(t *testing.T) {
+	f := &conEjecuciones{conReceta: conReceta{r: nuevaRecetaFalsa(t)}, ejs: ejecucionesDePrueba(t)}
+	a := abrir(t, f, "ejecuciones")
+	if p := pantalla(a); strings.Contains(p, "encargo") {
+		t.Errorf("sin encargo:\n%s", p)
+	}
 }
 
 func ejecucionesDePrueba(t *testing.T) []*ejecucion.Ejecucion {

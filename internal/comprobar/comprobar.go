@@ -81,6 +81,8 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 			continue
 		}
 		switch {
+		case p.Manual != "":
+			ls = append(ls, c.aMano(p, f, g))
 		case p.Usa != "":
 			ls = append(ls, c.pieza(ctx, p, f, g)...)
 		case p.Existe != "":
@@ -97,6 +99,23 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 		ls = append(ls, c.comprobacion(ctx, e, cp, f, g, calculos))
 	}
 	return ls
+}
+
+// aMano es un paso de la receta que hace una persona: nubeiro no puede
+// mirarlo, así que sale «a mano» con su texto y los datos que se saben.
+func (c *Comprobador) aMano(p archivo.Paso, f *valores.Formulario, g map[string]any) Linea {
+	l := Linea{Titulo: p.Titulo, Paso: p.ID, Estado: AMano}
+	if l.Titulo == "" {
+		l.Titulo = p.ID
+	}
+	ent := c.entorno(nil, f, g, c.Motor.Contexto.Region)
+	ent.Pendiente = true
+	texto, err := ent.Texto(strings.Join(strings.Fields(p.Manual), " "))
+	if err != nil {
+		texto = strings.Join(strings.Fields(p.Manual), " ")
+	}
+	l.Detalle = texto
+	return l
 }
 
 // pieza mira lo que crea un paso con «usa»: los pasos de la pieza con su
@@ -319,8 +338,23 @@ func resumen(claves []string, g map[string]any) string {
 	return "está"
 }
 
-// comprobacion pasa una comprobación de la receta.
+// comprobacion pasa una comprobación de la receta; si no cumple y trae una
+// pista de qué hacer, la añade a la razón.
 func (c *Comprobador) comprobacion(ctx context.Context, e archivo.Entrada[archivo.Receta], cp archivo.Comprobacion, f *valores.Formulario, g map[string]any, calculos []*calculo.Resultado) Linea {
+	l := c.pasar(ctx, e, cp, f, g, calculos)
+	if l.Estado == Mal && cp.Pista != "" {
+		ent := c.entorno(e.Fichero, f, g, "")
+		ent.Pendiente = true
+		pista := strings.Join(strings.Fields(cp.Pista), " ")
+		if t, err := ent.Texto(pista); err == nil {
+			pista = t
+		}
+		l.Detalle += " · " + pista
+	}
+	return l
+}
+
+func (c *Comprobador) pasar(ctx context.Context, e archivo.Entrada[archivo.Receta], cp archivo.Comprobacion, f *valores.Formulario, g map[string]any, calculos []*calculo.Resultado) Linea {
 	l := Linea{Titulo: cp.Titulo}
 	switch {
 	case cp.Manual != "":

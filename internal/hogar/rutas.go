@@ -41,6 +41,9 @@ func RutasDe(getenv func(string) string) Rutas {
 // ejecuciones.
 func (r Rutas) Calculos() string { return filepath.Join(r.Estado, "calculos") }
 
+// Encargos es donde se guardan los encargos y cuál está abierto.
+func (r Rutas) Encargos() string { return filepath.Join(r.Estado, "encargos") }
+
 // RutasDelSistema son las rutas con el entorno del proceso.
 func RutasDelSistema() Rutas { return RutasDe(os.Getenv) }
 

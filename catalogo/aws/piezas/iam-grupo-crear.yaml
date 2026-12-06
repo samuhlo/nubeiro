@@ -1,0 +1,23 @@
+pieza: iam-grupo-crear
+titulo: crear un grupo de iam
+describe: >
+  Crea un grupo de IAM vacío: después se le ponen políticas y se le meten
+  usuarios. En Learner Lab no se puede: IAM está cerrado.
+servicios: [iam]
+sobre: grupo-iam
+grupo: varios
+resumen: un grupo vacío
+valores:
+  grupo_iam: { titulo: grupo · nombre, defecto: "grupo-{perfil.alumno}" }
+pasos:
+  - id: grupo
+    titulo: grupo
+    explica: >
+      Los permisos se dan a grupos y no a personas: quien entra en el grupo
+      los recibe y quien sale los pierde, sin tocar usuario por usuario.
+    existe: aws iam get-group --group-name {grupo_iam}
+    guarda_si_existe: { grupo_iam_arn: Group.Arn }
+    orden: aws iam create-group --group-name {grupo_iam}
+    guarda: { grupo_iam_arn: Group.Arn }
+    deshace: aws iam delete-group --group-name {grupo_iam}
+    consola: grupo-iam

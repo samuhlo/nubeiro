@@ -1,0 +1,56 @@
+# Simulacro al estilo del laboratorio de VPC: red pública y privada con salto.
+simulacro: red-con-bastion
+titulo: una red con su parte privada y un bastión
+origen: al estilo de MP5163 · laboratorio de VPC
+tiempo: 60 min
+receta: red-publica-privada
+valores:
+  vpc_nombre: red-oficina
+  vpc_cidr: 10.50.0.0/16
+  zona: us-east-1a
+  publica_nombre: oficina-publica
+  publica_cidr: 10.50.10.0/24
+  igw_nombre: igw-oficina
+  tabla_publica: rt-oficina-publica
+  privada: sí
+  privada_nombre: oficina-privada
+  privada_cidr: 10.50.20.0/24
+  tabla_privada: rt-oficina-privada
+  nat: sí
+  nat_nombre: nat-oficina
+  maquinas: sí
+  grupo_publica: SG-Bastion
+  grupo_privada: SG-Interna
+  bastion: sí
+  maquina_publica: bastion
+  maquina_privada: interna
+  ip_fija: sí
+  publica_ip_fija: 10.50.10.10
+  privada_ip_fija: 10.50.20.10
+  claves_propias: no
+  bucket: no
+enunciado: |
+  ENCARGO
+  Una oficina necesita una red en la nube con una máquina a la que entrar
+  desde fuera y otra que no se vea desde internet pero pueda descargar sus
+  actualizaciones. Región us-east-1, zona us-east-1a.
+
+  REQUISITOS
+  01  Red. La VPC red-oficina (10.50.0.0/16) con la subred oficina-publica
+      (10.50.10.0/24) y la subred oficina-privada (10.50.20.0/24).
+  02  Salida de la pública. El internet gateway igw-oficina y la tabla de
+      rutas rt-oficina-publica, asociada a la subred pública, con salida a
+      internet por él.
+  03  Máquinas. bastion en la pública, con la ip privada 10.50.10.10 e ip
+      pública; interna en la privada, con la 10.50.20.10 y sin ip pública.
+      Las dos t3.micro, con Amazon Linux 2023 y la clave del laboratorio.
+  04  Salto. SG-Bastion deja entrar por SSH desde fuera. SG-Interna deja
+      entrar por SSH y contestar a ping solo desde la subred pública.
+  05  Salida de la privada. Un nat gateway nat-oficina en la subred pública,
+      con su ip elástica, y la tabla rt-oficina-privada, asociada a la
+      subred privada, que saque por él lo que va a internet.
+
+  EVIDENCIAS
+  Desde tu equipo entras en bastion y, desde ella, en interna por su ip
+  privada. Desde interna, una petición a internet sale con la ip del nat
+  gateway. Explica por qué interna no tiene ip pública y aun así descarga.

@@ -26,6 +26,8 @@ const (
 	Patron    Origen = "patrón"
 	Detectado Origen = "detectado"
 	Tu        Origen = "tú"
+	// Encargo: lo último que el encargo abierto creó del tipo que se pide.
+	Encargo Origen = "encargo"
 )
 
 // Valor es un valor del formulario.

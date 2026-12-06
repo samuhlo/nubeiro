@@ -1,0 +1,89 @@
+pieza: maquina-llega
+titulo: por qué no llego a una máquina
+describe: >
+  Recorre, de fuera adentro, lo que tiene que cumplirse para llegar desde tu
+  equipo a un puerto de una máquina, y dice dónde se corta: que esté
+  encendida y sana, con ip pública, su subred con salida a internet, un grupo
+  de seguridad que deje entrar y la nacl de su subred. Solo mira: no cambia
+  nada.
+servicios: [ec2, vpc]
+sobre: maquina
+grupo: cómputo
+resumen: estado, ip pública, ruta, grupo de seguridad, nacl
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+  puerto:     { titulo: puerto, tipo: numero, defecto: 22 }
+pasos:
+  - id: maquina
+    titulo: máquina
+    explica: >
+      Solo se lee: dónde está la máquina (su subred y su VPC) y qué grupos de
+      seguridad lleva. Con eso se mira lo demás.
+    existe: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda_si_existe:
+      subred_id: "Reservations[0].Instances[0].SubnetId"
+      vpc_id: "Reservations[0].Instances[0].VpcId"
+      grupos: "Reservations[0].Instances[0].SecurityGroups[].GroupId"
+      grupo_primero: "Reservations[0].Instances[0].SecurityGroups[0].GroupId"
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda:
+      subred_id: "Reservations[0].Instances[0].SubnetId"
+      vpc_id: "Reservations[0].Instances[0].VpcId"
+      grupos: "Reservations[0].Instances[0].SecurityGroups[].GroupId"
+      grupo_primero: "Reservations[0].Instances[0].SecurityGroups[0].GroupId"
+    deshace: "no"
+comprobaciones:
+  - titulo: está encendida
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    extrae: "Reservations[0].Instances[0].State.Name"
+    es: running
+    pista: "arráncala: nubeiro pieza maquina-arrancar --valor maquina_id={maquina_id} --si"
+  - titulo: tiene ip pública
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    extrae: "Reservations[0].Instances[0].PublicIpAddress != null"
+    es: true
+    pista: >
+      sin ip pública no se llega desde fuera: su subred no la da al lanzar, o
+      es una máquina privada (a esa se entra por otra: nubeiro entrar
+      {maquina_id} --por <máquina pública>)
+  - titulo: las comprobaciones de estado pasan
+    orden: aws ec2 describe-instance-status --instance-ids {maquina_id}
+    extrae: "InstanceStatuses[0].InstanceStatus.Status"
+    es: ok
+    pista: recién arrancada tarda uno o dos minutos; si sigue así, mira su registro en la consola
+  # La tabla de la subred es la que tiene asociada o, si no tiene ninguna, la
+  # principal de la VPC.
+  - titulo: su subred sale a internet por un internet gateway
+    orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_id}
+    extrae: "starts_with((RouteTables[?Associations[?SubnetId=='{subred_id}']] || RouteTables[?Associations[?Main]])[0].Routes[?DestinationCidrBlock=='0.0.0.0/0'] | [0].GatewayId || 'ninguna', 'igw-')"
+    es: true
+    pista: "su tabla de rutas no tiene 0.0.0.0/0 hacia un internet gateway: nubeiro ver subred {subred_id}"
+  - titulo: un grupo de seguridad deja entrar al puerto
+    orden: aws ec2 describe-security-group-rules --filters "Name=group-id,Values={grupos}"
+    extrae: "length(SecurityGroupRules[?!IsEgress && (IpProtocol=='-1' || (FromPort<=`{puerto}` && ToPort>=`{puerto}`))]) > `0`"
+    es: true
+    pista: "ábrelo: nubeiro pieza regla-mi-ip --valor grupo_id={grupo_primero} --valor puerto={puerto} --si"
+  - titulo: la regla vale para tu ip o para todos
+    orden: aws ec2 describe-security-group-rules --filters "Name=group-id,Values={grupos}"
+    extrae: "length(SecurityGroupRules[?!IsEgress && (IpProtocol=='-1' || (FromPort<=`{puerto}` && ToPort>=`{puerto}`)) && (CidrIpv4=='0.0.0.0/0' || CidrIpv4=='{mi_ip}')]) > `0`"
+    es: true
+    pista: >
+      hay regla para ese puerto, pero no desde todos ni desde tu ip de ahora
+      ({mi_ip}): puede ser para otra ip, un rango o otro grupo. Míralas:
+      nubeiro ver grupo-seguridad {grupo_primero}
+  # Una nacl no tiene estado: la entrada y la respuesta se permiten aparte.
+  - titulo: la nacl de su subred deja entrar al puerto
+    orden: aws ec2 describe-network-acls --filters Name=association.subnet-id,Values={subred_id}
+    extrae: "length(NetworkAcls[0].Entries[?!Egress && RuleAction=='allow' && (Protocol=='-1' || (PortRange.From<=`{puerto}` && PortRange.To>=`{puerto}`))]) > `0`"
+    es: true
+    pista: "falta una regla de entrada que permita ese puerto: nubeiro pieza nacl-regla-entrada"
+  - titulo: la nacl deja salir la respuesta
+    orden: aws ec2 describe-network-acls --filters Name=association.subnet-id,Values={subred_id}
+    extrae: "length(NetworkAcls[0].Entries[?Egress && RuleAction=='allow' && (Protocol=='-1' || (PortRange.From<=`1024` && PortRange.To>=`65535`))]) > `0`"
+    es: true
+    pista: "la respuesta sale por un puerto efímero (1024-65535) y la nacl no lo deja salir: nubeiro pieza nacl-regla-salida"
+  - titulo: algo escucha dentro
+    manual: >
+      si todo lo de arriba está bien y no contesta, es de dentro: nubeiro
+      entrar {maquina_id} -- sudo ss -ltn (¿algo escucha en el {puerto}?), o
+      nubeiro pieza maquina-por-dentro --valor maquina_id={maquina_id}

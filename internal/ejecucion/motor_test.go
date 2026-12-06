@@ -83,6 +83,7 @@ pasos:
       extrae: Status
       hasta: READY
       falla_si: FAILED
+      dice: Motivo
       cada: 30s
       maximo: 5m
       guarda: { alias: Alias }
@@ -339,6 +340,20 @@ func TestEsperaQueFalla(t *testing.T) {
 	}
 	if !tr.Esperando {
 		t.Error("la orden ya se lanzó: al seguir se retoma la espera")
+	}
+}
+
+// Si la espera dice qué pasó («dice»), el fallo lo cuenta: su primera línea
+// en la razón y todo en el mensaje.
+func TestEsperaQueFallaYDicePorQue(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.doble.Secuencias["aws s3control get --name p"+finOregon] = []orden.Respuesta{{Salida: []byte(`{"Status":"FAILED","Motivo":"\nno encuentro el disco /dev/sdf\nNAME SIZE\nxvda 8G\n"}`)}}
+	ej, f := b.nueva(t, nil)
+	b.motor.Ejecutar(context.Background(), ej, f)
+	e := ej.Paso("oregon").Tramos[0].Error
+	if e == nil || e.Claro != "la espera terminó en «FAILED»: no encuentro el disco /dev/sdf" || e.Mensaje != "no encuentro el disco /dev/sdf\nNAME SIZE\nxvda 8G" {
+		t.Errorf("error = %+v", e)
 	}
 }
 

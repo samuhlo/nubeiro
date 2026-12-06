@@ -139,7 +139,7 @@ func (v *ExplorarTipos) visibles() []explorar.TipoResumen {
 	}
 	var out []explorar.TipoResumen
 	for _, t := range v.tipos {
-		if strings.Contains(strings.ToLower(t.Plural+" "+t.Titulo+" "+t.Resumen), strings.ToLower(v.buscar)) {
+		if coincide(t.Nombre+" "+t.Plural+" "+t.Titulo+" "+t.Resumen, v.buscar) {
 			out = append(out, t)
 		}
 	}
@@ -462,14 +462,22 @@ type ExplorarRecurso struct {
 	ver      bool
 	linea    string
 	real     bool
+	entrable bool // su tipo dice cómo se entra por ssh
 }
 
 type recursoCargado struct {
-	d      explorar.Detalle
-	titulo string
-	err    error
-	linea  string
-	real   bool
+	d        explorar.Detalle
+	titulo   string
+	err      error
+	linea    string
+	real     bool
+	entrable bool
+}
+
+// entradoMsg llega al volver de una sesión de ssh.
+type entradoMsg struct {
+	orden string
+	err   error
 }
 
 // salto es una línea del recurso a la que se puede ir.
@@ -490,11 +498,19 @@ func (v *ExplorarRecurso) Cargar(a *App) tea.Msg {
 		return recursoCargado{err: err, linea: linea, real: real}
 	}
 	d, err := x.Ver(context.Background(), v.tipo, v.id)
-	titulo := v.tipo
+	titulo, entrable := v.tipo, false
 	if e, ok := x.Nube.BuscarRecurso(v.tipo); ok {
-		titulo = e.Valor.Titulo
+		titulo, entrable = e.Valor.Titulo, e.Valor.Entrar != nil
 	}
-	return recursoCargado{d, titulo, err, linea, real}
+	return recursoCargado{d, titulo, err, linea, real, entrable}
+}
+
+// nombre es el del recurso, o su id si no tiene.
+func (v *ExplorarRecurso) nombre() string {
+	if v.d.Nombre != "" {
+		return v.d.Nombre
+	}
+	return v.id
 }
 
 // saltos son las líneas a las que se puede ir, en orden de pantalla.
@@ -517,7 +533,17 @@ func (v *ExplorarRecurso) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case recursoCargado:
 		v.d, v.titulo, v.err, v.linea, v.real, v.cargado = m.d, m.titulo, m.err, m.linea, m.real, true
+		v.entrable = m.entrable
 		v.ver = v.ver || a.F.VerSiempre()
+	case entradoMsg:
+		switch {
+		case m.err != nil:
+			a.Aviso = "ssh terminó mal: " + m.err.Error()
+		case v.ver:
+			a.Aviso = "$ " + m.orden
+		default:
+			a.Aviso = "de vuelta de " + v.nombre()
+		}
 	case usanMsg:
 		v.usan = m
 	case hechoMsg:
@@ -564,6 +590,17 @@ func (v *ExplorarRecurso) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				return nil
 			}
 			v.modo, v.acciones, v.opcion = "acciones", as, 0
+		case "e":
+			if !v.entrable {
+				a.Aviso = "a esto no se entra: solo a lo que su tipo de recurso dice cómo («entrar»)"
+				return nil
+			}
+			cmd, orden, err := a.F.Entrar(v.ex.region, v.id)
+			if err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			return tea.ExecProcess(cmd, func(err error) tea.Msg { return entradoMsg{orden, err} })
 		case "t":
 			v.modo, v.entrada = "etiqueta", ""
 		case "B":
@@ -759,6 +796,10 @@ func (v *ExplorarRecurso) Pintar(a *App) string {
 		b.WriteString("\n  " + amarillo("escribe "+nombre+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n")
 	}
 	b.WriteString("\n" + a.pie("a acciones", "t etiquetas", "→ ir", "o ↗ consola", "v ver órdenes") + "\n")
-	b.WriteString(a.pie("B borrar", "esc volver") + "\n")
+	if v.entrable {
+		b.WriteString(a.pie("e entrar por ssh", "B borrar", "esc volver") + "\n")
+	} else {
+		b.WriteString(a.pie("B borrar", "esc volver") + "\n")
+	}
 	return b.String()
 }
