@@ -39,7 +39,10 @@ type Fuente interface {
 	Sesion(nombre string) (*exec.Cmd, error)
 	TrasSesion(nombre string) ([]contexto.Paso, error)
 
+	// Recetas son las recetas que montan algo; Calculos, lo que solo calcula:
+	// la calculadora.
 	Recetas() ([]FilaReceta, error)
+	Calculos() ([]FilaReceta, error)
 	// Receta abre una receta en el contexto actual, con su formulario.
 	Receta(nombre string) (Receta, error)
 	// AbrirEnlace abre una página (la consola) en el navegador.
@@ -85,7 +88,7 @@ type Fuente interface {
 
 // DatosInicio es el estado de cada entrada del menú de inicio.
 type DatosInicio struct {
-	Recetas, Acciones, Explorar, Comprobar, Ejecuciones, Contexto, Sistema string
+	Recetas, Acciones, Calculadora, Explorar, Comprobar, Ejecuciones, Contexto, Sistema string
 	// Aviso es lo que pide atención antes de trabajar («falta aws cli»).
 	Aviso string
 }
@@ -157,7 +160,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden del menú de inicio, que es también el de tab.
-var vistas = []string{"inicio", "recetas", "acciones", "explorar", "comprobar", "ejecuciones", "contexto", "sistema"}
+var vistas = []string{"inicio", "recetas", "acciones", "calculadora", "explorar", "comprobar", "ejecuciones", "contexto", "sistema"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -175,6 +178,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &ExplorarTipos{}, nil
 	case "acciones", "piezas": // «piezas» es el nombre que tuvo esta vista
 		return &Acciones{}, nil
+	case "calculadora":
+		return &Recetas{calculos: true}, nil
 	case "sistema":
 		return &Sistema{}, nil
 	case "ayuda":
@@ -278,7 +283,7 @@ func (a *App) View() tea.View {
 func (a *App) Pintar() string {
 	s := a.arriba().Pintar(a)
 	if len(a.pila) == 1 {
-		s = conPestanas(s, a.pila[0].Nombre())
+		s = a.conPestanas(s, a.pila[0].Nombre())
 	}
 	if a.Aviso != "" {
 		s = strings.TrimRight(s, "\n") + "\n\n  " + amarillo(a.Aviso) + "\n"
@@ -294,10 +299,15 @@ func (a *App) Pintar() string {
 }
 
 // conPestanas pone debajo de la cabecera las vistas de arriba, con la actual
-// en claro: es por donde pasa tab. El inicio y la ayuda no llevan.
-func conPestanas(s, actual string) string {
+// en claro: es por donde pasa tab. El inicio y la ayuda no llevan. Si no
+// caben con su separador, van más juntas.
+func (a *App) conPestanas(s, actual string) string {
 	if actual == "inicio" || actual == "ayuda" {
 		return s
+	}
+	separador := " · "
+	if largo := len(strings.Join(vistas[1:], separador)); a.Ancho > 0 && 2+largo > a.Ancho {
+		separador = " "
 	}
 	var ps []string
 	for _, n := range vistas[1:] {
@@ -308,7 +318,7 @@ func conPestanas(s, actual string) string {
 		}
 	}
 	cabecera, resto, _ := strings.Cut(s, "\n")
-	return cabecera + "\n  " + strings.Join(ps, gris(" · ")) + "\n" + resto
+	return cabecera + "\n  " + strings.Join(ps, gris(separador)) + "\n" + resto
 }
 
 // ventana deja de una lista las líneas que caben en la terminal, con la del

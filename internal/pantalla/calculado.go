@@ -146,7 +146,7 @@ func tarifaVieja(fecha string) bool {
 func (v *Calculado) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("calculadora", linea, real) + "\n\n")
 	detalle := v.r.Titulo() + " · al mes"
 	fecha := ""
 	if len(v.res) > 0 {

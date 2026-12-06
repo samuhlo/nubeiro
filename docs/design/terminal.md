@@ -24,12 +24,13 @@ Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mir
 
 ## Estructura
 
-El programa tiene siete vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
+El programa tiene ocho vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
 
 | Sección | Vista | Para qué | Atajo |
 |---|---|---|---|
 | montar | recetas | una práctica entera, paso a paso | `r` |
 | montar | acciones | una sola operación, sin receta | `a` |
+| montar | calculadora | cuánto cuesta, antes de montar | `p` |
 | revisar | explorar | lo que hay en la cuenta, y cambiarlo | `x` |
 | revisar | comprobar | una receta contra lo que hay | `b` |
 | revisar | ejecuciones | lo hecho: ver, seguir y limpiar | `e` |
@@ -38,7 +39,7 @@ El programa tiene siete vistas de arriba, en tres secciones, y el inicio las ens
 
 Reglas de todas las vistas:
 
-- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las siete vistas con la actual en claro: `recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema`. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
+- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las ocho vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · sistema`; si no caben con el punto, van separadas por un espacio. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
 - **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
 - **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
 - **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
@@ -348,9 +349,9 @@ En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la se
 - `o` abre `ordenes.sh` de la ejecución: todo lo que se lanzó, en orden.
 - `m` escribe un informe en Markdown: qué monta la receta, su esquema y cómo quedó la ejecución.
 
-### Una receta que solo calcula
+### El resultado de un cálculo
 
-No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. Vale sin conectar.
+Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. Vale sin conectar y no deja ninguna ejecución.
 
 ```
   // 006  CALCULADO · coste de s3 · al mes · tarifas del 2026-12-04
@@ -373,9 +374,10 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   r con recuperación · v ver cuentas · ? explica · t tarifas · a actualizar tarifas · m informe · esc inicio
 ```
 
-- Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `cálculo` en lugar del contexto, porque no toca la nube.
+- Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `calculadora` y `cálculo` en lugar del contexto, porque no toca la nube.
 - `v` aquí enseña las cuentas en vez de órdenes: `5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`.
-- En modo plano, `nubeiro receta coste-s3 --variante ud2-costes --si` pinta la misma tabla al terminar; `--ordenes` añade las cuentas y `--informe` escribe `informe.md` en la ejecución.
+- En modo plano, `nubeiro coste s3 --variante ud2-costes --si` pinta la misma tabla; `--ordenes` añade las cuentas y `--informe` escribe el informe.
+- `m` escribe el informe en `~/.local/state/nubeiro/calculos/<cálculo>.md`; el siguiente del mismo cálculo lo pisa.
 - `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas. `a` lanza en la terminal `nubeiro tarifa actualizar` con el contexto de la receta: enseña qué cambia, pregunta antes de guardar y, al volver con enter, la tabla se calcula con lo guardado.
 - Las columnas son alternativas; no hay total de totales entre clases.
 - Si las tarifas tienen más de unos meses, la fecha de la cabecera va en amarillo.
@@ -693,6 +695,37 @@ Con `?` desde el inicio y desde las vistas de arriba; `esc` vuelve a donde se es
 
 Cuatro secciones: moverse, las teclas de una receta o acción, las vistas y por dónde seguir sin pantalla (`nubeiro ayuda`, `nubeiro doctor`, `nubeiro -vista <vista>`).
 
+## 014 · calculadora
+
+Los costes son una herramienta propia, no una receta: cuánto cuesta algo al mes, con precios de lista, antes de montarlo. No crea nada ni llama a la nube.
+
+```
+  nubeiro   calculadora     academy · us-east-1 · 4712…8830 · 2 h 30 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+
+  // 014  CALCULADORA · cuánto cuesta, con precios de lista
+
+  ▸ coste de s3  │  COSTE DE S3                                               S3
+                 │  MP5162 · estimación de costes de S3
+                 │
+                 │  lo que cuesta al mes guardar datos en s3 y sacarlos a
+                 │  internet, por bucket y por clase de almacenamiento.
+                 │
+                 │  variantes  ud2-costes, ud2-costes-recuperacion,
+                 │             ud2-costes-franquicia
+                 │
+                 │  sin pantalla
+                 │  nubeiro coste s3
+
+  no crea nada ni llama a la nube: multiplica cantidades por una tarifa
+  enter calcular · l leer · e editar · f buscar · esc inicio · q salir
+```
+
+- `enter` abre las cantidades (los valores, con sus variantes) y `x` calcula: la tabla de «El resultado de un cálculo» (006).
+- Un cálculo no es una ejecución: no sale en Ejecuciones, no se sigue ni se limpia. Solo queda el informe, si se pide con `m`.
+- En el catálogo, un cálculo es un archivo de receta cuyos pasos son todos `calcula`: tiene valores y variantes, se lee con `l` y se edita con `e` igual. Lo que lo saca de Recetas y lo trae aquí es eso, no su carpeta. Cada servicio nuevo que se quiera estimar es un archivo así con su tarifa.
+- En modo plano: `nubeiro coste` lista los cálculos y `nubeiro coste s3 [--variante v] [--valor k=v] [--si] [--ordenes] [--informe]` calcula; el nombre se escribe sin el `coste-` de su archivo. `nubeiro receta coste-s3`, la orden de la 0.1.0-alpha.1, sigue valiendo una versión más y avisa por la salida de errores de cuál es la nueva.
+
 ## Modo plano
 
 El mismo motor, línea a línea. Para scripts, para agentes y para cuando no apetece pantalla completa.
@@ -756,6 +789,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
+| `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |

@@ -325,7 +325,7 @@ Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más e
 
 ## Tarifa y cálculo
 
-Para estimar costes. Una tarifa es un archivo con precios de lista; un paso `calcula` multiplica cantidades por esos precios. No hay fórmulas en las recetas: lo único que el motor sabe hacer es cantidad × precio por tramos, y sumar.
+Para estimar costes. Una tarifa es un archivo con precios de lista; un paso `calcula` multiplica cantidades por esos precios. Una receta cuyos pasos son todos `calcula` es un cálculo: sale en la calculadora (`nubeiro coste`), no en la lista de recetas, y no deja ejecución. No hay fórmulas en las recetas: lo único que el motor sabe hacer es cantidad × precio por tramos, y sumar.
 
 ```yaml
 tarifa: s3

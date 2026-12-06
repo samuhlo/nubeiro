@@ -33,7 +33,7 @@ func (f *falsa) Linea() (string, bool) {
 	return "academy · us-east-1 · 4712…8830 · 3 h 12 min", false
 }
 func (f *falsa) Inicio() DatosInicio {
-	d := DatosInicio{Recetas: "12 · 17 variantes", Acciones: "88 · 22 grupos", Explorar: "us-east-1",
+	d := DatosInicio{Recetas: "12 · 17 variantes", Acciones: "88 · 15 servicios", Calculadora: "s3", Explorar: "us-east-1",
 		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Sistema: "listo"}
 	if f.falta != "" {
 		d.Sistema, d.Aviso = "falta aws cli", "falta aws cli · s para instalarlo"
@@ -79,9 +79,13 @@ func (f *falsa) Sesion(n string) (*exec.Cmd, error) {
 }
 func (f *falsa) TrasSesion(string) ([]contexto.Paso, error) { return nil, errors.New("no") }
 func (f *falsa) Recetas() ([]FilaReceta, error)             { return nil, nil }
-func (f *falsa) Receta(string) (Receta, error)              { return nil, errors.New("no") }
-func (f *falsa) AbrirEnlace(string) error                   { return nil }
-func (f *falsa) VerOrdenes(*ejecucion.Ejecucion) tea.Cmd    { return nil }
+func (f *falsa) Calculos() ([]FilaReceta, error) {
+	return []FilaReceta{{Nombre: "coste-s3", Titulo: "coste de s3", Servicios: []string{"S3"}, Orden: "nubeiro coste s3",
+		Describe: "Lo que cuesta al mes guardar datos en S3.", NombresVariantes: []string{"ud2-costes"}}}, nil
+}
+func (f *falsa) Receta(string) (Receta, error)           { return nil, errors.New("no") }
+func (f *falsa) AbrirEnlace(string) error                { return nil }
+func (f *falsa) VerOrdenes(*ejecucion.Ejecucion) tea.Cmd { return nil }
 
 func unaVez(t *testing.T, vista string) string {
 	t.Helper()
@@ -106,7 +110,8 @@ func TestInicioUnaVez(t *testing.T) {
 
    montar
  ▸ Recetas       una práctica entera, paso a paso      12 · 17 variantes     r
-   Acciones      una sola operación, sin receta        88 · 22 grupos        a
+   Acciones      una sola operación, sin receta        88 · 15 servicios     a
+   Calculadora   cuánto cuesta, antes de montar        s3                    p
    revisar
    Explorar      lo que hay en la cuenta, y cambiarlo  us-east-1             x
    Comprobar     una receta contra lo que hay          12 recetas            b
@@ -128,7 +133,7 @@ func TestInicioUnaVez(t *testing.T) {
 func TestContextoUnaVez(t *testing.T) {
 	got := unaVez(t, "contexto")
 	want := `  nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 001  CONTEXTO
 
@@ -148,7 +153,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, explorar, comprobar, ejecuciones, contexto, sistema, ayuda" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto, sistema, ayuda" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -205,7 +210,7 @@ func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
 func TestTabYAtajos(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
 	// tab recorre las vistas de arriba en el orden del menú y vuelve al inicio.
-	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 012  SISTEMA", "el que lleva las nubes"}
+	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 014  CALCULADORA", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 012  SISTEMA", "el que lleva las nubes"}
 	for _, titulo := range orden {
 		tecla(a, "tab")
 		if !strings.Contains(pantalla(a), titulo) {
@@ -216,7 +221,7 @@ func TestTabYAtajos(t *testing.T) {
 	if !strings.Contains(pantalla(a), "// 012  SISTEMA") {
 		t.Errorf("shift+tab no vuelve a la anterior:\n%s", pantalla(a))
 	}
-	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "s": "// 012  SISTEMA"} {
+	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "p": "// 014  CALCULADORA", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "s": "// 012  SISTEMA"} {
 		tecla(a, "esc")
 		if !strings.Contains(pantalla(a), "el que lleva las nubes") {
 			t.Fatalf("esc no vuelve al inicio desde una vista de arriba:\n%s", pantalla(a))
@@ -230,7 +235,7 @@ func TestTabYAtajos(t *testing.T) {
 
 func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
 	a := abrir(t, &falsa{}, "recetas")
-	if !strings.Contains(pantalla(a), "\n  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema\n") {
+	if !strings.Contains(pantalla(a), "\n  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema\n") {
 		t.Errorf("sin pestañas:\n%s", pantalla(a))
 	}
 	// «piezas», el nombre de antes, abre las acciones.
@@ -241,7 +246,7 @@ func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
 	// cambia de vista.
 	a = abrir(t, &falsa{}, "contexto")
 	tecla(a, "p")
-	if strings.Contains(pantalla(a), "recetas · acciones") {
+	if strings.Contains(pantalla(a), "recetas acciones") {
 		t.Errorf("pestañas dentro de una vista:\n%s", pantalla(a))
 	}
 	tecla(a, "esc")
@@ -315,7 +320,7 @@ func TestAccionesPorServicio(t *testing.T) {
 		"en explorar: a, sobre el recurso",
 		"enter abrir · l leer · e editar · f buscar · esc volver",
 	)
-	if strings.Contains(p, "crear una vpc") || strings.Contains(p, "recetas · acciones") {
+	if strings.Contains(p, "crear una vpc") || strings.Contains(p, "recetas acciones") {
 		t.Errorf("el servicio enseña lo que no es suyo:\n%s", p)
 	}
 	// La ficha de la acción señalada dice qué hace y qué pregunta.
@@ -604,4 +609,27 @@ func TestEnLaTerminalNadaSeSaleDelAncho(t *testing.T) {
 		t.Fatal(err)
 	}
 	contiene(t, b.String(), "Permisos-Alumnado-966674798967 · eu-south-2", "v ver órdenes · esc inicio · q salir")
+}
+
+// La calculadora es una vista propia: lo que solo calcula, con su ficha.
+func TestCalculadora(t *testing.T) {
+	a := abrir(t, &falsa{}, "inicio")
+	contiene(t, pantalla(a), "   Calculadora   cuánto cuesta, antes de montar        s3                    p\n")
+	tecla(a, "p")
+	p := pantalla(a)
+	contiene(t, p,
+		"  nubeiro   calculadora ",
+		"// 014  CALCULADORA · cuánto cuesta, con precios de lista",
+		"  ▸ coste de s3  │  COSTE DE S3",
+		"│  lo que cuesta al mes guardar datos en s3.",
+		"│  variantes  ud2-costes",
+		"│  nubeiro coste s3\n",
+		"no crea nada ni llama a la nube",
+		"enter calcular · l leer · e editar · f buscar · esc inicio · q salir",
+	)
+	// Sin grupos ni agrupación: es una lista corta.
+	tecla(a, "m")
+	if strings.Contains(pantalla(a), "por módulo") {
+		t.Errorf("m agrupa la calculadora:\n%s", pantalla(a))
+	}
 }

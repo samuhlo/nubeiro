@@ -71,7 +71,6 @@ func TestRecetasLista(t *testing.T) {
 	// MOTIVO -> Los anchos y el resto de la lista salen del catálogo de serie,
 	// que crece: se mira cada fila, no la tabla entera.
 	for _, patron := range []string{`nubeiro · recetas\n  redes\n`, `(?m)^  red +red de prueba +1 variante +MP5163 · prueba +\[propia\]$`,
-		`(?m)^  costes\n  coste-s3 +coste de s3 +S3 +3 variantes .*\[serie\]$`,
 		`(?m)^  red-publica-privada +red pública y privada +VPC · EC2 +2 variantes +MP5163 `} {
 		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
 			t.Errorf("falta %q en:\n%s", patron, p.sal)
@@ -379,12 +378,11 @@ func TestCosteDeS3EnModoPlano(t *testing.T) {
 		"[ok]   coste al mes   2 grupos · 2 escenarios\n",
 		"coste de s3 · al mes · tarifas del 2026-12-04\n",
 		"                                     standard     standard-ia\n",
-		"nubeiro · cálculo · ejecución 0001\n",
+		"nubeiro · calculadora · coste de s3\n",
 		"bucket 2 · us-west-2\n",
 		"  total                            1.039,36 $        985,60 $\n",
 		"los 100 gb gratis de salida son de la cuenta: se gastaron en bucket 1\n",
-		"hecha · 1 de 1 · ejecución 0001\n",
-		"informe: ~/.local/state/nubeiro/ejecuciones/0001/informe.md\n",
+		"informe: ~/.local/state/nubeiro/calculos/coste-s3.md\n",
 	} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
@@ -393,7 +391,7 @@ func TestCosteDeS3EnModoPlano(t *testing.T) {
 	if strings.Contains(p.sal.String(), "¿crear?") {
 		t.Error("un cálculo no pide confirmación")
 	}
-	informe, err := os.ReadFile(filepath.Join(p.rutas.Ejecuciones, "0001", "informe.md"))
+	informe, err := os.ReadFile(filepath.Join(p.rutas.Estado, "calculos", "coste-s3.md"))
 	if err != nil || !strings.Contains(string(informe), "| **total** | | **1.039,36 $** | **985,60 $** |") {
 		t.Errorf("informe:\n%s (%v)", informe, err)
 	}
@@ -480,5 +478,56 @@ func TestInformeConElEsquema(t *testing.T) {
 	want := "# red de prueba\n\nUna VPC y una máquina.\n\n```\n internet ── vpc\n            └ ec2\n```\n\nEjecución 0001: hecha.\n"
 	if string(informe) != want {
 		t.Errorf("informe:\n%s\nquiero:\n%s", informe, want)
+	}
+}
+
+// La calculadora es una orden propia: no sale entre las recetas ni deja
+// ejecuciones.
+func TestCalculadora(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.falla("aws configure list-profiles", 255, "")
+	if codigo := p.correr("coste"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !regexp.MustCompile(`(?m)^nubeiro · calculadora\n  s3 +coste de s3 +S3 +3 variantes +\[serie\]$`).MatchString(p.sal.String()) {
+		t.Errorf("lista de cálculos:\n%s", p.sal)
+	}
+	if codigo := p.correr("coste", "s3", "--variante", "ud2-costes", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, trozo := range []string{"nubeiro · calculadora · coste de s3\n", "  total                            1.039,36 $        985,60 $\n"} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
+	}
+	if strings.Contains(p.sal.String(), "ejecución") || p.err.Len() != 0 {
+		t.Errorf("un cálculo habla de ejecuciones o escribe errores:\n%s%s", p.sal, p.err)
+	}
+	// El nombre entero también vale, y no queda ninguna ejecución ni informe sin pedir.
+	if codigo := p.correr("coste", "coste-s3", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	p.correr("ejecuciones")
+	if !strings.Contains(p.sal.String(), "ninguna") {
+		t.Errorf("la calculadora ha dejado ejecuciones:\n%s", p.sal)
+	}
+	if _, err := os.Stat(filepath.Join(p.rutas.Estado, "calculos", "coste-s3.md")); err == nil {
+		t.Error("ha escrito un informe sin pedirlo")
+	}
+	// No está entre las recetas.
+	p.correr("recetas")
+	if strings.Contains(p.sal.String(), "coste-s3") || strings.Contains(p.sal.String(), "\n  costes\n") {
+		t.Errorf("coste-s3 sigue entre las recetas:\n%s", p.sal)
+	}
+	// La orden de antes sigue valiendo, y dice cuál es la nueva.
+	if codigo := p.correr("receta", "coste-s3", "--variante", "ud2-costes", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "1.039,36 $") || !strings.Contains(p.err.String(), "aviso: «nubeiro receta coste-s3» ahora es «nubeiro coste s3»") {
+		t.Errorf("la orden de antes:\n%s%s", p.sal, p.err)
+	}
+	// Lo que no es un cálculo no se calcula.
+	if codigo := p.correr("coste", "red-publica-privada"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: NO_EXISTE :: cálculo: red-publica-privada · reason: ") {
+		t.Errorf("coste de una receta: código %d, %s", codigo, p.err)
 	}
 }

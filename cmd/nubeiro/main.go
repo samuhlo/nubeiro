@@ -114,6 +114,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.receta(args[1:])
 	case "recetas":
 		return a.recetas(args[1:])
+	case "coste":
+		return a.coste(args[1:])
 	case "seguir":
 		return a.seguir(args[1:])
 	case "limpiar":
@@ -176,6 +178,9 @@ func (a *app) ayuda() int {
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro piezas              lista las piezas: las acciones sueltas del menú «acciones»
   nubeiro pieza <nombre>      una sola acción, con las mismas opciones que receta
+  nubeiro coste               la calculadora: lista los cálculos de coste
+  nubeiro coste <nombre>      pide las cantidades y calcula con la tarifa; no toca la nube
+      --variante · --valor · --si · --ordenes (enseña las cuentas) · --informe
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
 

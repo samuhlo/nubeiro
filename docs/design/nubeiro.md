@@ -160,7 +160,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 - Un fallo a mitad no borra nada, y tras corregir el valor la ejecución termina sin duplicar recursos.
 - Desde el explorador se puede llegar a cualquier recurso creado, cambiarle algo (una regla, una etiqueta, el tipo de instancia) y borrarlo.
 - «Comprobar» sobre una infraestructura montada a mano dice qué cumple y qué no de la receta.
-- La receta «coste de s3» con la variante `ud2-costes` da las mismas cifras que el ejercicio de MP5162, y `v` enseña cada cuenta.
+- La calculadora, con «coste de s3» y la variante `ud2-costes`, da las mismas cifras que el ejercicio de MP5162, y `v` enseña cada cuenta.
 - Añadir una receta nueva es crear un archivo; aparece en la lista sin recompilar.
 - Todo lo anterior funciona también en modo plano.
 

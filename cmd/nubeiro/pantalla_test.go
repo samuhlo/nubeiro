@@ -46,17 +46,17 @@ func pulsar(a *pantalla.App, teclas ...string) {
 func TestCosteDeS3EnPantalla(t *testing.T) {
 	p := nuevaPrueba(t)
 	p.falla("aws configure list-profiles", 255, "")
-	a, err := pantalla.Nueva(&fuente{a: p.app}, "recetas")
+	a, err := pantalla.Nueva(&fuente{a: p.app}, "calculadora")
 	if err != nil {
 		t.Fatal(err)
 	}
 	conducir(a, a.Init())
 	// La busca por nombre: la lista de serie crece y cambia de orden.
-	pulsar(a, "f", "c", "o", "s", "t", "e", "enter")
+	pulsar(a, "f", "s", "3", "enter")
 	pulsar(a, "enter", "enter", "enter", "x")
 	ver := func() string { return ansi.Strip(a.Pintar()) }
 	for _, trozo := range []string{
-		"  nubeiro   receta          cálculo",
+		"  nubeiro   calculadora     cálculo",
 		"// 006  CALCULADO · coste de s3 · al mes · tarifas del 2026-12-04",
 		"bucket 2 · us-west-2",
 		"total                            1.039,36 $        985,60 $",
@@ -77,11 +77,15 @@ func TestCosteDeS3EnPantalla(t *testing.T) {
 		t.Errorf("r cuenta la recuperación:\n%s", ver())
 	}
 	pulsar(a, "m")
-	if !strings.Contains(ver(), "informe en ~/.local/state/nubeiro/ejecuciones/0002/informe.md") {
+	// El informe va con los de la calculadora, y no queda ninguna ejecución.
+	if !strings.Contains(ver(), "informe en ~/.local/state/nubeiro/calculos/coste-s3.md") {
 		t.Errorf("m escribe el informe:\n%s", ver())
 	}
-	if _, err := os.Stat(filepath.Join(p.rutas.Ejecuciones, "0002", "informe.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(p.rutas.Estado, "calculos", "coste-s3.md")); err != nil {
 		t.Error(err)
+	}
+	if ejs, _ := os.ReadDir(p.rutas.Ejecuciones); len(ejs) != 0 {
+		t.Errorf("la calculadora ha dejado %d ejecuciones", len(ejs))
 	}
 }
 
@@ -143,7 +147,7 @@ func TestSistemaEnPantalla(t *testing.T) {
 	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.0\n")
 	f := &fuente{a: p.app}
 
-	if d := f.Inicio(); d.Sistema != "listo" || d.Aviso != "" || !strings.Contains(d.Acciones, " grupos") {
+	if d := f.Inicio(); d.Sistema != "listo" || d.Aviso != "" || !strings.Contains(d.Acciones, " servicios") || d.Calculadora != "s3" {
 		t.Errorf("inicio con todo: %+v", d)
 	}
 	d := f.Sistema()

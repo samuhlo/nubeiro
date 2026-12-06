@@ -21,9 +21,13 @@ func TestFuenteRecetaDeLaListaALoHecho(t *testing.T) {
 		porNombre[x.Nombre] = i
 	}
 	red, hayRed := porNombre["red"]
-	coste, hayCoste := porNombre["coste-s3"]
-	if err != nil || !hayRed || !hayCoste || fs[red].Titulo != "red de prueba" || fs[red].Resumen != "vpc, máquina" || fs[red].Origen != "MP5163" || fs[red].Variantes != 1 || fs[coste].Grupo != "costes" {
+	// Lo que solo calcula no es una receta: va a la calculadora.
+	_, hayCoste := porNombre["coste-s3"]
+	if err != nil || !hayRed || hayCoste || fs[red].Titulo != "red de prueba" || fs[red].Resumen != "vpc, máquina" || fs[red].Origen != "MP5163" || fs[red].Variantes != 1 {
 		t.Fatalf("recetas = %+v, %v", fs, err)
+	}
+	if cs, err := f.Calculos(); err != nil || len(cs) != 1 || cs[0].Nombre != "coste-s3" || cs[0].Orden != "nubeiro coste s3" {
+		t.Fatalf("cálculos = %+v, %v", cs, err)
 	}
 	r, err := f.Receta("red")
 	if err != nil {
@@ -91,7 +95,6 @@ func TestOnceVistaRecetas(t *testing.T) {
 	for _, patron := range []string{
 		`(?m)  // 002  RECETAS · por tema\n\n    redes +│  RED PÚBLICA Y PRIVADA +VPC · EC2\n`,
 		`(?m)^    red de prueba +│`,
-		`(?m)^    costes +│.*\n    coste de s3 +│`,
 		`│  una vpc con una subred que sale a internet`,
 		`│  variantes  lab-9-pasos, practica-2\.5`,
 	} {

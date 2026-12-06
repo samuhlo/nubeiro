@@ -31,7 +31,14 @@ import (
 // ejecuciones que el modo plano.
 // =============================================================================
 
-func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
+func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) { return f.recetas(false), nil }
+
+// Calculos son las recetas que solo calculan: la calculadora.
+func (f *fuente) Calculos() ([]pantalla.FilaReceta, error) { return f.recetas(true), nil }
+
+// recetas da las recetas que montan algo o, con calculos, las que solo
+// calculan, por tema y en el orden del catálogo.
+func (f *fuente) recetas(calculos bool) []pantalla.FilaReceta {
 	cat := f.a.catalogo()
 	var fs []pantalla.FilaReceta
 	var grupos []string
@@ -41,11 +48,18 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 		grupos = append(grupos, n.Proveedor.Grupos...)
 		for nombre, e := range n.Recetas {
 			r := e.Valor
+			if ejecucion.SoloCalcula(r) != calculos {
+				continue
+			}
 			ordenes[nombre] = r.Orden
-			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
+			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
 				Resumen: resumenReceta(r), Origen: moduloDe(r.Origen), Variantes: len(r.Variantes.Claves),
 				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")),
-				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema})
+				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema}
+			if calculos {
+				fila.Orden = "nubeiro coste " + nombreCorto(nombre)
+			}
+			fs = append(fs, fila)
 		}
 	}
 	posicion := func(g string) int {
@@ -65,7 +79,7 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 		}
 		return archivo.AntesEnSuGrupo(ordenes[fs[i].Nombre], fs[i].Nombre, ordenes[fs[j].Nombre], fs[j].Nombre)
 	})
-	return fs, nil
+	return fs
 }
 
 // moduloDe es el módulo de una receta: lo primero de su origen («MP5163 ·
@@ -167,7 +181,7 @@ func (r *recetaAbierta) Linea() (string, bool)     { return r.t.linea(), bool(r.
 func (r *recetaAbierta) SoloCalcula() bool         { return r.t.calculo }
 
 func (r *recetaAbierta) Informe(ej *ejecucion.Ejecucion) (string, error) {
-	ruta, err := escribirInforme(ej, &r.entrada.Valor.Cabecera)
+	ruta, err := r.a.escribirInforme(ej, &r.entrada.Valor.Cabecera)
 	return r.a.conTilde(ruta), err
 }
 

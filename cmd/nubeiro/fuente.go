@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -78,22 +79,31 @@ func (f *fuente) Inicio() pantalla.DatosInicio {
 	}
 	cat := f.a.catalogo()
 	recetas, variantes, piezas, comprobables := 0, 0, 0, 0
+	var calculos []string
 	grupos := map[string]bool{}
 	for _, n := range cat.Nubes {
-		recetas += len(n.Recetas)
 		piezas += len(n.Piezas)
 		for _, p := range n.Piezas {
-			grupos[p.Valor.Sobre] = true
+			for _, s := range n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre) {
+				grupos[s] = true
+			}
 		}
-		for _, r := range n.Recetas {
+		for nombre, r := range n.Recetas {
+			if ejecucion.SoloCalcula(r.Valor) {
+				calculos = append(calculos, nombreCorto(nombre))
+				continue
+			}
+			recetas++
 			variantes += len(r.Valor.Variantes.Claves)
 			if len(r.Valor.Comprobaciones) > 0 {
 				comprobables++
 			}
 		}
 	}
+	sort.Strings(calculos)
+	d.Calculadora = strings.Join(calculos, " · ")
 	d.Recetas = fmt.Sprintf("%d · %s", recetas, contar(variantes, "variante", "variantes"))
-	d.Acciones = fmt.Sprintf("%d · %s", piezas, contar(len(grupos), "grupo", "grupos"))
+	d.Acciones = fmt.Sprintf("%d · %s", piezas, contar(len(grupos), "servicio", "servicios"))
 	d.Comprobar = contar(comprobables, "receta", "recetas")
 	ejs, _ := ejecucion.Ejecuciones(f.a.rutas.Ejecuciones)
 	medias := 0

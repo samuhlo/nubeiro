@@ -50,6 +50,8 @@ type FilaReceta struct {
 	OrigenEntero     string
 	NombresVariantes []string
 	Esquema          string
+	// Orden es cómo se lanza sin pantalla, si no es «nubeiro receta <nombre>».
+	Orden string
 }
 
 // Destino es dónde va a caer una receta.
@@ -106,6 +108,7 @@ type Receta interface {
 // Recetas es la vista 002.
 type Recetas struct {
 	comprobar bool // la lista de 009: abrir una receta es para comprobarla
+	calculos  bool // la calculadora (014): lo que solo calcula
 	nueva     bool // escribiendo el nombre de una receta nueva
 	entrada   string
 	por       string // cómo se agrupan: tema, módulo o servicio
@@ -129,14 +132,20 @@ type recetasCargadas struct {
 }
 
 func (v *Recetas) Nombre() string {
-	if v.comprobar {
+	switch {
+	case v.comprobar:
 		return "comprobar"
+	case v.calculos:
+		return "calculadora"
 	}
 	return "recetas"
 }
 
 func (v *Recetas) Cargar(a *App) tea.Msg {
 	fs, err := a.F.Recetas()
+	if v.calculos {
+		fs, err = a.F.Calculos()
+	}
 	linea, real := a.F.Linea()
 	return recetasCargadas{fs, a.F.Servicios(), err, linea, real}
 }
@@ -184,7 +193,11 @@ func agrupadas(fs []FilaReceta, por string, servicios []Servicio) []FilaReceta {
 }
 
 func (v *Recetas) visibles() []FilaReceta {
-	fs := agrupadas(v.filas, v.por, v.servicios)
+	por := v.por
+	if v.calculos {
+		por = agrupaciones[0] // la calculadora es una lista corta, sin grupos
+	}
+	fs := agrupadas(v.filas, por, v.servicios)
 	if v.buscar == "" {
 		return fs
 	}
@@ -236,7 +249,11 @@ func fichaReceta(f FilaReceta, n int) []string {
 			out = append(out, strings.Repeat(" ", 11)+texto(l))
 		}
 	}
-	return append(out, "", gris("sin pantalla"), texto(recortar("nubeiro receta "+f.Nombre, n)))
+	orden := f.Orden
+	if orden == "" {
+		orden = "nubeiro receta " + f.Nombre
+	}
+	return append(out, "", gris("sin pantalla"), texto(recortar(orden, n)))
 }
 
 func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
@@ -310,6 +327,9 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		case "f", "/":
 			v.buscando = true
 		case "m":
+			if v.calculos {
+				return nil
+			}
 			// Cambia la manera de agrupar y deja el cursor en la misma receta.
 			nombre := ""
 			if v.cursor < len(fs) {
@@ -366,6 +386,9 @@ func (v *Recetas) Pintar(a *App) string {
 	if v.comprobar {
 		b.WriteString(a.cabecera("comprobar", v.linea, v.real) + "\n\n")
 		b.WriteString(titulo("009", "comprobar", "elige la receta · por "+por) + "\n\n")
+	} else if v.calculos {
+		b.WriteString(a.cabecera("calculadora", v.linea, v.real) + "\n\n")
+		b.WriteString(titulo("014", "calculadora", "cuánto cuesta, con precios de lista") + "\n\n")
 	} else {
 		b.WriteString(a.cabecera("recetas", v.linea, v.real) + "\n\n")
 		b.WriteString(titulo("002", "recetas", "por "+por) + "\n\n")
@@ -383,7 +406,7 @@ func (v *Recetas) Pintar(a *App) string {
 	foco := 0
 	grupo := "\x00"
 	for i, f := range fs {
-		if f.Grupo != grupo {
+		if f.Grupo != grupo && !v.calculos {
 			grupo = f.Grupo
 			lineas = append(lineas, "    "+gris(grupo))
 		}
@@ -399,6 +422,9 @@ func (v *Recetas) Pintar(a *App) string {
 		ficha = func(n int) []string { return fichaReceta(f, n) }
 	}
 	fijas := 8
+	if v.calculos {
+		fijas++
+	}
 	if v.nueva || v.buscando || v.buscar != "" {
 		fijas += 2
 	}
@@ -417,6 +443,9 @@ func (v *Recetas) Pintar(a *App) string {
 	}
 	if v.comprobar {
 		b.WriteString("\n" + a.pie("enter elegir", "l leer", "m agrupar", "f buscar", "esc inicio", "q salir") + "\n")
+	} else if v.calculos {
+		b.WriteString("\n  " + gris("no crea nada ni llama a la nube: multiplica cantidades por una tarifa") + "\n")
+		b.WriteString(a.pie("enter calcular", "l leer", "e editar", "f buscar", "esc inicio", "q salir") + "\n")
 	} else {
 		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "n nueva", "m agrupar", "f buscar", "esc inicio", "q salir") + "\n")
 	}

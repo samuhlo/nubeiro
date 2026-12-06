@@ -63,6 +63,7 @@ func (v *Inicio) entradas() []entradaInicio {
 	return []entradaInicio{
 		{"montar", "Recetas", "una práctica entera, paso a paso", d.Recetas, "r", "recetas"},
 		{"montar", "Acciones", "una sola operación, sin receta", d.Acciones, "a", "acciones"},
+		{"montar", "Calculadora", "cuánto cuesta, antes de montar", d.Calculadora, "p", "calculadora"},
 		{"revisar", "Explorar", "lo que hay en la cuenta, y cambiarlo", d.Explorar, "x", "explorar"},
 		{"revisar", "Comprobar", "una receta contra lo que hay", d.Comprobar, "b", "comprobar"},
 		{"revisar", "Ejecuciones", "lo hecho: ver, seguir y limpiar", d.Ejecuciones, "e", "ejecuciones"},

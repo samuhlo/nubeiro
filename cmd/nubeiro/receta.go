@@ -13,6 +13,7 @@ import (
 
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/orden"
 
 	"github.com/samuhlo/nubeiro/internal/contexto"
@@ -45,7 +46,79 @@ func (a *app) receta(args []string) int {
 	if strings.HasPrefix(args[0], "-") {
 		return a.fallo(2, "FALTA_RECETA", "reason", "di qué receta: nubeiro receta <nombre> [opciones]")
 	}
+	// MOTIVO -> Lo que solo calcula pasó a ser la calculadora. La orden de la
+	// versión publicada sigue valiendo una versión más y dice cuál es la nueva.
+	if _, e, ok := buscarReceta(a.catalogo(), args[0]); ok && ejecucion.SoloCalcula(e.Valor) {
+		fmt.Fprintf(a.errs, "aviso: «nubeiro receta %s» ahora es «nubeiro coste %s»; esta forma se quitará\n", args[0], nombreCorto(args[0]))
+	}
 	return a.recetaEjecutar(args)
+}
+
+// =============================================================================
+// [FLOW] CALCULADORA
+// Lo que solo calcula (cantidades por una tarifa) no es una receta para quien
+// usa nubeiro: es la calculadora. En el catálogo sigue siendo un archivo de
+// receta cuyos pasos son todos «calcula», con sus valores y sus variantes.
+// =============================================================================
+
+// prefijoCalculo es con lo que empiezan los nombres de los cálculos de serie;
+// en la calculadora se escriben sin él («nubeiro coste s3»).
+const prefijoCalculo = "coste-"
+
+func nombreCorto(nombre string) string { return strings.TrimPrefix(nombre, prefijoCalculo) }
+
+// buscarCalculo busca un cálculo por su nombre, corto o entero.
+func (a *app) buscarCalculo(nombre string) (string, bool) {
+	cat := a.catalogo()
+	for _, candidato := range []string{nombre, prefijoCalculo + nombre} {
+		if _, e, ok := buscarReceta(cat, candidato); ok && ejecucion.SoloCalcula(e.Valor) {
+			return candidato, true
+		}
+	}
+	return "", false
+}
+
+// coste es la calculadora: sin nombre lista los cálculos; con nombre, pide
+// las cantidades y calcula, con las mismas opciones que una receta.
+//
+//	nubeiro coste [nombre] [--variante v] [--valor k=v] [--si] [--ordenes] [--informe]
+func (a *app) coste(args []string) int {
+	if len(args) == 0 {
+		return a.calculos()
+	}
+	if strings.HasPrefix(args[0], "-") {
+		return a.fallo(2, "FALTA_CALCULO", "reason", "di qué cálculo: nubeiro coste <nombre> [opciones]; mira «nubeiro coste»")
+	}
+	nombre, ok := a.buscarCalculo(args[0])
+	if !ok {
+		return a.fallo(1, "NO_EXISTE", "cálculo", args[0], "reason", "no hay ningún cálculo «"+args[0]+"»; mira «nubeiro coste»")
+	}
+	return a.recetaEjecutar(append([]string{nombre}, args[1:]...))
+}
+
+// calculos lista los cálculos de la calculadora.
+func (a *app) calculos() int {
+	cat := a.catalogo()
+	fmt.Fprintln(a.sal, "nubeiro · calculadora")
+	var filas [][]string
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		for _, k := range ordenadas(n.Recetas) {
+			e := n.Recetas[k]
+			if !ejecucion.SoloCalcula(e.Valor) {
+				continue
+			}
+			r := e.Valor
+			filas = append(filas, []string{"", nombreCorto(k), r.Titulo, strings.Join(n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")), " · "),
+				contar(len(r.Variantes.Claves), "variante", "variantes"), "[" + e.Fuente + "]"})
+		}
+	}
+	if len(filas) == 0 {
+		fmt.Fprintln(a.sal, "  ninguno")
+		return 0
+	}
+	plano.Tabla(a.sal, filas)
+	return 0
 }
 
 // recetaComprobar valida una receta o pieza, o todo el catálogo si no se dice

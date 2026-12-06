@@ -115,7 +115,7 @@ Aprendido en la práctica y en la ayuda de AWS CLI:
 No sale en la memoria y falta por saber: el grupo de seguridad de las máquinas (nombre y reglas) y el enunciado original.
 
 ### 12 · coste de s3
-No crea nada: calcula. Pide, por bucket, la región y cuánto se guarda, cuánto entra y cuánto sale al mes; y qué clases comparar. Enseña la tabla por bucket y clase, con el total. No necesita estar conectado.
+No es una receta para quien usa nubeiro: sale en la calculadora (`nubeiro coste s3`), no entre las recetas. No crea nada: calcula. Pide, por bucket, la región y cuánto se guarda, cuánto entra y cuánto sale al mes; y qué clases comparar. Enseña la tabla por bucket y clase, con el total. No necesita estar conectado.
 Sí/no: segundo bucket · contar la recuperación de Standard-IA (lo leído se paga aparte) · cada bucket con su propia franquicia, como si fueran cuentas distintas · añadir Glacier Deep Archive como referencia.
 - `ud2-costes`: bucket 1 en us-east-1 con 500 GB guardados, 50 GB de entrada y 100 GB de salida · bucket 2 en us-west-2 con 5 TB, 3 TB y 10 TB · clases Standard y Standard-IA · 1 TB = 1.024 GB · tarifas del 2026-12-04.
 - `ud2-costes-recuperacion` y `ud2-costes-franquicia`: lo mismo con la recuperación contada, o con 100 GB gratis por bucket. Son los otros dos casos del ejercicio; así cada variante lleva sus cifras esperadas.

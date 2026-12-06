@@ -33,6 +33,7 @@ var ayuda = []struct {
 	{"las vistas", [][2]string{
 		{"recetas", "una práctica entera: valores, lo que va a pasar, ejecutar"},
 		{"acciones", "una sola operación, sin receta: crear algo o tocar lo que hay"},
+		{"calculadora", "cuánto cuesta al mes, con precios de lista; no toca la nube"},
 		{"explorar", "lo que hay en la cuenta por tipo; entrar, cambiar, borrar"},
 		{"comprobar", "una receta contra lo que hay, aunque se montara a mano"},
 		{"ejecuciones", "lo hecho: ver, seguir una a medias, limpiar lo creado"},

@@ -37,6 +37,10 @@ func RutasDe(getenv func(string) string) Rutas {
 	return r
 }
 
+// Calculos es donde quedan los informes de la calculadora, que no son
+// ejecuciones.
+func (r Rutas) Calculos() string { return filepath.Join(r.Estado, "calculos") }
+
 // RutasDelSistema son las rutas con el entorno del proceso.
 func RutasDelSistema() Rutas { return RutasDe(os.Getenv) }
 

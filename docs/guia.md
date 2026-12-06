@@ -109,13 +109,14 @@ Vale aunque se haya montado a mano. Dice qué está bien, qué falta y qué tien
 ## Costes
 
 ```bash
-nubeiro receta coste-s3 --variante ud2-costes --si   # no toca la nube: cantidades por tarifa
+nubeiro coste                                        # la calculadora: qué se puede estimar
+nubeiro coste s3 --variante ud2-costes --si          # no toca la nube: cantidades por tarifa
 nubeiro tarifa actualizar s3                          # pide los precios a la nube, enseña qué cambia y los guarda
 ```
 
 ## Pantalla completa
 
-`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas y acciones sueltas), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Cada entrada dice cómo está ahora y su atajo. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `?` enseña la ayuda y `q` sale. Las listas largas se ven por tramos (`↓ 30 más`) y `f` busca. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
+`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Cada entrada dice cómo está ahora y su atajo. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `?` enseña la ayuda y `q` sale. Las listas largas se ven por tramos (`↓ 30 más`) y `f` busca. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
 
 ## Dónde guarda cada cosa
 

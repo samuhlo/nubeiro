@@ -180,7 +180,7 @@ func TestRecetasUnaVez(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `  nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 002  RECETAS · por tema
 
