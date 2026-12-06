@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 // =============================================================================

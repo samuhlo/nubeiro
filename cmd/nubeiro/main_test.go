@@ -2,16 +2,16 @@ package main
 
 import (
 	"fmt"
-	"nubeiro/catalogo"
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/catalogo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 // prueba es una app con un doble y un home temporal.

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 // Tipo de una línea del documento.

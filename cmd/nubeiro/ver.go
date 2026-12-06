@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"io"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/explorar"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // ver explora lo que hay en la cuenta.

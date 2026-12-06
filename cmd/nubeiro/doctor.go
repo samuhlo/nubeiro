@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"nubeiro/internal/doctor"
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/doctor"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // doctor mira si el equipo está listo. Solo mira: no crea el hogar.

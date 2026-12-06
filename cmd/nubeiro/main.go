@@ -19,14 +19,12 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
-	"nubeiro/catalogo"
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/orden"
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/catalogo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
-
-const version = "0.1.0"
 
 // app es todo lo que una subórden toca fuera de sí: salida, programas,
 // carpetas y reloj. Las pruebas lo montan con un doble y carpetas temporales.

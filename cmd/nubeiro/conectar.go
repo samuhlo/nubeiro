@@ -9,11 +9,11 @@ import (
 	"sort"
 	"strings"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/orden"
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // conectar conecta un contexto (el actual si no se dice): pegando las

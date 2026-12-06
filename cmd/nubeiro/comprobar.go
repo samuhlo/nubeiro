@@ -10,14 +10,14 @@ import (
 	"strconv"
 	"strings"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/calculo"
-	"nubeiro/internal/comprobar"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/plano"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/calculo"
+	"github.com/samuhlo/nubeiro/internal/comprobar"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // comprobar pasa las comprobaciones de una ejecución o de una receta contra

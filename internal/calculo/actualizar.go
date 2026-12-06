@@ -18,8 +18,8 @@ import (
 	"strconv"
 	"strings"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 // EstadoCambio es lo que pasa con un concepto al actualizar.

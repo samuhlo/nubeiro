@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // contexto lista los contextos o cambia al que se diga.

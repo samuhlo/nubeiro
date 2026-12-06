@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/calculo"
-	"nubeiro/internal/orden"
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/calculo"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // tarifa reparte las subórdenes de las tarifas.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 const tarifaS3 = `tarifa: s3

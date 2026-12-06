@@ -6,9 +6,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 const recetaCoste = `receta: coste

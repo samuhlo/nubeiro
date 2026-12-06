@@ -11,12 +11,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/comprobar"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/documento"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/comprobar"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/documento"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // =============================================================================

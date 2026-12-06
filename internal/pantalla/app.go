@@ -17,10 +17,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/explorar"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.

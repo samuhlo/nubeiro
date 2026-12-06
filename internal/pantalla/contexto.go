@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
 )
 
 // =============================================================================

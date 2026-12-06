@@ -6,12 +6,12 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/calculo"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/orden"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/calculo"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 const prov = `proveedor: aws

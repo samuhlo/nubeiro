@@ -5,7 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 const receta = `receta: red

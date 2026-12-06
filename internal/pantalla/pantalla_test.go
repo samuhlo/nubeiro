@@ -9,10 +9,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/explorar"
 )
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.

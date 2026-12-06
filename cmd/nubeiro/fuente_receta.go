@@ -11,17 +11,17 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/comprobar"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/documento"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/explorar"
-	"nubeiro/internal/guion"
-	"nubeiro/internal/hogar"
-	"nubeiro/internal/orden"
-	"nubeiro/internal/pantalla"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/comprobar"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/documento"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/guion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/pantalla"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // =============================================================================

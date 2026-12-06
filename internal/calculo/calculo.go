@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 // Linea es una cantidad de un concepto de la tarifa, ya resuelta para un

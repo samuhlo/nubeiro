@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // piezas lista las piezas: cada una es una operación suelta y, si dice

@@ -15,8 +15,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/calculo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/calculo"
 )
 
 // EstadoEjecucion de una ejecución entera.

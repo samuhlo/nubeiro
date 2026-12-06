@@ -12,7 +12,7 @@ import (
 
 	"github.com/jmespath/go-jmespath"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 // =============================================================================

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 const pegadoLab = `[default]

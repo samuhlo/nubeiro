@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"strings"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 )
 
 // Origen de un valor, tal como se enseña entre corchetes.

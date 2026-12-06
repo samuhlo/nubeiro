@@ -5,9 +5,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/explorar"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 const provEx = "proveedor: aws\nprograma: aws\nconsola: \"https://{region}.console.aws.amazon.com/\"\nregiones: [us-east-1, us-west-2]\ngrupos: [redes]\nanade:\n  perfil: [--profile, \"{perfil}\"]\n  region: [--region, \"{region}\"]\n"

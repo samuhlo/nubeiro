@@ -9,7 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"nubeiro/internal/pantalla"
+	"github.com/samuhlo/nubeiro/internal/pantalla"
 )
 
 // conducir lanza un comando de la pantalla y los que vengan detrás.

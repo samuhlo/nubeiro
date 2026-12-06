@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/calculo"
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/orden"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/calculo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // =============================================================================

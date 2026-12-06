@@ -23,8 +23,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 // Clases que nubeiro reconoce sin que nadie se lo diga.

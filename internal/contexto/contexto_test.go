@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 var aws = archivo.Proveedor{

@@ -17,9 +17,9 @@ import (
 	"strings"
 	"sync"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/ejecucion"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 // Explorador mira una cuenta en una región.

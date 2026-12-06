@@ -11,16 +11,16 @@ import (
 	"regexp"
 	"strings"
 
-	"nubeiro/catalogo"
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/catalogo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/orden"
 
-	"nubeiro/internal/contexto"
-	"nubeiro/internal/documento"
-	"nubeiro/internal/guion"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/documento"
+	"github.com/samuhlo/nubeiro/internal/guion"
+	"github.com/samuhlo/nubeiro/internal/valores"
 
-	"nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
 // receta reparte las subórdenes de una receta.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
 )
 
 // provPrueba imita el proveedor.yaml de aws con lo justo para estas pruebas.

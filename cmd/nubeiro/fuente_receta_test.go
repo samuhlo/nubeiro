@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
 )
 
 func TestFuenteRecetaDeLaListaALoHecho(t *testing.T) {

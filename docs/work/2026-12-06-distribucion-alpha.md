@@ -1,9 +1,9 @@
 # nubeiro · repositorio, instalador y primera alpha
 
 Estado: activo · Rama: distribucion · Tests: `go test ./...` (`make test`); al cerrar T7, `scripts/check.sh` y `scripts/installer-e2e.sh`
-Autorización: solo el plan (Samu, 2026-12-06). Construir espera a que Samu cierre las decisiones abiertas; reescribir el historial, crear el repositorio, integrar en `main` y publicar la alpha piden su visto bueno cada una.
+Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo»). Integrar v1 en `main` (D5, sin respuesta) y publicar el tag se preguntan con la candidata lista.
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
-Siguiente: Samu responde a las decisiones abiertas; después, T1.
+Siguiente: T3, versiones y canales en `internal/entrega`.
 
 Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
 
@@ -21,13 +21,13 @@ Lo que ya existe y este trabajo toca: `nubeiro version` (pasa de constante a ver
 
 ## Decisiones
 
-Abiertas, con lo que recomiendo. Son de Samu.
+De Samu (2026-12-06):
 
-- **D1 · Visibilidad.** Público. Con el repositorio privado los adjuntos no se descargan sin token y no hay instalador de una línea.
-- **D2 · El número de cuenta del instituto.** Está en el documento de v1 (T6) y en el historial. Recomiendo sustituirlo por `<cuenta>` en todo el historial antes del primer push: no hay remoto, así que no rompe nada, y se guarda antes una copia (`git bundle`). La alternativa es publicar desde un commit inicial nuevo y perder los 99 commits.
-- **D3 · Plataformas de la alpha.** `linux-amd64` y `darwin-arm64`, como n_ein. Hoy compila para las dos y para `linux-arm64` y `darwin-amd64` (probado el 2026-12-06). macOS pide un solo cambio (`open` en vez de `xdg-open`) y se publicaría como «comprobado en CI, sin uso diario». El ADR 0004 sigue valiendo: nada se diseña para Windows.
-- **D4 · Licencia.** MIT. n_ein no tiene archivo de licencia; sin él, nadie más puede usarlo legalmente.
-- **D5 · Cuándo entra v1 en `main`.** Ahora, por PR, sin esperar a T51 ni T38 (necesitan los labs). Una alpha admite eso si las notas dicen qué está ejecutado en una cuenta real y qué no. El documento de v1 sigue abierto y sus tareas pendientes se hacen en ramas desde `main`.
+- **D1 · Visibilidad:** público. Con el repositorio privado los adjuntos no se descargan sin token y no hay instalador de una línea.
+- **D2 · El número de cuenta del instituto:** sustituido por `<cuenta>` en todo el historial antes del primer push. La copia de antes está en `.git/nubeiro-antes-de-reescribir.bundle`, solo en este equipo.
+- **D3 · Plataformas de la alpha:** `linux-amd64` y `darwin-arm64`, como n_ein. macOS se publica como «comprobado en CI, sin uso diario». El ADR 0004 sigue valiendo: nada se diseña para Windows.
+- **D4 · Licencia:** MIT, también en n_ein («metele el MIT a nein de paso»).
+- **D5 · Cuándo entra v1 en `main`:** sin respuesta. Recomendado: ahora, por PR, sin esperar a T51 ni T38 (necesitan los labs); las notas de la alpha dicen qué está ejecutado en una cuenta real y qué no. Se pregunta en T13.
 
 Técnicas, decididas aquí:
 
@@ -38,7 +38,7 @@ Técnicas, decididas aquí:
 - **Adjuntos de cada release.** `nubeiro-<versión>-<plataforma>` y su `.sha256` por plataforma, más `install.sh` con su tag fijado. Sin tarball: no hay más archivos que el binario.
 - **Ruta del módulo.** De `nubeiro` a `github.com/samuhlo/nubeiro`, antes de publicar. Es un cambio mecánico de imports y deja funcionar `go install`.
 - **URL corta.** `https://samuhlo.github.io/nubeiro/install.sh`, servida por Pages solo después de existir la release, como en n_ein.
-- **Opciones en castellano**, como el resto de la herramienta: `--canal preview|estable`, `--version`, `--simular`.
+- **Opciones en castellano**, como el resto de la herramienta: `--canal preview|estable`, `--version` y `--en-seco`, que es como ya se llama en `receta`.
 - **Variables solo para pruebas:** `NUBEIRO_BOOTSTRAP_BASE_URL` y `NUBEIRO_RELEASES_API`, que apuntan a un servidor local de adjuntos; solo aceptan HTTPS o `127.0.0.1`.
 
 Fuera de este trabajo: Homebrew, AUR y mise (envoltorios del mismo instalador, más adelante); Windows; `.deb`/`.rpm`; un vigía de dependencias que publique solo, como el de runtimes de n_ein (aquí basta Dependabot); y lo pendiente de v1.
@@ -47,16 +47,16 @@ Fuera de este trabajo: Homebrew, AUR y mise (envoltorios del mismo instalador, m
 
 Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 
-- [ ] T1 · Lo que no debe salir — sustituir el número de cuenta en el historial (según D2) con copia previa, y repasar `docs/` y las pruebas por otros datos personales. Blocked by: D2.
-- [ ] T2 · Versión inyectada — `VERSION`, `Makefile` con `-ldflags`, ruta del módulo nueva; `nubeiro version` y `doctor` dicen versión y commit. Blocked by: none.
+- [x] T1 · Lo que no debe salir — `git log --all -p | rg <número>` vacío en `main`, `v1` y `distribucion` tras reescribir 99 commits; los demás números de cuenta del árbol son de prueba y el correo de los commits es el `noreply` de GitHub.
+- [x] T2 · Versión inyectada — `make && dist/nubeiro version` da `0.1.0-alpha.1+local.<commit>` y `doctor` la misma; `go test ./...` en verde con el módulo `github.com/samuhlo/nubeiro`.
 - [ ] T3 · Versiones y canales — `internal/entrega`: leer, ordenar y clasificar versiones; elegir la release de un canal de una lista con borradores e incompletas. Con pruebas primero. Blocked by: T2.
-- [ ] T4 · `nubeiro instalar` — descarga, SHA-256, colocación, enlace y `--simular`, contra un servidor de pruebas. Blocked by: T3.
+- [ ] T4 · `nubeiro instalar` — descarga, SHA-256, colocación, enlace y `--en-seco`, contra un servidor de pruebas. Blocked by: T3.
 - [ ] T5 · `actualizar`, `volver` y `desinstalar` — el cambio de versión se deshace si el binario nuevo no arranca; `desinstalar` deja la configuración salvo que se pida. Blocked by: T4.
-- [ ] T6 · macOS — `open` en vez de `xdg-open` y lo que salga al compilar y probar allí. Blocked by: D3.
+- [ ] T6 · macOS — `open` en vez de `xdg-open` y lo que salga al compilar y probar allí. Blocked by: none.
 - [ ] T7 · Paquete y prueba de instalación en local — `install.sh`, `scripts/build-release.sh`, `scripts/check.sh` y `scripts/installer-e2e.sh`: hogar limpio con espacios en la ruta, PATH sin Go, `aws` de mentira, instalar, repetir, rechazar bytes corruptos, actualizar desde una versión anterior, volver y desinstalar. Blocked by: T5.
 - [ ] T8 · Documentación — `docs/guia.md` (uso, orden por orden), `docs/distribucion.md` (versiones, instalación, comprobaciones, cómo se publica), ADR 0006, nota en el ADR 0004, `AGENTS.md` (el README lo enlaza y no existe), términos nuevos en `GLOSSARY.md`, `LICENSE` según D4. Blocked by: T5.
 - [ ] T9 · README con el estilo de la casa — cabecera `./NUBEIRO.sh`, `QUICK_START`, la fricción, qué hace, las órdenes, requisitos, estructura y estado; capturas de la portada y de una receta en `docs/assets/`. Blocked by: T7, T8.
-- [ ] T10 · Repositorio en GitHub — crear `samuhlo/nubeiro`, subir, descripción y temas, Pages con origen Actions, Dependabot para Go y Actions, aviso de secretos al subir. Blocked by: T1, D1 — espera: visto bueno de Samu.
+- [ ] T10 · Repositorio en GitHub — crear `samuhlo/nubeiro`, subir, descripción y temas, Pages con origen Actions, Dependabot para Go y Actions, aviso de secretos al subir; `LICENSE` MIT también en `samuhlo/n_ein`. Blocked by: T1.
 - [ ] T11 · Comprobaciones en GitHub — `check.yml` y `candidate.yml`: Ubuntu 24.04 y macOS 15 nativos, contenedores limpios de Arch y Ubuntu con el mismo binario, `go test -tags aws ./catalogo` donde haya AWS CLI, disparo semanal. `main` protegida exigiendo esos trabajos. Blocked by: T7, T10.
 - [ ] T12 · Publicación — `release.yml` y `publish.yml`: el tag tiene que coincidir con `VERSION`, se publican los mismos bytes que pasó la matriz, con procedencia firmada, prerelease si es alpha, y Pages después. Blocked by: T11.
 - [ ] T13 · Candidata — v1 a `main` por PR (D5), notas en `docs/releases/0.1.0-alpha.1.md` con lo comprobado en cuenta real y lo que no, y recorrido en el Omarchy de Samu con el binario candidato. Blocked by: T9, T12 — espera: visto bueno de Samu para integrar.
@@ -67,3 +67,4 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 
 - 2026-12-06 · Petición de Samu: «Creo que deberiamos ir pensando en tener esto en un repo de github, y crearle un instalador como con nein. Tambien meterle ya la documentacion y el README con mi estilo. Monta un plan profesional para esto, control de versiones, pruebas de instalacion ... Vamos, que sea un producto como nein.. Y sacamos la primera alpha.»
 - 2026-12-06 · Estado de partida: sin remoto ni tags; `main` tiene solo la documentación inicial y `v1` va 98 commits por delante; versión `0.1.0` escrita a mano en `cmd/nubeiro/main.go`; sin `LICENSE` ni `AGENTS.md`; `go vet` y `go test ./...` en verde; sin claves reales en el árbol ni en el historial (lo único que casa con un patrón de clave es un dato de prueba).
+- 2026-12-06 · Samu: «1 publico 2 lo que recomiendes 3 lo que recomiendes  4 lo que recomiendes ( metele el MIT a nein de paso ). Hazlo». La quinta decisión quedó sin respuesta.

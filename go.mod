@@ -1,4 +1,4 @@
-module nubeiro
+module github.com/samuhlo/nubeiro
 
 go 1.27
 

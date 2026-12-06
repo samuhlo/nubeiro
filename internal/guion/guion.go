@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/valores"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // Opciones son los datos que van fijos arriba del guion.

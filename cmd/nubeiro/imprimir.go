@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"nubeiro/internal/archivo"
-	"nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
 )
 
 // =============================================================================
