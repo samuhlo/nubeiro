@@ -88,7 +88,7 @@ func (h *Hogar) Opciones() []Opcion {
 			Vale: []string{"sí", "no"},
 			Que:  "Si al abrir la pantalla nubeiro mira si hay una versión más nueva en tu canal y lo dice. Es una petición a GitHub, como mucho cada seis horas."},
 		Opcion{Clave: "ia.motor", Dato: pr.IA.Motor, Origen: escrito(pr.datos, "preferencias", "ia", "motor"), Apartado: "ia",
-			Que: "Con qué programa de ia pregunta nubeiro (nubeiro ia). Vacío: no llama a ninguno."},
+			Que: "Con qué motor de ia pregunta nubeiro (nubeiro ia): claude y openai usan la sesión de n_ein. Vacío: no llama a ninguno."},
 		Opcion{Clave: "ia.modelo", Dato: pr.IA.Modelo, Origen: escrito(pr.datos, "preferencias", "ia", "modelo"), Apartado: "ia",
 			Que: "El modelo del motor elegido (nubeiro ia modelo). Vacío: el que el motor use de serie."},
 		Opcion{Clave: "ia.esfuerzo", Dato: pr.IA.Esfuerzo, Origen: escrito(pr.datos, "preferencias", "ia", "esfuerzo"), Apartado: "ia",

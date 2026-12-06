@@ -581,6 +581,8 @@ func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
 		// «en uso» lo pone la vista; aquí va solo cómo está el motor.
 		e.EnUso, e.Modelo, e.Esfuerzo = false, "", ""
 		texto, listo := e.texto(false)
+		// En la vista se entra con e: sobra decir la orden; lo que el motor
+		// diga de cómo se entra, sí.
 		texto = strings.Replace(texto, " · entra con: nubeiro ia entrar "+nombre, "", 1)
 		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Estado: texto, Listo: listo, EnUso: enUso})
 	}
@@ -635,8 +637,10 @@ func (f *fuente) EntrarIA(motor string) (*exec.Cmd, error) {
 	switch {
 	case !f.a.tiene(m.Programa):
 		return nil, errors.New("falta el programa " + m.Programa + ": instálalo y vuelve a entrar")
+	case m.Sesion.Orden != "" && f.a.sitioIA().Mirar(context.Background(), m).Sesion:
+		return nil, errors.New(m.Nombre + " ya tiene la sesión abierta")
 	case m.Entrar == "":
-		return nil, errors.New(m.Nombre + " no pide entrar")
+		return nil, errors.New(m.Nombre + " no se abre desde aquí: " + comoSeEntra(m))
 	}
 	args, err := f.a.ordenDeEntrar(m)
 	if err != nil {

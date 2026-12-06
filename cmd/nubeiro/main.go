@@ -253,9 +253,9 @@ func (a *app) ayuda() int {
 // con ia (propone, no lanza nada)
   nubeiro ia                  los motores de ia: si su programa está, si su sesión vale y cuál
                               se usa (--json)
-  nubeiro ia entrar <motor>   entra con tu cuenta: suelta la terminal al inicio de sesión del
-                              programa del motor (abre el navegador) y comprueba la sesión
-  nubeiro ia salir [motor]    cierra su sesión
+  nubeiro ia entrar <motor>   deja el motor con sesión y elegido: claude y openai usan la de
+                              n_ein; si falta, suelta la terminal al inicio de sesión
+  nubeiro ia salir [motor]    cierra la sesión de un motor suelto (claude-code, openai-pi)
   nubeiro ia motor <nombre>   elige con cuál se pregunta: claude, openai o uno tuyo
   nubeiro ia modelo [<modelo>]   lista los modelos del motor elegido, o guarda uno (vale un trozo
                               del nombre si solo hay uno así)

@@ -119,7 +119,7 @@ nubeiro entrar <máquina>         # ssh con su clave y su ip; copiar <máquina> 
 nubeiro simulacro <nombre>       # un enunciado para practicar; --corregir, --solucion
 nubeiro enunciado <fichero>      # con ia: de un enunciado, su receta y su hoja de valores
 nubeiro pregunta <texto>         # con ia: cómo hacer algo; arreglo <n>, por qué falló
-nubeiro ia entrar <motor>        # entra con tu suscripción (claude, openai); ia modelo, ia esfuerzo
+nubeiro ia motor <motor>         # con qué ia pregunta: claude u openai, con la sesión de n_ein; ia modelo, ia esfuerzo
 nubeiro opciones [clave] [dato]  # tu perfil y tus preferencias, sin abrir archivos
 nubeiro identidad [nombre]       # el sufijo y las etiquetas de casa, o los del examen
 nubeiro skill --en <carpeta>     # la skill para que un agente (n_ein) maneje nubeiro

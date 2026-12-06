@@ -300,7 +300,7 @@ func TestLaVistaDeOpcionesLeeYCambiaLoMismoQueLaOrden(t *testing.T) {
 	if err := f.CambiarOpcion("alumno", "con espacio"); err == nil || err.Error() != "va dentro de los nombres de los recursos: solo letras, números, «-», «_» y «.»" {
 		t.Errorf("error: %v", err)
 	}
-	if err := f.CambiarOpcion("ia.motor", "nadie"); err == nil || err.Error() != "no hay ningún motor con ese nombre; están claude, openai" {
+	if err := f.CambiarOpcion("ia.motor", "nadie"); err == nil || err.Error() != "no hay ningún motor con ese nombre; están claude, openai, claude-code, openai-pi" {
 		t.Errorf("error: %v", err)
 	}
 	// Y el inicio dice quién eres ahora y con qué ia se pregunta.

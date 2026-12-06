@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -31,7 +32,10 @@ type Motor struct {
 	// terminal, porque abren el navegador o piden un código.
 	Entrar string `yaml:"entrar"`
 	Salir  string `yaml:"salir"`
-	Sesion Sesion `yaml:"sesion"`
+	// ComoEntrar dice cómo se entra cuando no hay orden que lanzar: la
+	// sesión es de otro programa y se abre en él.
+	ComoEntrar string `yaml:"como_entrar"`
+	Sesion     Sesion `yaml:"sesion"`
 	// Modelos dice de dónde sale la lista de modelos.
 	Modelos Modelos `yaml:"modelos"`
 	// Esfuerzos son los niveles que admite, de menos a más.
@@ -47,8 +51,11 @@ type Motor struct {
 type Sesion struct {
 	Orden string `yaml:"orden"`
 	// Vale es una expresión JMESPath sobre el JSON que contesta la orden:
-	// verdadera si hay sesión. Vacía, basta con que la orden termine bien.
-	Vale string `yaml:"vale"`
+	// verdadera si hay sesión. Contiene es una expresión regular que tiene
+	// que casar con lo que contesta. Sin ninguna, basta con que la orden
+	// termine bien.
+	Vale     string `yaml:"vale"`
+	Contiene string `yaml:"contiene"`
 	// Dice, si está, saca del mismo JSON algo que enseñar (el plan).
 	Dice string `yaml:"dice"`
 }
@@ -115,9 +122,9 @@ func (m Motor) revisar() error {
 			return fmt.Errorf("«%s» no se entiende como una orden: %w", linea, err)
 		}
 	}
-	if m.Modelos.Solo != "" {
-		if _, err := regexp.Compile(m.Modelos.Solo); err != nil {
-			return fmt.Errorf("modelos.solo «%s» no es una expresión regular", m.Modelos.Solo)
+	for clave, expresion := range map[string]string{"modelos.solo": m.Modelos.Solo, "sesion.contiene": m.Sesion.Contiene} {
+		if _, err := regexp.Compile(expresion); err != nil {
+			return fmt.Errorf("%s «%s» no es una expresión regular", clave, expresion)
 		}
 	}
 	return nil
@@ -149,7 +156,14 @@ func (s Sitio) Args(m Motor, plantilla string, e Eleccion) []string {
 		return nil
 	}
 	args, _ := orden.Partir(plantilla)
-	cambia := strings.NewReplacer("{carpeta}", s.Carpeta(m.Nombre), "{modelo}", e.Modelo, "{esfuerzo}", e.Esfuerzo)
+	carpeta := s.Carpeta(m.Nombre)
+	// MOTIVO -> La orden que nombra la carpeta cuenta con que existe: ahí
+	// guarda el programa su sesión, o es su sitio neutro para trabajar. Solo
+	// la lee su dueño.
+	if strings.Contains(plantilla, "{carpeta}") {
+		_ = os.MkdirAll(carpeta, 0o700)
+	}
+	cambia := strings.NewReplacer("{carpeta}", carpeta, "{modelo}", e.Modelo, "{esfuerzo}", e.Esfuerzo)
 	for i, a := range args {
 		args[i] = cambia.Replace(a)
 	}
@@ -193,6 +207,9 @@ func (s Sitio) Mirar(ctx context.Context, m Motor) Estado {
 	}
 	if m.Sesion.Vale == "" {
 		e.Sesion = r.Codigo == 0
+		if m.Sesion.Contiene != "" {
+			e.Sesion = e.Sesion && regexp.MustCompile(m.Sesion.Contiene).Match(r.Salida)
+		}
 		return e
 	}
 	var datos any

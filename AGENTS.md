@@ -22,7 +22,7 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 
 - Every cloud operation is an `aws …` process (ADR 0002). No SDK dependency.
 - The engine knows nothing about AWS: provider facts live in `catalogo/aws/`.
-- nubeiro signs in to no AI and keeps no keys: an AI engine is a program that already can (ADR 0007), declared as data in `catalogo/ia.yaml`. Its question command must strip tools.
+- nubeiro signs in to no AI and keeps no keys: an AI engine is a program that already did (ADR 0007), declared as data in `catalogo/ia.yaml`. The stock ones go through n_ein (`nein -runtime`), never by reading its folders. A question command must strip tools.
 - `perfil.yaml` and `preferencias.yaml` belong to the user. nubeiro writes them only when an option changes, touching that key's lines (`archivo.Poner`), never by re-encoding the file.
 - Flat output is a contract for scripts and agents: `[ok]   clave   valor   [origen]` rows and `[ERR] :: CODIGO :: clave: valor · reason: …` on stderr; exit 0, 1 or 2.
 - `VERSION` and the `bootstrap_tag` line of `install.sh` change together.

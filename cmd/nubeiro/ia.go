@@ -20,9 +20,10 @@ import (
 // =============================================================================
 // [FLOW] IA: MOTORES, SESIÓN, MODELO Y ESFUERZO
 // nubeiro ia [motor <nombre>|entrar <motor>|salir [motor]|modelo [m]|esfuerzo [nivel]]
-// nubeiro no inicia sesión en ninguna ia: lanza el programa que ya sabe
-// hacerlo con tu suscripción (los motores de catalogo/ia.yaml) y apunta en
-// preferencias.yaml cuál se usa, con qué modelo y con cuánto esfuerzo.
+// nubeiro no inicia sesión en ninguna ia: lanza un programa que ya entró
+// con tu suscripción (los motores de catalogo/ia.yaml; de serie, n_ein) y
+// apunta en preferencias.yaml cuál se usa, con qué modelo y con cuánto
+// esfuerzo.
 // =============================================================================
 
 const usoIA = "nubeiro ia [motor <nombre>|entrar <motor>|salir [motor]|modelo [<modelo>]|esfuerzo [<nivel>]] [--json]"
@@ -127,7 +128,7 @@ func (a *app) modelosDe(m ia.Motor) (modelos []string, fija bool, err error) {
 	case err == nil || errors.Is(err, ia.ErrSinLista):
 		return modelos, fija, err
 	case !s.Mirar(context.Background(), m).Sesion:
-		return nil, false, &errorOrden{1, "SIN_SESION", []string{"motor", m.Nombre, "reason", "sin sesión no se pueden ver sus modelos; entra con «nubeiro ia entrar " + m.Nombre + "»"}}
+		return nil, false, &errorOrden{1, "SIN_SESION", []string{"motor", m.Nombre, "reason", "sin sesión no se pueden ver sus modelos; " + comoSeEntra(m)}}
 	}
 	return nil, false, &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", err.Error()}}
 }
@@ -269,6 +270,9 @@ type estadoMotor struct {
 
 	sinSesionQueMirar bool
 	propio            bool
+	// comoEntrar dice cómo se abre la sesión: la orden de nubeiro o, si el
+	// motor no tiene orden de entrar, lo que diga él.
+	comoEntrar string
 }
 
 func (a *app) mirarMotor(m ia.Motor, pr hogar.Preferencias) estadoMotor {
@@ -278,11 +282,23 @@ func (a *app) mirarMotor(m ia.Motor, pr hogar.Preferencias) estadoMotor {
 // estadoDe junta lo mirado de un motor con lo elegido en las preferencias.
 func estadoDe(m ia.Motor, e ia.Estado, pr hogar.Preferencias) estadoMotor {
 	em := estadoMotor{Motor: m.Nombre, Titulo: m.Titulo, Programa: m.Programa, Instalado: e.Instalado, Sesion: e.Sesion, Dice: e.Dice,
-		sinSesionQueMirar: m.Sesion.Orden == "", propio: m.Propio}
+		sinSesionQueMirar: m.Sesion.Orden == "", propio: m.Propio, comoEntrar: comoSeEntra(m)}
 	if pr.IA.Motor == m.Nombre {
 		em.EnUso, em.Modelo, em.Esfuerzo = true, pr.IA.Modelo, pr.IA.Esfuerzo
 	}
 	return em
+}
+
+// comoSeEntra dice cómo se abre la sesión de un motor: con la orden de
+// nubeiro si tiene la suya de entrar; si no, como diga el motor.
+func comoSeEntra(m ia.Motor) string {
+	switch {
+	case m.Entrar != "":
+		return "entra con: nubeiro ia entrar " + m.Nombre
+	case m.ComoEntrar != "":
+		return m.ComoEntrar
+	}
+	return "su programa no dice cómo se entra"
 }
 
 // texto es el estado del motor en una frase; ok dice si está para preguntar.
@@ -298,7 +314,7 @@ func (e estadoMotor) texto(agenteAMano bool) (texto string, ok bool) {
 	case !e.Instalado:
 		return strings.Join(append(partes, "falta el programa "+e.Programa), " · "), false
 	case !e.Sesion:
-		return strings.Join(append(partes, "sin sesión", "entra con: nubeiro ia entrar "+e.Motor), " · "), false
+		return strings.Join(append(partes, "sin sesión", e.comoEntrar), " · "), false
 	case e.sinSesionQueMirar:
 		partes = append(partes, "lista para preguntar")
 	default:
@@ -381,9 +397,10 @@ func (a *app) motorPedido(args []string, verbo, preposicion string, valeElegido 
 	return m, h, 0
 }
 
-// iaEntrar suelta la terminal al inicio de sesión del programa del motor y,
-// al volver, mira si la sesión vale. El primero con el que se entra queda
-// elegido.
+// iaEntrar deja un motor con la sesión abierta: si ya la tiene (la de n_ein)
+// no hay nada que lanzar; si no, suelta la terminal al inicio de sesión de
+// su programa y, al volver, mira si vale. El primero con el que se entra
+// queda elegido.
 //
 //	nubeiro ia entrar <motor>
 func (a *app) iaEntrar(args []string) int {
@@ -414,12 +431,20 @@ func (a *app) iaEntrar(args []string) int {
 	return 0
 }
 
-// entrarEnMotor lanza el inicio de sesión del motor en la terminal y mira,
-// al volver, que la sesión vale. antes recibe la orden que se va a lanzar,
-// para enseñarla.
+// entrarEnMotor deja el motor con sesión: si no la tiene, lanza su inicio de
+// sesión en la terminal y mira, al volver, que vale. antes recibe la orden
+// que se va a lanzar, para enseñarla.
 func (a *app) entrarEnMotor(m ia.Motor, antes func(linea string)) (ia.Estado, error) {
 	if !a.tiene(m.Programa) {
 		return ia.Estado{}, &errorOrden{1, "FALTA_PROGRAMA", []string{"motor", m.Nombre, "programa", m.Programa, "reason", "no está instalado; instálalo y vuelve a entrar"}}
+	}
+	// MOTIVO -> Con la sesión ya abierta no se lanza nada: es lo normal con
+	// los motores que usan la de n_ein.
+	if ya := a.sitioIA().Mirar(context.Background(), m); ya.Sesion && m.Sesion.Orden != "" {
+		return ya, nil
+	}
+	if m.Entrar == "" && m.Sesion.Orden != "" {
+		return ia.Estado{}, &errorOrden{1, "SIN_SESION", []string{"motor", m.Nombre, "reason", "no tiene sesión y no se abre desde nubeiro: " + comoSeEntra(m)}}
 	}
 	if m.Entrar != "" {
 		args, err := a.ordenDeEntrar(m)
@@ -444,14 +469,16 @@ func (a *app) entrarEnMotor(m ia.Motor, antes func(linea string)) (ia.Estado, er
 
 // ordenDeEntrar es la orden de inicio de sesión del motor, con su carpeta
 // ya creada si la usa.
-// MOTIVO -> La carpeta guarda la sesión del programa: solo la lee su dueño.
 func (a *app) ordenDeEntrar(m ia.Motor) ([]string, error) {
+	args := a.sitioIA().Args(m, m.Entrar, ia.Eleccion{})
+	// GUARD -> Sin la carpeta donde el programa guarda la sesión, entrar
+	// acabaría bien y no dejaría nada.
 	if strings.Contains(m.Entrar, "{carpeta}") {
-		if err := os.MkdirAll(a.rutas.CarpetaIA(m.Nombre), 0o700); err != nil {
+		if _, err := os.Stat(a.rutas.CarpetaIA(m.Nombre)); err != nil {
 			return nil, &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
 		}
 	}
-	return a.sitioIA().Args(m, m.Entrar, ia.Eleccion{}), nil
+	return args, nil
 }
 
 // elegirSiNoHay deja elegido el motor si no había ninguno.
@@ -480,7 +507,7 @@ func (a *app) iaSalir(args []string) int {
 
 func (a *app) salirDeMotor(m ia.Motor) error {
 	if m.Salir == "" {
-		return &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", "este motor no dice cómo se cierra su sesión"}}
+		return &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", "su sesión no se cierra desde nubeiro: es la de " + m.Programa}}
 	}
 	if !a.tiene(m.Programa) {
 		return &errorOrden{1, "FALTA_PROGRAMA", []string{"motor", m.Nombre, "programa", m.Programa, "reason", "no está instalado"}}

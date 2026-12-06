@@ -2,7 +2,10 @@ package ia
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,71 +26,131 @@ func deSerie(t *testing.T, propias ...string) Motores {
 	return ms
 }
 
-func sitio(d *orden.Doble) Sitio {
+// cfg es la carpeta de configuración de la prueba: ahí va la de cada motor.
+var cfg string
+
+func sitio(t *testing.T, d *orden.Doble) Sitio {
+	t.Helper()
+	cfg = t.TempDir()
 	return Sitio{
 		Lanzador: d,
-		Carpeta:  func(motor string) string { return "/cfg/ia/" + motor },
+		Carpeta:  func(motor string) string { return filepath.Join(cfg, motor) },
 		Hay:      func(string) bool { return true },
 	}
 }
 
-func TestLosMotoresDeSerie(t *testing.T) {
+func motores(t *testing.T) (claude, openai, claudeCode, openaiPi Motor) {
+	t.Helper()
 	ms := deSerie(t)
-	if !reflect.DeepEqual(ms.Nombres, []string{"claude", "openai"}) {
+	if !reflect.DeepEqual(ms.Nombres, []string{"claude", "openai", "claude-code", "openai-pi"}) {
 		t.Fatalf("motores: %v", ms.Nombres)
 	}
-	claude, _ := ms.Motor("claude")
-	openai, _ := ms.Motor("openai")
-	s := sitio(&orden.Doble{})
+	claude, _ = ms.Motor("claude")
+	openai, _ = ms.Motor("openai")
+	claudeCode, _ = ms.Motor("claude-code")
+	openaiPi, _ = ms.Motor("openai-pi")
+	return
+}
+
+func TestLosMotoresDeSerie(t *testing.T) {
+	claude, openai, claudeCode, openaiPi := motores(t)
+	s := sitio(t, &orden.Doble{})
 	for _, c := range []struct {
 		m    Motor
 		e    Eleccion
 		want string
 	}{
-		{claude, Eleccion{}, `claude -p --tools  --no-session-persistence`},
-		{claude, Eleccion{Modelo: "opus", Esfuerzo: "high"}, `claude -p --tools  --no-session-persistence --model opus --effort high`},
-		{openai, Eleccion{Modelo: "gpt-5.5"}, `pi --agent-dir /cfg/ia/openai -p --no-tools --no-session --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --model openai/gpt-5.5`},
-		{openai, Eleccion{Esfuerzo: "low"}, `pi --agent-dir /cfg/ia/openai -p --no-tools --no-session --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --thinking low`},
+		// Los dos primeros van por n_ein, con su sesión y desde una carpeta neutra.
+		{claude, Eleccion{}, `nein -project CFG/claude -runtime claude -- -p --tools  --no-session-persistence`},
+		{claude, Eleccion{Modelo: "opus", Esfuerzo: "high"}, `nein -project CFG/claude -runtime claude -- -p --tools  --no-session-persistence --model opus --effort high`},
+		{openai, Eleccion{Modelo: "gpt-6-luna"}, `nein -project CFG/openai -runtime pi -- -p --no-tools --no-mcp --no-session --no-context-files --no-skills --no-prompt-templates --model openai/gpt-6-luna`},
+		{openai, Eleccion{Esfuerzo: "low"}, `nein -project CFG/openai -runtime pi -- -p --no-tools --no-mcp --no-session --no-context-files --no-skills --no-prompt-templates --thinking low`},
+		// Los sueltos, cada uno con su programa.
+		{claudeCode, Eleccion{Modelo: "opus"}, `claude -p --tools  --no-session-persistence --model opus`},
+		{openaiPi, Eleccion{Modelo: "gpt-5.5"}, `pi --agent-dir CFG/openai-pi -p --no-tools --no-session --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --model openai/gpt-5.5`},
 	} {
-		if got := strings.Join(s.LineaPregunta(c.m, c.e), " "); got != c.want {
+		if got := strings.ReplaceAll(strings.Join(s.LineaPregunta(c.m, c.e), " "), cfg, "CFG"); got != c.want {
 			t.Errorf("%s %v:\n%s\nquiero:\n%s", c.m.Nombre, c.e, got, c.want)
 		}
 	}
 	// BLINDAJE -> La ia de dentro no lleva herramientas (ADR 0007): la orden
 	// de preguntar de cada motor de serie las quita.
-	if args := s.LineaPregunta(claude, Eleccion{}); args[2] != "--tools" || args[3] != "" {
-		t.Errorf("claude tiene que ir con --tools \"\": %q", args)
+	for _, m := range []Motor{claude, claudeCode} {
+		args := s.LineaPregunta(m, Eleccion{})
+		if i := slices.Index(args, "--tools"); i < 0 || args[i+1] != "" {
+			t.Errorf("%s tiene que ir con --tools \"\": %q", m.Nombre, args)
+		}
 	}
-	if !strings.Contains(openai.Pregunta, "--no-tools") || !strings.Contains(openai.Pregunta, "--no-mcp") || !strings.Contains(openai.Pregunta, "--no-extensions") {
-		t.Errorf("pi tiene que ir sin herramientas: %s", openai.Pregunta)
+	for _, m := range []Motor{openai, openaiPi} {
+		if !strings.Contains(m.Pregunta, "--no-tools") || !strings.Contains(m.Pregunta, "--no-mcp") {
+			t.Errorf("%s tiene que ir sin herramientas: %s", m.Nombre, m.Pregunta)
+		}
 	}
-	if got := strings.Join(s.Args(openai, openai.Entrar, Eleccion{}), " "); got != "pi --agent-dir /cfg/ia/openai auth login openai" {
+	if got := strings.Join(s.Args(openaiPi, openaiPi.Entrar, Eleccion{}), " "); got != "pi --agent-dir "+filepath.Join(cfg, "openai-pi")+" auth login openai" {
 		t.Errorf("entrar: %s", got)
+	}
+	// La carpeta que nombra una orden existe al lanzarla, y solo la lee su dueño.
+	if info, err := os.Stat(filepath.Join(cfg, "openai-pi")); err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("carpeta del motor: %v %v", info, err)
+	}
+	if _, err := os.Stat(filepath.Join(cfg, "claude-code")); !os.IsNotExist(err) {
+		t.Errorf("un motor que no nombra su carpeta no la crea: %v", err)
+	}
+	// El de openai por n_ein no tiene orden de entrar: dice cómo se entra.
+	if openai.Entrar != "" || openai.ComoEntrar != "abre n_ein, entra en Pi y escribe /login" {
+		t.Errorf("openai: %q %q", openai.Entrar, openai.ComoEntrar)
 	}
 }
 
+const modelosDeNein = "" +
+	"provider       model            context  max-out  thinking  images\n" +
+	"claude-bridge  claude-fable-5   1M       128K     yes       yes   \n" +
+	"nein           auto             400K     128K     yes       yes   \n" +
+	"openai         gpt-6-luna       272K     128K     yes       yes   \n" +
+	"openai         gpt-5.3-codex    400K     128K     yes       yes   \n"
+
 func TestMirarLaSesion(t *testing.T) {
-	ms := deSerie(t)
-	claude, _ := ms.Motor("claude")
-	openai, _ := ms.Motor("openai")
-	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
-		"claude auth status --json":                                         {Salida: []byte(`{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "pro"}`)},
-		"pi --agent-dir /cfg/ia/openai auth check --provider openai --json": {Codigo: 1, Salida: []byte(`{"status":"not_ready","provider":"openai","reason":"credentials_not_configured"}`)},
-	}}
-	s := sitio(d)
-	if e := s.Mirar(context.Background(), claude); e != (Estado{Instalado: true, Sesion: true, Dice: "pro"}) {
-		t.Errorf("claude: %+v", e)
+	claude, openai, claudeCode, openaiPi := motores(t)
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{}}
+	s := sitio(t, d)
+	en := func(motor, resto string) string {
+		return "nein -project " + filepath.Join(cfg, motor) + " -runtime " + resto
 	}
-	if e := s.Mirar(context.Background(), openai); e != (Estado{Instalado: true}) {
-		t.Errorf("openai sin sesión: %+v", e)
-	}
+	piSuelto := "pi --agent-dir " + filepath.Join(cfg, "openai-pi") + " auth check --provider openai --json"
+	d.Respuestas[en("claude", "claude -- auth status --json")] = orden.Respuesta{Salida: []byte(`{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "pro"}`)}
+	d.Respuestas[en("openai", "pi -- --list-models")] = orden.Respuesta{Salida: []byte(modelosDeNein)}
 	d.Respuestas["claude auth status --json"] = orden.Respuesta{Codigo: 1, Salida: []byte(`{"loggedIn": false, "authMethod": "none"}`)}
-	d.Respuestas["pi --agent-dir /cfg/ia/openai auth check --provider openai --json"] = orden.Respuesta{Salida: []byte(`{"status":"ready","provider":"openai","authType":"oauth"}`)}
-	if e := s.Mirar(context.Background(), claude); e != (Estado{Instalado: true}) {
-		t.Errorf("claude sin sesión: %+v", e)
+	d.Respuestas[piSuelto] = orden.Respuesta{Codigo: 1, Salida: []byte(`{"status":"not_ready","provider":"openai","reason":"credentials_not_configured"}`)}
+	for _, c := range []struct {
+		m    Motor
+		want Estado
+	}{
+		{claude, Estado{Instalado: true, Sesion: true, Dice: "pro"}},
+		{openai, Estado{Instalado: true, Sesion: true}},
+		{claudeCode, Estado{Instalado: true}},
+		{openaiPi, Estado{Instalado: true}},
+	} {
+		if e := s.Mirar(context.Background(), c.m); e != c.want {
+			t.Errorf("%s: %+v, quiero %+v", c.m.Nombre, e, c.want)
+		}
 	}
-	if e := s.Mirar(context.Background(), openai); e != (Estado{Instalado: true, Sesion: true}) {
-		t.Errorf("openai: %+v", e)
+	// Al revés: n_ein sin sesión de openai (no lista sus modelos) y los sueltos con ella.
+	d.Respuestas[en("claude", "claude -- auth status --json")] = orden.Respuesta{Codigo: 1, Salida: []byte(`{"loggedIn": false}`)}
+	d.Respuestas[en("openai", "pi -- --list-models")] = orden.Respuesta{Salida: []byte("provider  model\nclaude-bridge  claude-fable-5\n")}
+	d.Respuestas["claude auth status --json"] = orden.Respuesta{Salida: []byte(`{"loggedIn": true, "subscriptionType": "max"}`)}
+	d.Respuestas[piSuelto] = orden.Respuesta{Salida: []byte(`{"status":"ready","provider":"openai","authType":"oauth"}`)}
+	for _, c := range []struct {
+		m    Motor
+		want Estado
+	}{
+		{claude, Estado{Instalado: true}},
+		{openai, Estado{Instalado: true}},
+		{claudeCode, Estado{Instalado: true, Sesion: true, Dice: "max"}},
+		{openaiPi, Estado{Instalado: true, Sesion: true}},
+	} {
+		if e := s.Mirar(context.Background(), c.m); e != c.want {
+			t.Errorf("%s: %+v, quiero %+v", c.m.Nombre, e, c.want)
+		}
 	}
 	// Sin el programa no se lanza nada.
 	antes := len(d.Pedidas)
@@ -98,24 +161,19 @@ func TestMirarLaSesion(t *testing.T) {
 }
 
 func TestModelosDeLaListaYDeLaOrden(t *testing.T) {
-	ms := deSerie(t)
-	claude, _ := ms.Motor("claude")
-	openai, _ := ms.Motor("openai")
-	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
-		"pi --agent-dir /cfg/ia/openai --list-models": {Salida: []byte("" +
-			"provider  model          context  max-out  thinking  images\n" +
-			"openai    gpt-5.5        272K     128K     yes       yes   \n" +
-			"openai    gpt-5.3-codex  400K     128K     yes       yes   \n" +
-			"anthropic claude-opus    200K     64K      yes       yes   \n")},
-	}}
-	s := sitio(d)
+	claude, openai, _, _ := motores(t)
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{}}
+	s := sitio(t, d)
+	lista := "nein -project " + filepath.Join(cfg, "openai") + " -runtime pi -- --list-models"
+	d.Respuestas[lista] = orden.Respuesta{Salida: []byte(modelosDeNein)}
 	if modelos, fija, err := s.Modelos(context.Background(), claude); err != nil || !fija || !reflect.DeepEqual(modelos, []string{"fable", "opus", "sonnet", "haiku"}) {
 		t.Errorf("claude: %v %v %v", modelos, fija, err)
 	}
-	if modelos, fija, err := s.Modelos(context.Background(), openai); err != nil || fija || !reflect.DeepEqual(modelos, []string{"gpt-5.5", "gpt-5.3-codex"}) {
+	// De lo que lista n_ein, solo los de openai: los de claude van por su motor.
+	if modelos, fija, err := s.Modelos(context.Background(), openai); err != nil || fija || !reflect.DeepEqual(modelos, []string{"gpt-6-luna", "gpt-5.3-codex"}) {
 		t.Errorf("openai: %v %v %v", modelos, fija, err)
 	}
-	d.Respuestas["pi --agent-dir /cfg/ia/openai --list-models"] = orden.Respuesta{Codigo: 1, Error: []byte("No models available.\n")}
+	d.Respuestas[lista] = orden.Respuesta{Codigo: 1, Error: []byte("No models available.\n")}
 	if _, _, err := s.Modelos(context.Background(), openai); err == nil || !strings.Contains(err.Error(), "No models available") {
 		t.Errorf("sin sesión: %v", err)
 	}
@@ -131,7 +189,7 @@ func TestUnMotorPropioGanaYSeSuma(t *testing.T) {
     programa: claude
     pregunta: claude -p --tools "" --bare
 `)
-	if !reflect.DeepEqual(ms.Nombres, []string{"claude", "openai", "local"}) {
+	if !reflect.DeepEqual(ms.Nombres, []string{"claude", "openai", "claude-code", "openai-pi", "local"}) {
 		t.Errorf("motores: %v", ms.Nombres)
 	}
 	if m, _ := ms.Motor("claude"); m.Pregunta != `claude -p --tools "" --bare` || m.Entrar != "" {
@@ -139,7 +197,7 @@ func TestUnMotorPropioGanaYSeSuma(t *testing.T) {
 	}
 	// Uno sin sesión que mirar ni lista de modelos se da por bueno y lo dice.
 	local, _ := ms.Motor("local")
-	s := sitio(&orden.Doble{})
+	s := sitio(t, &orden.Doble{})
 	if e := s.Mirar(context.Background(), local); !e.Sesion {
 		t.Errorf("local: %+v", e)
 	}
@@ -150,6 +208,7 @@ func TestUnMotorPropioGanaYSeSuma(t *testing.T) {
 		"motores:\n  x:\n    programa: x\n",
 		"motores:\n  x:\n    programa: x\n    pregunta: x\n    pregunto: y\n",
 		"motores:\n  x:\n    programa: x\n    pregunta: \"x 'sin cerrar\"\n",
+		"motores:\n  x:\n    programa: x\n    pregunta: x\n    sesion: { orden: x, contiene: \"(\" }\n",
 	} {
 		if _, err := Cargar([]byte(malo)); err == nil {
 			t.Errorf("tendría que fallar:\n%s", malo)

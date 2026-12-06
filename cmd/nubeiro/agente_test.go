@@ -74,9 +74,9 @@ func TestSinAgenteSeDiceComoEntrar(t *testing.T) {
 		hay  func(string) bool
 		want string
 	}{
-		{func(programa string) bool { return programa == "claude" }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; entra con «nubeiro ia entrar claude»\n"},
-		{func(string) bool { return true }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; entra con «nubeiro ia entrar claude» o «nubeiro ia entrar openai»\n"},
-		{func(string) bool { return false }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida ni programa con el que entrar (claude, pi); mira «nubeiro ia»\n"},
+		{func(programa string) bool { return programa == "claude" }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; elige una con «nubeiro ia entrar claude-code», o mira las que hay con «nubeiro ia»\n"},
+		{func(string) bool { return true }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; elige una con «nubeiro ia entrar claude», o mira las que hay con «nubeiro ia»\n"},
+		{func(string) bool { return false }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida ni programa con el que entrar (nein, claude, pi); mira «nubeiro ia»\n"},
 	} {
 		p.hay = c.hay
 		if codigo := p.correr("pregunta", "hola"); codigo != 1 || p.err.String() != c.want {

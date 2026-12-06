@@ -54,14 +54,14 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 	// MOTIVO -> La sesión se mira solo cuando algo falla: preguntar bien no
 	// cuesta un proceso más, y un fallo por no haber entrado dice cómo entrar.
 	if motor != nil && !a.sitioIA().Mirar(context.Background(), *motor).Sesion {
-		return "", &errorOrden{1, "SIN_SESION", []string{"motor", motor.Nombre, "reason", "no has entrado o la sesión se acabó; entra con «nubeiro ia entrar " + motor.Nombre + "»"}}
+		return "", &errorOrden{1, "SIN_SESION", []string{"motor", motor.Nombre, "reason", "no has entrado o la sesión se acabó; " + comoSeEntra(*motor)}}
 	}
 	razon := "no contestó nada"
 	if r.Codigo != 0 {
 		// Hay programas que dicen el fallo por la salida y no por la de errores.
-		dijo := strings.TrimSpace(string(r.Error))
+		dijo := enUnaLinea(string(r.Error))
 		if dijo == "" {
-			dijo = respuesta
+			dijo = enUnaLinea(respuesta)
 		}
 		razon = "terminó con salida " + strconv.Itoa(r.Codigo) + ": " + dijo
 	}
@@ -103,23 +103,32 @@ func (a *app) lineaDeLaIA(pr hogar.Preferencias) ([]string, *ia.Motor, error) {
 	return a.sitioIA().LineaPregunta(m, e), &m, nil
 }
 
-// comoEntrar dice con qué motores se puede entrar: los que tienen su
-// programa instalado.
+// comoEntrar dice por dónde empezar sin ia elegida: el primer motor que tiene
+// su programa instalado, y dónde ver los demás.
 func comoEntrar(ms ia.Motores, tiene func(string) bool) string {
-	var ordenes, programas []string
+	var programas []string
 	for _, nombre := range ms.Nombres {
 		m, _ := ms.Motor(nombre)
+		if tiene(m.Programa) {
+			return "; elige una con «nubeiro ia entrar " + nombre + "», o mira las que hay con «nubeiro ia»"
+		}
 		if !slices.Contains(programas, m.Programa) {
 			programas = append(programas, m.Programa)
 		}
-		if tiene(m.Programa) {
-			ordenes = append(ordenes, "«nubeiro ia entrar "+nombre+"»")
+	}
+	return " ni programa con el que entrar (" + strings.Join(programas, ", ") + "); mira «nubeiro ia»"
+}
+
+// enUnaLinea deja lo que dijo un programa en una línea, sin sus avisos: el
+// fallo va en una línea [ERR] y no puede partirla.
+func enUnaLinea(texto string) string {
+	var lineas []string
+	for _, l := range strings.Split(texto, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "[WARN]") {
+			lineas = append(lineas, l)
 		}
 	}
-	if len(ordenes) == 0 {
-		return " ni programa con el que entrar (" + strings.Join(programas, ", ") + "); mira «nubeiro ia»"
-	}
-	return "; entra con " + strings.Join(ordenes, " o ")
+	return strings.Join(lineas, " · ")
 }
 
 // catalogoParaAgente resume lo que hay: cada receta con sus variantes y qué

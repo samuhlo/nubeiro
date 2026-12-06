@@ -221,26 +221,33 @@ Después, en n_ein, basta con pegar el enunciado. El agente trabaja con la líne
 
 ## Con IA
 
-nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia sesión por su cuenta ni guarda claves: lanza el programa que ya sabe entrar con cada una. A eso lo llama **motor**: `claude` (tu suscripción de Claude, por Claude Code) y `openai` (tu plan de ChatGPT, por Pi).
+nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia sesión por su cuenta ni guarda claves: lanza un programa que ya ha entrado. A eso lo llama **motor**, y de serie hay cuatro:
+
+| Motor | Con qué sesión |
+| :--- | :--- |
+| `claude` | Claude, con la sesión de n_ein |
+| `openai` | OpenAI (tu plan de ChatGPT), con la sesión de n_ein |
+| `claude-code` | Claude, con un Claude Code suelto y su sesión |
+| `openai-pi` | OpenAI, con un Pi suelto y una sesión propia de nubeiro |
+
+Si trabajas con n_ein no hay que entrar en ningún sitio: los dos primeros usan la sesión que ya tiene abierta, por `nein -runtime`, sin tocar tus sesiones ni tu proyecto. Basta con elegir uno:
 
 ```bash
 nubeiro ia                      # los motores: si su programa está, si su sesión vale y cuál se usa
-nubeiro ia entrar claude        # suelta la terminal al inicio de sesión (abre el navegador) y comprueba
-nubeiro ia entrar openai        # lo mismo con tu plan de ChatGPT
-nubeiro ia motor openai         # con cuál se pregunta; el primero con el que entras queda elegido
+nubeiro ia entrar claude        # comprueba la sesión y lo deja elegido; solo si falta lanza el inicio de sesión
+nubeiro ia motor openai         # con cuál se pregunta
 nubeiro ia modelo               # los modelos del motor elegido
 nubeiro ia modelo opus          # guarda uno; vale un trozo del nombre si solo hay uno así
 nubeiro ia esfuerzo high        # cuánto piensa antes de contestar; sin nivel, lista los que hay
-nubeiro ia salir                # cierra la sesión del motor elegido
 ```
 
-Motor, modelo y esfuerzo quedan en `preferencias.yaml` (`ia:`) y también se cambian desde opciones (`ia.motor`, `ia.modelo`, `ia.esfuerzo`). Sin modelo o sin esfuerzo elegidos, vale el que el motor use de serie. Para una sola orden, `--modelo <m>` y `--esfuerzo <nivel>`:
+Motor, modelo y esfuerzo quedan en `preferencias.yaml` (`ia:`) y también se cambian desde opciones (`ia.motor`, `ia.modelo`, `ia.esfuerzo`). Sin modelo o sin esfuerzo elegidos, vale el que el motor use de serie (con n_ein, el que elija su reparto). Para una sola orden, `--modelo <m>` y `--esfuerzo <nivel>`:
 
 ```bash
 nubeiro pregunta --modelo haiku --esfuerzo low cómo listo mis buckets
 ```
 
-Los modelos de `openai` salen de lo que tu plan ofrece; los de `claude` son sus alias (`fable`, `opus`, `sonnet`, `haiku`), y también vale un nombre entero. La sesión de Pi para nubeiro va en su propia carpeta (`~/.config/nubeiro/ia/openai`), aparte de la de n_ein o la de un Pi suelto; la de Claude Code es la del propio `claude`. Si una orden con IA falla porque no has entrado o la sesión se acabó, lo dice y da la orden para entrar.
+Los modelos de `openai` son los que lista Pi, y no todos entran en un plan de ChatGPT: si uno no vale, el fallo lo dice. Los de `claude` son sus alias (`fable`, `opus`, `sonnet`, `haiku`), y también vale un nombre entero. Si una orden con IA falla porque no hay sesión, lo dice y dice dónde se abre: la de `claude` con `nubeiro ia entrar claude`; la de `openai` por n_ein, dentro de n_ein (Pi, `/login`). La sesión de n_ein no se cierra desde nubeiro; `nubeiro ia salir` vale para los motores sueltos, y la de `openai-pi` vive en `~/.config/nubeiro/ia/openai-pi`.
 
 Cada motor es un dato: su programa y sus órdenes están en un archivo. Para añadir otro (uno local, otro cliente) o cambiar uno, escribe el tuyo en `~/.config/nubeiro/ia.yaml` con la forma del de serie:
 
@@ -307,13 +314,13 @@ Manda, por este orden: la `--identidad` de la orden, la del encargo abierto si f
 
 ## Pantalla completa
 
-`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto, opciones y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de opciones (`o`) hace lo mismo que `nubeiro opciones`, `nubeiro identidad` y `nubeiro ia`: `enter` cambia un dato en su sitio o abre su lista, `n` añade una etiqueta o un patrón, y en el apartado de IA `e` entra con tu cuenta y `enter` elige motor, modelo (con `f` para buscar) y esfuerzo. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
+`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto, opciones y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de opciones (`o`) hace lo mismo que `nubeiro opciones`, `nubeiro identidad` y `nubeiro ia`: `enter` cambia un dato en su sitio o abre su lista, `n` añade una etiqueta o un patrón, y en el apartado de IA `enter` elige motor, modelo (con `f` para buscar) y esfuerzo, y `e` abre la sesión de un motor que no la tenga. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
 
 ## Dónde guarda cada cosa
 
 | Carpeta | Qué hay |
 | :--- | :--- |
-| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml`, tus archivos propios, y en `ia/` la sesión de los motores de IA que la guardan ahí. |
+| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml`, tus archivos propios, y en `ia/` una carpeta por motor de IA: el sitio desde el que trabaja y, en `openai-pi`, su sesión. |
 | `~/.local/state/nubeiro/` | Las ejecuciones, cada una con sus órdenes. |
 | `~/.local/share/nubeiro/` | El programa: la versión en uso y la anterior. |
 | `~/.aws/` | Las credenciales, donde las pone AWS CLI. |
