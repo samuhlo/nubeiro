@@ -14,6 +14,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 )
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
@@ -27,6 +28,54 @@ type falsa struct {
 	por       string   // preferencia de cómo agrupar las recetas
 	falta     string   // el programa de la nube que falta
 	sistema   []string // lo pedido a OrdenSistema
+
+	opciones    []hogar.Opcion
+	cambios     [][2]string // lo pedido a CambiarOpcion: clave y dato
+	quitadas    []string
+	renombradas [][2]string
+	noVale      error // lo que contesta CambiarOpcion, si algo
+}
+
+func (f *falsa) Opciones() ([]hogar.Opcion, error) { return f.opciones, nil }
+func (f *falsa) CambiarOpcion(clave, dato string) error {
+	if f.noVale != nil {
+		return f.noVale
+	}
+	f.cambios = append(f.cambios, [2]string{clave, dato})
+	for i, o := range f.opciones {
+		if o.Clave == clave {
+			f.opciones[i].Dato = dato
+			return nil
+		}
+	}
+	// Una clave nueva va al final de su apartado.
+	nueva := hogar.Opcion{Clave: clave, Dato: dato, Origen: "perfil", Apartado: map[string]string{"etiquetas": "etiquetas", "patrones": "nombres", "defecto": "por defecto"}[strings.SplitN(clave, ".", 2)[0]]}
+	for i := len(f.opciones) - 1; i >= 0; i-- {
+		if f.opciones[i].Apartado == nueva.Apartado {
+			f.opciones = append(f.opciones[:i+1], append([]hogar.Opcion{nueva}, f.opciones[i+1:]...)...)
+			break
+		}
+	}
+	return nil
+}
+func (f *falsa) QuitarOpcion(clave string) error {
+	f.quitadas = append(f.quitadas, clave)
+	for i, o := range f.opciones {
+		if o.Clave == clave {
+			f.opciones = append(f.opciones[:i], f.opciones[i+1:]...)
+			break
+		}
+	}
+	return nil
+}
+func (f *falsa) RenombrarOpcion(clave, nuevo string) error {
+	f.renombradas = append(f.renombradas, [2]string{clave, nuevo})
+	for i, o := range f.opciones {
+		if o.Clave == clave {
+			f.opciones[i].Clave = strings.SplitN(clave, ".", 2)[0] + "." + nuevo
+		}
+	}
+	return nil
 }
 
 func (f *falsa) Version() string { return "0.1.0" }
@@ -35,7 +84,7 @@ func (f *falsa) Linea() (string, bool) {
 }
 func (f *falsa) Inicio() DatosInicio {
 	d := DatosInicio{Recetas: "12 · 17 variantes", Acciones: "88 · 15 servicios", Calculadora: "s3", Explorar: "us-east-1",
-		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Sistema: "listo"}
+		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Opciones: "samuh · claude", Sistema: "listo"}
 	if f.falta != "" {
 		d.Sistema, d.Aviso = "falta aws cli", "falta aws cli · s para instalarlo"
 	}
@@ -127,6 +176,7 @@ func TestInicioUnaVez(t *testing.T) {
     e  Ejecuciones   1 a medias           │  lo último  red pública y privada ·
   ajustes                                 │             ayer 12:49
     c  Contexto      academy · conectado  │  módulos    MP5161 3 · MP5163 2
+    o  Opciones      samuh · claude       │
     s  Sistema       listo                │
 
             j/k mover · enter abrir · tab vistas · ? ayuda · q salir
@@ -142,7 +192,7 @@ func TestInicioUnaVez(t *testing.T) {
 func TestContextoUnaVez(t *testing.T) {
 	got := unaVez(t, "contexto")
 	want := `  nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 001  CONTEXTO
 
@@ -162,7 +212,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto, sistema, ayuda" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto, opciones, sistema, ayuda" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -219,7 +269,7 @@ func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
 func TestTabYAtajos(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
 	// tab recorre las vistas de arriba en el orden del menú y vuelve al inicio.
-	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 014  CALCULADORA", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 012  SISTEMA", "el que lleva las nubes"}
+	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 014  CALCULADORA", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 015  OPCIONES", "// 012  SISTEMA", "el que lleva las nubes"}
 	for _, titulo := range orden {
 		tecla(a, "tab")
 		if !strings.Contains(pantalla(a), titulo) {
@@ -230,7 +280,7 @@ func TestTabYAtajos(t *testing.T) {
 	if !strings.Contains(pantalla(a), "// 012  SISTEMA") {
 		t.Errorf("shift+tab no vuelve a la anterior:\n%s", pantalla(a))
 	}
-	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "p": "// 014  CALCULADORA", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "s": "// 012  SISTEMA"} {
+	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "p": "// 014  CALCULADORA", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "o": "// 015  OPCIONES", "s": "// 012  SISTEMA"} {
 		tecla(a, "esc")
 		if !strings.Contains(pantalla(a), "el que lleva las nubes") {
 			t.Fatalf("esc no vuelve al inicio desde una vista de arriba:\n%s", pantalla(a))
@@ -244,7 +294,7 @@ func TestTabYAtajos(t *testing.T) {
 
 func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
 	a := abrir(t, &falsa{}, "recetas")
-	if !strings.Contains(pantalla(a), "\n  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema\n") {
+	if !strings.Contains(pantalla(a), "\n  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema\n") {
 		t.Errorf("sin pestañas:\n%s", pantalla(a))
 	}
 	// «piezas», el nombre de antes, abre las acciones.

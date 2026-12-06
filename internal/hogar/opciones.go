@@ -31,6 +31,8 @@ type Opcion struct {
 	Vale     []string `json:"vale,omitempty"`
 	// Que dice qué es y dónde se usa: la ficha de la opción en la pantalla.
 	Que string `json:"-"`
+	// Archivo es el archivo donde se guarda: perfil.yaml o preferencias.yaml.
+	Archivo string `json:"-"`
 }
 
 // Apartados, en el orden en que se enseñan.
@@ -91,6 +93,12 @@ func (h *Hogar) Opciones() []Opcion {
 		Opcion{Clave: "agente", Dato: pr.Agente, Origen: escrito(pr.datos, "preferencias", "agente"), Apartado: "ia",
 			Que: "Una orden escrita a mano que recibe la petición por la entrada y contesta por la salida. Si está puesta, gana al motor."},
 	)
+	for i := range ops {
+		ops[i].Archivo = "perfil.yaml"
+		if ap := ops[i].Apartado; ap == "comportamiento" || ap == "ia" {
+			ops[i].Archivo = "preferencias.yaml"
+		}
+	}
 	return ops
 }
 

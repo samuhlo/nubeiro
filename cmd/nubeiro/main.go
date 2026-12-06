@@ -207,7 +207,7 @@ func (a *app) ayuda() int {
 // pantalla completa
   nubeiro                     abre el menú (sin terminal, lo pinta una vez)
       -vista <vista>          empieza en inicio, recetas, acciones, explorar, comprobar,
-                              ejecuciones, contexto, sistema o ayuda
+                              ejecuciones, contexto, opciones, sistema o ayuda
       -once                   pinta una vez y sale
 
 // montar

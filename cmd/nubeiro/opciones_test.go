@@ -252,3 +252,57 @@ func TestOpcionesCambiaPatronesYValoresPorDefecto(t *testing.T) {
 		}
 	}
 }
+
+// La vista de opciones enseña lo mismo que la orden, y lo que se cambia en
+// ella queda en el archivo igual que con la orden.
+func TestLaVistaDeOpcionesLeeYCambiaLoMismoQueLaOrden(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	p.hay = func(string) bool { return true }
+	if codigo := p.correr("-once", "-vista", "opciones"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, trozo := range []string{
+		"// 015  OPCIONES",
+		"  identidad  ",
+		"  ▸ identidad         samuh ",
+		"    grupo-seguridad   SG-{papel}-{alumno} ",
+		"    disco.gib         8 ",
+		"    ver_ordenes       a petición ",
+		"  ia  ",
+		"    motor             — ",
+	} {
+		if !strings.Contains(p.sal.String(), trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p.sal)
+		}
+	}
+	f := &fuente{a: p.app}
+	if err := f.CambiarOpcion("alumno", "samuel_lopez"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.CambiarOpcion("etiquetas.proyecto", "examen"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.RenombrarOpcion("etiquetas.proyecto", "curso"); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(strings.Replace(perfilDeSerie(), "alumno: samuh", "alumno: samuel_lopez", 1), "  Owner: \"{alumno}\"\n", "  Owner: \"{alumno}\"\n  curso: examen\n", 1)
+	if p.leer(t, "perfil.yaml") != want {
+		t.Errorf("perfil.yaml:\n%s", p.leer(t, "perfil.yaml"))
+	}
+	if err := f.QuitarOpcion("etiquetas.curso"); err != nil || strings.Contains(p.leer(t, "perfil.yaml"), "curso:") {
+		t.Errorf("quitar: %v\n%s", err, p.leer(t, "perfil.yaml"))
+	}
+	// De un dato que no vale, la pantalla recibe solo la razón.
+	if err := f.CambiarOpcion("alumno", "con espacio"); err == nil || err.Error() != "va dentro de los nombres de los recursos: solo letras, números, «-», «_» y «.»" {
+		t.Errorf("error: %v", err)
+	}
+	if err := f.CambiarOpcion("ia.motor", "nadie"); err == nil || err.Error() != "no hay ningún motor con ese nombre; están claude, openai" {
+		t.Errorf("error: %v", err)
+	}
+	// Y el inicio dice quién eres ahora y con qué ia se pregunta.
+	p.correr("-once")
+	if !strings.Contains(p.sal.String(), "o  Opciones      samuel_lopez · sin") {
+		t.Errorf("inicio:\n%s", p.sal)
+	}
+}

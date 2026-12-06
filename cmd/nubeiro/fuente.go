@@ -17,6 +17,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/pantalla"
 )
@@ -127,6 +128,7 @@ func (f *fuente) Inicio() pantalla.DatosInicio {
 		d.Ejecuciones = fmt.Sprintf("%d a medias", medias)
 	}
 	f.fichasDeLoHecho(&d, cat, ejs)
+	f.inicioDeOpciones(&d)
 	// MOTIVO -> Sin el programa de la nube no funciona nada de lo demás: es
 	// lo único del equipo que el inicio avisa. Solo mira si está; la versión
 	// la pregunta la vista de sistema.
@@ -282,6 +284,7 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 	filas := doctor.Comprobar(context.Background(), doctor.Entorno{
 		Lanzador: f.a.lanzador, Proveedores: provs, Rutas: f.a.rutas, Home: f.a.home, Ahora: f.a.ahora(),
 	})
+	filas = append(filas, f.a.doctorIA()...)
 	for _, fila := range filas {
 		fs := pantalla.FilaSistema{Marca: "✓", Clave: fila.Clave, Valor: fila.Valor, Origen: fila.Origen}
 		switch fila.Estado {
@@ -296,6 +299,70 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 		d.Filas = append(d.Filas, fs)
 	}
 	return d
+}
+
+// inicioDeOpciones pone en el inicio quién eres ahora y con qué ia se
+// pregunta. No lanza nada: la sesión de la ia se mira en su vista.
+func (f *fuente) inicioDeOpciones(d *pantalla.DatosInicio) {
+	h, err := f.a.hogar()
+	if err != nil {
+		d.Opciones = "no se leen"
+		return
+	}
+	p, pr := h.Perfil, h.Preferencias
+	con := "sin ia"
+	switch {
+	case strings.TrimSpace(pr.Agente) != "":
+		con = "agente a mano"
+	case pr.IA.Motor != "":
+		con = pr.IA.Motor
+	}
+	d.Opciones = p.EnUso() + " · " + con
+	ficha := []pantalla.Par{{Clave: "identidad", Valor: p.EnUso() + " · " + resumenIdentidad(p)}}
+	if vpc, ok := p.Patrones["vpc"]; ok {
+		ficha = append(ficha, pantalla.Par{Clave: "nombres", Valor: "una vpc se llama " + strings.ReplaceAll(vpc, "{alumno}", p.Alumno)})
+	}
+	ia := con
+	if pr.IA.Motor != "" && strings.TrimSpace(pr.Agente) == "" {
+		for _, x := range []string{pr.IA.Modelo, pr.IA.Esfuerzo} {
+			if x != "" {
+				ia += " · " + x
+			}
+		}
+	}
+	d.Fichas["opciones"] = append(ficha, pantalla.Par{Clave: "ia", Valor: ia})
+}
+
+// Opciones son las opciones del perfil y de las preferencias.
+func (f *fuente) Opciones() ([]hogar.Opcion, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	return h.Opciones(), nil
+}
+
+// CambiarOpcion, QuitarOpcion y RenombrarOpcion hacen lo mismo que la orden
+// «nubeiro opciones»; de un fallo, la pantalla enseña solo la razón.
+func (f *fuente) CambiarOpcion(clave, dato string) error {
+	_, err := f.a.cambiarOpcion(clave, dato)
+	return soloRazon(err)
+}
+
+func (f *fuente) QuitarOpcion(clave string) error {
+	return soloRazon(hogar.QuitarOpcion(f.a.rutas, clave))
+}
+
+func (f *fuente) RenombrarOpcion(clave, nuevo string) error {
+	_, err := hogar.RenombrarOpcion(f.a.rutas, clave, nuevo)
+	return soloRazon(err)
+}
+
+func soloRazon(err error) error {
+	if err == nil {
+		return nil
+	}
+	return errors.New(razonDe(err))
 }
 
 // OrdenSistema lanza este mismo nubeiro en la terminal para instalar el

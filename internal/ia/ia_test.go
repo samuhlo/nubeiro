@@ -71,7 +71,7 @@ func TestMirarLaSesion(t *testing.T) {
 	claude, _ := ms.Motor("claude")
 	openai, _ := ms.Motor("openai")
 	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
-		"claude auth status --json": {Salida: []byte(`{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "pro"}`)},
+		"claude auth status --json":                                         {Salida: []byte(`{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "pro"}`)},
 		"pi --agent-dir /cfg/ia/openai auth check --provider openai --json": {Codigo: 1, Salida: []byte(`{"status":"not_ready","provider":"openai","reason":"credentials_not_configured"}`)},
 	}}
 	s := sitio(d)

@@ -24,7 +24,7 @@ Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mir
 
 ## Estructura
 
-El programa tiene ocho vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
+El programa tiene nueve vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
 
 | Sección | Vista | Para qué | Atajo |
 |---|---|---|---|
@@ -35,11 +35,12 @@ El programa tiene ocho vistas de arriba, en tres secciones, y el inicio las ense
 | revisar | comprobar | una receta contra lo que hay | `b` |
 | revisar | ejecuciones | lo hecho: ver, seguir y limpiar | `e` |
 | ajustes | contexto | la cuenta y la región de trabajo | `c` |
+| ajustes | opciones | tu perfil y tus preferencias, sin abrir archivos | `o` |
 | ajustes | sistema | aws cli, versión y actualizar | `s` |
 
 Reglas de todas las vistas:
 
-- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las ocho vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · sistema`; si no caben con el punto, van separadas por un espacio. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
+- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las nueve vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · opciones · sistema`; si no caben con el punto, van separadas por un espacio, y si así tampoco caben en la terminal (80 columnas), se ven la actual y las vecinas que quepan, con `…` por donde sigue. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
 - **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
 - **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
 - **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
@@ -85,15 +86,15 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
     e  Ejecuciones   1 a medias            │  lo último  red pública y privada ·
   ajustes                                  │             ayer 12:49
     c  Contexto      academy · conectado   │             servidor web · ayer 11:01
-    s  Sistema       listo                 │  módulos    AWS Academy 2 · MP5160 1
-                                           │             · MP5161 3 · MP5162 2 · …
+    o  Opciones      samuh · claude        │  módulos    AWS Academy 2 · MP5160 1
+    s  Sistema       listo                 │             · MP5161 3 · MP5162 2 · …
                                            │  servicios  VPC 3 · ELB 1 · EC2 5 · …
 
   j/k mover · enter abrir · tab vistas · ? ayuda · q salir
   nubeiro 0.1.0 · el que lleva las nubes
 ```
 
-- Cada entrada lleva su atajo delante, su nombre y cómo está ahora: cuántas recetas y variantes, cuántas acciones y en cuántos servicios, los cálculos que hay, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, y si el equipo está listo.
+- Cada entrada lleva su atajo delante, su nombre y cómo está ahora: cuántas recetas y variantes, cuántas acciones y en cuántos servicios, los cálculos que hay, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, la identidad en uso con la ia elegida, y si el equipo está listo.
 - La ficha sigue al cursor. Dice qué es esa parte de nubeiro y lo que hay ahora, sin llamar a la nube:
 
   | Entrada | Lo que dice su ficha |
@@ -105,6 +106,7 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
   | Comprobar | cuántas recetas se pueden comprobar |
   | Ejecuciones | las que están a medias, con sus pasos hechos, y las tres últimas con su estado |
   | Contexto | el contexto actual, de qué clase es, su sesión y la cuenta |
+  | Opciones | la identidad en uso con su sufijo y sus etiquetas, cómo se llama una vpc, y la ia con su modelo y su esfuerzo |
   | Sistema | si está AWS CLI y la versión de nubeiro |
 
 - «Lo último» va delante en la ficha: es lo que ayuda a acordarse, y lo que no debe quedar fuera si la ficha no cabe.
@@ -118,7 +120,7 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
 
 ```
   nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 001  CONTEXTO
 
@@ -169,7 +171,7 @@ Con `v` en «identidad»:
 
 ```
   nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 002  RECETAS · por tema
 
@@ -415,7 +417,7 @@ Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nad
 
 ```
   nubeiro   explorar        academy · us-east-1 · 4712…8830 · 2 h 58 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 007  EXPLORAR · us-east-1
 
@@ -687,7 +689,7 @@ Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
 
 ```
   nubeiro   sistema         academy · us-east-1 · 4712…8830 · 2 h 30 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 012  SISTEMA
 
@@ -741,7 +743,7 @@ Los costes son una herramienta propia, no una receta: cuánto cuesta algo al mes
 
 ```
   nubeiro   calculadora     academy · us-east-1 · 4712…8830 · 2 h 30 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 014  CALCULADORA · cuánto cuesta, con precios de lista
 
@@ -765,6 +767,42 @@ Los costes son una herramienta propia, no una receta: cuánto cuesta algo al mes
 - Un cálculo no es una ejecución: no sale en Ejecuciones, no se sigue ni se limpia. Solo queda el informe, si se pide con `m`.
 - En el catálogo, un cálculo es un archivo de receta cuyos pasos son todos `calcula`: tiene valores y variantes, se lee con `l` y se edita con `e` igual. Lo que lo saca de Recetas y lo trae aquí es eso, no su carpeta. Cada servicio nuevo que se quiera estimar es un archivo así con su tarifa.
 - En modo plano: `nubeiro coste` lista los cálculos y `nubeiro coste s3 [--variante v] [--valor k=v] [--si] [--ordenes] [--informe]` calcula; el nombre se escribe sin el `coste-` de su archivo. `nubeiro receta coste-s3`, la orden de la 0.1.0-alpha.1, sigue valiendo una versión más y avisa por la salida de errores de cuál es la nueva.
+
+## 015 · opciones
+
+Tu perfil y tus preferencias, sin abrir archivos. Lo mismo que `nubeiro opciones`, con la forma de las demás listas.
+
+```
+  nubeiro   opciones        academy · us-east-1 · 4712…8830 · 2 h 30 min
+  … calculadora explorar comprobar ejecuciones contexto opciones sistema
+
+  // 015  OPCIONES
+
+  identidad                                 │  ALUMNO
+    identidad         samuh                 │  el sufijo de tus nombres: es el
+  ▸ alumno            samuh                 │  {alumno} de los patrones y de las
+    nombre_completo   —                     │  etiquetas. cambiarlo cambia cómo se
+  etiquetas                                 │  llama todo lo que se cree después.
+    Owner             {alumno}              │
+  nombres                                   │  ahora   samuh
+    grupo-seguridad   SG-{papel}-{alumno}   │  origen  perfil · perfil.yaml
+    instancia         EC2-{papel}-{alumno}  │
+    subred            Subred-{papel}-{alu…  │
+    vpc               VPC-{alumno}          │
+  por defecto                               │
+    region            us-east-1             │
+    ↓ 12 más                                │
+
+  j/k mover · enter cambiar · esc inicio · q salir
+```
+
+- **Apartados**, en este orden: identidad, etiquetas, nombres (los patrones), por defecto, comportamiento e ia. Dentro de su apartado, una etiqueta, un patrón o un valor por defecto se llama por lo suyo (`Owner`, `vpc`, `disco.gib`), sin el grupo delante.
+- **La lista** lleva la opción y su dato, cortado a veinte columnas; un dato sin poner sale como `—`. **La ficha** dice qué es y dónde se usa, el dato entero (`ahora`), lo que puede valer si son pocas cosas (`vale`) y de dónde sale (`origen`: el archivo donde está escrito, la identidad en uso, o `de serie` si no está escrito). El origen va en la ficha y no en una tercera columna porque la lista no tiene ancho para las dos cosas.
+- **`enter` cambia en su sitio.** El dato se edita en su misma línea, con el cursor al final; `enter` lo guarda y `esc` lo deja como estaba. Si la opción solo admite unas pocas cosas (la identidad, `ver_ordenes`, `recetas_por`), `enter` abre debajo la lista para elegir. Un dato que no vale se dice en amarillo y se sigue escribiendo: lo tecleado no se pierde.
+- **`n` añade** en el apartado del cursor: una etiqueta (`clave=valor`), un patrón (`tipo=patrón`) o un valor por defecto (`clave=dato`). **`r` renombra** una etiqueta o un patrón. **`d` quita** una etiqueta, un patrón o un valor por defecto, y dice lo que quitó con el dato que tenía, para poder volver a ponerlo. El pie enseña solo las teclas que valen en la línea del cursor.
+- Cada cambio se guarda al momento, tocando solo la línea de esa clave en su archivo, y la lista se vuelve a leer con el cursor en la opción cambiada.
+- Mientras se escribe, `q`, `tab` y `?` son letras.
+- Esta vista no llama a la nube.
 
 ## Modo plano
 
@@ -841,7 +879,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 
 | Orden | Qué hace |
 |---|---|
-| `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
+| `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `opciones`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro buscar <texto…> [--json]` | busca a la vez en recetas (también en lo que hacen sus pasos), acciones y tipos de recurso, sin mirar tildes ni mayúsculas y con las palabras de la consola del proveedor (`palabras` en `proveedor.yaml`: «target group» encuentra «grupo de destino»). Cada línea dice cómo lanzarlo. Sin nada, lo dice y sale con 0. En la pantalla, `f` busca igual |

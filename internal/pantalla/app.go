@@ -21,6 +21,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.
@@ -83,6 +84,15 @@ type Fuente interface {
 	// OrdenSistema es la orden que arregla algo del equipo en la terminal:
 	// «instalar» el programa que falta o «actualizar» nubeiro.
 	OrdenSistema(que string) (*exec.Cmd, error)
+	// Opciones son las claves del perfil y de las preferencias, por
+	// apartados, cada una con su dato y de dónde sale.
+	Opciones() ([]hogar.Opcion, error)
+	// CambiarOpcion guarda un dato tras validarlo (y crea la clave si es una
+	// etiqueta, un patrón o un valor por defecto nuevos); QuitarOpcion la
+	// borra y RenombrarOpcion le cambia el nombre. Solo tocan su línea.
+	CambiarOpcion(clave, dato string) error
+	QuitarOpcion(clave string) error
+	RenombrarOpcion(clave, nuevo string) error
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.
@@ -91,7 +101,7 @@ type Fuente interface {
 
 // DatosInicio es el estado de cada entrada del menú de inicio.
 type DatosInicio struct {
-	Recetas, Acciones, Calculadora, Explorar, Comprobar, Ejecuciones, Contexto, Sistema string
+	Recetas, Acciones, Calculadora, Explorar, Comprobar, Ejecuciones, Contexto, Opciones, Sistema string
 	// Aviso es lo que pide atención antes de trabajar («falta aws cli»).
 	Aviso string
 	// Fichas son los datos de la ficha de cada entrada, por vista: lo que
@@ -180,7 +190,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden del menú de inicio, que es también el de tab.
-var vistas = []string{"inicio", "recetas", "acciones", "calculadora", "explorar", "comprobar", "ejecuciones", "contexto", "sistema"}
+var vistas = []string{"inicio", "recetas", "acciones", "calculadora", "explorar", "comprobar", "ejecuciones", "contexto", "opciones", "sistema"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -200,6 +210,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Acciones{}, nil
 	case "calculadora":
 		return &Recetas{calculos: true}, nil
+	case "opciones":
+		return &Opciones{}, nil
 	case "sistema":
 		return &Sistema{}, nil
 	case "ayuda":
@@ -320,25 +332,72 @@ func (a *App) Pintar() string {
 
 // conPestanas pone debajo de la cabecera las vistas de arriba, con la actual
 // en claro: es por donde pasa tab. El inicio y la ayuda no llevan. Si no
-// caben con su separador, van más juntas.
+// caben con su separador, van más juntas; y si en la terminal tampoco caben
+// así, se ven la actual y las vecinas que quepan, con «…» por donde sigue.
 func (a *App) conPestanas(s, actual string) string {
 	if actual == "inicio" || actual == "ayuda" {
 		return s
 	}
+	nombres := vistas[1:]
 	separador := " · "
-	if largo := len(strings.Join(vistas[1:], separador)); a.Ancho > 0 && 2+largo > a.Ancho {
+	if largo := ancho(strings.Join(nombres, separador)); a.Ancho > 0 && 2+largo > a.Ancho {
 		separador = " "
 	}
+	desde, hasta := 0, len(nombres)
+	if a.recorta && a.Ancho > 0 && 2+ancho(strings.Join(nombres, separador)) > a.Ancho {
+		desde, hasta = ventanaDePestanas(nombres, actual, a.Ancho-2)
+	}
 	var ps []string
-	for _, n := range vistas[1:] {
+	if desde > 0 {
+		ps = append(ps, gris("…"))
+	}
+	for _, n := range nombres[desde:hasta] {
 		if n == actual {
 			ps = append(ps, texto(n))
 		} else {
 			ps = append(ps, gris(n))
 		}
 	}
+	if hasta < len(nombres) {
+		ps = append(ps, gris("…"))
+	}
 	cabecera, resto, _ := strings.Cut(s, "\n")
 	return cabecera + "\n  " + strings.Join(ps, gris(separador)) + "\n" + resto
+}
+
+// ventanaDePestanas da el tramo de pestañas que cabe en un ancho, separadas
+// por un espacio, con la actual dentro: crece hacia los dos lados mientras
+// quepa, contando el «…» de cada lado por el que quedan más.
+func ventanaDePestanas(nombres []string, actual string, cabe int) (desde, hasta int) {
+	en := 0
+	for i, n := range nombres {
+		if n == actual {
+			en = i
+		}
+	}
+	desde, hasta = en, en+1
+	mide := func(desde, hasta int) int {
+		total := ancho(strings.Join(nombres[desde:hasta], " "))
+		if desde > 0 {
+			total += 2
+		}
+		if hasta < len(nombres) {
+			total += 2
+		}
+		return total
+	}
+	for {
+		crece := false
+		if hasta < len(nombres) && mide(desde, hasta+1) <= cabe {
+			hasta, crece = hasta+1, true
+		}
+		if desde > 0 && mide(desde-1, hasta) <= cabe {
+			desde, crece = desde-1, true
+		}
+		if !crece {
+			return desde, hasta
+		}
+	}
 }
 
 // ventana deja de una lista las líneas que caben en la terminal, con la del

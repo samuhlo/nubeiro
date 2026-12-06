@@ -3,7 +3,7 @@
 Estado: activo · Rama: opciones-e-ia · Tests: `scripts/check.sh`
 Autorización: implementación de todo el plan y del actualizador (Samu, 2026-12-06: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final»). Fusionar, tags y publicar esperan a que Samu lo pida.
 Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
-Siguiente: T8 (vista de opciones, 015).
+Siguiente: T9 (IA en la vista de opciones).
 
 Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: ADR 0007 · Trabajo anterior, en espera de lab: `docs/work/2026-12-06-enunciados-nuevos.md`.
 
@@ -60,7 +60,7 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 - [x] T7 · Modelo y esfuerzo — `go test ./cmd/nubeiro -run "TestIAModel|TestSinMotorNoHay|TestModeloYEsfuerzo"`: con `ia modelo opus` e `ia esfuerzo high`, `pregunta` lanza `claude -p --tools "" --no-session-persistence --model opus --effort high`; `--modelo`/`--esfuerzo` valen para una orden en las cuatro; los modelos de openai salen de `pi --list-models`.
 
 ### B3 · en la pantalla
-- [ ] T8 · Vista de opciones (015) — en ajustes: identidad, nombres, etiquetas, por defecto, comportamiento e IA; cada línea se cambia en su sitio y la ficha dice qué es y dónde se usa. Pedidos: P1. Blocked by: T1, T2, T3.
+- [x] T8 · Vista de opciones (015) — `go test ./internal/pantalla -run "TestOpciones|TestLasPestanas"` y `./cmd/nubeiro -run TestLaVistaDeOpciones`: `nubeiro -once -vista opciones` pinta los apartados con su ficha; con teclas, `alumno` se cambia en su sitio, `ver_ordenes` se elige de su lista, y `n`, `r`, `d` añaden, renombran y quitan; lo cambiado queda en `perfil.yaml` igual que con la orden. Con nueve vistas, las pestañas van en ventana a 80 columnas.
 - [ ] T9 · IA en la vista de opciones — entrar (suelta la terminal y vuelve), el estado de la sesión, modelo con búsqueda y esfuerzo. Pedidos: P2. Blocked by: T6, T7, T8.
 
 ### B4 · cierre

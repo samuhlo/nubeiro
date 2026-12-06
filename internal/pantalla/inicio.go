@@ -76,6 +76,8 @@ func (v *Inicio) entradas() []entradaInicio {
 			"Lo que has hecho con nubeiro: qué receta, con qué valores y qué creó. Desde aquí se sigue una a medias y se limpia lo creado."},
 		{"ajustes", "Contexto", d.Contexto, "c", "contexto",
 			"Dónde cae lo que hagas: la cuenta y la región. Aquí se pegan las credenciales del lab o se inicia la sesión de sso."},
+		{"ajustes", "Opciones", d.Opciones, "o", "opciones",
+			"Tu nubeiro, sin abrir archivos: quién eres y con qué identidad, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto y con qué ia preguntas."},
 		{"ajustes", "Sistema", d.Sistema, "s", "sistema",
 			"El equipo: aws cli y su versión, el reloj, las carpetas y la versión de nubeiro. Instala lo que falta y actualiza."},
 	}
