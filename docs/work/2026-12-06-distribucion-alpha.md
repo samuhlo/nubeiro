@@ -3,7 +3,7 @@
 Estado: activo · Rama: distribucion · Tests: `go test ./...` (`make test`); al cerrar T7, `scripts/check.sh` y `scripts/installer-e2e.sh`
 Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo»). Integrar v1 en `main` (D5, sin respuesta) y publicar el tag se preguntan con la candidata lista.
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
-Siguiente: T10 a T12 (repositorio y comprobaciones en GitHub, que también cierran T6) y, mientras corren, T8 y T9.
+Siguiente: Samu decide D5 (integrar la PR #1) y pide el tag `v0.1.0-alpha.1`; al publicarse se comprueban T12 y T14.
 
 Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
 
@@ -57,9 +57,9 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - [x] T8 · Documentación — `docs/guia.md`, `docs/distribucion.md`, ADR 0006 y nota en el 0004, `AGENTS.md`, cinco términos en `GLOSSARY.md` y `LICENSE` MIT; todos los enlaces relativos existen y los ejemplos de la guía están en el catálogo.
 - [x] T9 · README con el estilo de la casa — cabecera `./NUBEIRO.sh`, once secciones y `docs/assets/portada.svg`, sacada de la pantalla real con `scripts/captura.py`; enlaces relativos comprobados. La captura de una receta en pantalla queda para Samu: pide una terminal de verdad.
 - [x] T10 · Repositorio en GitHub — https://github.com/samuhlo/nubeiro público, `main` por defecto, temas, Pages con origen Actions y tags `v*` permitidos en su entorno, aviso de secretos y bloqueo al subir, Dependabot. `LICENSE` MIT en n_ein: PR samuhlo/n_ein#40.
-- [ ] T11 · Comprobaciones en GitHub — `check.yml` y `candidate.yml`: Ubuntu 24.04 y macOS 15 nativos, contenedores limpios de Arch y Ubuntu con el mismo binario, `go test -tags aws ./catalogo` donde haya AWS CLI, disparo semanal. `main` protegida exigiendo esos trabajos. Blocked by: T7, T10.
-- [ ] T12 · Publicación — `release.yml` y `publish.yml`: el tag tiene que coincidir con `VERSION`, se publican los mismos bytes que pasó la matriz, con procedencia firmada, prerelease si es alpha, y Pages después. Blocked by: T11.
-- [ ] T13 · Candidata — v1 a `main` por PR (D5), notas en `docs/releases/0.1.0-alpha.1.md` con lo comprobado en cuenta real y lo que no, y recorrido en el Omarchy de Samu con el binario candidato. Blocked by: T9, T12 — espera: visto bueno de Samu para integrar.
+- [x] T11 · Comprobaciones en GitHub — run 47641101775 de la PR #1 en verde: Ubuntu 24.04 (con shellcheck), macOS 15 arm64, contenedores limpios de Arch y Ubuntu con el mismo binario, y el catálogo contra AWS CLI 2.37.9 de Arch; `main` exige esos cinco trabajos.
+- [ ] T12 · Publicación — `release.yml` y `publish.yml` escritos: el tag tiene que coincidir con `VERSION` y tener notas, se publican los mismos bytes que pasó la matriz, con procedencia firmada, prerelease si es alpha, y Pages después. Blocked by: T11 — espera: solo se ejercita con el primer tag (T14).
+- [ ] T13 · Candidata — notas en `docs/releases/0.1.0-alpha.1.md` y PR #1 abierta de `distribucion` a `main`, revisada (`review`) y corregida. Falta integrar (D5) y el recorrido en el Omarchy de Samu. Blocked by: T12 — espera: visto bueno de Samu para integrar.
 - [ ] T14 · `0.1.0-alpha.1` — tag, release, e instalación desde la URL real en contenedor limpio y en el equipo de Samu; `gh attestation verify` sobre lo descargado. Blocked by: T13 — espera: petición explícita de Samu.
 - [ ] T15 · Aviso de versión nueva — la portada y `doctor` consultan las releases del canal sin bloquear, con caché de seis horas, y ofrecen actualizar. Sale en la alpha.2. Blocked by: T14.
 
@@ -68,3 +68,5 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - 2026-12-06 · Petición de Samu: «Creo que deberiamos ir pensando en tener esto en un repo de github, y crearle un instalador como con nein. Tambien meterle ya la documentacion y el README con mi estilo. Monta un plan profesional para esto, control de versiones, pruebas de instalacion ... Vamos, que sea un producto como nein.. Y sacamos la primera alpha.»
 - 2026-12-06 · Estado de partida: sin remoto ni tags; `main` tiene solo la documentación inicial y `v1` va 98 commits por delante; versión `0.1.0` escrita a mano en `cmd/nubeiro/main.go`; sin `LICENSE` ni `AGENTS.md`; `go vet` y `go test ./...` en verde; sin claves reales en el árbol ni en el historial (lo único que casa con un patrón de clave es un dato de prueba).
 - 2026-12-06 · Samu: «1 publico 2 lo que recomiendes 3 lo que recomiendes  4 lo que recomiendes ( metele el MIT a nein de paso ). Hazlo». La quinta decisión quedó sin respuesta.
+- 2026-12-06 · Revisión propia antes de la candidata: `--canal` con `--version` se ignoraba en silencio, `desinstalar --todo` borraba lo del usuario sin confirmar, bajar a una versión concreta sacaba de preview y `docs/design/` describía órdenes y carpetas de antes. Corregido en `5df1b93`.
+- 2026-12-06 · Sin comprobar hasta que exista un tag: `release.yml`, `publish.yml`, la procedencia firmada y el despliegue de Pages. No hay forma de ensayarlos sin publicar.
