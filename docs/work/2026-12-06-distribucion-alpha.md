@@ -3,7 +3,7 @@
 Estado: activo · Rama: distribucion · Tests: `go test ./...` (`make test`); al cerrar T7, `scripts/check.sh` y `scripts/installer-e2e.sh`
 Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo»). Integrar v1 en `main` (D5, sin respuesta) y publicar el tag se preguntan con la candidata lista.
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
-Siguiente: T3, versiones y canales en `internal/entrega`.
+Siguiente: T4, `nubeiro instalar` contra un servidor de pruebas.
 
 Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
 
@@ -49,7 +49,7 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 
 - [x] T1 · Lo que no debe salir — `git log --all -p | rg <número>` vacío en `main`, `v1` y `distribucion` tras reescribir 99 commits; los demás números de cuenta del árbol son de prueba y el correo de los commits es el `noreply` de GitHub.
 - [x] T2 · Versión inyectada — `make && dist/nubeiro version` da `0.1.0-alpha.1+local.<commit>` y `doctor` la misma; `go test ./...` en verde con el módulo `github.com/samuhlo/nubeiro`.
-- [ ] T3 · Versiones y canales — `internal/entrega`: leer, ordenar y clasificar versiones; elegir la release de un canal de una lista con borradores e incompletas. Con pruebas primero. Blocked by: T2.
+- [x] T3 · Versiones y canales — `go test ./internal/entrega`: orden SemVer (`alpha.2` antes que `alpha.10`, `rc.1` antes que la estable), y la elección descarta borradores, tags que no son versión y releases sin binario o sin suma para la plataforma. El canal preview incluye las estables.
 - [ ] T4 · `nubeiro instalar` — descarga, SHA-256, colocación, enlace y `--en-seco`, contra un servidor de pruebas. Blocked by: T3.
 - [ ] T5 · `actualizar`, `volver` y `desinstalar` — el cambio de versión se deshace si el binario nuevo no arranca; `desinstalar` deja la configuración salvo que se pida. Blocked by: T4.
 - [ ] T6 · macOS — `open` en vez de `xdg-open` y lo que salga al compilar y probar allí. Blocked by: none.
