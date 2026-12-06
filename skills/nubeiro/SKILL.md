@@ -39,6 +39,8 @@ Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered
 
 **Values.** Order of precedence: defaults, then `--variante`, then `--hoja`, then `--valor clave=dato`. A hoja with a key the receta lacks, or a value of the wrong type, fails with `HOJA_NO_VALE` and its line before anything runs.
 
+**Names and identity.** Default names end in the user's suffix (`alumno`) and every resource carries the profile's tags. When the statement fixes that suffix or those tags (an exam that wants the student's full name), do not rewrite each name in the hoja: `nubeiro identidad --json` lists the saved identities, and `nubeiro encargo abrir <nombre> --identidad <identidad>` makes everything launched in that encargo use one; `--identidad <identidad>` on a single command does it for that command. If none fits, ask the user before saving one with `nubeiro identidad guardar <nombre> --alumno <sufijo>`: it writes their profile.
+
 **Reuse.** Before creating, each step looks for a resource with that name and reuses it; `limpiar` only deletes what its own ejecución created. Rerunning a receta with the same names is therefore safe, and two exercises sharing a name collide: give each its own names.
 
 **Learner Lab traps.** No role can be created: use `LabRole` and `LabInstanceProfile`. Only `us-east-1` and `us-west-2`. The key pair `vockey` exists only in `us-east-1`. Few instance types (t2.micro, t2.medium, t3.micro seen). The public IP changes on stop and start. The session lasts a few hours and its credentials change on restart.

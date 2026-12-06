@@ -1,6 +1,6 @@
 # nubeiro · formato de los archivos
 
-Lo que nubeiro sabe hacer está en cinco tipos de archivo. Este documento fija su forma. Es una propuesta de partida: los nombres de las claves pueden afinarse al implementar, la estructura no.
+Lo que nubeiro sabe hacer está en cinco tipos de archivo, más uno aparte con los motores de IA (`ia.yaml`, al final). Este documento fija su forma. Es una propuesta de partida: los nombres de las claves pueden afinarse al implementar, la estructura no.
 
 ```
 aws/
@@ -632,6 +632,45 @@ palabras:
 ```
 
 Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la de la derecha, que es como lo dice el catálogo. Sin tildes ni mayúsculas.
+
+## Motor de IA
+
+Fuera de la carpeta de cada nube, `ia.yaml` dice con qué programas de IA puede preguntar nubeiro (ADR 0007). Los de serie van en `catalogo/ia.yaml`; uno propio con el mismo nombre en `~/.config/nubeiro/ia.yaml` gana entero, y uno con otro nombre se suma.
+
+```yaml
+motores:
+  claude:
+    titulo: Claude, con tu suscripción (por Claude Code)
+    programa: claude
+    entrar: claude auth login
+    salir: claude auth logout
+    sesion:
+      orden: claude auth status --json
+      vale: loggedIn
+      dice: subscriptionType
+    modelos:
+      lista: [fable, opus, sonnet, haiku]
+    esfuerzos: [low, medium, high, xhigh, max]
+    pregunta: claude -p --tools "" --no-session-persistence
+    con_modelo: --model {modelo}
+    con_esfuerzo: --effort {esfuerzo}
+```
+
+| Clave | Qué es |
+|---|---|
+| `programa` | el programa que tiene que estar instalado. Obligatoria |
+| `pregunta` | la orden que recibe la petición por la entrada y contesta por la salida, sin herramientas. Obligatoria |
+| `con_modelo` · `con_esfuerzo` | lo que se añade a `pregunta` cuando hay modelo o esfuerzo elegidos. Sin `con_esfuerzo`, el motor no tiene esfuerzo que elegir |
+| `entrar` · `salir` | abren y cierran la sesión con la cuenta. `entrar` va a la terminal: abre el navegador o pide un código. Sin `entrar`, el motor no pide sesión |
+| `sesion.orden` | la orden que dice si la sesión vale. Sin ella, se da por buena |
+| `sesion.vale` | expresión JMESPath sobre el JSON que contesta: verdadera si hay sesión. Vacía, basta con que la orden termine bien |
+| `sesion.dice` | expresión JMESPath con algo que enseñar de la sesión (el plan) |
+| `modelos.lista` | los modelos, escritos: alias del programa. Con una lista escrita vale además cualquier nombre entero |
+| `modelos.orden` | la orden que los lista, uno por línea; `modelos.columna` dice en qué columna va el nombre (1 si no se dice) y `modelos.solo`, una expresión regular, qué líneas se quedan |
+| `esfuerzos` | los niveles que admite, de menos a más |
+| `titulo` | cómo se presenta |
+
+En las órdenes, `{carpeta}` es la carpeta del motor en la configuración de nubeiro (`~/.config/nubeiro/ia/<motor>`), para los programas que guardan ahí su sesión aparte de la suya de siempre, y `{modelo}` y `{esfuerzo}` los elegidos. Se sustituyen después de partir la orden: una carpeta con espacios sigue siendo un solo argumento.
 
 ## Cómo se comprueba
 
