@@ -1,5 +1,6 @@
 pieza: maquina-crear
 titulo: lanzar una máquina
+servicios: [ec2]
 sobre: subred
 grupo: cómputo
 resumen: amazon linux 2023 con apache por user-data

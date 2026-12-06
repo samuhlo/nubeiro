@@ -1,5 +1,6 @@
 receta: peering
 titulo: peering entre dos vpc
+servicios: [vpc, ec2]
 grupo: redes
 orden: 2
 proveedor: aws

@@ -8,37 +8,63 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
-// piezas lista las piezas: cada una es una operación suelta y, si dice
-// «sobre», una acción del explorador sobre ese tipo de recurso.
+// piezas lista las piezas por servicio: cada una es una operación suelta y,
+// si dice «sobre», una acción del explorador sobre ese tipo de recurso. Cada
+// pieza sale una vez, bajo el primero de sus servicios; la columna los dice
+// todos.
 func (a *app) piezas() int {
 	cat := a.catalogo()
-	var filas [][]string
+	fmt.Fprintln(a.sal, "nubeiro · piezas")
+	hay := false
 	for _, prov := range cat.Nombres() {
 		n := cat.Nubes[prov]
-		var nombres []string
-		for k := range n.Piezas {
-			nombres = append(nombres, k)
-		}
-		sort.Strings(nombres)
-		for _, k := range nombres {
+		porServicio := map[string][][]string{}
+		for _, k := range ordenadas(n.Piezas) {
 			p := n.Piezas[k]
-			sobre := ""
+			servicios := n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre)
+			primero, sobre := "", ""
+			if len(servicios) > 0 {
+				primero = servicios[0]
+			}
 			if p.Valor.Sobre != "" {
 				sobre = "sobre " + p.Valor.Sobre
 			}
-			filas = append(filas, []string{"", k, p.Valor.Titulo, sobre, "[" + p.Fuente + "]"})
+			porServicio[primero] = append(porServicio[primero], []string{"", k, p.Valor.Titulo,
+				strings.Join(n.TitulosDeServicios(servicios), " · "), sobre, "[" + p.Fuente + "]"})
+		}
+		// Una sola tabla, para que las columnas casen de un servicio a otro;
+		// los títulos de servicio son filas de una sola celda.
+		var filas [][]string
+		for _, s := range append(n.Proveedor.Servicios, archivo.Servicio{Titulo: "sin servicio"}) {
+			if len(porServicio[s.Nombre]) == 0 {
+				continue
+			}
+			filas = append(filas, []string{"", s.Titulo})
+			filas = append(filas, porServicio[s.Nombre]...)
+		}
+		if len(filas) > 0 {
+			hay = true
+			plano.Tabla(a.sal, filas)
 		}
 	}
-	fmt.Fprintln(a.sal, "nubeiro · piezas")
-	if len(filas) == 0 {
+	if !hay {
 		fmt.Fprintln(a.sal, "  ninguna")
-		return 0
 	}
-	plano.Tabla(a.sal, filas)
 	return 0
+}
+
+// ordenadas son las claves de un mapa, en orden.
+func ordenadas[V any](m map[string]V) []string {
+	ks := make([]string, 0, len(m))
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
 }
 
 // etiquetar pone o quita una etiqueta a un recurso.

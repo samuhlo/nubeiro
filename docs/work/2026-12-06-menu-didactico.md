@@ -1,9 +1,9 @@
 # Menú por servicios, fichas didácticas y calculadora
 
 Estado: activo · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
-Autorización: solo el plan («Hazme un plan para incorporar todas estas mejoras»). Construir espera a que Samu lo apruebe.
+Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: Samu revisa el plan y las tres maquetas de «Forma»; con su visto bueno, T1.
+Siguiente: T2.
 
 ## Pedidos
 
@@ -88,7 +88,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 
 - **Una ficha al lado de cada lista** (lista a la izquierda, ficha a la derecha) es la respuesta única a «se cortan», «no hay explicación» y «más didáctico». En menos de unas 76 columnas la ficha pasa debajo de la lista. Razón: los textos largos dejan de competir con la lista por el ancho, y explicar no pide pulsar nada.
 - **Los servicios son los de la consola de AWS, no los de la CLI**: VPC va aparte de EC2 aunque sus órdenes sean `aws ec2 …`. Razón: es como Samu los nombra y como salen en los enunciados.
-- **El servicio se declara en el catálogo**, no se adivina: lista ordenada de servicios con su `que_es` en `proveedor.yaml`; cada tipo de recurso dice el suyo; una pieza con `sobre` lo hereda de su tipo; las 25 piezas sin `sobre` y las 14 recetas lo escriben. Razón: de la orden no se puede sacar (`aws ec2` es VPC y es EC2), y el motor sigue sin saber nada de AWS. El `[EC2]` de la columna de origen del explorador no cambia: dice quién contestó.
+- **El servicio se declara en el catálogo**, no se adivina: lista ordenada de servicios con su `que_es` en `proveedor.yaml`; cada servicio lista sus tipos de recurso; una pieza con `sobre` hereda el de su tipo salvo que diga otro; las 25 piezas sin `sobre` y las 14 recetas lo escriben. Razón: de la orden no se puede sacar (`aws ec2` es VPC y es EC2), y el motor sigue sin saber nada de AWS. El `[EC2]` de la columna de origen del explorador no cambia: dice quién contestó.
 - **El esquema es texto dibujado a mano en la receta** (`esquema:`, hasta 72 columnas), no generado. Razón: un dibujo generado desde los pasos no explica la arquitectura; catorce dibujos se mantienen.
 - **Lo didáctico falta en el catálogo, no solo en la pantalla**: hoy ninguna de las 88 piezas tiene `describe` y 61 no tienen `resumen`. `nubeiro receta comprobar` avisará de una pieza sin `describe`, una receta sin `esquema` y un servicio o tipo sin `que_es`.
 - **La calculadora es una cosa propia**: entrada «Calculadora» en «montar», archivos en `catalogo/aws/calculos/` con el mismo formato de valores y pasos `calcula`, orden `nubeiro coste [nombre]`. No deja ejecuciones; el informe se guarda aparte si se pide. `nubeiro receta coste-s3` sigue funcionando en la 0.1.0-alpha.2 con una línea que dice la orden nueva, y se quita en la siguiente. Razón: es de la versión publicada.
@@ -98,7 +98,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 
 ## Tareas
 
-- [ ] T1 · Servicios en el catálogo — `servicios` en `proveedor.yaml` (nombre, título, grupo, `que_es`), servicio en tipos de recurso, piezas sueltas y recetas; validación; `nubeiro recetas` y `nubeiro piezas` con la columna de servicios. Blocked by: none.
+- [x] T1 · Servicios en el catálogo — 15 servicios con su «qué es» en `proveedor.yaml`; `nubeiro recetas` dice `VPC · EC2` en «red pública y privada» y `nubeiro piezas` va por servicio («lanzar una máquina» en EC2 aunque sea `sobre subred`); catálogo de serie sin errores ni avisos; `check.sh`.
 - [ ] T2 · Ficha y Acciones por servicio — el componente lista + ficha, con su caída a una columna, y la vista 011 sobre él. Blocked by: T1.
 - [ ] T3 · Recetas con ficha y agrupación — ficha con explicación, servicios, origen, lo que crea, variantes; `m` cambia entre tema, módulo y servicio y se recuerda en preferencias. Blocked by: T2.
 - [ ] T4 · Esquemas — clave `esquema` en la receta, los 14 dibujos, en la ficha, en `receta leer` y en el informe. Blocked by: T3.
@@ -112,3 +112,4 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 - 2026-12-06 · Petición original: «Instale en el portatil nubeiro, y estaba probandolo. Primero, no instala AWS CLI, y deberia si no esta instalado. Luego, la interfaz del CLI es muy muy mala. Deberia tener un menu mucho mas elaborado y de uso mas profesional. Piezas no tiene sentido, y todo ahi de golpe. Haz una estructura de programa y menu profesional manteniendo el estilo.» Hecho en `a6d8ecb`, `3ef83b1`, `462d909` y `185cf51`, sin documento.
 - 2026-12-06 · Corrección, tras ver ese resultado: «Sigue sin gustarme nada el menu, aunq esta mejor. No hay ni una referencia a que servicio de AWS usan, como EC2, Fargate, S3, VPC ... Deberian estar mejor organizado. Lo veo muy muy poco intuitivo para su uso. Igual abria que poner las acciones por servicio de AWS que usan. Las descripciones en acciones de lo que hay en cada grupo se cortan y no se ven. Deberia ser mas resumido, o tener otra forma de verlas. Luego por ejemplo, tambien las recetas podriamso poner dos vistas, una agrupadas por modulo, y otra como esta. Ademas, no hay ninguna explicacion digamos de que hace con sus esquemas de cada receta para entenderla. Quiero que en general todo, sea algo mas didactico ( porque no siempre voy tener fresco lo que hice, o que es cada cosa ). La receta de los precios, no deberia ser una receta, deberia ser una opcion de nubeiro propia, una calculadora de gastos... Necesito un menu muchisimo mas funcional y bien presentado, que me sea mucho mas facil de usar y que sea profesional. Hazme un plan para incorporar todas estas mejoras»
 - 2026-12-06 · Lo que cambia de la primera vuelta: Acciones deja de agruparse por tipo de recurso (pasa a servicio) y pierde la fila con el avance cortado; el inicio de tres secciones se queda como columna izquierda. La ventana, el recorte, las pestañas, Sistema y Ayuda se conservan.
+- 2026-12-06 · Visto bueno al plan y a las maquetas: «Creo que todo lo que dices va por buen camino. Dale».

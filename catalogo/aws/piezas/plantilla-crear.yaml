@@ -1,5 +1,6 @@
 pieza: plantilla-crear
 titulo: crear una plantilla de lanzamiento
+servicios: [ec2]
 grupo: cómputo
 valores:
   plantilla_nombre: { titulo: plantilla · nombre, defecto: "LT-Web-{perfil.alumno}" }

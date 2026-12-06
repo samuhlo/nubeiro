@@ -1,5 +1,6 @@
 receta: red-publica-privada
 titulo: red pública y privada
+servicios: [vpc, ec2]
 grupo: redes
 orden: 1
 proveedor: aws

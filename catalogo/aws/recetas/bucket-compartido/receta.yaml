@@ -1,5 +1,6 @@
 receta: bucket-compartido
 titulo: bucket compartido con aviso
+servicios: [s3, sns]
 grupo: almacenamiento
 orden: 13
 proveedor: aws

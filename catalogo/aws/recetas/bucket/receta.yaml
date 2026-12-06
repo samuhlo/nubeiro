@@ -1,5 +1,6 @@
 receta: bucket
 titulo: bucket con ficheros
+servicios: [s3]
 grupo: almacenamiento
 orden: 8
 proveedor: aws

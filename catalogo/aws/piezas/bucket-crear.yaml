@@ -1,5 +1,6 @@
 pieza: bucket-crear
 titulo: crear un bucket
+servicios: [s3]
 grupo: almacenamiento
 resumen: privado, en la región del contexto
 valores:

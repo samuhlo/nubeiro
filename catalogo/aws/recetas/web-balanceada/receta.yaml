@@ -1,5 +1,6 @@
 receta: web-balanceada
 titulo: web balanceada
+servicios: [elb, autoscaling, ec2]
 grupo: cómputo
 orden: 4
 proveedor: aws

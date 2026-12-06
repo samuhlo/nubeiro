@@ -1,5 +1,6 @@
 pieza: batch-programacion
 titulo: programar un trabajo de batch
+servicios: [batch, scheduler]
 sobre: cola-batch
 grupo: contenedores y lotes
 resumen: eventbridge scheduler

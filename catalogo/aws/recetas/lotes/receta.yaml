@@ -1,5 +1,6 @@
 receta: lotes
 titulo: trabajos por lotes
+servicios: [batch, scheduler]
 grupo: contenedores y lotes
 orden: 7
 proveedor: aws

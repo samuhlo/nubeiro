@@ -1,5 +1,6 @@
 pieza: alarma-cpu
 titulo: alarma de cpu
+servicios: [cloudwatch, ec2]
 sobre: maquina
 grupo: varios
 valores:

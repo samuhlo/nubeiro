@@ -29,6 +29,9 @@ type Proveedor struct {
 	Anade         Anade             `yaml:"anade"`
 	Errores       Errores           `yaml:"errores"`
 	Contextos     Contextos         `yaml:"contextos"`
+	// Servicios son los servicios de la nube como los enseña su consola, en
+	// el orden en que se listan (ver servicios.go).
+	Servicios []Servicio `yaml:"servicios"`
 	// Instalacion dice cómo instala nubeiro el programa cuando falta, por
 	// plataforma («linux-amd64», «darwin-arm64»).
 	Instalacion map[string]InstalacionPrograma `yaml:"instalacion"`

@@ -1,5 +1,6 @@
 receta: web-estatica
 titulo: web estática en s3
+servicios: [s3]
 grupo: almacenamiento
 orden: 14
 proveedor: aws

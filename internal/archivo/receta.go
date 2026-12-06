@@ -101,14 +101,18 @@ func (o *Ordenado[T]) UnmarshalYAML(n *yaml.Node) error {
 
 // Cabecera es lo común a recetas y piezas.
 type Cabecera struct {
-	Titulo         string             `yaml:"titulo"`
-	Grupo          string             `yaml:"grupo"`
-	Proveedor      string             `yaml:"proveedor"`
-	Origen         string             `yaml:"origen"`
-	Programas      []string           `yaml:"programas"`
-	Describe       string             `yaml:"describe"`
-	Resumen        string             `yaml:"resumen"` // lo que lleva, en pocas palabras, para la lista
-	Orden          int                `yaml:"orden"`   // posición dentro de su grupo en la lista (el número del catálogo)
+	Titulo    string   `yaml:"titulo"`
+	Grupo     string   `yaml:"grupo"`
+	Proveedor string   `yaml:"proveedor"`
+	Origen    string   `yaml:"origen"`
+	Programas []string `yaml:"programas"`
+	Describe  string   `yaml:"describe"`
+	Resumen   string   `yaml:"resumen"` // lo que lleva, en pocas palabras, para la lista
+	// Servicios son los servicios de la nube que usa («vpc», «ec2»), de los
+	// que declara el proveedor. Una pieza con «sobre» que no los dice lleva
+	// el del tipo de recurso sobre el que actúa.
+	Servicios      []string           `yaml:"servicios"`
+	Orden          int                `yaml:"orden"` // posición dentro de su grupo en la lista (el número del catálogo)
 	Patrones       map[string]string  `yaml:"patrones"`
 	Etiquetas      Ordenado[string]   `yaml:"etiquetas"`
 	Valores        Ordenado[Valor]    `yaml:"valores"`

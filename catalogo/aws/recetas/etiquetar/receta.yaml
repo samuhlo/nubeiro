@@ -1,5 +1,6 @@
 receta: etiquetar
 titulo: etiquetar y verificar
+servicios: [vpc]
 grupo: varios
 orden: 10
 proveedor: aws

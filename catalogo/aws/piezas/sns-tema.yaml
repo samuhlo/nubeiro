@@ -1,5 +1,6 @@
 pieza: sns-tema
 titulo: crear un tema de sns
+servicios: [sns]
 grupo: varios
 resumen: un tema al que se publican avisos
 valores:

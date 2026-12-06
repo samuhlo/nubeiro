@@ -1,5 +1,6 @@
 pieza: par-claves-crear
 titulo: crear un par de claves
+servicios: [ec2]
 grupo: cómputo
 valores:
   clave_nombre: { titulo: clave · nombre, defecto: "clave-{perfil.alumno}" }

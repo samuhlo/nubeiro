@@ -1,5 +1,6 @@
 pieza: auto-scaling-crear
 titulo: crear un grupo de auto scaling
+servicios: [autoscaling]
 grupo: balanceo
 resumen: máquinas desde una plantilla, registradas en el balanceador
 valores:

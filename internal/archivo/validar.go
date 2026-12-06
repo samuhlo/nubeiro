@@ -61,6 +61,7 @@ func (n *Nube) ValidarReceta(nombre string, op OpcionesValidar) []Aviso {
 	if e.Valor.Nombre != e.Nombre {
 		v.error(1, fmt.Sprintf("la receta se llama «%s» y su carpeta «%s»", e.Valor.Nombre, e.Nombre))
 	}
+	v.servicios("")
 	v.cabecera()
 	return v.resultado()
 }
@@ -80,6 +81,7 @@ func (n *Nube) ValidarPieza(nombre string, op OpcionesValidar) []Aviso {
 			v.error(1, "«sobre: "+e.Valor.Sobre+"» no es un tipo de recurso")
 		}
 	}
+	v.servicios(e.Valor.Sobre)
 	v.cabecera()
 	return v.resultado()
 }
@@ -98,6 +100,7 @@ func (n *Nube) ValidarTodo(op OpcionesValidar) []Aviso {
 		}
 		avisos = append(avisos, a)
 	}
+	avisos = append(avisos, n.validarServicios(n.Proveedor.Proveedor+"/proveedor.yaml")...)
 	for _, nombre := range claves(n.Recetas) {
 		avisos = append(avisos, n.ValidarReceta(nombre, op)...)
 	}
@@ -255,6 +258,23 @@ func (v *validador) error(linea int, texto string) {
 
 func (v *validador) aviso(linea int, texto string) {
 	v.avisos = append(v.avisos, Aviso{Nivel: NivelAviso, Ruta: v.ruta, Linea: linea, Texto: texto})
+}
+
+// servicios revisa que los servicios que dice una receta o una pieza sean del
+// proveedor, y avisa si no se le conoce ninguno: no saldría en ningún
+// servicio de las listas. Un proveedor que no declara servicios no pide nada.
+func (v *validador) servicios(sobre string) {
+	if len(v.n.Proveedor.Servicios) == 0 {
+		return
+	}
+	for _, s := range v.cab.Servicios {
+		if _, ok := v.n.Servicio(s); !ok {
+			v.error(1, fmt.Sprintf("el servicio «%s» no existe; los servicios son %s", s, strings.Join(v.n.nombresDeServicios(), ", ")))
+		}
+	}
+	if len(v.n.ServiciosDe(v.cab, sobre)) == 0 {
+		v.aviso(1, "no dice qué servicios usa (servicios: ["+v.n.Proveedor.Servicios[0].Nombre+", …]): no saldrá en ninguno")
+	}
 }
 
 func (v *validador) resultado() []Aviso {

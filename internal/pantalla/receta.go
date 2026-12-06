@@ -36,6 +36,8 @@ type FilaReceta struct {
 	// Sobre es, en una pieza, el tipo de recurso del que parte; vacío si
 	// no parte de ninguno. Su Grupo es entonces el plural de ese tipo.
 	Sobre string
+	// Servicios son los servicios de la nube que usa, con su título («VPC»).
+	Servicios []string
 }
 
 // Destino es dónde va a caer una receta.

@@ -1,5 +1,6 @@
 receta: coste-s3
 titulo: coste de s3
+servicios: [s3]
 grupo: costes
 orden: 12
 proveedor: aws

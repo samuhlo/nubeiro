@@ -4,6 +4,7 @@
 receta: __NOMBRE__
 titulo: __NOMBRE__
 grupo: varios
+servicios: [vpc]            # los servicios que usa, de proveedor.yaml · servicios
 proveedor: aws
 origen: ""
 resumen: ""

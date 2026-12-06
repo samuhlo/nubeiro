@@ -59,8 +59,8 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 func (a *app) recetas() int {
 	cat := a.catalogo()
 	type fila struct {
-		grupo, nombre, titulo, variantes, origen, fuente string
-		orden                                            int
+		grupo, nombre, titulo, servicios, variantes, origen, fuente string
+		orden                                                       int
 	}
 	var filas []fila
 	var grupos []string
@@ -72,7 +72,8 @@ func (a *app) recetas() int {
 			if grupo == "" {
 				grupo = "sin grupo"
 			}
-			filas = append(filas, fila{grupo, nombre, r.Titulo, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente, r.Orden})
+			servicios := strings.Join(n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")), " · ")
+			filas = append(filas, fila{grupo, nombre, r.Titulo, servicios, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente, r.Orden})
 		}
 		grupos = append(grupos, n.Proveedor.Grupos...)
 	}
@@ -99,9 +100,9 @@ func (a *app) recetas() int {
 		fmt.Fprintln(a.sal, "  ninguna")
 		return 0
 	}
-	var anchos [4]int
+	var anchos [5]int
 	for _, f := range filas {
-		for i, c := range []string{f.nombre, f.titulo, f.variantes, f.origen} {
+		for i, c := range []string{f.nombre, f.titulo, f.servicios, f.variantes, f.origen} {
 			anchos[i] = max(anchos[i], utf8.RuneCountInString(c))
 		}
 	}
@@ -113,7 +114,7 @@ func (a *app) recetas() int {
 		}
 		var b strings.Builder
 		b.WriteString("  ")
-		for i, c := range []string{f.nombre, f.titulo, f.variantes, f.origen} {
+		for i, c := range []string{f.nombre, f.titulo, f.servicios, f.variantes, f.origen} {
 			b.WriteString(c + strings.Repeat(" ", anchos[i]-utf8.RuneCountInString(c)+3))
 		}
 		b.WriteString("[" + f.fuente + "]")

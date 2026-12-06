@@ -1,5 +1,6 @@
 receta: dos-regiones
 titulo: bucket en dos regiones
+servicios: [s3]
 grupo: almacenamiento
 orden: 11
 proveedor: aws

@@ -1,5 +1,6 @@
 pieza: quien-soy
 titulo: quién soy en esta cuenta
+servicios: [iam]
 grupo: varios
 pasos:
   - id: quien

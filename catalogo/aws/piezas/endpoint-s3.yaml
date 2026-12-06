@@ -1,5 +1,6 @@
 pieza: endpoint-s3
 titulo: crear un endpoint de s3
+servicios: [vpc, s3]
 sobre: vpc
 grupo: redes
 valores:

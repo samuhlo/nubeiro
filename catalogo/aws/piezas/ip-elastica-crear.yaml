@@ -1,5 +1,6 @@
 pieza: ip-elastica-crear
 titulo: reservar una ip elástica
+servicios: [vpc]
 grupo: redes
 valores:
   eip_nombre: { titulo: ip elástica · nombre, defecto: "EIP-{perfil.alumno}" }

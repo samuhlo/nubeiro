@@ -1,5 +1,6 @@
 pieza: vpc-crear
 titulo: crear una vpc
+servicios: [vpc]
 grupo: redes
 resumen: vpc con su cidr y su nombre
 valores:

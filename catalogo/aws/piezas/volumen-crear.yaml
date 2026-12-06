@@ -1,5 +1,6 @@
 pieza: volumen-crear
 titulo: crear un volumen
+servicios: [ec2]
 grupo: cómputo
 valores:
   volumen_nombre: { titulo: volumen · nombre, defecto: "disco-{perfil.alumno}" }

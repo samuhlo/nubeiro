@@ -1,5 +1,6 @@
 receta: presupuesto
 titulo: presupuesto
+servicios: [budgets]
 grupo: varios
 orden: 9
 proveedor: aws

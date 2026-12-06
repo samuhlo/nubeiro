@@ -1,5 +1,6 @@
 pieza: ssm-orden
 titulo: lanzar una orden dentro de una máquina por ssm
+servicios: [ssm, ec2]
 sobre: maquina
 grupo: varios
 valores:

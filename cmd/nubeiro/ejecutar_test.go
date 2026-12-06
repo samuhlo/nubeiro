@@ -71,7 +71,8 @@ func TestRecetasLista(t *testing.T) {
 	// MOTIVO -> Los anchos y el resto de la lista salen del catálogo de serie,
 	// que crece: se mira cada fila, no la tabla entera.
 	for _, patron := range []string{`nubeiro · recetas\n  redes\n`, `(?m)^  red +red de prueba +1 variante +MP5163 · prueba +\[propia\]$`,
-		`(?m)^  costes\n  coste-s3 +coste de s3 +3 variantes .*\[serie\]$`} {
+		`(?m)^  costes\n  coste-s3 +coste de s3 +S3 +3 variantes .*\[serie\]$`,
+		`(?m)^  red-publica-privada +red pública y privada +VPC · EC2 +2 variantes +MP5163 `} {
 		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
 			t.Errorf("falta %q en:\n%s", patron, p.sal)
 		}

@@ -1,5 +1,6 @@
 receta: windows-rdp
 titulo: windows con rdp
+servicios: [ec2]
 grupo: cómputo
 orden: 5
 proveedor: aws

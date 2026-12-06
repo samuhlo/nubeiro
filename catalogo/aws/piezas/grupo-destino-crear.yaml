@@ -1,5 +1,6 @@
 pieza: grupo-destino-crear
 titulo: crear un grupo de destino
+servicios: [elb]
 sobre: vpc
 grupo: balanceo
 resumen: a dónde manda el balanceador, con su chequeo de salud

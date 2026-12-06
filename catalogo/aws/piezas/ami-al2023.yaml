@@ -1,5 +1,6 @@
 pieza: ami-al2023
 titulo: buscar la última ami de amazon linux 2023
+servicios: [ec2, ssm]
 grupo: cómputo
 valores:
   ami_parametro: { titulo: parámetro de la ami, defecto: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64, avanzado: sí }

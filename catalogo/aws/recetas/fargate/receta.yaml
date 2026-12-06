@@ -1,5 +1,6 @@
 receta: fargate
 titulo: contenedor en fargate
+servicios: [ecs, ecr, efs]
 grupo: contenedores y lotes
 orden: 6
 proveedor: aws

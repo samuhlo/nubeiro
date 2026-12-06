@@ -43,7 +43,8 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 			r := e.Valor
 			ordenes[nombre] = r.Orden
 			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
-				Resumen: resumenReceta(r), Origen: strings.SplitN(r.Origen, " · ", 2)[0], Variantes: len(r.Variantes.Claves)})
+				Resumen: resumenReceta(r), Origen: strings.SplitN(r.Origen, " · ", 2)[0], Variantes: len(r.Variantes.Claves),
+				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, ""))})
 		}
 	}
 	posicion := func(g string) int {
@@ -428,7 +429,8 @@ func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 			if tipo != "" && p.Valor.Sobre != tipo {
 				continue
 			}
-			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Resumen: p.Valor.Resumen, Sobre: p.Valor.Sobre}
+			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Resumen: p.Valor.Resumen, Sobre: p.Valor.Sobre,
+				Servicios: n.TitulosDeServicios(n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre))}
 			if fila.Sobre != "" {
 				fila.Grupo = fila.Sobre
 				if e, ok := n.BuscarRecurso(fila.Sobre); ok && e.Valor.Plural != "" {

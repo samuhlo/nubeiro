@@ -1,5 +1,6 @@
 pieza: ecs-cluster
 titulo: crear un clúster de ecs
+servicios: [ecs]
 grupo: contenedores y lotes
 valores:
   cluster_nombre: { titulo: clúster · nombre, defecto: "cluster-{perfil.alumno}" }

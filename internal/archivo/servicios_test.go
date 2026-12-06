@@ -1,0 +1,107 @@
+package archivo
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func nubeConServicios() *Nube {
+	return &Nube{Proveedor: Proveedor{Programa: "aws", Servicios: []Servicio{
+		{Nombre: "vpc", Titulo: "VPC", Grupo: "redes", QueEs: "tu red", Recursos: []string{"vpc", "subred"}},
+		{Nombre: "ec2", Titulo: "EC2", Grupo: "cómputo", QueEs: "máquinas", Recursos: []string{"maquina"}},
+	}}}
+}
+
+func TestServiciosDe(t *testing.T) {
+	n := nubeConServicios()
+	for _, c := range []struct {
+		que       string
+		servicios []string
+		sobre     string
+		quiero    []string
+	}{
+		{"hereda del tipo sobre el que actúa", nil, "subred", []string{"vpc"}},
+		{"lo que declara gana a lo heredado", []string{"ec2"}, "subred", []string{"ec2"}},
+		{"sin declarar y sin tipo, ninguno", nil, "", nil},
+		{"un tipo que ningún servicio lleva", nil, "cosa", nil},
+	} {
+		got := n.ServiciosDe(&Cabecera{Servicios: c.servicios}, c.sobre)
+		if !slices.Equal(got, c.quiero) {
+			t.Errorf("%s: %v", c.que, got)
+		}
+	}
+	if ts := n.TitulosDeServicios([]string{"ec2", "nada"}); !slices.Equal(ts, []string{"EC2", "nada"}) {
+		t.Errorf("títulos: %v", ts)
+	}
+}
+
+func TestValidarServicios(t *testing.T) {
+	n := nubeConServicios()
+	leer := func(texto string) []Aviso {
+		t.Helper()
+		r, err := LeerReceta([]byte(texto))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.Recetas = map[string]Entrada[Receta]{"r": {Nombre: "r", Ruta: "r.yaml", Valor: r}}
+		return n.ValidarReceta("r", OpcionesValidar{})
+	}
+	base := "receta: r\ntitulo: r\nproveedor: aws\n"
+	if as := leer(base + "servicios: [vpc, ec2]\n"); len(as) != 0 {
+		t.Errorf("servicios que existen: %v", as)
+	}
+	as := leer(base + "servicios: [vpc, s4]\n")
+	if len(as) != 1 || as[0].Nivel != NivelError || !strings.Contains(as[0].Texto, "el servicio «s4» no existe; los servicios son vpc, ec2") {
+		t.Errorf("servicio que no existe: %v", as)
+	}
+	// Sin decir ninguno, un aviso: no saldría en ningún servicio.
+	as = leer(base)
+	if len(as) != 1 || as[0].Nivel != NivelAviso || !strings.Contains(as[0].Texto, "no dice qué servicios usa") {
+		t.Errorf("sin servicios: %v", as)
+	}
+	// Una pieza los hereda del tipo sobre el que actúa.
+	p, err := LeerPieza([]byte("pieza: p\ntitulo: p\nsobre: subred\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.Piezas = map[string]Entrada[Pieza]{"p": {Nombre: "p", Ruta: "p.yaml", Valor: p}}
+	n.Recursos = map[string]Entrada[Recurso]{"subred": {Nombre: "subred"}}
+	if as := n.ValidarPieza("p", OpcionesValidar{}); len(as) != 0 {
+		t.Errorf("pieza que hereda el servicio: %v", as)
+	}
+	// Un proveedor sin servicios no pide nada.
+	if as := (&Nube{Recetas: n.Recetas}).ValidarReceta("r", OpcionesValidar{}); len(as) != 0 {
+		t.Errorf("proveedor sin servicios: %v", as)
+	}
+}
+
+func TestValidarLosServiciosDelProveedor(t *testing.T) {
+	n := nubeConServicios()
+	n.Proveedor.Proveedor = "aws"
+	n.Recursos = map[string]Entrada[Recurso]{"vpc": {}, "subred": {}, "maquina": {}}
+	if as := n.ValidarTodo(OpcionesValidar{}); len(as) != 0 {
+		t.Errorf("servicios bien escritos: %v", as)
+	}
+	n.Recursos["bucket"] = Entrada[Recurso]{}
+	n.Proveedor.Servicios = append(n.Proveedor.Servicios,
+		Servicio{Nombre: "ec2", Titulo: "EC2 otra vez", Grupo: "x", QueEs: "x", Recursos: []string{"subred", "nube"}},
+		Servicio{Nombre: "s3"})
+	var textos []string
+	for _, a := range n.ValidarTodo(OpcionesValidar{}) {
+		textos = append(textos, a.String())
+	}
+	todo := strings.Join(textos, "\n")
+	for _, quiero := range []string{
+		"aws/proveedor.yaml: el servicio «ec2» está dos veces",
+		"el servicio «ec2» lleva «nube», que no es un tipo de recurso",
+		"el tipo de recurso «subred» está en dos servicios: «vpc» y «ec2»",
+		"el servicio «s3» no tiene «titulo»",
+		"el servicio «s3» no tiene «que_es»",
+		"ningún servicio lleva el tipo de recurso «bucket»",
+	} {
+		if !strings.Contains(todo, quiero) {
+			t.Errorf("falta %q en:\n%s", quiero, todo)
+		}
+	}
+}

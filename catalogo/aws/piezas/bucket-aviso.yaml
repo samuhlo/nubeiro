@@ -1,5 +1,6 @@
 pieza: bucket-aviso
 titulo: avisar por sns de los cambios de un bucket
+servicios: [s3, sns]
 sobre: bucket
 grupo: almacenamiento
 resumen: objetos creados y borrados, a un tema de sns

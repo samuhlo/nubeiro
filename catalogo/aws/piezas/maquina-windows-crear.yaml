@@ -1,5 +1,6 @@
 pieza: maquina-windows-crear
 titulo: lanzar una máquina windows
+servicios: [ec2]
 sobre: subred
 grupo: cómputo
 resumen: windows server, con su contraseña cuando esté

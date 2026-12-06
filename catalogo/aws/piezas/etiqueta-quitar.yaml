@@ -1,5 +1,6 @@
 pieza: etiqueta-quitar
 titulo: quitar una etiqueta
+servicios: [ec2, vpc]
 grupo: varios
 valores:
   recurso_id: { titulo: recurso (id de ec2 o vpc) }

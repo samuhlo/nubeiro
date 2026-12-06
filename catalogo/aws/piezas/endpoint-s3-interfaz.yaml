@@ -1,5 +1,6 @@
 pieza: endpoint-s3-interfaz
 titulo: crear un endpoint de s3 de interfaz
+servicios: [vpc, s3]
 sobre: vpc
 grupo: redes
 resumen: una ip privada en la subred para llegar a s3

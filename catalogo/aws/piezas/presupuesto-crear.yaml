@@ -1,5 +1,6 @@
 pieza: presupuesto-crear
 titulo: crear un presupuesto con aviso
+servicios: [budgets]
 grupo: varios
 valores:
   presupuesto_nombre: { titulo: presupuesto · nombre, defecto: "presupuesto-{perfil.alumno}" }

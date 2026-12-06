@@ -52,6 +52,7 @@ Las llaves son de nubeiro. Cuando una orden necesita JSON o la forma abreviada d
 ```yaml
 receta: red-publica-privada
 titulo: red pública y privada
+servicios: [vpc, ec2]         # los que usa, de proveedor.yaml; el principal primero
 proveedor: aws
 origen: MP5163 · laboratorio VPC en 9 pasos
 programas: [aws, curl]
@@ -487,6 +488,20 @@ Si cualquier orden falla con un código de `errores.caducada`, nubeiro avisa (`[
 Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.
 
 `nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
+
+`servicios` son los servicios de la nube como los enseña su consola, en el orden en que se listan. VPC va aparte de EC2 aunque las órdenes de los dos sean `aws ec2 …`: por eso se declaran y no se sacan de la orden.
+
+```yaml
+servicios:
+  - servicio: vpc          # como se escribe en recetas y piezas
+    titulo: VPC            # como se enseña
+    grupo: redes           # apartado del menú de acciones
+    que_es: >              # qué es, en una o dos frases
+      Tu red privada dentro de aws. Dentro van las subredes…
+    recursos: [vpc, subred, tabla-rutas]   # sus tipos de recurso
+```
+
+Una receta o una pieza dice los que usa con `servicios: [vpc, ec2]`, el principal primero. Una pieza con `sobre` que no los dice lleva el del tipo de recurso sobre el que actúa; si es de otro (lanzar una máquina es `sobre: subred`, pero es de EC2), lo dice. `receta comprobar` da error con un servicio que no existe, con un tipo de recurso en dos servicios o con un servicio sin `titulo`, `grupo` o `que_es`, y avisa de la receta o la pieza a la que no se le conoce ninguno y del tipo de recurso que ningún servicio lleva.
 
 `instalacion` dice cómo instala nubeiro el programa cuando falta (`nubeiro instalar`), por plataforma (`linux-amd64`, `darwin-arm64`), como usuario y sin sudo:
 

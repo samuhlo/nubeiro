@@ -1,5 +1,6 @@
 pieza: batch-logs
 titulo: leer lo que dijo un trabajo de batch
+servicios: [batch, cloudwatch]
 grupo: contenedores y lotes
 valores:
   log_stream: { titulo: flujo de logs del trabajo }

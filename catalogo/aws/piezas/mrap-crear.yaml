@@ -1,5 +1,6 @@
 pieza: mrap-crear
 titulo: crear un punto de acceso multirregión
+servicios: [s3]
 grupo: almacenamiento
 resumen: una sola dirección para dos buckets
 valores:

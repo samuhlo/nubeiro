@@ -1,5 +1,6 @@
 pieza: rol-tarea-crear
 titulo: crear un rol para tareas de ecs
+servicios: [iam, ecs]
 grupo: contenedores y lotes
 resumen: no en learner lab
 valores:

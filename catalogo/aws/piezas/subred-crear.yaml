@@ -1,5 +1,6 @@
 pieza: subred-crear
 titulo: crear una subred
+servicios: [vpc]
 grupo: redes
 resumen: subred dentro de una vpc, en una zona
 valores:

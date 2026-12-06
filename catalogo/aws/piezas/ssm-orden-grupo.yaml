@@ -1,5 +1,6 @@
 pieza: ssm-orden-grupo
 titulo: lanzar una orden por ssm en las máquinas de un auto scaling
+servicios: [ssm, autoscaling]
 sobre: auto-scaling
 grupo: varios
 valores:

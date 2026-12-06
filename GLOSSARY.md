@@ -4,6 +4,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 
 - **proveedor** — una nube vista por nubeiro: su programa oficial (`aws`) y la carpeta con sus archivos. Ver ADR 0005.
 - **contexto** — dónde caen las operaciones: un perfil de AWS CLI con su región, y si es real o no. `academy`, `instituto`, `emulador`.
+- **servicio** — un servicio de la nube como lo enseña su consola: VPC, EC2, S3, ECS · Fargate. Los declara el proveedor, con su «qué es» y sus tipos de recurso; cada receta y cada pieza dice cuáles usa. VPC va aparte de EC2 aunque las órdenes de los dos sean `aws ec2 …`. No confundir con el origen `[EC2]` de una fila del explorador, que dice quién contestó.
 - **región** — la del contexto, salvo en los pasos que dicen otra. Una receta puede usar varias, cada una con su **apodo** para los nombres (`Virginia`, `Oregon`).
 - **real** — marca de un contexto que cuesta dinero o es de trabajo. Avisa en amarillo y pide confirmación también al crear.
 - **perfil** — `perfil.yaml`: quién eres, patrones de nombres, etiquetas y valores por defecto. No confundir con el perfil de AWS CLI, que aquí se llama siempre «perfil de AWS CLI».

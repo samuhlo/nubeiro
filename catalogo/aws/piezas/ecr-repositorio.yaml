@@ -1,5 +1,6 @@
 pieza: ecr-repositorio
 titulo: crear un repositorio de ecr
+servicios: [ecr]
 grupo: contenedores y lotes
 resumen: donde se suben las imágenes, con etiquetas inmutables
 valores:
