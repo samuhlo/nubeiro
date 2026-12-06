@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/samuhlo/nubeiro/internal/orden"
 )
@@ -219,5 +222,254 @@ func TestEnElEmuladorNoSeEntraNiSeConecta(t *testing.T) {
 	}
 	if got, want := p.err.String(), "[ERR] :: NO_SE_CONECTA :: contexto: emulador · reason: un emulador no se conecta: se arranca con «nubeiro emulador arrancar»\n"; got != want {
 		t.Errorf("conectar: errores = %q", got)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// nubeiro emulador
+// -----------------------------------------------------------------------------
+
+const (
+	dockerCorre  = "docker ps -q --filter name=^nubeiro-emulador$"
+	dockerHay    = "docker image inspect nubeiro-aws-emulator"
+	dockerHace   = "docker build -t nubeiro-aws-emulator -"
+	dockerPara   = "docker stop nubeiro-emulador"
+	dockerQueda  = "docker ps -aq --filter name=^nubeiro-emulador$"
+	dockerVer    = "docker run --rm nubeiro-aws-emulator -v"
+	siembraRol   = `aws iam create-role --role-name LabRole --assume-role-policy-document {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":["ec2.amazonaws.com","ecs-tasks.amazonaws.com","batch.amazonaws.com","scheduler.amazonaws.com"]},"Action":"sts:AssumeRole"}]}` + awsEmulador
+	siembraClave = "aws ec2 create-key-pair --key-name vockey" + awsEmulador
+)
+
+// equipoConDocker prepara un equipo linux de 64 bits con docker y el emulador
+// sin arrancar ni construir. Devuelve la orden que lo arranca y la de salud.
+func equipoConDocker(t *testing.T, p *prueba) (arranca, salud string) {
+	t.Helper()
+	conPerfiles(p)
+	p.hay = func(string) bool { return true }
+	p.so, p.arq, p.uid, p.gid = "linux", "amd64", 1000, 1000
+	p.dormir = func(context.Context, time.Duration) error { return nil }
+	carpeta := p.home + "/.aws/emulator"
+	arranca = "docker run -d --rm --name nubeiro-emulador --memory=2g --memory-swap=2g --user 1000:1000" +
+		" -p 127.0.0.1:9297:9297 -e HOME=" + p.home + " -v " + carpeta + ":" + carpeta +
+		" nubeiro-aws-emulator -p 9297 --telemetry off --idle-timeout 3600"
+	salud = "curl -s -m 2 --cacert " + carpeta + "/9297/ca.pem https://127.0.0.1:9297/__admin/health"
+	p.responde(dockerCorre, "")
+	p.falla(dockerHay, 1, "Error response from daemon: No such image: nubeiro-aws-emulator")
+	p.responde(dockerHace, "")
+	p.responde(dockerVer, "Version: 1.0.1046\nRelease date: 2026.12.04\n")
+	p.responde(arranca, "d6f1a7f6a303\n")
+	p.responde("mkdir -p "+carpeta, "")
+	p.responde("docker logs --tail 5 nubeiro-emulador", "")
+	p.responde(dockerPara, "nubeiro-emulador\n")
+	p.responde(dockerQueda, "")
+	p.doble.Secuencias = map[string][]orden.Respuesta{salud: {{Codigo: 7}, {Codigo: 7}}}
+	p.responde(salud, "ok")
+	for _, o := range []string{
+		"aws configure set endpoint_url https://127.0.0.1:9297 --profile emulador",
+		"aws configure set ca_bundle " + carpeta + "/9297/ca.pem --profile emulador",
+		"aws configure set region us-east-1 --profile emulador",
+		"aws configure set s3.signature_version s3v4 --profile emulador",
+		"aws configure set aws_access_key_id EMULATORAAAABBBBCCCC --profile emulador",
+		"aws configure set aws_secret_access_key C56AD318secreto --profile emulador",
+		siembraRol,
+		"aws iam create-instance-profile --instance-profile-name LabInstanceProfile" + awsEmulador,
+		"aws iam add-role-to-instance-profile --instance-profile-name LabInstanceProfile --role-name LabRole" + awsEmulador,
+		siembraClave,
+	} {
+		p.responde(o, "")
+	}
+	p.responde(endpointEmulador, "https://127.0.0.1:9297\n")
+	p.responde(quienSoyEmulador, `{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:user/emulator"}`)
+	// Lo que el emulador deja al arrancar.
+	if err := os.MkdirAll(carpeta+"/9297", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(carpeta+"/9297/emulator_credentials", []byte("[default]\naws_access_key_id = EMULATORAAAABBBBCCCC\naws_secret_access_key = C56AD318secreto\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p.lanzador = p.conGuardia(p.doble)
+	return arranca, salud
+}
+
+func (p *prueba) pedida(linea string) bool { return slices.Contains(p.doble.Pedidas, linea) }
+
+func TestEmuladorArrancarDesdeCero(t *testing.T) {
+	p := nuevaPrueba(t)
+	arranca, _ := equipoConDocker(t, p)
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, linea := range []string{
+		"nubeiro · emulador · arrancar\n",
+		"[..]   imagen   construyendo nubeiro-aws-emulator: baja el paquete y tarda un minuto\n",
+		"[ok]   imagen                          nubeiro-aws-emulator · construida",
+		"[ok]   emulador                        en marcha · AWS Emulator 1.0.1046",
+		"[ok]   salud                           ok · https://127.0.0.1:9297",
+		"[ok]   perfil                          claves y certificado de este arranque en «emulador»",
+		"[ok]   LabRole                         creado",
+		"[ok]   vockey                          creado",
+		"[ok]   contexto                        emulador · us-east-1 · 0000…0000",
+		"\ntrabaja ahí con «nubeiro contexto emulador», o añade «--contexto emulador» a una orden\n",
+	} {
+		if !strings.Contains(p.sal.String(), linea) {
+			t.Errorf("falta %q en:\n%s", linea, p.sal)
+		}
+	}
+	// La imagen se construye con el paquete de la arquitectura del equipo.
+	if df := p.doble.Entradas[dockerHace]; !strings.Contains(df, "ADD https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-x86_64.rpm /tmp/aws-emulator.rpm") {
+		t.Errorf("dockerfile:\n%s", df)
+	}
+	if !p.pedida(arranca) || !p.pedida(siembraClave) {
+		t.Errorf("pedidas: %q", p.doble.Pedidas)
+	}
+	// BLINDAJE -> La carpeta se crea antes: si la crea docker, es de root y
+	// el emulador no puede dejar ahí sus claves.
+	if carpeta := slices.Index(p.doble.Pedidas, "mkdir -p "+p.home+"/.aws/emulator"); carpeta < 0 || carpeta > slices.Index(p.doble.Pedidas, arranca) {
+		t.Errorf("la carpeta no se crea antes de arrancar: %q", p.doble.Pedidas)
+	}
+	// Crea el contexto y no cambia el elegido.
+	escrito := p.leer(t, "contextos.yaml")
+	for _, trozo := range []string{"  emulador:\n", "    perfil: emulador", "    clase: emulador", "    real: no", "    region: us-east-1", "    cuenta: \"000000000000\""} {
+		if !strings.Contains(escrito, trozo) {
+			t.Errorf("contextos.yaml sin %q:\n%s", trozo, escrito)
+		}
+	}
+	if strings.Contains(escrito, "actual: emulador") {
+		t.Errorf("arrancar no elige el contexto:\n%s", escrito)
+	}
+	// Las claves no salen ni pidiendo las órdenes.
+	p.responde(dockerCorre, "d6f1a7f6a303\n")
+	p.correr("emulador", "arrancar", "--ordenes")
+	if strings.Contains(p.sal.String(), "C56AD318secreto") || strings.Contains(p.sal.String(), "EMULATORAAAABBBBCCCC") {
+		t.Errorf("las claves salen en pantalla:\n%s", p.sal)
+	}
+	if !strings.Contains(p.sal.String(), "       $ aws configure set aws_secret_access_key '<oculto>' --profile emulador") {
+		t.Errorf("órdenes:\n%s", p.sal)
+	}
+}
+
+func TestEmuladorArrancarSobreUnoEnMarchaSoloReponeElPerfil(t *testing.T) {
+	p := nuevaPrueba(t)
+	arranca, _ := equipoConDocker(t, p)
+	p.responde(dockerCorre, "d6f1a7f6a303\n")
+	delete(p.doble.Secuencias, "")
+	p.doble.Secuencias = nil
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "[ok]   emulador   ya estaba en marcha · AWS Emulator 1.0.1046") ||
+		!strings.Contains(p.sal.String(), "[ok]   perfil     claves y certificado de este arranque en «emulador»") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	if p.pedida(arranca) || p.pedida(dockerHace) || p.pedida(siembraClave) {
+		t.Errorf("no tenía que construir, arrancar ni sembrar: %q", p.doble.Pedidas)
+	}
+}
+
+func TestEmuladorPararYVaciar(t *testing.T) {
+	p := nuevaPrueba(t)
+	arranca, _ := equipoConDocker(t, p)
+	if codigo := p.correr("emulador", "parar"); codigo != 0 || !strings.Contains(p.sal.String(), "[--]   emulador   ya estaba parado") || p.pedida(dockerPara) {
+		t.Errorf("parado: código %d\n%s%q", codigo, p.sal, p.doble.Pedidas)
+	}
+	p.responde(dockerCorre, "d6f1a7f6a303\n")
+	if codigo := p.correr("emulador", "parar"); codigo != 0 || !strings.Contains(p.sal.String(), "[ok]   emulador   parado · lo que había creado ya no está") || !p.pedida(dockerPara) {
+		t.Errorf("en marcha: código %d\n%s%q", codigo, p.sal, p.doble.Pedidas)
+	}
+
+	// Vaciar es parar y arrancar: nace vacío y se siembra otra vez.
+	p.doble.Pedidas = nil
+	// BLINDAJE -> docker tarda un momento en quitar el contenedor parado: hasta
+	// entonces su nombre sigue cogido y no se puede arrancar otro.
+	p.doble.Secuencias = map[string][]orden.Respuesta{
+		dockerCorre: {{Salida: []byte("d6f1\n")}, {}},
+		dockerQueda: {{Salida: []byte("d6f1\n")}, {Salida: []byte("d6f1\n")}},
+	}
+	p.responde(dockerHay, "[{}]")
+	if codigo := p.correr("emulador", "vaciar"); codigo != 0 {
+		t.Fatalf("vaciar: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	para, arr, siembra := slices.Index(p.doble.Pedidas, dockerPara), slices.Index(p.doble.Pedidas, arranca), slices.Index(p.doble.Pedidas, siembraClave)
+	if para < 0 || arr < para || siembra < arr || p.pedida(dockerHace) {
+		t.Errorf("pedidas: %q", p.doble.Pedidas)
+	}
+	quedaba := 0
+	for i, l := range p.doble.Pedidas {
+		if l == dockerQueda && i < arr {
+			quedaba++
+		}
+	}
+	if quedaba != 3 {
+		t.Errorf("antes de arrancar tenía que esperar a que no quedara contenedor (3 miradas): %d", quedaba)
+	}
+}
+
+func TestEmuladorEstado(t *testing.T) {
+	p := nuevaPrueba(t)
+	equipoConDocker(t, p)
+	p.falla(quienSoyEmulador, 255, noConecta)
+	if codigo := p.correr("emulador"); codigo != 0 || p.sal.String() != "nubeiro · emulador\n[--]   emulador   parado · arráncalo con «nubeiro emulador arrancar»   [docker]\n" {
+		t.Errorf("parado: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	p.responde(dockerCorre, "d6f1a7f6a303\n")
+	p.responde(quienSoyEmulador, `{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:user/emulator"}`)
+	p.doble.Secuencias = nil
+	p.correr("emulador", "arrancar")
+	if codigo := p.correr("emulador", "estado"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if got := p.sal.String(); !strings.Contains(got, "[ok]   emulador   en marcha · AWS Emulator 1.0.1046") || !strings.Contains(got, "[ok]   contexto   emulador · us-east-1 · 0000…0000") || !strings.Contains(got, "[ok]   salud      ok · https://127.0.0.1:9297") {
+		t.Errorf("salida:\n%s", got)
+	}
+}
+
+func TestEmuladorDiceLoQueFalta(t *testing.T) {
+	p := nuevaPrueba(t)
+	arranca, salud := equipoConDocker(t, p)
+
+	p.hay = func(programa string) bool { return programa != "docker" }
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: FALTA_PROGRAMA :: programa: docker · reason: «docker» no está instalado y el emulador lo necesita\n") {
+		t.Errorf("sin docker: código %d · %q", codigo, p.err)
+	}
+	p.hay = func(string) bool { return true }
+
+	p.falla(arranca, 125, "docker: Error response from daemon: driver failed programming external connectivity: Bind for 127.0.0.1:9297 failed: port is already allocated.")
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_ARRANCA :: paso: emulador · reason: docker: Error response from daemon: driver failed programming external connectivity: Bind for 127.0.0.1:9297 failed: port is already allocated.\n") {
+		t.Errorf("puerto ocupado: código %d · %q", codigo, p.err)
+	}
+	p.responde(arranca, "d6f1\n")
+
+	// No contesta nunca: se dice, y no se queda un contenedor a medias.
+	p.doble.Secuencias = nil
+	p.falla(salud, 7, "")
+	p.responde("docker logs --tail 5 nubeiro-emulador", "arrancando\nError: Permission denied (os error 13)\n\n")
+	p.doble.Pedidas = nil
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_CONTESTA :: paso: salud · reason: no contestó en 30 s: Error: Permission denied (os error 13); se ha parado\n") || !p.pedida(dockerPara) {
+		t.Errorf("no contesta: código %d · %q · %q", codigo, p.err, p.doble.Pedidas)
+	}
+}
+
+func TestEmuladorEnSecoNoLanzaNada(t *testing.T) {
+	p := nuevaPrueba(t)
+	arranca, _ := equipoConDocker(t, p)
+	p.doble.Pedidas = nil
+	if codigo := p.correr("emulador", "arrancar", "--en-seco"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if len(p.doble.Pedidas) > 0 {
+		t.Errorf("en seco lanzó: %q", p.doble.Pedidas)
+	}
+	for _, linea := range []string{"en seco · no se lanza nada", "$ " + dockerHace, "$ " + arranca, "$ aws configure set aws_secret_access_key '<la de este arranque>' --profile emulador", "$ aws ec2 create-key-pair --key-name vockey --profile emulador --region us-east-1 --output json --no-cli-pager"} {
+		if !strings.Contains(p.sal.String(), linea) {
+			t.Errorf("falta %q en:\n%s", linea, p.sal)
+		}
+	}
+}
+
+func TestEmuladorOrdenQueNoExiste(t *testing.T) {
+	p := nuevaPrueba(t)
+	equipoConDocker(t, p)
+	if codigo := p.correr("emulador", "reiniciar"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: ORDEN_NO_VALE ::") {
+		t.Errorf("código %d · %q", codigo, p.err)
 	}
 }

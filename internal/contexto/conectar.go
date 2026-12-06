@@ -158,6 +158,13 @@ func ComprobarConexion(ctx context.Context, l orden.Lanzador, p archivo.Proveedo
 // BLINDAJE -> Los valores pegados van como secretos: en la orden que se
 // enseña y en cualquier error salen como <oculto>.
 func escribirCredenciales(ctx context.Context, l orden.Lanzador, cfg archivo.Conectar, c Contexto, pegado Pegado) (Paso, bool) {
+	return EscribirPerfil(ctx, l, cfg, c, pegado, nil)
+}
+
+// EscribirPerfil es escribirCredenciales con más sustituciones, que no son
+// secretas: las del emulador, que además de las claves escribe a dónde apunta
+// el perfil.
+func EscribirPerfil(ctx context.Context, l orden.Lanzador, cfg archivo.Conectar, c Contexto, pegado Pegado, otros map[string]string) (Paso, bool) {
 	paso := Paso{Clave: "credenciales", Origen: cfg.Donde}
 	var secretos []string
 	for _, v := range pegado {
@@ -173,6 +180,9 @@ func escribirCredenciales(ctx context.Context, l orden.Lanzador, cfg archivo.Con
 			a = strings.ReplaceAll(a, "{perfil}", c.Perfil)
 			a = strings.ReplaceAll(a, "{region}", c.Region)
 			for k, v := range pegado {
+				a = strings.ReplaceAll(a, "{"+k+"}", v)
+			}
+			for k, v := range otros {
 				a = strings.ReplaceAll(a, "{"+k+"}", v)
 			}
 			args[i] = a

@@ -37,6 +37,25 @@ nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y 
 
 `--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
 
+### El emulador: ensayar sin gastar lab
+
+`emulador` es un contexto que no es una cuenta: es [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html), el emulador oficial de AWS, en un contenedor de tu equipo. Hace falta docker.
+
+```bash
+nubeiro emulador arrancar         # la primera vez construye la imagen (un minuto); luego, tres segundos
+nubeiro emulador                  # en marcha o parado
+nubeiro receta bucket --contexto emulador     # una orden suelta ahí…
+nubeiro contexto emulador         # …o todo lo que lances a partir de ahora
+nubeiro emulador vaciar           # lo deja como recién arrancado
+nubeiro emulador parar            # lo creado se pierde: vive en memoria
+```
+
+- Las órdenes son las mismas que en el lab; lo único que cambia es a dónde apunta el perfil `emulador` de AWS CLI, que nubeiro escribe en cada arranque. Si ese perfil no apunta a tu equipo, nubeiro no lanza nada.
+- Arranca con lo que el Learner Lab trae puesto: `LabRole`, `LabInstanceProfile` y `vockey`.
+- Se para solo tras una hora sin usarlo. Parado, las órdenes fallan con `EMULADOR_PARADO` y dicen cómo arrancarlo.
+- No hay máquinas de verdad: las IP que da son inventadas y en internet son de otro. Por eso `entrar`, `copiar` y las comprobaciones que piden una web no se lanzan ahí: quedan «a mano».
+- No niega nada por permisos ni separa regiones. Que algo pase en el emulador no prueba que el lab lo permita.
+
 ## Buscar
 
 ```bash

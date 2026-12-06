@@ -5,6 +5,7 @@ Lo que nubeiro sabe hacer está en cinco tipos de archivo. Este documento fija s
 ```
 aws/
   proveedor.yaml               qué programa es, cómo saber quién soy, enlaces a la consola
+  emulador.yaml                cómo se construye, se arranca y se para su emulador, si lo tiene
   recursos/vpc.yaml            cómo listar, ver y qué se le puede hacer a un tipo de recurso
   listas/zonas.yaml            de dónde salen las opciones de un valor «eleccion»
   piezas/vpc-crear.yaml        una operación
@@ -650,6 +651,68 @@ palabras:
 ```
 
 Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la de la derecha, que es como lo dice el catálogo. Sin tildes ni mayúsculas.
+
+## Emulador
+
+`emulador.yaml` dice cómo corre en un equipo el emulador de una nube (ADR 0008). El motor que lo arranca no sabe nada de docker ni de AWS: lanza estas órdenes.
+
+```yaml
+emulador: aws-emulator
+titulo: AWS Emulator
+contexto: emulador            # el contexto que crea y el perfil que escribe
+clase: emulador               # su clase en proveedor.yaml: tiene que ser una con «emulador: sí»
+region: us-east-1
+puerto: 9297
+programas: [docker, curl, mkdir]   # los únicos que sus órdenes pueden lanzar, además del de la nube
+carpeta: "{home}/.aws/emulator"    # donde el emulador deja sus ficheros
+ficheros: "{carpeta}/{puerto}"     # los de este puerto: claves y certificado de cada arranque
+
+imagen:                       # se construye en el equipo donde va a correr
+  nombre: nubeiro-aws-emulator
+  paquete: { amd64: "https://…x86_64.rpm", arm64: "https://…aarch64.rpm" }   # {paquete}, por arquitectura
+  dockerfile: |               # entra por la entrada estándar de «construye»
+    FROM …
+    ADD {paquete} /tmp/aws-emulator.rpm
+  hay: docker image inspect {imagen}          # sale bien si ya está construida
+  construye: docker build -t {imagen} -
+  version: { orden: "docker run --rm {imagen} -v", patron: 'Version: ([0-9.]+)' }
+
+contenedor:
+  nombre: nubeiro-emulador
+  memoria: 2g
+  reposo: 3600                # segundos sin llamadas tras los que se para solo
+  corre: docker ps -q --filter name=^{contenedor}$      # contesta algo si está en marcha
+  prepara: [mkdir -p {carpeta}]                         # antes de arrancar
+  arranca: docker run -d --rm --name {contenedor} --memory={memoria} {usuario} … {imagen} -p {puerto}
+  usuario: { linux: "--user {uid}:{gid}" }              # lo que «{usuario}» añade según el sistema
+  para: docker stop {contenedor}
+  queda: docker ps -aq --filter name=^{contenedor}$     # contesta algo mientras el parado sigue ahí
+  registro: docker logs --tail 5 {contenedor}           # su última línea va a la razón si no contesta
+
+salud:
+  orden: curl -s -m 2 --cacert {ficheros}/ca.pem https://127.0.0.1:{puerto}/__admin/health
+  dice: ok
+  espera: 30s
+
+perfil:                       # se rehace en cada arranque
+  donde: ~/.aws
+  credenciales: "{ficheros}/emulator_credentials"       # fichero «clave = valor» que deja el emulador
+  claves: [{ nombre: aws_access_key_id, muestra: 8 }, { nombre: aws_secret_access_key }]
+  escribe:
+    - aws configure set endpoint_url https://127.0.0.1:{puerto} --profile {perfil}
+    - aws configure set aws_access_key_id {aws_access_key_id} --profile {perfil}
+
+siembra:                      # lo que se crea tras cada arranque: el emulador nace vacío
+  - { titulo: vockey, origen: EC2, orden: aws ec2 create-key-pair --key-name vockey }
+```
+
+- En las órdenes se cambian `{home}`, `{carpeta}`, `{ficheros}`, `{puerto}`, `{imagen}`, `{contenedor}`, `{memoria}`, `{reposo}`, `{paquete}`, `{perfil}`, `{region}`, `{uid}`, `{gid}` y `{usuario}`; en `perfil.escribe`, además, cada clave de `credenciales`. Se sustituye argumento a argumento: una ruta con espacios sigue siendo un argumento.
+- `nubeiro emulador arrancar` hace, por este orden: `corre`; si no corría, `imagen.hay` (y `construye` si falta o con `--reconstruir`), `prepara` y `arranca`; `salud` hasta que diga lo suyo o pase `espera`; `perfil.escribe`; `siembra`, solo si lo arrancó él; y quién soy. Deja el contexto en `contextos.yaml` sin elegirlo.
+- Las órdenes del emulador y las que escriben el perfil no pasan por el guardia de los contextos de emulador (son las que dejan el perfil apuntando aquí); la siembra y el quién soy, sí.
+- Las claves de un arranque son secretas: con `--ordenes` salen como `<oculto>`.
+- `siembra` se escribe como las órdenes de una receta: nubeiro les añade el perfil y la región.
+- Sus fallos: `FALTA_PROGRAMA`, `EMULADOR_NO_SE_MIRA`, `EMULADOR_NO_SE_CONSTRUYE`, `EMULADOR_NO_ARRANCA`, `EMULADOR_NO_CONTESTA` (para lo que arrancó y dice lo último del registro), `EMULADOR_SIN_PERFIL`, `EMULADOR_SIN_SEMBRAR` y `EMULADOR_NO_PARA`.
+- Uno propio en `~/.config/nubeiro/aws/emulador.yaml` sustituye entero al de serie.
 
 ## Cómo se comprueba
 
