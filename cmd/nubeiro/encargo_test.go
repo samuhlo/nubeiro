@@ -193,3 +193,58 @@ func TestEncargoDiceLoQueFalta(t *testing.T) {
 		t.Errorf("sin encargos:\n%s", p.sal)
 	}
 }
+
+// Dentro de un encargo, una acción trae puesto lo último que el encargo creó
+// del tipo que pide: no hay que copiar el id.
+func TestEnUnEncargoLaAccionTraeLoRecienCreado(t *testing.T) {
+	p := nuevaPrueba(t)
+	conDosRecetas(t, p)
+	escribirPropia(t, p, "aws/recursos/vpc.yaml", `recurso: vpc
+titulo: vpc
+plural: vpc
+lista:
+  orden: aws ec2 describe-vpcs
+  elementos: "Vpcs[]"
+  id: VpcId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+consola: "vpcconsole/home?region={region}#VpcDetails:VpcId={id}"
+`)
+	escribirPropia(t, p, "aws/piezas/subred-en.yaml", `pieza: subred-en
+titulo: una subred en una vpc
+sobre: vpc
+valores:
+  vpc_id: { titulo: vpc, tipo: recurso, de: vpc }
+pasos:
+  - id: subred
+    titulo: subred
+    orden: aws ec2 create-subnet --vpc-id {vpc_id}
+    deshace: "no"
+`)
+	p.responde("aws ec2 describe-vpcs"+awsAcademy, `{"Vpcs":[{"VpcId":"vpc-vieja"},{"VpcId":"vpc-0a1b2c3d"},{"VpcId":"vpc-de-otro"}]}`)
+
+	// Sin encargo no se propone nada: la orden sale sin vpc.
+	p.correr("receta", "red", "--variante", "lab", "--si")
+	p.correr("pieza", "subred-en", "--en-seco")
+	if !strings.Contains(p.sal.String(), "aws ec2 create-subnet --vpc-id ''") {
+		t.Errorf("sin encargo:\n%s", p.sal)
+	}
+
+	p.correr("encargo", "abrir", "a1")
+	p.responde("aws ec2 describe-vpcs --filters Name=tag:Name,Values=otra"+awsAcademy, `{"Vpcs":[]}`)
+	if codigo := p.correr("receta", "red", "--variante", "lab", "--valor", "vpc_nombre=otra", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	p.correr("pieza", "subred-en", "--en-seco")
+	if !strings.Contains(p.sal.String(), "aws ec2 create-subnet --vpc-id vpc-0a1b2c3d"+awsAcademy) {
+		t.Errorf("con el encargo abierto trae su vpc:\n%s%s", p.sal, p.err)
+	}
+	p.correr("receta", "hoja", "subred-en")
+	if !strings.Contains(p.sal.String(), "vpc_id: vpc-0a1b2c3d # vpc [encargo]\n") {
+		t.Errorf("la hoja dice de dónde sale:\n%s", p.sal)
+	}
+	// Lo que se dice a mano gana.
+	p.correr("pieza", "subred-en", "--valor", "vpc_id=vpc-de-otro", "--en-seco")
+	if !strings.Contains(p.sal.String(), "--vpc-id vpc-de-otro") {
+		t.Errorf("--valor gana:\n%s", p.sal)
+	}
+}

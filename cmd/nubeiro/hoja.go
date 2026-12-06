@@ -53,6 +53,7 @@ func (a *app) recetaHoja(args []string) int {
 	if codigo := a.elegirVariante(f, o.variante); codigo != 0 {
 		return codigo
 	}
+	a.proponerDelEncargo(f, h, o.contexto, o.region)
 	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}

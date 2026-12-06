@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -11,7 +12,10 @@ import (
 
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/encargo"
+	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/valores"
 )
 
 // =============================================================================
@@ -69,6 +73,54 @@ func (a *app) ejecucionesDe(nombre string) ([]*ejecucion.Ejecucion, error) {
 	}
 	sort.Slice(suyas, func(i, j int) bool { return suyas[i].Numero < suyas[j].Numero })
 	return suyas, nil
+}
+
+// proponerDelEncargo pone, en cada valor que pide un recurso y está vacío, lo
+// último de ese tipo que creó el encargo abierto: la acción siguiente parte
+// de lo recién hecho sin copiar ids. Lo que se diga después gana.
+func (a *app) proponerDelEncargo(f *valores.Formulario, h *hogar.Hogar, forzado, region string) {
+	e, ok := a.encargoAbierto()
+	if !ok {
+		return
+	}
+	var piden []*valores.Valor
+	for _, v := range f.Valores() {
+		if v.Def.Tipo == "recurso" && v.Def.De.Texto != "" && v.Texto() == "" {
+			piden = append(piden, v)
+		}
+	}
+	if len(piden) == 0 {
+		return
+	}
+	suyas, err := a.ejecucionesDe(e.Nombre)
+	if err != nil || len(suyas) == 0 {
+		return
+	}
+	creados := explorar.Mias(suyas)
+	if len(creados) == 0 {
+		return
+	}
+	// GUARD -> Hace falta mirar la cuenta para saber de qué tipo es cada id;
+	// sin sesión no se propone nada y se pregunta como siempre.
+	x, _, err := a.explorador(h, forzado, region)
+	if err != nil {
+		return
+	}
+	for _, v := range piden {
+		l, err := x.Lista(context.Background(), v.Def.De.Texto, "")
+		if err != nil {
+			continue
+		}
+		ultimo, de := "", ""
+		for _, el := range l.Elementos {
+			if n, mio := creados[el.ID]; mio && n >= de {
+				ultimo, de = el.ID, n
+			}
+		}
+		if ultimo != "" {
+			f.Poner(v.Nombre, ultimo, valores.Encargo)
+		}
+	}
 }
 
 // encargoLista lista los encargos, con cuántas ejecuciones lleva cada uno.

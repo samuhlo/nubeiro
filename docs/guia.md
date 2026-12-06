@@ -119,7 +119,7 @@ nubeiro encargo limpiar            # borra lo de todas, de la última a la prime
 nubeiro encargo cerrar             # lo siguiente ya no es suyo
 ```
 
-Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola.
+Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola. Con un encargo abierto, una acción que pide un recurso (una máquina, una VPC) trae puesto el último de ese tipo que el encargo creó, con origen `[encargo]`: no hay que copiar el id, y `--valor` lo cambia.
 
 Para lo que el catálogo no tiene, una **orden libre** lanza cualquier orden de `aws` y la deja apuntada como una ejecución más, dentro del encargo abierto:
 

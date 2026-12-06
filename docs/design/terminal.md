@@ -861,7 +861,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
 | `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |
-| `nubeiro encargo abrir <nombre> [--etiqueta k=v]…` | abre un encargo (lo crea si es nuevo): las ejecuciones que se lancen quedan dentro y sus etiquetas se suman a las del perfil. La cabecera de cada ejecución lo dice: `· ejecución 0007 · encargo a1` |
+| `nubeiro encargo abrir <nombre> [--etiqueta k=v]…` | abre un encargo (lo crea si es nuevo): las ejecuciones que se lancen quedan dentro, sus etiquetas se suman a las del perfil, y un valor que pide un recurso y está vacío trae el último de ese tipo que el encargo creó (`[encargo]`). La cabecera de cada ejecución lo dice: `· ejecución 0007 · encargo a1` |
 | `nubeiro encargo` · `cerrar` · `ver [nombre]` | lista los encargos (`▸` el abierto), cierra el abierto, o lista las ejecuciones de uno |
 | `nubeiro encargo comprobar\|guion\|limpiar [nombre]` | sobre todas sus ejecuciones: pasa sus comprobaciones; junta sus órdenes lanzadas en un guion (`-o fichero`); o las limpia de la última a la primera, tras escribir el nombre del encargo (`--confirmar <nombre>`). Sin nombre, el abierto |
 | `nubeiro seguir <n>` | retoma una a medias |

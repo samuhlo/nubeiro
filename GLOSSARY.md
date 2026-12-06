@@ -13,7 +13,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **receta** — archivo que describe una práctica entera como secuencia de pasos.
 - **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`. Un paso **a mano** es algo que haces tú: la ejecución para ahí, lo dice y sigue cuando se lo pides.
 - **valor** — un dato que la receta necesita. Siempre tiene valor por defecto y origen.
-- **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`.
+- **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[encargo]` (lo último que el encargo abierto creó de ese tipo), `[tú]`.
 - **patrón** — plantilla de nombre por tipo de recurso, por ejemplo `VPC-{alumno}`.
 - **variante** — juego de valores con nombre dentro de una receta; normalmente los de una práctica concreta.
 - **hoja de valores** — los valores de una receta en un fichero suelto, para rellenarlos de una vez con lo que pide un enunciado. Como una variante sin nombre y sin guardar; lo que cambia queda con origen `[tú]`.
