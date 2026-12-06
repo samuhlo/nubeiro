@@ -1,11 +1,11 @@
 # nubeiro · qué pasa en el emulador
 
-Qué recetas se pueden ensayar en AWS Emulator, el emulador oficial de AWS que nubeiro arranca con `nubeiro emulador arrancar` (ADR 0008), y por qué no las demás. La tabla la escribe `scripts/ensayo-emulador.sh`; lo de alrededor, a mano.
+Qué recetas se pueden ensayar en AWS Emulator, el emulador oficial de AWS que nubeiro arranca en el homelab con `nubeiro emulador arrancar --en macmini` (ADR 0008), y por qué no las demás. La tabla la escribe `scripts/ensayo-emulador.sh`; lo de alrededor, a mano.
 
 Que una receta pase aquí dice que el emulador acepta sus pasos en ese orden. No dice que AWS los acepte: el emulador no niega nada por permisos, no separa regiones y no tiene máquinas de verdad. Una receta sigue estando hecha solo cuando corrió y se limpió en una cuenta real.
 
 <!-- ensayo:inicio · lo escribe scripts/ensayo-emulador.sh -->
-Ensayo del 2026-12-06 con AWS Emulator 1.0.1046: pasan 14 de 29 pasadas (cada receta con sus valores por defecto y con cada variante).
+Ensayo del 2026-12-06 con AWS Emulator 1.0.1046, en macmini: pasan 14 de 29 pasadas (cada receta con sus valores por defecto y con cada variante).
 
 | Receta · variante | Veredicto | Ejecutar | Comprobar | Limpiar | Por qué no |
 | --- | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Ensayo del 2026-12-06 con AWS Emulator 1.0.1046: pasan 14 de 29 pasadas (cada re
 | `peering` · `practica-2.6` | pasa | hecha · 27/27 | 12 bien · 1 a mano | sí |  |
 | `servidor-web` | pasa | hecha · 30/30 | 4 bien · 1 a mano | sí |  |
 | `servidor-web` · `practica-02` | no pasa | cortada · — | 5 bien · 2 mal · 2 a mano | sí | sigue esperando a los 240 s en «agrandar la raíz por dentro · la máquina está en ssm» |
-| `servidor-web` · `a1` | no pasa | a medias · 20/30 | 10 bien · 2 mal · 3 a mano | sí | paso «copia_disco2»: Invalid value '/dev/sdf' for blockDeviceMapping.deviceName. The instance 'i-035941b22b58cdd2b' holds no volume at that device |
+| `servidor-web` · `a1` | no pasa | a medias · 20/30 | 10 bien · 2 mal · 3 a mano | sí | paso «copia_disco2»: Invalid value '/dev/sdf' for blockDeviceMapping.deviceName. The instance 'i-031467b9f1d28cb67' holds no volume at that device |
 | `web-balanceada` | no pasa | a medias · 4/32 | 0 bien · 6 mal · 1 a mano | sí | paso «subred_a»: la subred no cabe en el cidr de la vpc |
 | `web-balanceada` · `practica-03` | pasa | hecha · 32/32 | 22 bien · 2 a mano | sí |  |
 | `web-balanceada` · `practica-05` | pasa | hecha · 32/32 | 14 bien · 2 a mano | sí |  |
@@ -69,4 +69,4 @@ Ensayo del 2026-12-06 con AWS Emulator 1.0.1046: pasan 14 de 29 pasadas (cada re
 
 - Las piezas sueltas, salvo las que usan las recetas de arriba.
 - De los simulacros, solo `red-con-bastion`, a mano: montado con lo que dice su `--solucion`, `--corregir` da 26 bien y 3 a mano. Los otros dos son al estilo de A1 y A2, las variantes que arriba no pasan.
-- Con el emulador en el Mac mini, nada todavía.
+- Las recetas grandes no han pasado de su tope de memoria: las 29 pasadas corrieron en el Mac mini con 1 GiB. El mismo ensayo con el emulador en main-pc (x86_64, 2 GiB) dio los mismos veredictos.
