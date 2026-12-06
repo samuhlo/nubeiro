@@ -820,7 +820,7 @@ Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` 
 | `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
 | `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso (`"manual"` en vez de `ordenes` si es a mano) y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
 | `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"},"parada":{"paso","manual","sigue"}}`; `paso` y `arreglo` solo si falló; `parada`, si paró tras `--hasta` o en un paso a mano (no es un fallo: sin `error`, salida 0) |
-| `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio"}` |
+| `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio","encargo"}` |
 | `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
 | `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |
 | `ver <tipo> <id> --json` | una sola: `{"tipo":"recurso","recurso","id","nombre","campos":[{"titulo","valor","recurso"}],"listas":[…],"relacionados":[{"titulo","recurso","elementos":[{"id","nombre"}]}],"consola","ejecucion"}` |
@@ -855,6 +855,9 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
 | `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |
+| `nubeiro encargo abrir <nombre> [--etiqueta k=v]…` | abre un encargo (lo crea si es nuevo): las ejecuciones que se lancen quedan dentro y sus etiquetas se suman a las del perfil. La cabecera de cada ejecución lo dice: `· ejecución 0007 · encargo a1` |
+| `nubeiro encargo` · `cerrar` · `ver [nombre]` | lista los encargos (`▸` el abierto), cierra el abierto, o lista las ejecuciones de uno |
+| `nubeiro encargo comprobar\|guion\|limpiar [nombre]` | sobre todas sus ejecuciones: pasa sus comprobaciones; junta sus órdenes lanzadas en un guion (`-o fichero`); o las limpia de la última a la primera, tras escribir el nombre del encargo (`--confirmar <nombre>`). Sin nombre, el abierto |
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |

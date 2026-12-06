@@ -95,6 +95,23 @@ nubeiro limpiar 7            # borra, en orden inverso, lo que creó la 7 y nada
 
 Nada se borra al fallar, y limpiar pide escribir el número (`--confirmar 7` sin teclado).
 
+## Encargos: un ejercicio hecho con varias cosas
+
+Un enunciado nuevo rara vez cabe en una sola receta: se resuelve con una receta y varias acciones sueltas, y cada una deja su ejecución. Un **encargo** las junta.
+
+```bash
+nubeiro encargo abrir a1 --etiqueta proyecto=MP5161-UD2   # lo que lances ahora queda dentro, con esas etiquetas
+nubeiro receta servidor-web --hoja a1.yaml --si
+nubeiro pieza alarma-cpu --valor maquina_id=i-0ab1 --si
+nubeiro encargo ver                # sus ejecuciones, de la primera a la última
+nubeiro encargo comprobar          # las comprobaciones de todas
+nubeiro encargo guion -o a1.sh     # todas las órdenes lanzadas, en orden
+nubeiro encargo limpiar            # borra lo de todas, de la última a la primera, tras escribir «a1»
+nubeiro encargo cerrar             # lo siguiente ya no es suyo
+```
+
+Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola.
+
 ## Explorar y actuar sobre lo que hay
 
 ```bash

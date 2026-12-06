@@ -58,6 +58,7 @@ type Ejecucion struct {
 	Region    string          `json:"region"`
 	Cuenta    string          `json:"cuenta,omitempty"`
 	Variante  string          `json:"variante,omitempty"`
+	Encargo   string          `json:"encargo,omitempty"` // el encargo abierto cuando se lanzó
 	Valores   []ValorGuardado `json:"valores"`
 	Estado    EstadoEjecucion `json:"estado"`
 	Inicio    time.Time       `json:"inicio"`

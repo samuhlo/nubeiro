@@ -142,6 +142,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.tarifa(args[1:])
 	case "skill":
 		return a.skill(args[1:])
+	case "encargo":
+		return a.encargo(args[1:])
 	case "entrar":
 		return a.entrar(args[1:])
 	case "copiar":
@@ -212,6 +214,9 @@ func (a *app) ayuda() int {
   nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
       --variante · --valor · --ordenes · --informe
   nubeiro ejecuciones         lista las ejecuciones
+  nubeiro encargo abrir <n>   abre un encargo: lo que lances queda dentro (--etiqueta clave=valor)
+  nubeiro encargo             lista los encargos · cerrar · ver [n] · comprobar [n] · guion [n]
+  nubeiro encargo limpiar [n] borra lo de todas sus ejecuciones, tras escribir su nombre
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
 
@@ -320,12 +325,22 @@ func (a *app) proveedores() ([]archivo.Proveedor, error) {
 	return provs, nil
 }
 
-// hogar abre el hogar, creándolo la primera vez.
+// hogar abre el hogar, creándolo la primera vez. Con un encargo abierto, sus
+// etiquetas se suman a las del perfil: llegan a todo lo que se cree dentro.
 func (a *app) hogar() (*hogar.Hogar, error) {
-	return hogar.Abrir(a.rutas, hogar.Plantillas{
+	h, err := hogar.Abrir(a.rutas, hogar.Plantillas{
 		Perfil:       catalogo.PlantillaPerfil,
 		Preferencias: catalogo.PlantillaPreferencias,
 	}, a.usuario)
+	if err != nil {
+		return h, err
+	}
+	if e, ok := a.encargoAbierto(); ok {
+		for _, et := range e.Etiquetas {
+			h.Perfil.Etiquetas = append(h.Perfil.Etiquetas, hogar.Par{Clave: et.Clave, Valor: et.Valor})
+		}
+	}
+	return h, nil
 }
 
 // leerOpciones lee opciones y argumentos mezclados («contexto ud4 --real sí»):

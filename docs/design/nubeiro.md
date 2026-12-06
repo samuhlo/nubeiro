@@ -89,6 +89,7 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/
+  encargos/              un encargo por archivo, y cuál está abierto
   ejecuciones/0007/
     ejecucion.json       receta, valores, pasos con estado e ids, horas
     ordenes.sh           las órdenes lanzadas, en orden, repetibles

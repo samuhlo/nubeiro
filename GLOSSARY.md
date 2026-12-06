@@ -20,6 +20,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **tipo de recurso** — archivo que dice cómo listar, ver y manejar una clase de recurso en el explorador.
 - **acción** — lo que hace una pieza cuando se lanza: una sola operación, sin receta. En la pantalla las piezas se llaman así: en el menú «Acciones», agrupadas por el tipo de recurso del que parten, y en el explorador, sobre el recurso elegido. «Pieza» queda para el archivo y para el modo plano (`nubeiro pieza`).
 - **ejecución** — una pasada de una receta, con número. Guarda valores, ids creados y órdenes lanzadas.
+- **encargo** — las ejecuciones de un mismo ejercicio, juntas: lo que se lanza mientras está abierto queda dentro, con sus etiquetas, y se comprueba, se exporta o se limpia entero. No confundir con **receta**: la receta dice qué hacer; el encargo junta lo hecho.
 - **seguir** — retomar una ejecución desde el paso que falló.
 - **limpiar** — borrar, en orden inverso, lo que creó una ejecución y nada más.
 - **comprobación** — una pregunta a la nube con una respuesta esperada. Si nubeiro no puede hacerla, es «a mano».

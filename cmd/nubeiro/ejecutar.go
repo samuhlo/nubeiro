@@ -285,6 +285,7 @@ func (a *app) motor(n *archivo.Nube, t trabajo, avisar func(ejecucion.Evento)) *
 		Dormir:     a.dormir,
 		Hay:        a.hay,
 		Avisar:     avisar,
+		Encargo:    a.encargos().Abierto(),
 		Reconectar: reconectar,
 		MiIP: func() (string, error) {
 			args, err := orden.Partir(n.Proveedor.MiIP)
@@ -605,7 +606,11 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		if t.calculo {
 			fmt.Fprintln(a.sal, "nubeiro · calculadora · "+ej.Titulo)
 		} else {
-			fmt.Fprintln(a.sal, "nubeiro · "+t.linea()+" · ejecución "+ej.Numero)
+			cab := "nubeiro · " + t.linea() + " · ejecución " + ej.Numero
+			if ej.Encargo != "" {
+				cab += " · encargo " + ej.Encargo
+			}
+			fmt.Fprintln(a.sal, cab)
 		}
 	}
 	err := m.Ejecutar(context.Background(), ej, f)
@@ -863,9 +868,13 @@ func (a *app) ejecuciones(args []string) int {
 					hechos++
 				}
 			}
-			a.escribirJSON(map[string]any{"tipo": "ejecucion", "numero": e.Numero, "receta": e.Receta, "titulo": e.Titulo,
+			l := map[string]any{"tipo": "ejecucion", "numero": e.Numero, "receta": e.Receta, "titulo": e.Titulo,
 				"estado": e.Estado, "hechos": hechos, "pasos": len(e.Pasos), "contexto": e.Contexto, "region": e.Region,
-				"inicio": e.Inicio.UTC().Format(time.RFC3339)})
+				"inicio": e.Inicio.UTC().Format(time.RFC3339)}
+			if e.Encargo != "" {
+				l["encargo"] = e.Encargo
+			}
+			a.escribirJSON(l)
 		}
 		return 0
 	}
@@ -876,20 +885,30 @@ func (a *app) ejecuciones(args []string) int {
 	}
 	var filas [][]string
 	for _, e := range ejs {
-		hechos := 0
-		for _, p := range e.Pasos {
-			if p.Estado.Terminado() {
-				hechos++
-			}
+		fila := a.filaEjecucion(e)
+		if e.Encargo != "" {
+			fila[len(fila)-1] += " · encargo " + e.Encargo
 		}
-		estado := fmt.Sprintf("%s · %d de %d", e.Estado, hechos, len(e.Pasos))
-		if e.Estado == ejecucion.Limpiada {
-			estado = string(e.Estado)
-		}
-		filas = append(filas, []string{"", e.Numero, e.Titulo, ejecucion.Cuando(e.Inicio, a.ahora()), estado, e.Contexto})
+		filas = append(filas, fila)
 	}
 	plano.Tabla(a.sal, filas)
 	return 0
+}
+
+// filaEjecucion es una ejecución en una lista: número, qué, cuándo, cómo
+// quedó y dónde.
+func (a *app) filaEjecucion(e *ejecucion.Ejecucion) []string {
+	hechos := 0
+	for _, p := range e.Pasos {
+		if p.Estado.Terminado() {
+			hechos++
+		}
+	}
+	estado := fmt.Sprintf("%s · %d de %d", e.Estado, hechos, len(e.Pasos))
+	if e.Estado == ejecucion.Limpiada {
+		estado = string(e.Estado)
+	}
+	return []string{"", e.Numero, e.Titulo, ejecucion.Cuando(e.Inicio, a.ahora()), estado, e.Contexto}
 }
 
 // leerLinea lee una línea de la entrada; false si se acabó.

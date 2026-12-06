@@ -71,7 +71,9 @@ func TestLaSkillSoloNombraOrdenesYOpcionesQueExisten(t *testing.T) {
 			t.Errorf("la skill nombra «nubeiro %s», que no está en la ayuda", o)
 		}
 		p.correr(o, "--opcion-que-no-existe")
-		if strings.Contains(p.err.String(), "ORDEN_DESCONOCIDA") {
+		// Una suborden que no existe («encargo --x») también es una orden
+		// desconocida, pero dice cuál: aquí solo cuenta la de arriba.
+		if strings.Contains(p.err.String(), "ORDEN_DESCONOCIDA :: orden: "+o+" ·") {
 			t.Errorf("la skill nombra «nubeiro %s», que no se reparte", o)
 		}
 	}
