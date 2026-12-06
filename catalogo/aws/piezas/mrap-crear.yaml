@@ -1,0 +1,35 @@
+pieza: mrap-crear
+titulo: crear un punto de acceso multirregión
+grupo: almacenamiento
+resumen: una sola dirección para dos buckets
+valores:
+  mrap_nombre: { titulo: punto de acceso · nombre, defecto: "mrap-{perfil.alumno}", explica: "Minúsculas, cifras y guiones." }
+  bucket_a:    { titulo: bucket a, tipo: recurso, de: bucket }
+  bucket_b:    { titulo: bucket b, tipo: recurso, de: bucket }
+pasos:
+  - id: mrap
+    titulo: punto de acceso multirregión
+    region: us-west-2
+    explica: >
+      Un punto de acceso multirregión (MRAP) es una sola dirección para
+      varios buckets: manda cada petición al más cercano. No copia nada; de
+      eso se encarga la replicación. Sus órdenes van siempre a us-west-2,
+      piden la cuenta, y crear y borrar tardan minutos sin «wait».
+    existe: aws s3control get-multi-region-access-point --account-id {cuenta} --name {mrap_nombre}
+    guarda_si_existe: { mrap_alias: AccessPoint.Alias }
+    orden: aws s3control create-multi-region-access-point --account-id {cuenta} --details file://{fichero:mrap.json}
+    espera:
+      orden: aws s3control get-multi-region-access-point --account-id {cuenta} --name {mrap_nombre}
+      extrae: AccessPoint.Status
+      hasta: READY
+      falla_si: CREATE_FAILED
+      cada: 30s
+      maximo: 40m
+      guarda: { mrap_alias: AccessPoint.Alias }
+    deshace:
+      - aws s3control delete-multi-region-access-point --account-id {cuenta} --details Name={mrap_nombre}
+      - orden: aws s3control get-multi-region-access-point --account-id {cuenta} --name {mrap_nombre}
+        extrae: AccessPoint.Status
+        hasta: BORRADO
+        cada: 30s
+        maximo: 40m

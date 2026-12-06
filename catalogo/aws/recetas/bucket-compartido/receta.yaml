@@ -1,0 +1,101 @@
+receta: bucket-compartido
+titulo: bucket compartido con aviso
+grupo: almacenamiento
+orden: 13
+proveedor: aws
+origen: AWS Academy · Module 8 Activity 8 (Work with Amazon S3)
+resumen: s3, sns, aviso por correo
+programas: [aws]
+describe: >
+  Un bucket para compartir imágenes con alguien de fuera (mediacouser) y un
+  aviso por correo cada vez que se crea o se borra algo en images/: S3
+  publica en un tema de SNS y el tema manda el correo. Lo de IAM y la
+  consola (revisar permisos, entrar como mediacouser) se hace a mano y está
+  en las comprobaciones.
+
+valores:
+  bucket_nombre:
+    titulo: bucket · nombre
+    defecto: "mompopcafe-{cuenta}"
+    explica: >
+      Tiene que empezar por mompopcafe-: la política de mediacouser solo
+      deja tocar los buckets mompopcafe-*. Único en todo S3.
+  imagenes:      { titulo: subir imágenes, tipo: si_no, defecto: sí }
+  carpeta:
+    titulo: carpeta con las imágenes
+    tipo: carpeta
+    cuando: imagenes
+    defecto: "~/initial-images"
+    explica: >
+      Las del ejercicio están en el CLI Host. Tráetelas con scp -r -i
+      labsuser.pem ec2-user@<ip>:initial-images ~/ (y new-images), o usa
+      fotos tuyas.
+  prefijo:       { titulo: prefijo de las imágenes, defecto: images/ }
+  tema_nombre:   { titulo: tema de sns · nombre, defecto: s3NotificationTopic }
+  avisar_correo: { titulo: suscribir un correo, tipo: si_no, defecto: sí }
+  correo:        { titulo: correo del aviso, cuando: avisar_correo, explica: "Uno que puedas abrir: hay que confirmar la suscripción desde el correo." }
+
+pasos:
+  - id: bucket
+    titulo: bucket
+    usa: bucket-crear
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: imagenes
+    titulo: imágenes en images/
+    cuando: imagenes
+    usa: carpeta-subir
+    con: { bucket_nombre: "{bucket_nombre}", carpeta: "{carpeta}", prefijo: "{prefijo}" }
+  - id: tema
+    titulo: tema de sns
+    usa: sns-tema
+    con: { tema_nombre: "{tema_nombre}" }
+  - id: correo
+    titulo: suscripción por correo
+    cuando: avisar_correo
+    usa: sns-correo
+    con: { tema_arn: "{tema_arn}", correo: "{correo}" }
+  - id: aviso
+    titulo: aviso de cambios en images/
+    usa: bucket-aviso
+    con: { bucket_nombre: "{bucket_nombre}", tema_arn: "{tema_arn}", prefijo: "{prefijo}" }
+
+comprobaciones:
+  - titulo: hay imágenes en images/
+    cuando: imagenes
+    orden: aws s3api list-objects-v2 --bucket {bucket_nombre} --prefix {prefijo}
+    extrae: "KeyCount > `0`"
+    es: true
+  - titulo: el tema deja publicar a s3 desde el bucket
+    orden: aws sns get-topic-attributes --topic-arn arn:aws:sns:{region}:{cuenta}:{tema_nombre}
+    extrae: "contains(Attributes.Policy, 'arn:aws:s3:*:*:{bucket_nombre}')"
+    es: true
+  - titulo: el bucket avisa al tema de lo que pasa en images/
+    orden: aws s3api get-bucket-notification-configuration --bucket {bucket_nombre}
+    extrae: "join(' ', [TopicConfigurations[0].TopicArn, TopicConfigurations[0].Filter.Key.FilterRules[0].Value, to_string(length(TopicConfigurations[0].Events))])"
+    es: "arn:aws:sns:{region}:{cuenta}:{tema_nombre} {prefijo} 2"
+  - titulo: el correo confirmó la suscripción
+    cuando: avisar_correo
+    orden: aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:{region}:{cuenta}:{tema_nombre}
+    extrae: "length(Subscriptions[?SubscriptionArn != 'PendingConfirmation']) > `0`"
+    es: true
+  - titulo: permisos revisados en iam (tarea 3)
+    manual: >
+      en IAM: mompopuser tiene AmazonS3ReadOnlyAccess (List y Get sobre
+      todo); el grupo mediaco tiene IAMUserChangePassword y mediaCoPolicy
+      (ver la lista de buckets, listar mompopcafe-* y Get, Put y Delete solo
+      en mompopcafe-*/images/*); mediacouser está en mediaco. Crea su clave
+      de acceso y guarda el .csv
+  - titulo: mediacouser en la consola (tarea 3.4)
+    manual: >
+      en otra ventana privada, entra como mediacouser (Training1!) con el
+      id de la cuenta {cuenta}: abre images/Donuts.jpg, sube un fichero,
+      borra Cup-of-Hot-Chocolate.jpg y mira que la pestaña Permissions del
+      bucket da error
+  - titulo: avisos por correo como mediacouser (tarea 5)
+    manual: >
+      con su clave en un perfil (aws configure --profile mediaco): s3api
+      put-object de images/Caramel-Delight.jpg avisa con ObjectCreated:Put;
+      get-object de images/Donuts.jpg no avisa; delete-object de
+      images/Strawberry-Tarts.jpg avisa con ObjectRemoved:Delete; y
+      put-object-acl --acl public-read da AccessDenied. Añade --bucket
+      {bucket_nombre} --profile mediaco a cada una

@@ -1,0 +1,42 @@
+pieza: endpoint-s3-interfaz
+titulo: crear un endpoint de s3 de interfaz
+sobre: vpc
+grupo: redes
+resumen: una ip privada en la subred para llegar a s3
+valores:
+  vpc_id:    { titulo: vpc, tipo: recurso, de: vpc }
+  subred_id: { titulo: subred, tipo: recurso, de: subred }
+  grupo_id:  { titulo: grupo de seguridad (443), tipo: recurso, de: grupo-seguridad }
+pasos:
+  - id: endpoint
+    titulo: endpoint de s3 de interfaz
+    explica: >
+      Un endpoint de interfaz pone una tarjeta de red con IP privada en la
+      subred; S3 se alcanza por ella sin salir a internet, con el grupo de
+      seguridad abriendo el 443. A diferencia del de gateway, cuesta por hora
+      y se usa con su propio nombre (--endpoint-url https://bucket.<dns del
+      endpoint>).
+    orden: >
+      aws ec2 create-vpc-endpoint --vpc-id {vpc_id} --vpc-endpoint-type Interface
+      --service-name com.amazonaws.{region}.s3 --subnet-ids {subred_id}
+      --security-group-ids {grupo_id}
+    guarda: { endpoint_id: VpcEndpoint.VpcEndpointId }
+    espera:
+      orden: aws ec2 describe-vpc-endpoints --vpc-endpoint-ids {endpoint_id}
+      extrae: "VpcEndpoints[0].State"
+      hasta: available
+      falla_si: failed
+      cada: 10s
+      maximo: 10m
+      guarda: { endpoint_dns: "VpcEndpoints[0].DnsEntries[0].DnsName" }
+    # MOTIVO -> Su tarjeta de red tiene el grupo puesto hasta que el endpoint
+    # se borra del todo, y AWS CLI no trae un «wait» para eso: sin esperar,
+    # borrar el grupo da DependencyViolation.
+    deshace:
+      - aws ec2 delete-vpc-endpoints --vpc-endpoint-ids {endpoint_id}
+      - orden: aws ec2 describe-vpc-endpoints --filters Name=vpc-endpoint-id,Values={endpoint_id}
+        extrae: "length(VpcEndpoints[?State!='deleted'])"
+        hasta: "0"
+        cada: 10s
+        maximo: 10m
+    consola: endpoint

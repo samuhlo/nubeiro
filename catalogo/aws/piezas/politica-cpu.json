@@ -1,0 +1,4 @@
+{
+  "PredefinedMetricSpecification": { "PredefinedMetricType": "ASGAverageCPUUtilization" },
+  "TargetValue": {cpu_objetivo}
+}

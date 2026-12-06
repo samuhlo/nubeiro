@@ -1,0 +1,175 @@
+receta: lotes
+titulo: trabajos por lotes
+grupo: contenedores y lotes
+orden: 7
+proveedor: aws
+origen: MP5164 · U02 T01–T03 Batch
+resumen: batch, cola, programación
+programas: [aws]
+describe: >
+  AWS Batch con Fargate: un entorno de cómputo, una cola y una definición
+  de trabajo, y un trabajo enviado y esperado hasta que acaba. Lo demás se
+  elige: programarlo, un trabajo que falla con reintentos y leer los logs.
+
+valores:
+  zona:              { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
+  entorno_nombre:    { titulo: entorno · nombre, defecto: "{perfil.alumno}-batch-fargate-env" }
+  max_vcpu:          { titulo: vcpu como mucho, tipo: numero, defecto: 1 }
+  cola_nombre:       { titulo: cola · nombre, defecto: "{perfil.alumno}-batch-queue" }
+  prioridad:         { titulo: prioridad de la cola, tipo: numero, defecto: 100 }
+  definicion_nombre: { titulo: definición · nombre, defecto: "{perfil.alumno}-procesar-pedidos" }
+  imagen:            { titulo: imagen, defecto: "public.ecr.aws/amazonlinux/amazonlinux:latest" }
+  orden_trabajo:     { titulo: orden del trabajo, defecto: "echo procesando pedidos; sleep 15; exit 0" }
+  vcpu:              { titulo: vcpu, tipo: eleccion, de: ["0.25", "0.5", "1"], defecto: "0.25" }
+  memoria:           { titulo: memoria (mib), tipo: eleccion, de: ["512", "1024", "2048"], defecto: "512" }
+  trabajo_nombre:    { titulo: trabajo · nombre, defecto: "pedidos-{perfil.alumno}" }
+  logs:              { titulo: leer lo que dijo en CloudWatch Logs, tipo: si_no, defecto: sí }
+
+  programacion:      { titulo: programarlo con EventBridge Scheduler, tipo: si_no, defecto: no }
+  expresion:         { titulo: cuándo, defecto: rate(5 minutes), cuando: programacion }
+  zona_horaria:      { titulo: zona horaria, defecto: Europe/Madrid, cuando: programacion }
+  programacion_nombre: { titulo: programación · nombre, defecto: "{perfil.alumno}-pedidos-programados", cuando: programacion }
+
+  falla:             { titulo: "un trabajo que falla, con reintentos", tipo: si_no, defecto: no }
+  fallo_nombre:      { titulo: definición que falla · nombre, defecto: "{definicion_nombre}-fallo", cuando: falla }
+  fallo_orden:       { titulo: orden que falla, defecto: "echo esto falla; exit 1", cuando: falla }
+  fallo_intentos:    { titulo: intentos, tipo: numero, defecto: 2, cuando: falla }
+
+variantes:
+  t01:
+    describe: la tarea 1, un trabajo que acaba bien
+    entorno_nombre: samuh-batch-fargate-env
+    max_vcpu: 1
+    cola_nombre: samuh-batch-queue
+    prioridad: 100
+    definicion_nombre: samuh-procesar-pedidos
+    imagen: public.ecr.aws/amazonlinux/amazonlinux:latest
+    vcpu: "0.25"
+    memoria: "512"
+    orden_trabajo: "sleep 15; exit 0"
+  t02:
+    describe: la tarea 2, lo de la 1 y programado cada 5 minutos
+    entorno_nombre: samuh-batch-fargate-env
+    cola_nombre: samuh-batch-queue
+    definicion_nombre: samuh-procesar-pedidos
+    orden_trabajo: "sleep 15; exit 0"
+    programacion: sí
+    expresion: rate(5 minutes)
+    zona_horaria: Europe/Madrid
+  t03:
+    describe: la tarea 3, un trabajo que falla y se reintenta
+    entorno_nombre: samuh-batch-fargate-env
+    cola_nombre: samuh-batch-queue
+    definicion_nombre: samuh-procesar-pedidos
+    orden_trabajo: "sleep 15; exit 0"
+    falla: sí
+    fallo_nombre: samuh-procesar-pedidos-fallo
+    fallo_orden: "exit 1"
+    fallo_intentos: 2
+
+pasos:
+  - id: vpc
+    titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto en cada región; se busca su id
+      para crear lo demás dentro. No se crea ni se borra.
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: subred
+    titulo: subred por defecto de la zona
+    explica: Fargate baja la imagen de internet; la subred por defecto tiene salida.
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
+    guarda: { subred_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+  - id: grupo
+    titulo: grupo por defecto de la vpc
+    explica: >
+      Cada VPC trae un grupo de seguridad «default». Batch lo pone a sus
+      contenedores: deja salir todo, que es lo que necesitan para bajar la
+      imagen.
+    orden: aws ec2 describe-security-groups --filters Name=group-name,Values=default Name=vpc-id,Values={vpc_id}
+    guarda: { grupo_id: "SecurityGroups[0].GroupId" }
+    deshace: "no"
+  - id: entorno
+    titulo: entorno de cómputo
+    usa: batch-entorno
+    con: { entorno_nombre: "{entorno_nombre}", max_vcpu: "{max_vcpu}", subred_id: "{subred_id}", grupo_id: "{grupo_id}" }
+  - id: cola
+    titulo: cola
+    usa: batch-cola
+    con: { cola_nombre: "{cola_nombre}", entorno_arn: "{entorno_arn}", prioridad: "{prioridad}" }
+  - id: definicion
+    titulo: definición de trabajo
+    usa: batch-definicion
+    con: { definicion_nombre: "{definicion_nombre}", imagen: "{imagen}", orden_trabajo: "{orden_trabajo}", vcpu: "{vcpu}", memoria: "{memoria}", intentos: "1" }
+  - id: trabajo
+    titulo: trabajo
+    usa: batch-enviar
+    con: { trabajo_nombre: "{trabajo_nombre}", cola_arn: "{cola_arn}", definicion_arn: "{definicion_arn}", final: SUCCEEDED, contrario: FAILED }
+  - id: logs
+    titulo: lo que dijo
+    cuando: logs
+    usa: batch-logs
+    con: { log_stream: "{log_stream}" }
+    guarda: { trabajo_salida: salida }
+
+  - id: definicion_fallo
+    titulo: definición que falla
+    cuando: falla
+    usa: batch-definicion
+    con: { definicion_nombre: "{fallo_nombre}", imagen: "{imagen}", orden_trabajo: "{fallo_orden}", vcpu: "{vcpu}", memoria: "{memoria}", intentos: "{fallo_intentos}" }
+    guarda: { definicion_fallo_arn: definicion_arn }
+  - id: trabajo_fallo
+    titulo: trabajo que falla
+    cuando: falla
+    explica: >
+      Se espera a que acabe en FAILED: Batch lo ha intentado tantas veces
+      como dice la definición, y cada intento deja su flujo de logs.
+    usa: batch-enviar
+    con: { trabajo_nombre: "{trabajo_nombre}-fallo", cola_arn: "{cola_arn}", definicion_arn: "{definicion_fallo_arn}", final: FAILED, contrario: SUCCEEDED }
+    guarda: { fallo_id: trabajo_id, fallo_hechos: intentos_hechos }
+
+  - id: programacion
+    titulo: programación
+    cuando: programacion
+    usa: batch-programacion
+    con:
+      programacion_nombre: "{programacion_nombre}"
+      expresion: "{expresion}"
+      zona_horaria: "{zona_horaria}"
+      trabajo_nombre: "{trabajo_nombre}-programado"
+      cola_arn: "{cola_arn}"
+      definicion_arn: "{definicion_arn}"
+
+comprobaciones:
+  - titulo: el entorno está listo
+    orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+    extrae: "join(' ', [computeEnvironments[0].state, computeEnvironments[0].status])"
+    es: ENABLED VALID
+  - titulo: la cola está lista
+    orden: aws batch describe-job-queues --job-queues {cola_nombre}
+    extrae: "join(' ', [jobQueues[0].state, jobQueues[0].status])"
+    es: ENABLED VALID
+  - titulo: el trabajo acabó bien
+    orden: aws batch describe-jobs --jobs {trabajo_id}
+    extrae: "jobs[0].status"
+    es: SUCCEEDED
+  - titulo: el trabajo tiene su flujo de logs
+    cuando: logs
+    orden: aws logs get-log-events --log-group-name /aws/batch/job --log-stream-name {log_stream}
+  - titulo: el que falla se intentó las veces dichas
+    cuando: falla
+    orden: aws batch describe-jobs --jobs {fallo_id}
+    extrae: "length(jobs[0].attempts)"
+    es: "{fallo_intentos}"
+  - titulo: la programación está activa
+    cuando: programacion
+    orden: aws scheduler get-schedule --name {programacion_nombre}
+    extrae: State
+    es: ENABLED
+  - titulo: la programación envía trabajos
+    cuando: programacion
+    manual: >
+      a los cinco minutos, «aws batch list-jobs --job-queue {cola_nombre}
+      --filters name=JOB_NAME,values={trabajo_nombre}-programado» enseña uno

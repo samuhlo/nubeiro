@@ -1,0 +1,27 @@
+pieza: bucket-aviso
+titulo: avisar por sns de los cambios de un bucket
+sobre: bucket
+grupo: almacenamiento
+resumen: objetos creados y borrados, a un tema de sns
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+  tema_arn:      { titulo: tema, tipo: recurso, de: tema-sns }
+  prefijo:       { titulo: solo bajo el prefijo, defecto: images/, explica: "Los avisos son solo de las claves que empiezan así." }
+pasos:
+  - id: permiso
+    titulo: s3 puede publicar en el tema
+    explica: >
+      La política de acceso del tema deja a S3 (el servicio
+      s3.amazonaws.com) publicar en él, pero solo si el aviso viene de este
+      bucket (aws:SourceArn). Sin ella, S3 no deja poner el aviso. Sustituye
+      la política que tuviera el tema.
+    orden: aws sns set-topic-attributes --topic-arn {tema_arn} --attribute-name Policy --attribute-value file://{fichero:sns-desde-s3.json}
+    deshace: "no"
+  - id: aviso
+    titulo: aviso de objetos creados y borrados
+    explica: >
+      S3 publica en el tema cada vez que se crea (s3:ObjectCreated:*) o se
+      borra (s3:ObjectRemoved:*) un objeto bajo el prefijo. Al ponerlo, S3
+      manda un s3:TestEvent para probar que puede. Leer un objeto no avisa.
+    orden: aws s3api put-bucket-notification-configuration --bucket {bucket_nombre} --notification-configuration file://{fichero:bucket-aviso.json}
+    deshace: aws s3api put-bucket-notification-configuration --bucket {bucket_nombre} --notification-configuration file://{fichero:bucket-sin-aviso.json}

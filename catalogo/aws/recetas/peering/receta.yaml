@@ -1,0 +1,252 @@
+receta: peering
+titulo: peering entre dos vpc
+grupo: redes
+orden: 2
+proveedor: aws
+origen: MP5163 · práctica 2.6
+resumen: conexión, rutas, reglas
+programas: [aws]
+describe: >
+  Une dos VPC que ya existen para que sus máquinas se hablen por IP
+  privada: la conexión, su aceptación, rutas en los dos sentidos y abrir
+  el ssh y el ping de una a otra.
+
+valores:
+  vpc_a:          { titulo: vpc a (nombre o id), defecto: "{patron:vpc}" }
+  vpc_b:          { titulo: vpc b (nombre o id), defecto: "{patron:vpc}-2" }
+  peering_nombre: { titulo: peering · nombre, defecto: "Peering-{perfil.alumno}" }
+  grupos:         { titulo: abrir ssh y ping en los grupos, tipo: si_no, defecto: sí }
+  grupo_a:        { titulo: grupo de la vpc a (nombre o id), defecto: default, cuando: grupos }
+  grupo_b:        { titulo: grupo de la vpc b (nombre o id), defecto: default, cuando: grupos }
+  nacl:           { titulo: reglas en las nacl, tipo: si_no, defecto: no, explica: "Hace falta si las vpc tienen nacl propias; la de por defecto ya lo deja pasar todo." }
+
+variantes:
+  practica-2.6:
+    describe: el peering de la práctica 2.6 entre las dos vpc del curso
+    vpc_a: cloud-samu
+    vpc_b: cloud-samu-2
+    peering_nombre: Peering-VPC1-a-VPC2
+
+pasos:
+  # --- las dos vpc, por nombre o por id ---
+  - id: vpc_a
+    titulo: vpc a
+    explica: >
+      Se busca por nombre; si no hay ninguna con ese nombre, se mira como
+      id. Su CIDR hace falta para las rutas y las reglas de la otra.
+    # MOTIVO -> Por nombre o por id en el mismo «existe»: comprobar solo mira
+    # el «existe», y con un id no la encontraba.
+    existe: aws ec2 describe-vpcs
+    guarda_si_existe: { vpc_a_id: "Vpcs[?VpcId=='{vpc_a}' || Tags[?Key=='Name' && Value=='{vpc_a}']] | [0].VpcId", cidr_a: "Vpcs[?VpcId=='{vpc_a}' || Tags[?Key=='Name' && Value=='{vpc_a}']] | [0].CidrBlock" }
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_a}
+    guarda: { vpc_a_id: "Vpcs[0].VpcId", cidr_a: "Vpcs[0].CidrBlock" }
+    deshace: "no"
+    si_falla:
+      InvalidVpcID.Malformed: { cambia: vpc_a, dice: no hay ninguna vpc con ese nombre ni ese id }
+      InvalidVpcID.NotFound: { cambia: vpc_a, dice: no hay ninguna vpc con ese nombre ni ese id }
+  - id: vpc_b
+    titulo: vpc b
+    explica: >
+      Solo se lee: se busca la VPC b por su nombre o su id. Su CIDR hace falta
+      para las rutas y las reglas de la otra.
+    existe: aws ec2 describe-vpcs
+    guarda_si_existe: { vpc_b_id: "Vpcs[?VpcId=='{vpc_b}' || Tags[?Key=='Name' && Value=='{vpc_b}']] | [0].VpcId", cidr_b: "Vpcs[?VpcId=='{vpc_b}' || Tags[?Key=='Name' && Value=='{vpc_b}']] | [0].CidrBlock" }
+    orden: aws ec2 describe-vpcs --vpc-ids {vpc_b}
+    guarda: { vpc_b_id: "Vpcs[0].VpcId", cidr_b: "Vpcs[0].CidrBlock" }
+    deshace: "no"
+    si_falla:
+      InvalidVpcID.Malformed: { cambia: vpc_b, dice: no hay ninguna vpc con ese nombre ni ese id }
+      InvalidVpcID.NotFound: { cambia: vpc_b, dice: no hay ninguna vpc con ese nombre ni ese id }
+
+  # --- la conexión ---
+  - id: peering
+    titulo: peering
+    usa: peering-crear
+    con: { vpc_id: "{vpc_a_id}", otra_vpc_id: "{vpc_b_id}", peering_nombre: "{peering_nombre}" }
+
+  # --- rutas en los dos sentidos, en todas las tablas de cada vpc ---
+  - id: tablas
+    titulo: tablas de rutas de la vpc a
+    explica: >
+      Se leen todas las tablas de rutas de la VPC a: a cada una se le pone la
+      ruta hacia el CIDR de la b.
+    orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_a_id}
+    guarda: { tablas_a: "RouteTables[].RouteTableId" }
+    deshace: "no"
+  - id: tablas_b
+    titulo: tablas de rutas de la vpc b
+    explica: >
+      Igual con la VPC b: sin la ruta de vuelta, los paquetes llegan pero la
+      respuesta no.
+    orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_b_id}
+    guarda: { tablas_b: "RouteTables[].RouteTableId" }
+    deshace: "no"
+  - id: rutas_a
+    titulo: de a hacia b por el peering
+    repite: tablas_a
+    usa: ruta-peering
+    con: { tabla_id: "{elemento}", peering_id: "{peering_id}", destino: "{cidr_b}" }
+  - id: rutas_b
+    titulo: de b hacia a por el peering
+    repite: tablas_b
+    usa: ruta-peering
+    con: { tabla_id: "{elemento}", peering_id: "{peering_id}", destino: "{cidr_a}" }
+
+  # --- grupos de seguridad ---
+  - id: grupo_a
+    titulo: grupo de la vpc a
+    explica: >
+      Solo se lee: el grupo de seguridad de las máquinas de la VPC a, que
+      tiene que dejar entrar lo que viene del CIDR de la b.
+    cuando: grupos
+    existe: aws ec2 describe-security-groups --filters Name=vpc-id,Values={vpc_a_id}
+    guarda_si_existe: { grupo_a_id: "SecurityGroups[?GroupId=='{grupo_a}' || GroupName=='{grupo_a}'] | [0].GroupId" }
+    orden: aws ec2 describe-security-groups --group-ids {grupo_a}
+    guarda: { grupo_a_id: "SecurityGroups[0].GroupId" }
+    deshace: "no"
+    si_falla:
+      InvalidGroupId.Malformed: { cambia: grupo_a, dice: no hay ningún grupo con ese nombre en la vpc a ni ese id }
+      InvalidGroup.NotFound: { cambia: grupo_a, dice: no hay ningún grupo con ese nombre en la vpc a ni ese id }
+  - id: grupo_b
+    titulo: grupo de la vpc b
+    explica: >
+      Igual con el grupo de la VPC b, que deja entrar lo que viene del CIDR de
+      la a.
+    cuando: grupos
+    existe: aws ec2 describe-security-groups --filters Name=vpc-id,Values={vpc_b_id}
+    guarda_si_existe: { grupo_b_id: "SecurityGroups[?GroupId=='{grupo_b}' || GroupName=='{grupo_b}'] | [0].GroupId" }
+    orden: aws ec2 describe-security-groups --group-ids {grupo_b}
+    guarda: { grupo_b_id: "SecurityGroups[0].GroupId" }
+    deshace: "no"
+    si_falla:
+      InvalidGroupId.Malformed: { cambia: grupo_b, dice: no hay ningún grupo con ese nombre en la vpc b ni ese id }
+      InvalidGroup.NotFound: { cambia: grupo_b, dice: no hay ningún grupo con ese nombre en la vpc b ni ese id }
+  - id: grupo_a_ssh
+    titulo: ssh de b a a
+    cuando: grupos
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_a_id}", protocolo: tcp, puerto: "22", origen: "{cidr_b}" }
+  - id: grupo_a_ping
+    titulo: ping de b a a
+    cuando: grupos
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_a_id}", protocolo: icmp, puerto: "-1", origen: "{cidr_b}" }
+  - id: grupo_b_ssh
+    titulo: ssh de a a b
+    cuando: grupos
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_b_id}", protocolo: tcp, puerto: "22", origen: "{cidr_a}" }
+  - id: grupo_b_ping
+    titulo: ping de a a b
+    cuando: grupos
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_b_id}", protocolo: icmp, puerto: "-1", origen: "{cidr_a}" }
+
+  # --- nacl: sin estado, cada sentido y su vuelta ---
+  - id: nacls
+    titulo: nacl de la vpc a
+    explica: >
+      Se leen las NACL de la VPC a. Como no tienen estado, cada una necesita
+      reglas de entrada y de salida para el CIDR de la b.
+    cuando: nacl
+    orden: aws ec2 describe-network-acls --filters Name=vpc-id,Values={vpc_a_id}
+    guarda: { nacls_a: "NetworkAcls[].NetworkAclId" }
+    deshace: "no"
+  - id: nacls_b
+    titulo: nacl de la vpc b
+    explica: >
+      Igual con las NACL de la VPC b, para el CIDR de la a.
+    cuando: nacl
+    orden: aws ec2 describe-network-acls --filters Name=vpc-id,Values={vpc_b_id}
+    guarda: { nacls_b: "NetworkAcls[].NetworkAclId" }
+    deshace: "no"
+  - id: nacl_a_e200
+    titulo: "nacl de a · entra ssh desde b"
+    cuando: nacl
+    repite: nacls_a
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{elemento}", numero: "200", protocolo: tcp, desde: "22", hasta: "22", cidr: "{cidr_b}" }
+  - id: nacl_a_e210
+    titulo: "nacl de a · entran respuestas de b"
+    cuando: nacl
+    repite: nacls_a
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{elemento}", numero: "210", protocolo: tcp, desde: "1024", hasta: "65535", cidr: "{cidr_b}" }
+  - id: nacl_a_e220
+    titulo: "nacl de a · entra ping desde b"
+    cuando: nacl
+    repite: nacls_a
+    usa: nacl-regla-ping-entrada
+    con: { nacl_id: "{elemento}", numero: "220", cidr: "{cidr_b}" }
+  - id: nacl_a_s200
+    titulo: "nacl de a · sale ssh hacia b"
+    cuando: nacl
+    repite: nacls_a
+    usa: nacl-regla-salida
+    con: { nacl_id: "{elemento}", numero: "200", protocolo: tcp, desde: "22", hasta: "22", cidr: "{cidr_b}" }
+  - id: nacl_a_s210
+    titulo: "nacl de a · salen respuestas hacia b"
+    cuando: nacl
+    repite: nacls_a
+    usa: nacl-regla-salida
+    con: { nacl_id: "{elemento}", numero: "210", protocolo: tcp, desde: "1024", hasta: "65535", cidr: "{cidr_b}" }
+  - id: nacl_a_s220
+    titulo: "nacl de a · sale ping hacia b"
+    cuando: nacl
+    repite: nacls_a
+    usa: nacl-regla-ping-salida
+    con: { nacl_id: "{elemento}", numero: "220", cidr: "{cidr_b}" }
+  - id: nacl_b_e200
+    titulo: "nacl de b · entra ssh desde a"
+    cuando: nacl
+    repite: nacls_b
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{elemento}", numero: "200", protocolo: tcp, desde: "22", hasta: "22", cidr: "{cidr_a}" }
+  - id: nacl_b_e210
+    titulo: "nacl de b · entran respuestas de a"
+    cuando: nacl
+    repite: nacls_b
+    usa: nacl-regla-entrada
+    con: { nacl_id: "{elemento}", numero: "210", protocolo: tcp, desde: "1024", hasta: "65535", cidr: "{cidr_a}" }
+  - id: nacl_b_e220
+    titulo: "nacl de b · entra ping desde a"
+    cuando: nacl
+    repite: nacls_b
+    usa: nacl-regla-ping-entrada
+    con: { nacl_id: "{elemento}", numero: "220", cidr: "{cidr_a}" }
+  - id: nacl_b_s200
+    titulo: "nacl de b · sale ssh hacia a"
+    cuando: nacl
+    repite: nacls_b
+    usa: nacl-regla-salida
+    con: { nacl_id: "{elemento}", numero: "200", protocolo: tcp, desde: "22", hasta: "22", cidr: "{cidr_a}" }
+  - id: nacl_b_s210
+    titulo: "nacl de b · salen respuestas hacia a"
+    cuando: nacl
+    repite: nacls_b
+    usa: nacl-regla-salida
+    con: { nacl_id: "{elemento}", numero: "210", protocolo: tcp, desde: "1024", hasta: "65535", cidr: "{cidr_a}" }
+  - id: nacl_b_s220
+    titulo: "nacl de b · sale ping hacia a"
+    cuando: nacl
+    repite: nacls_b
+    usa: nacl-regla-ping-salida
+    con: { nacl_id: "{elemento}", numero: "220", cidr: "{cidr_a}" }
+
+comprobaciones:
+  - titulo: el peering está activo
+    orden: aws ec2 describe-vpc-peering-connections --vpc-peering-connection-ids {peering_id}
+    extrae: "VpcPeeringConnections[0].Status.Code"
+    es: active
+  - titulo: la vpc a llega a b por el peering
+    orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_a_id}
+    extrae: "length(RouteTables[?Routes[?DestinationCidrBlock=='{cidr_b}' && VpcPeeringConnectionId=='{peering_id}']]) == length(RouteTables)"
+    es: true
+  - titulo: la vpc b llega a a por el peering
+    orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_b_id}
+    extrae: "length(RouteTables[?Routes[?DestinationCidrBlock=='{cidr_a}' && VpcPeeringConnectionId=='{peering_id}']]) == length(RouteTables)"
+    es: true
+  - titulo: ping y ssh de una a otra
+    manual: >
+      desde una máquina de la vpc a, «ping» a la ip privada de una de la
+      vpc b, y «ssh» si tienes la clave; y al revés

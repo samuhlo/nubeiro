@@ -1,0 +1,28 @@
+# Tipo de recurso «plantilla-lanzamiento» para el explorador. Formato en docs/design/recetas.md.
+recurso: plantilla-lanzamiento
+titulo: plantilla de lanzamiento
+plural: plantillas de lanzamiento
+grupo: cómputo
+orden: 6
+servicio: EC2
+lista:
+  orden: aws ec2 describe-launch-templates
+  elementos: "LaunchTemplates[]"
+  id: LaunchTemplateId
+  nombre: LaunchTemplateName
+  columnas:
+    versión por defecto: DefaultVersionNumber
+    última: LatestVersionNumber
+ver:
+  orden: aws ec2 describe-launch-template-versions --launch-template-id {id} --versions $Default
+  elemento: "LaunchTemplateVersions[0]"
+  campos:
+    - { titulo: nombre, valor: LaunchTemplateName }
+    - { titulo: versión, valor: VersionNumber }
+    - { titulo: tipo, valor: LaunchTemplateData.InstanceType }
+    - { titulo: ami, valor: LaunchTemplateData.ImageId, recurso: imagen }
+    - { titulo: clave, valor: LaunchTemplateData.KeyName }
+consola: "ec2/home?region={region}#LaunchTemplateDetails:launchTemplateId={id}"
+borrar: aws ec2 delete-launch-template --launch-template-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

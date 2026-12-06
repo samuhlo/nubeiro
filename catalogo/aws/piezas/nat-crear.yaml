@@ -1,0 +1,36 @@
+pieza: nat-crear
+titulo: crear un nat gateway
+sobre: subred
+grupo: redes
+resumen: salida a internet para una subred privada
+valores:
+  subred_id:  { titulo: subred pública, tipo: recurso, de: subred }
+  nat_nombre: { titulo: nat · nombre, defecto: "NAT-{perfil.alumno}" }
+  eip_nombre: { titulo: ip elástica · nombre, defecto: "EIP-NAT-{perfil.alumno}" }
+pasos:
+  - id: eip
+    titulo: ip elástica del nat
+    explica: >
+      Un NAT gateway público necesita una IP elástica: es la dirección con la
+      que sale a internet todo lo de la subred privada. Mientras existe, se
+      paga.
+    existe: aws ec2 describe-addresses --filters Name=tag:Name,Values={eip_nombre}
+    guarda_si_existe: { eip_id: "Addresses[0].AllocationId" }
+    orden: aws ec2 allocate-address --domain vpc {etiquetas:elastic-ip:eip_nombre}
+    guarda: { eip_id: AllocationId }
+    deshace: aws ec2 release-address --allocation-id {eip_id}
+  - id: nat
+    titulo: nat gateway
+    explica: >
+      Un NAT gateway deja salir a internet a lo que no tiene IP pública (la
+      subred privada), sin dejar que entren desde fuera. Va en la subred
+      pública y cuesta dinero por hora: se borra al acabar.
+    existe: aws ec2 describe-nat-gateways --filter Name=tag:Name,Values={nat_nombre} Name=state,Values=pending,available Name=subnet-id,Values={subred_id}
+    guarda_si_existe: { nat_id: "NatGateways[0].NatGatewayId" }
+    orden: aws ec2 create-nat-gateway --subnet-id {subred_id} --allocation-id {eip_id} {etiquetas:natgateway:nat_nombre}
+    guarda: { nat_id: NatGateway.NatGatewayId }
+    espera: aws ec2 wait nat-gateway-available --nat-gateway-ids {nat_id}
+    deshace:
+      - aws ec2 delete-nat-gateway --nat-gateway-id {nat_id}
+      - aws ec2 wait nat-gateway-deleted --nat-gateway-ids {nat_id}
+    consola: nat-gateway

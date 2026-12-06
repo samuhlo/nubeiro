@@ -1,0 +1,19 @@
+pieza: endpoint-s3
+titulo: crear un endpoint de s3
+sobre: vpc
+grupo: redes
+valores:
+  vpc_id:   { titulo: vpc, tipo: recurso, de: vpc }
+  tabla_id: { titulo: tabla de rutas, tipo: recurso, de: tabla-rutas }
+pasos:
+  - id: endpoint
+    titulo: endpoint de s3
+    explica: >
+      Un endpoint de tipo gateway deja llegar a S3 desde la VPC sin pasar
+      por internet: es una ruta más en la tabla de la subred, y es gratis.
+    orden: >
+      aws ec2 create-vpc-endpoint --vpc-id {vpc_id} --vpc-endpoint-type Gateway
+      --service-name com.amazonaws.{region}.s3 --route-table-ids {tabla_id}
+    guarda: { endpoint_id: VpcEndpoint.VpcEndpointId }
+    deshace: aws ec2 delete-vpc-endpoints --vpc-endpoint-ids {endpoint_id}
+    consola: endpoint

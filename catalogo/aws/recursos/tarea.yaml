@@ -1,0 +1,16 @@
+# Tipo de recurso «tarea» para el explorador. Formato en docs/design/recetas.md.
+recurso: tarea
+titulo: tarea
+plural: tareas
+grupo: contenedores y lotes
+orden: 4
+servicio: ECS
+explica: Se listan dentro de cada clúster; desde un clúster se ven las suyas.
+lista:
+  orden: aws ecs list-tasks
+  desde: cluster-ecs
+  elementos: "taskArns[]"
+  id: "@"
+  nombre: "@"
+consola: "ecs/v2/clusters?region={region}"
+borrar: aws ecs stop-task --task {id}

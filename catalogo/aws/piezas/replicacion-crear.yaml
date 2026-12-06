@@ -1,0 +1,22 @@
+pieza: replicacion-crear
+titulo: replicar un bucket en otro
+sobre: bucket
+grupo: almacenamiento
+valores:
+  bucket_nombre: { titulo: bucket de origen, tipo: recurso, de: bucket }
+  destino:       { titulo: bucket de destino, tipo: recurso, de: bucket }
+  regla_nombre:  { titulo: regla · nombre, defecto: "replicar-en-{destino}" }
+  prefijo:       { titulo: "prefijo (vacío, todo el bucket)", defecto: "" }
+  marcadores:    { titulo: replicar los marcadores de borrado, tipo: eleccion, de: [Disabled, Enabled], defecto: Disabled }
+  rol_arn:       { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí, explica: "En Learner Lab no se crean roles: la replicación usa LabRole." }
+pasos:
+  - id: replicacion
+    titulo: regla de replicación
+    explica: >
+      S3 copia al otro bucket lo que se sube al origen bajo el prefijo, a
+      partir de ahora (lo de antes no). Exige versionado en los dos. La
+      orden va a la región del bucket de origen.
+    existe: aws s3api get-bucket-replication --bucket {bucket_nombre}
+    guarda_si_existe: { regla_id: "ReplicationConfiguration.Rules[0].ID" }
+    orden: aws s3api put-bucket-replication --bucket {bucket_nombre} --replication-configuration file://{fichero:replicacion.json}
+    deshace: aws s3api delete-bucket-replication --bucket {bucket_nombre}

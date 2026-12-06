@@ -1,0 +1,26 @@
+# Tipo de recurso «definicion-tarea» para el explorador. Formato en docs/design/recetas.md.
+recurso: definicion-tarea
+titulo: definición de tarea
+plural: definiciones de tarea
+grupo: contenedores y lotes
+orden: 3
+servicio: ECS
+lista:
+  orden: aws ecs list-task-definitions --status ACTIVE
+  elementos: "taskDefinitionArns[]"
+  id: "@"
+  nombre: "@"
+ver:
+  orden: aws ecs describe-task-definition --task-definition {id}
+  elemento: taskDefinition
+  campos:
+    - { titulo: familia, valor: family }
+    - { titulo: revisión, valor: revision }
+    - { titulo: cpu, valor: cpu }
+    - { titulo: memoria, valor: memory }
+    - { titulo: rol de la tarea, valor: taskRoleArn }
+  listas:
+    - { titulo: contenedores, elementos: "containerDefinitions[]", texto: "join(' · ', [name, image])" }
+    - { titulo: variables, elementos: "containerDefinitions[0].environment[]", texto: "join('=', [name, value])" }
+consola: "ecs/v2/task-definitions?region={region}"
+borrar: aws ecs deregister-task-definition --task-definition {id}

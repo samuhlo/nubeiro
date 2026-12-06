@@ -1,0 +1,298 @@
+receta: servidor-web
+titulo: servidor web
+grupo: cómputo
+orden: 3
+proveedor: aws
+origen: MP5161 · práctica 02 y A1
+resumen: ec2, disco, ami, copia
+programas: [aws, curl]
+describe: >
+  Una máquina con Apache por user-data en la VPC por defecto, con su grupo
+  de seguridad. Lo demás se elige: segundo disco montado, ampliar discos,
+  cambiar el tipo, alarma de CPU, una AMI y una copia lanzada desde ella.
+
+valores:
+  zona:            { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
+  maquina_nombre:  { titulo: máquina · nombre, defecto: "{patron:instancia:Web}" }
+  tipo:            { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
+  clave:           { titulo: clave, defecto: "{perfil.defecto.clave}" }
+  raiz_gib:        { titulo: disco raíz · gib, tipo: numero, defecto: "{perfil.defecto.disco.gib}" }
+  perfil_lab:      { titulo: perfil de instancia (LabInstanceProfile), tipo: si_no, defecto: sí }
+  grupo_nombre:    { titulo: grupo · nombre, defecto: "{patron:grupo-seguridad:Web}" }
+  base_web:        { titulo: la máquina abre el 80, tipo: si_no, defecto: sí, explica: "El 22 se abre siempre." }
+  origen:          { titulo: desde dónde se entra, tipo: cidr, defecto: 0.0.0.0/0, avanzado: sí }
+
+  segundo_disco:   { titulo: segundo disco, tipo: si_no, defecto: no, explica: "Se crea, se adjunta y el user-data lo formatea y lo monta en /datos." }
+  disco2_nombre:   { titulo: segundo disco · nombre, defecto: "disco-{perfil.alumno}", cuando: segundo_disco }
+  disco2_gib:      { titulo: segundo disco · gib, tipo: numero, defecto: 8, cuando: segundo_disco }
+  disco2_tipo:     { titulo: segundo disco · tipo, tipo: eleccion, de: [gp3, gp2], defecto: gp3, cuando: segundo_disco }
+  ampliar_raiz:    { titulo: ampliar el disco raíz, tipo: si_no, defecto: no }
+  raiz_gib_nuevo:  { titulo: disco raíz · gib nuevos, tipo: numero, defecto: 10, cuando: ampliar_raiz }
+  ampliar_disco2:  { titulo: ampliar el segundo disco, tipo: si_no, defecto: no, cuando: segundo_disco }
+  disco2_gib_nuevo: { titulo: segundo disco · gib nuevos, tipo: numero, defecto: 12, cuando: ampliar_disco2 }
+  cambiar_tipo:    { titulo: cambiar el tipo, tipo: si_no, defecto: no, explica: "Para, cambia y arranca: la ip pública cambia." }
+  tipo_nuevo:      { titulo: tipo nuevo, tipo: eleccion, de: tipos-instancia, defecto: t3.small, cuando: cambiar_tipo }
+  alarma:          { titulo: alarma de cpu, tipo: si_no, defecto: no }
+  umbral:          { titulo: umbral de cpu %, tipo: numero, defecto: 80, cuando: alarma }
+
+  ami:             { titulo: crear una ami, tipo: si_no, defecto: no }
+  ami_nombre:      { titulo: ami · nombre, defecto: "ami-web-{perfil.alumno}", cuando: ami }
+  copia:           { titulo: lanzar una copia desde la ami, tipo: si_no, defecto: no, cuando: ami }
+  copia_nombre:    { titulo: copia · nombre, defecto: "{patron:instancia:Copia}", cuando: copia }
+  grupo_copia:     { titulo: grupo de la copia · nombre, defecto: "{patron:grupo-seguridad:Copia}", cuando: copia }
+  puertos_copia:   { titulo: puertos de la copia, tipo: lista, defecto: ["22", "80"], cuando: copia }
+
+  proyecto:        { titulo: etiqueta proyecto, defecto: "", avanzado: sí }
+  responsable:     { titulo: etiqueta responsable, defecto: "", avanzado: sí }
+  funcion_base:    { titulo: etiqueta función de la máquina, defecto: "", avanzado: sí }
+  funcion_copia:   { titulo: etiqueta función de la copia, defecto: "", avanzado: sí, cuando: copia }
+
+etiquetas:
+  proyecto: "{proyecto}"
+  responsable: "{responsable}"
+
+variantes:
+  practica-02:
+    describe: la práctica 02 de MP5161, de la máquina a la ami y su copia
+    maquina_nombre: ec2-web-base
+    tipo: t3.micro
+    clave: vockey
+    base_web: sí
+    ampliar_raiz: sí
+    raiz_gib_nuevo: 10
+    ami: sí
+    ami_nombre: ami-web-apache
+    copia: sí
+    copia_nombre: ec2-web-copia
+    grupo_copia: SG-web
+    puertos_copia: ["22", "80"]
+  a1:
+    describe: la actividad A1 de MP5161 (ec2, ebs y ami)
+    zona: us-east-1d
+    maquina_nombre: ec2-base
+    tipo: t2.micro
+    grupo_nombre: SG-EC2-Base
+    base_web: no
+    segundo_disco: sí
+    disco2_nombre: disco_aux
+    disco2_gib: 8
+    disco2_tipo: gp3
+    ampliar_disco2: sí
+    disco2_gib_nuevo: 12
+    cambiar_tipo: sí
+    tipo_nuevo: t2.medium
+    alarma: sí
+    umbral: 80
+    ami: sí
+    ami_nombre: ami-servidor-web
+    copia: sí
+    copia_nombre: ec2-web
+    grupo_copia: SG-EC2-Web
+    puertos_copia: ["22", "80", "443"]
+    proyecto: MP5161-UD2
+    responsable: Samuel-Lopez-Lopez
+    funcion_base: base
+    funcion_copia: web
+
+pasos:
+  # --- dónde: la vpc por defecto ---
+  - id: vpc
+    titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto con una subred pública en cada
+      zona; aquí no se crea red.
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: subred
+    titulo: subred por defecto de la zona
+    explica: >
+      La VPC por defecto trae una subred pública en cada zona, con IP pública
+      automática y ruta a internet. Se usa la de la zona elegida; no se crea
+      ni se borra.
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
+    guarda: { subred_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+
+  # --- grupo y máquina ---
+  - id: grupo
+    titulo: grupo de seguridad
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_nombre}", descripcion: "ssh y web a {maquina_nombre}" }
+    guarda: { grupo_id: grupo_id }
+  - id: grupo_ssh
+    titulo: abre el 22
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_id}", protocolo: tcp, puerto: "22", origen: "{origen}" }
+  - id: grupo_web
+    titulo: abre el 80
+    cuando: base_web
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_id}", protocolo: tcp, puerto: "80", origen: "{origen}" }
+  - id: maquina
+    titulo: máquina
+    usa: maquina-crear
+    con:
+      subred_id: "{subred_id}"
+      grupo_id: "{grupo_id}"
+      maquina_nombre: "{maquina_nombre}"
+      tipo: "{tipo}"
+      clave: "{clave}"
+      disco_gib: "{raiz_gib}"
+      perfil_lab: "{perfil_lab}"
+      web_texto: "{maquina_nombre}"
+      montar_disco: "{segundo_disco}"
+    etiquetas: { funcion: "{funcion_base}" }
+    guarda: { base_id: maquina_id, base_ip: ip_publica }
+
+  # --- discos ---
+  - id: disco2
+    titulo: segundo disco
+    cuando: segundo_disco
+    usa: volumen-crear
+    con: { volumen_nombre: "{disco2_nombre}", zona: "{zona}", gib: "{disco2_gib}", volumen_tipo: "{disco2_tipo}" }
+    etiquetas: { funcion: "{funcion_base}" }
+    guarda: { disco2_id: volumen_id }
+  - id: disco2_adjuntar
+    titulo: adjuntar el segundo disco
+    cuando: segundo_disco
+    usa: volumen-adjuntar
+    con: { volumen_id: "{disco2_id}", maquina_id: "{base_id}", dispositivo: /dev/sdf }
+  - id: raiz
+    titulo: disco raíz
+    explica: >
+      Solo se lee: el id del disco raíz de la máquina, que es el que se
+      amplía.
+    cuando: ampliar_raiz
+    orden: aws ec2 describe-instances --instance-ids {base_id}
+    guarda: { raiz_id: "Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId" }
+    deshace: "no"
+  - id: raiz_ampliar
+    titulo: ampliar el disco raíz
+    cuando: ampliar_raiz
+    usa: volumen-ampliar
+    con: { volumen_id: "{raiz_id}", gib: "{raiz_gib_nuevo}" }
+  - id: disco2_ampliar
+    titulo: ampliar el segundo disco
+    cuando: ampliar_disco2
+    usa: volumen-ampliar
+    con: { volumen_id: "{disco2_id}", gib: "{disco2_gib_nuevo}" }
+
+  # --- tipo y alarma ---
+  - id: tipo
+    titulo: cambiar el tipo
+    cuando: cambiar_tipo
+    usa: maquina-tipo
+    con: { maquina_id: "{base_id}", tipo: "{tipo_nuevo}" }
+  - id: ip_nueva
+    titulo: ip pública tras arrancar
+    explica: >
+      Al parar y arrancar, la máquina recibe otra IP pública (si no es
+      elástica). Se lee la nueva.
+    cuando: cambiar_tipo
+    orden: aws ec2 describe-instances --instance-ids {base_id}
+    guarda: { base_ip: "Reservations[0].Instances[0].PublicIpAddress" }
+    deshace: "no"
+  - id: alarma
+    titulo: alarma de cpu
+    cuando: alarma
+    usa: alarma-cpu
+    con: { maquina_id: "{base_id}", alarma_nombre: "cpu-alta-{maquina_nombre}", umbral: "{umbral}" }
+
+  # --- ami y copia ---
+  - id: ami
+    titulo: ami de la máquina
+    cuando: ami
+    usa: imagen-crear
+    con: { maquina_id: "{base_id}", imagen_nombre: "{ami_nombre}" }
+  - id: grupo_copia
+    titulo: grupo de la copia
+    cuando: copia
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_copia}", descripcion: "puertos de {copia_nombre}" }
+    guarda: { grupo_copia_id: grupo_id }
+  - id: grupo_copia_puertos
+    titulo: abre los puertos de la copia
+    cuando: copia
+    repite: puertos_copia
+    usa: regla-anadir
+    con: { grupo_id: "{grupo_copia_id}", protocolo: tcp, puerto: "{elemento}", origen: "{origen}" }
+  - id: copia
+    titulo: copia desde la ami
+    cuando: copia
+    usa: maquina-crear
+    con:
+      subred_id: "{subred_id}"
+      grupo_id: "{grupo_copia_id}"
+      maquina_nombre: "{copia_nombre}"
+      ami: "{imagen_id}"
+      tipo: "{tipo}"
+      clave: "{clave}"
+      disco_gib: "{imagen_gib}"
+      perfil_lab: "{perfil_lab}"
+      web_texto: "{copia_nombre}"
+    etiquetas: { funcion: "{funcion_copia}" }
+    guarda: { copia_id: maquina_id, copia_ip: ip_publica }
+  # MOTIVO -> La AMI lleva también el segundo disco, y la copia lo recibe
+  # con DeleteOnTermination a no: al terminarla, el disco se quedaba suelto
+  # (visto en el lab con a1).
+  - id: copia_disco2
+    titulo: el segundo disco de la copia se borra con ella
+    explica: >
+      Al lanzar desde la AMI, el segundo disco de la copia no se borra al
+      terminarla. Se le cambia para que se borre con ella y no quede un
+      disco suelto pagándose.
+    cuando: [copia, segundo_disco]
+    orden: >
+      aws ec2 modify-instance-attribute --instance-id {copia_id}
+      --block-device-mappings file://{fichero:disco2-se-borra.json}
+    deshace: "no"
+
+comprobaciones:
+  - titulo: la máquina responde por http
+    cuando: base_web
+    orden: curl -s -m 5 http://{base_ip}
+    contiene: "{maquina_nombre}"
+  - titulo: la copia responde por http
+    cuando: copia
+    orden: curl -s -m 5 http://{copia_ip}
+    contiene: "{copia_nombre}"
+  - titulo: el segundo disco está adjunto
+    cuando: segundo_disco
+    orden: aws ec2 describe-volumes --volume-ids {disco2_id}
+    extrae: "Volumes[0].State"
+    es: in-use
+  - titulo: el segundo disco tiene su tamaño
+    cuando: ampliar_disco2
+    orden: aws ec2 describe-volumes --volume-ids {disco2_id}
+    extrae: "Volumes[0].Size"
+    es: "{disco2_gib_nuevo}"
+  - titulo: el disco raíz tiene su tamaño
+    cuando: ampliar_raiz
+    orden: aws ec2 describe-volumes --volume-ids {raiz_id}
+    extrae: "Volumes[0].Size"
+    es: "{raiz_gib_nuevo}"
+  - titulo: la máquina tiene el tipo nuevo
+    cuando: cambiar_tipo
+    orden: aws ec2 describe-instances --instance-ids {base_id}
+    extrae: "Reservations[0].Instances[0].InstanceType"
+    es: "{tipo_nuevo}"
+  - titulo: la alarma está puesta
+    cuando: alarma
+    orden: aws cloudwatch describe-alarms --alarm-names cpu-alta-{maquina_nombre}
+    extrae: "MetricAlarms[0].Threshold"
+    es: "{umbral}"
+  - titulo: la ami está disponible
+    cuando: ami
+    orden: aws ec2 describe-images --image-ids {imagen_id}
+    extrae: "Images[0].State"
+    es: available
+  - titulo: el segundo disco está montado
+    cuando: segundo_disco
+    manual: dentro de la máquina (ssh ec2-user@{base_ip}), «df -h /datos» enseña el disco
+  - titulo: la partición ocupa el disco ampliado
+    cuando: ampliar_raiz
+    manual: >
+      dentro de la máquina, «lsblk» enseña el disco con los gib nuevos; si la
+      partición no ha crecido sola, «sudo growpart /dev/nvme0n1 1» y «sudo
+      xfs_growfs -d /»

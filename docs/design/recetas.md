@@ -6,12 +6,17 @@ Lo que nubeiro sabe hacer está en cinco tipos de archivo. Este documento fija s
 aws/
   proveedor.yaml               qué programa es, cómo saber quién soy, enlaces a la consola
   recursos/vpc.yaml            cómo listar, ver y qué se le puede hacer a un tipo de recurso
+  listas/zonas.yaml            de dónde salen las opciones de un valor «eleccion»
   piezas/vpc-crear.yaml        una operación
   tarifas/s3.yaml              precios de lista, con fecha y fuente
   recetas/red-publica-privada/
     receta.yaml                una práctica entera
     user-data.sh               ficheros que la receta usa
 ```
+
+Los de serie van dentro del ejecutable (`catalogo/`); los propios, con la misma forma, en `~/.config/nubeiro/`. Uno propio con el mismo nombre gana al de serie; si el propio está roto, no se usa ninguno de los dos y `receta comprobar` lo dice. Dentro de un archivo, otro se nombra entero (`aws/piezas/nat-crear`) o solo por su nombre (`nat-crear`).
+
+Las claves que el formato no conoce son un error con su línea, también dentro de pasos, valores y esperas.
 
 ## Sustituciones
 
@@ -22,10 +27,21 @@ Dentro de cualquier orden o fichero, `{…}` se sustituye antes de ejecutar:
 | `{vpc_cidr}` | un valor de la receta o algo guardado por un paso anterior |
 | `{perfil.alumno}` | un dato de `perfil.yaml` |
 | `{patron:vpc}` | el nombre que sale del patrón de ese tipo de recurso |
-| `{etiquetas:vpc}` | el `--tag-specifications` completo: `Name`, las etiquetas del perfil y las de la receta |
+| `{etiquetas:vpc}` | el `--tag-specifications` completo: `Name`, las etiquetas del perfil y las de la receta. `Name` sale del valor `vpc_nombre`; `{etiquetas:subnet:publica_nombre}` dice de qué valor sale. La forma la pone `proveedor.yaml` (`etiquetas`) |
 | `{fichero:user-data.sh}` | la ruta a ese fichero, ya con sus propias sustituciones hechas |
-| `{mi_ip}` | la IP pública desde la que se trabaja, con `/32` |
+| `{fichero64:user-data.sh}` | el contenido de ese fichero, con sus sustituciones, en base64 (el user-data de una plantilla de lanzamiento). Vale también dentro de otro fichero (`plantilla.json` lleva `"UserData": "{fichero64:user-data-web.sh}"`); es lo único que vale dentro de un fichero, además de valores y guardados |
+| `{mi_ip}` | la IP pública desde la que se trabaja, con `/32`. Se pregunta una vez, con la orden `mi_ip` de `proveedor.yaml`, y solo si hace falta |
 | `{cuenta}` | el número de cuenta del contexto; `{cuenta.fin}` son sus cuatro últimas cifras |
+| `{region}` | la región en la que cae el paso |
+| `{patron:subred:Publica}` | el patrón con su `{papel}` puesto |
+| `{elemento}`, `{elemento.Key}` | solo en un paso con `repite` |
+| `{escenario}` | solo en las líneas de un `calcula` |
+
+Lo sustituido se escribe como en bash según dónde caiga: fuera de comillas, citado si lleva espacios o símbolos (`Values='cloud samu'`); dentro de comillas, solo escapado. Un valor de tipo lista da varios argumentos fuera de comillas y va separado por comas dentro. Mientras se enseña lo que va a pasar, lo que un paso todavía no ha guardado sale como `<vpc_id>`.
+
+En los ficheros (user-data, JSON) la regla es más laxa: solo es sustitución `{nombre}` con un nombre limpio (letras, cifras, `_`, y `.` o `:` para las partes); las demás llaves son del fichero y `${…}` es de bash.
+
+Un valor por defecto puede usar otros valores (`"SG-{vpc_nombre}"`), el perfil, los patrones, `{cuenta}` y `{region}` (la del contexto: `"proba-{cuenta}-{region}"`); `{mi_ip}` no, que se pregunta al lanzar la orden. Si cambias un valor, se recalculan los que salen de él y no has tocado tú; lo que has escrito tú y lo detectado no se recalculan.
 
 nubeiro añade por su cuenta `--profile`, `--region`, `--output json` y `--no-cli-pager`. La región es la del contexto, salvo que el paso diga otra (ver «Varias regiones»).
 
@@ -97,9 +113,11 @@ comprobaciones:
     manual: entra por ssh a la pública y desde ahí a la privada
 ```
 
+Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas palabras: «vpc, subredes, igw, máquinas», para la lista), `grupo` (el apartado en la lista de recetas: redes, cómputo…), `orden` (su sitio dentro del grupo: el número del catálogo; sin él, detrás y por nombre), `patrones` propios que se suman a los del perfil y `etiquetas` propias.
+
 ### Claves de un valor
 
-`titulo`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`, `carpeta`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada; y cualquier otro que no se pregunta vale su defecto, aunque la variante diga otro: con «claves propias» a no, las máquinas usan `vockey`), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
@@ -111,18 +129,22 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 |---|---|
 | `id`, `titulo` | nombre del paso |
 | `explica` | el porqué, para el modo instructivo |
-| `cuando` | solo se hace si ese valor está a sí |
+| `cuando` | solo se hace si ese valor está a sí; `cuando: no nat`, si está a no. Una lista (`cuando: [privada, maquinas]`) tiene que cumplirse entera. Vale igual en las comprobaciones |
 | `region` | en qué región cae este paso, si no es la del contexto. Un valor (`"{region_b}"`) o una región fija |
 | `repite` | se hace una vez por cada elemento de un valor de tipo lista, o de una lista guardada por un paso anterior (`{elemento}`, `{elemento.Key}`) |
 | `existe` + `guarda_si_existe` | cómo saber si ya está hecho; si lo está, se reutiliza y se salta |
 | `orden` | lo que se ejecuta |
-| `guarda` | qué se saca de la respuesta para pasos posteriores |
+| `entrada` | otra orden cuya salida le llega a `orden` por la entrada estándar, sin enseñarse ni apuntarse: `entrada: aws ecr get-login-password` con `orden: docker login --password-stdin …`. En el guion es una tubería |
+| `opciones` | trozos que se añaden a la orden según un sí/no: `ip_fija: --private-ip-address {ip_privada}`, o `no perfil_lab: …` si está a no; varios separados por comas tienen que cumplirse todos (`"con_clave, no perfil_lab": …`). Así una orden no se escribe una vez por combinación. En el guion van a un array de bash que se llena con `if` |
+| `guarda` | qué se saca de la respuesta para pasos posteriores, con expresiones JMESPath (el dialecto de `aws --query`). Una expresión puede llevar un valor o algo guardado entre llaves, que entra como texto de un literal: `"NetworkAcls[0].Associations[?SubnetId=='{subred_id}'].NetworkAclAssociationId \| [0]"`. Vale igual en `guarda_si_existe`, en la espera y en `extrae`; `comprobar` mira que compilen y que lo de entre llaves se sepa ahí |
 | `espera` | orden que no vuelve hasta que el recurso está listo; o, si AWS CLI no tiene `wait` para eso, una pregunta que se repite (ver «Esperas sin `wait`») |
-| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso |
+| `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. Una orden o una lista de órdenes que se lanzan en orden (`[terminate-instances …, wait instance-terminated …]`). `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta). Un elemento de la lista puede ser una pregunta que se repite hasta una respuesta, con la forma de una espera (`{ orden: …, extrae: …, hasta: DISABLED }`): para lo que AWS CLI no sabe esperar, como deshabilitar una cola de Batch antes de borrarla |
+| `etiquetas` | etiquetas de lo que crea este paso, además de las del perfil y las de la receta (`funcion: web`). Las de la receta llegan también a lo que crean sus piezas; una etiqueta que queda vacía no se pone |
 | `consola` | qué página de la consola abre el enlace de este recurso |
-| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores |
+| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces: con `guarda`, a la receta solo le llega lo renombrado; sin él, todo lo que guarda la pieza. La pieza solo ve sus valores y lo que guardan sus pasos, no lo guardado por la receta; sus ficheros van junto a la pieza |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
-| `si_falla` | arreglos propuestos por código de error (por ejemplo, cambiar el tipo) |
+| `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada; si el dato viene vacío (la contraseña de Windows tarda unos minutos), falla sin escribir nada y se puede volver a intentar. La línea del paso dice dónde quedó. «limpiar» lo borra al terminar, cuando ya no queda nada en la nube para lo que sirva |
+| `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
 
 ### Varias regiones
 
@@ -186,6 +208,39 @@ Hay servicios sin subórdenes `wait` (S3 Control, Batch). Para esos, `espera` es
 
 Un juego de valores con nombre. Sirve para guardar «lo que me pidieron en la práctica X»: se elige la variante y el formulario sale relleno con esos valores, que se pueden seguir cambiando. Samu puede guardar una variante nueva desde la pantalla de valores.
 
+Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/variantes/<receta>.yaml`, con la misma forma (`nombre: { describe, valor: dato… }`). Así no se toca el archivo de la receta, que puede ser de serie. Se juntan con las de la receta al cargar; una guardada con el mismo nombre gana. Se guardan los valores de la variante elegida y los que has escrito tú.
+
+### Tipos de valor
+
+| Tipo | Qué vale |
+|---|---|
+| `texto` | cualquier cosa |
+| `cidr` | IPv4 con su máscara, empezando la red (`10.0.1.5/24` no vale: sería `10.0.1.0/24`); `dentro_de` y `sin_solape` |
+| `numero` | un número (`8`, `0,5`) |
+| `si_no` | `sí`, `si`, `s`, `no`, `n` |
+| `eleccion` | si `de` es una lista fija, uno de ellos; si es una lista o un tipo de recurso, lo que haya en la cuenta |
+| `recurso` | un recurso que ya existe, o crear uno nuevo |
+| `lista` | varios separados por comas |
+| `region` | una de las `regiones` del proveedor |
+| `tamaño` | un número con `MB`, `GB` o `TB` (`500 GB`, `5 TB`) |
+| `carpeta` | una carpeta de tu equipo que existe; `~` al principio es tu home (AWS CLI no lo entiende y le llega la ruta entera) |
+
+### Cómo se ejecuta
+
+- Los pasos van en orden. Un paso con `cuando` a no se salta.
+- **Existe.** Si la orden de `existe` contesta bien y trae todo lo de `guarda_si_existe`, el recurso ya está: se reutiliza, se guarda lo suyo y no se lanza `orden`. Lo reutilizado no lo borra «limpiar»: no lo creó esta ejecución. Un paso cuyo `existe` es su misma orden (leer las ips de una máquina) solo lee: sale como hecho, no como reutilizado, y el guion y `receta leer` no enseñan su `existe`. Si `existe` falla en la nube, es que no está; si falla porque la sesión caducó, el paso falla (no se crea nada a ciegas).
+- **Tramos.** Un paso se hace en tramos: uno solo, uno por elemento de `repite`, uno por paso de la pieza de `usa`, o los dos (`1/nat`). Cada tramo apunta su estado, lo guardado, las órdenes lanzadas y su `deshace` ya sustituido con los ids reales.
+- **Guardados.** Lo que guarda un paso sirve a los siguientes. En un `repite`, cada cosa guardada pasa a ser la lista de lo que guardó cada elemento, en orden. Lo que guarda una pieza sirve igual que si lo guardara el paso.
+- **Espera.** Tras la orden (o al reutilizar), la espera: `aws … wait` o preguntar cada `cada` (15 s si no se dice) hasta `hasta`, como mucho `maximo` (10 min si no se dice). La primera pregunta se apunta en `ordenes.sh`; las demás son la misma.
+- **Fallo.** Un fallo para la ejecución, que queda «a medias»; no se borra nada. Si el código está en `si_falla`, se guarda el arreglo propuesto. Si la orden ya se lanzó y faltaba la espera, al seguir se retoma la espera sin repetir la orden.
+- **Programas.** Antes de empezar se mira que estén instalados los de `programas`; una orden de un programa no declarado no se lanza.
+- **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
+
+- **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite y una espera a medias se retoma sin lanzar otra vez su orden.
+- **Limpiar.** Solo tras escribir el número de la ejecución. Borra lo que creó, en orden inverso y cada cosa en su región; las órdenes de un mismo `deshace` van en el orden escrito. Si un borrado falla, para; lo hecho queda apuntado y al volver a limpiar sigue por ahí. Lo que ya no existe (códigos de `errores.no_existe` del proveedor, `*NotFound` vale para todos los que acaban así) cuenta como borrado. Al terminar, la ejecución queda «limpiada».
+
+`~/.local/state/nubeiro/ejecuciones/0007/ejecucion.json` lleva: receta, contexto, perfil, región, cuenta, variante, los valores con su origen, el estado (`sin empezar`, `en marcha`, `a medias`, `hecha`, `limpiada`), los pasos con sus tramos y lo guardado. Se reescribe entero tras cada cambio.
+
 ## Pieza
 
 Una operación suelta. Misma forma que una receta, normalmente con un solo paso. Declara además sobre qué tipo de recurso actúa, para que aparezca como acción en el explorador.
@@ -217,6 +272,9 @@ Lo que necesita el explorador para enseñar y manejar una clase de recurso.
 recurso: vpc
 titulo: vpc
 plural: vpc
+grupo: redes                  # apartado en el explorador; los grupos van en el orden de proveedor.yaml
+orden: 1                      # posición dentro del grupo
+servicio: EC2                 # la columna de origen
 lista:
   orden: aws ec2 describe-vpcs
   elementos: "Vpcs[]"
@@ -225,16 +283,29 @@ lista:
   columnas:
     cidr: CidrBlock
     por defecto: IsDefault
-detalle:
-  - titulo: subredes
-    recurso: subred
-    filtro: "Name=vpc-id,Values={id}"
-  - titulo: tablas de rutas
-    recurso: tabla-rutas
-    filtro: "Name=vpc-id,Values={id}"
+ver:                          # uno solo: su orden, el elemento, sus campos y sus listas
+  orden: aws ec2 describe-vpcs --vpc-ids {id}
+  elemento: "Vpcs[0]"
+  campos:
+    - { titulo: cidr, valor: CidrBlock }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+detalle:                      # lo relacionado: la lista de ese tipo con este filtro añadido
+  - { titulo: subredes, recurso: subred, filtro: "--filters Name=vpc-id,Values={id}" }
+  - { titulo: tablas de rutas, recurso: tabla-rutas, filtro: "--filters Name=vpc-id,Values={id}" }
 consola: "vpcconsole/home?region={region}#VpcDetails:VpcId={id}"
-borrar: aws ec2 delete-vpc --vpc-id {id}
+borrar: aws ec2 delete-vpc --vpc-id {id}            # o una lista de órdenes
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 ```
+
+- Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
+- Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
+- `lista.desde: cluster-ecs` es para lo que AWS solo lista dentro de otro recurso (tareas por clúster, trabajos por cola): el explorador lista cada clúster y, dentro de cada uno, sus tareas con el filtro del `detalle` del clúster, que tiene que existir.
+- `lista.region: us-west-2` fija la región de un tipo que solo vive en una (el punto de acceso multirregión); `global: sí` dice que no es de una región (buckets).
+- En las órdenes de un tipo valen `{id}`, `{nombre}`, `{region}`, `{cuenta}`, y en etiquetar `{clave}` y `{valor}`.
+- Ojo con `--filters` en la orden de lista: las relaciones añaden el suyo y AWS CLI se queda con el último; un filtro propio del tipo va en `elementos` (`Reservations[].Instances[?State.Name != 'terminated'][]`).
+
+El catálogo trae los 34 tipos de `catalogo.md`; una prueba compila todas sus expresiones.
 
 Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
 
@@ -271,7 +342,34 @@ conceptos:
 - Los tramos van en orden y cada uno dice cuántos GB abarca. Si una cantidad se sale del último tramo escrito, nubeiro no inventa el precio: lo dice.
 - `de_la_cuenta` es para franquicias y tramos compartidos (los 100 GB gratis de salida): se van gastando en el orden de las líneas.
 - Un `calcula` puede llevar `cuenta_por_grupo: "{valor}"`: con sí, cada grupo gasta sus propios tramos, como si fueran cuentas distintas.
-- La fecha sale siempre junto al resultado. Los precios cambian; el archivo se edita como cualquier otro, o lo refresca la pieza «actualizar tarifas».
+- La fecha sale siempre junto al resultado. Los precios cambian; el archivo se edita como cualquier otro, o lo refresca `nubeiro tarifa actualizar <tarifa>`.
+- Un tramo sin `gb` no tiene límite; solo puede ser el último.
+
+Para refrescarla desde la nube, la tarifa dice cómo se piden los precios (`actualiza`) y cada concepto que se pide, con qué (`pide`):
+
+```yaml
+actualiza:
+  orden: aws pricing get-products --service-code {servicio} --filters
+  region: us-east-1                     # a dónde se pregunta
+  fuente: aws pricing get-products      # lo que se escribe en «fuente»
+  productos: PriceList                  # la lista; un producto que es texto con JSON se abre
+  tramos: "values(terms.OnDemand)[].values(priceDimensions)[]"
+  desde: beginRange                     # en GB
+  hasta: endRange                       # «Inf»: sin límite
+  precio: pricePerUnit.USD
+conceptos:
+  salida:
+    …
+    pide:
+      servicio: AWSDataTransfer
+      filtros: ["Type=TERM_MATCH,Field=fromRegionCode,Value={region}", …]
+      antes: [{ gb: 100, precio: 0 }]   # tramos que el producto no trae y van delante
+```
+
+- Cada filtro es un argumento detrás de la orden; `{region}` es cada región de la tarifa. Los filtros tienen que dar un solo producto; si dan varios o ninguno, ese concepto falla y se queda como está.
+- Un concepto tiene un precio para todas las regiones de la tarifa: si dos regiones contestan distinto, falla y lo dice.
+- Lo que no se pide (`entrada`, gratis) se queda igual. Lo pedido cambia solo su precio o sus tramos; la unidad, `de_la_cuenta` y los comentarios del archivo se quedan.
+- Nada se escribe sin enseñar antes, concepto a concepto, lo de antes y lo de ahora. Una tarifa de serie no se toca: se guarda una copia propia, que gana al cargar.
 
 ```yaml
   - id: coste
@@ -287,7 +385,14 @@ conceptos:
         - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: entrada, cantidad: "{b1_entrada}" }
         - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: salida,  cantidad: "{b1_salida}" }
         - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: "recuperacion.{escenario}", cantidad: "{b1_salida}", cuando: recuperacion }
+        - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: "recuperacion.{escenario}", cantidad: "{b2_salida}", cuando: [segundo, recuperacion] }
 ```
+
+En las líneas de un `calcula`, como en los pasos, `cuando` puede ser una lista: la línea cuenta si todos están a sí (el bucket 2, si lo hay, con recuperación).
+
+Cómo calcula: por cada escenario, cada línea se resuelve (`{escenario}`, valores), su cantidad pasa a GB con `tb_en_gb` y se le aplica su concepto. Con precio fijo, cantidad × precio. Con tramos, se gastan en orden; si el concepto es `de_la_cuenta`, lo gastado sigue de una línea a la siguiente (de un bucket al siguiente), y con `cuenta_por_grupo` a sí cada grupo empieza de cero. Cada escenario se calcula aparte: las columnas no se suman. Los importes se redondean a céntimos en cada cuenta. La tabla, con las cuentas de cada celda (`5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`), queda guardada en la ejecución. Una receta en la que todos los pasos calculan no necesita ni AWS CLI ni sesión.
+
+Una comprobación con `variante: ud2-costes` solo se pasa con esa variante elegida: así una receta guarda las cifras de un ejercicio ya corregido sin que fallen cuando se cambian los valores.
 
 En una receta de cálculo, las comprobaciones comparan un total con una cifra esperada (`total: { grupo: …, escenario: … }` + `es:`). Así los resultados de un ejercicio ya corregido sirven de prueba.
 
@@ -297,13 +402,121 @@ En una receta de cálculo, las comprobaciones comparan un total con una cifra es
 proveedor: aws
 programa: aws
 version_minima: "2.15"
+version:
+  orden: aws --version
+  patron: 'aws-cli/([0-9.]+)'      # el primer grupo es la versión
 quien_soy:
   orden: aws sts get-caller-identity
   cuenta: Account
   identidad: Arn
 consola: "https://{region}.console.aws.amazon.com/"
+regiones: [us-east-1, us-west-2, …]   # las que un paso puede escribir tal cual
+guion:                                # en un guion de bash, cómo sacar un dato de la respuesta
+  extrae: [--query, "{consulta}", --output, text]
+  quita: [--output, json]             # lo que sobra de «anade.siempre» al hacerlo
+  nulo: None                          # cómo escribe el programa «no hay nada»
+entorno:                              # variables que lleva cada orden del programa
+  AWS_EC2_METADATA_DISABLED: "true"   # sin credenciales, no pierde 2 s buscando las de una EC2
+anade:                                # lo que se pone al final de cada orden de este programa
+  perfil: [--profile, "{perfil}"]     # si el contexto tiene perfil
+  region: [--region, "{region}"]      # la del contexto, o la del paso
+  siempre: [--output, json, --no-cli-pager]
+errores:
+  forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'   # código, operación, mensaje
+  textos:                             # fallos sin código: nubeiro les pone uno
+    - { contiene: "Unable to locate credentials", codigo: NoCredentials }
+  caducada: [ExpiredToken, RequestExpired, SesionSSOCaducada]    # se ofrece reconectar
+  claros:                             # qué quiere decir cada código, en castellano
+    UnauthorizedOperation: no tienes permiso para esto en esta cuenta
 ```
+
+Y cómo ve nubeiro los perfiles del programa, que son la base de los contextos:
+
+```yaml
+contextos:
+  donde: ~/.aws                                   # para la columna de origen
+  perfiles: aws configure list-profiles           # un perfil por línea
+  region: aws configure get region --profile {perfil}
+  sso:                                            # si alguna contesta algo, el perfil es de sso
+    - aws configure get sso_session --profile {perfil}
+  clases:
+    learner lab: { dura: 4h }                     # la sesión dura eso desde que se pegan las credenciales
+errores:
+  sin_conectar: [NoCredentials, PerfilNoExiste]   # el perfil no tiene credenciales que valgan
+```
+
+Conectar pegando credenciales (Learner Lab) también se declara en el proveedor: qué claves trae el bloque, cuántos caracteres de cada una se pueden enseñar, cómo se escriben en el perfil y qué se comprueba según la clase.
+
+```yaml
+quien_soy:
+  corta: ':(?:assumed-role|user|federated-user)/(.+)$'   # «voclabs/user3141592»
+  origen: STS
+contextos:
+  clases:
+    learner lab:
+      dura: 4h
+      pega: sí
+      como: pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
+      comprueba:
+        - { titulo: LabRole, orden: aws iam get-role --role-name LabRole, origen: IAM }
+        - { titulo: vockey, orden: aws ec2 describe-key-pairs --key-names vockey, origen: EC2 }
+  conectar:
+    donde: ~/.aws/credentials
+    claves:
+      - { nombre: aws_access_key_id, muestra: 4 }
+      - { nombre: aws_secret_access_key }
+      - { nombre: aws_session_token }
+    escribe:
+      - aws configure set aws_access_key_id {aws_access_key_id} --profile {perfil}
+      - aws configure set region {region} --profile {perfil}
+```
+
+Las órdenes de `escribe` se lanzan tal cual (sin `anade`). Los valores pegados son secretos: en pantalla salen como `ASIA············` y en «ver órdenes» como `<oculto>`; no se apuntan en ningún registro. Si quién soy no contesta, se para ahí y el contexto no queda conectado. Si falta LabRole o vockey, queda conectado y lo dice.
+
+Una clase que inicia sesión con una orden propia lo dice con `inicia`; esa orden se lanza conectada a la terminal (abre el navegador, enseña un código) y después se comprueba igual:
+
+```yaml
+    sso:
+      inicia: aws sso login --profile {perfil}
+```
+
+Si cualquier orden falla con un código de `errores.caducada`, nubeiro avisa (`[..]   sesión   la sesión ha caducado en «academy» · pega las credenciales otra vez`), vuelve a conectar ese contexto (pegando o con `inicia`) y repite la misma orden: la ejecución sigue donde estaba. Sin terminal no se puede pegar; entonces dice «conéctate con «nubeiro conectar academy» y sigue», y la ejecución queda para `nubeiro seguir`.
+
+`contextos.yaml` (en `~/.config/nubeiro`) solo guarda lo que nubeiro sabe de más: el contexto actual y, de cada uno, perfil, región elegida, clase, si es real, cuándo se conectó y la última cuenta. Un perfil que no está ahí sale igual, con clase `perfil` o `sso` y la región que tenga el perfil o, si no tiene, la de `perfil.yaml`.
+
+Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.
+
+`nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
+
+## Cómo se comprueba
+
+«Comprobar» (de una ejecución o de una receta contra lo que hay, aunque se montara a mano):
+
+1. Cada paso con `existe` (y sin `repite` ni `calcula`) se mira con esa orden, que solo lee. Si está, sale `✓` con su id y lo que guarda en `guarda_si_existe` queda para lo siguiente; si no, `✗ no está`. Un paso con `usa` mira así cada paso de la pieza, con lo que le da `con`, y lo encontrado pasa a la receta con los nombres de `guarda`; los pasos de la pieza que no crean nada (`deshace: "no"`, como leer las ips) solo recogen datos y no salen como línea. En una ejecución se parte de lo que guardó, y se vuelve a mirar.
+2. Después, las comprobaciones de la receta, en orden, saltando las de otra variante y las que un sí/no deja fuera:
+   - `manual`: sale «a mano» con su texto, con los datos que se saben puestos (`ssh ec2-user@{publica_ip}`);
+   - `orden` (o `usa` una pieza que solo mira): falla → `✗` con el error; si no, se mira lo de `extrae` (o la salida entera) con `contiene`, con `es` (`es: null` quiere decir «que no haya nada») o, sin ninguno, que responda;
+   - `total`: el total de ese grupo y escenario del cálculo, con `es` (a medio céntimo).
+3. Lo que depende de algo que no se ha encontrado sale «no se puede» y dice de qué depende. Nunca sale `✓` sin haberlo mirado.
 
 ## Comprobar un archivo
 
 `nubeiro receta comprobar <nombre>` lee el archivo y avisa de: claves desconocidas, sustituciones que no existen, pasos que usan algo que ningún paso anterior guarda, pasos sin `deshace`, regiones que no son un valor ni una región conocida, llaves sueltas en una orden, y programas no declarados. No llama a AWS.
+
+Además: el nombre del archivo y el de dentro no coinciden; ids de paso vacíos o repetidos; un paso sin orden, usa, calcula ni espera, o con más de uno; `cuando` (o una clave de `opciones`) que no es un valor sí/no; `repite` que no es una lista ni algo guardado; `{elemento}` fuera de un `repite`; tipos de valor que no existen; `dentro_de` o `sin_solape` que no son cidr; `de` que no es una lista ni un tipo de recurso; variantes con valores que la receta no tiene; patrones que no están ni en el perfil ni en la receta; ficheros que no existen (y las sustituciones de dentro de cada fichero); `consola` que no es un tipo de recurso; piezas que no existen, `con` que la pieza no tiene o que le falta un valor sin defecto (salvo uno que solo se pregunta bajo un `cuando`), y piezas con un paso que repite (el `repite` va en el paso de la receta); tarifas y conceptos que no existen; comprobaciones sin orden, manual, usa ni total. Lo que impide usar el archivo es `[ERR]`; lo demás (un paso sin `deshace`, una tarifa sin fecha) es un aviso `[--]`.
+
+Sin nombre, `nubeiro receta comprobar` revisa todo el catálogo, de serie y propio, incluidos los archivos que no se pudieron leer.
+
+## Lista
+
+De dónde salen las opciones de un valor `eleccion` cuando no son fijas:
+
+```yaml
+lista: zonas
+titulo: zonas de la región
+orden: aws ec2 describe-availability-zones
+elementos: "AvailabilityZones[]"
+valor: ZoneName
+```
+
+`de: aws/zonas` busca primero una lista y después un tipo de recurso con ese nombre.

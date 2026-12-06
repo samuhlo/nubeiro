@@ -1,0 +1,16 @@
+pieza: auto-scaling-capacidad
+titulo: cambiar la capacidad de un auto scaling
+sobre: auto-scaling
+grupo: balanceo
+valores:
+  asg_nombre: { titulo: auto scaling, tipo: recurso, de: auto-scaling }
+  deseado:    { titulo: deseado, tipo: numero, defecto: 2 }
+pasos:
+  - id: capacidad
+    titulo: capacidad deseada
+    explica: >
+      Cuántas máquinas quieres ahora, entre el mínimo y el máximo. El grupo
+      lanza o termina las que sobren; una política de escalado lo puede
+      volver a cambiar.
+    orden: aws autoscaling set-desired-capacity --auto-scaling-group-name {asg_nombre} --desired-capacity {deseado}
+    deshace: "no"

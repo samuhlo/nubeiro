@@ -1,0 +1,24 @@
+# Tipo de recurso «programacion» para el explorador. Formato en docs/design/recetas.md.
+recurso: programacion
+titulo: programación
+plural: programaciones
+grupo: contenedores y lotes
+orden: 9
+servicio: Scheduler
+lista:
+  orden: aws scheduler list-schedules
+  elementos: "Schedules[]"
+  id: Name
+  nombre: Name
+  columnas:
+    estado: State
+    grupo: GroupName
+ver:
+  orden: aws scheduler get-schedule --name {id}
+  campos:
+    - { titulo: expresión, valor: ScheduleExpression }
+    - { titulo: zona horaria, valor: ScheduleExpressionTimezone }
+    - { titulo: estado, valor: State }
+    - { titulo: destino, valor: Target.Arn }
+consola: "scheduler/home?region={region}#schedules"
+borrar: aws scheduler delete-schedule --name {id}

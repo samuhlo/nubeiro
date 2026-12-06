@@ -1,0 +1,15 @@
+pieza: ami-al2023
+titulo: buscar la última ami de amazon linux 2023
+grupo: cómputo
+valores:
+  ami_parametro: { titulo: parámetro de la ami, defecto: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64, avanzado: sí }
+pasos:
+  - id: ami
+    titulo: ami de amazon linux 2023
+    explica: >
+      AWS publica el id de la última AMI de Amazon Linux en un parámetro
+      público de SSM. Así no hay que buscarlo a mano. El id es distinto en
+      cada región: se pide en la del contexto.
+    orden: aws ssm get-parameter --name {ami_parametro}
+    guarda: { ami_id: Parameter.Value }
+    deshace: "no"

@@ -1,0 +1,25 @@
+pieza: rol-tarea-crear
+titulo: crear un rol para tareas de ecs
+grupo: contenedores y lotes
+resumen: no en learner lab
+valores:
+  rol_nombre: { titulo: rol · nombre, defecto: "task-role-{perfil.alumno}" }
+pasos:
+  - id: rol
+    titulo: rol de la tarea
+    explica: >
+      ECS usa un rol para bajar la imagen y escribir los logs. En Learner
+      Lab no se pueden crear roles (se usa LabRole); en una cuenta propia,
+      sí.
+    existe: aws iam get-role --role-name {rol_nombre}
+    guarda_si_existe: { rol_arn: Role.Arn }
+    orden: aws iam create-role --role-name {rol_nombre} --assume-role-policy-document file://{fichero:confianza-ecs.json}
+    guarda: { rol_arn: Role.Arn }
+    deshace: aws iam delete-role --role-name {rol_nombre}
+  - id: permisos
+    titulo: permisos de ejecución de tareas
+    explica: >
+      Se le pega al rol la política de AWS para ejecutar tareas: bajar
+      imágenes de ECR y escribir en CloudWatch Logs.
+    orden: aws iam attach-role-policy --role-name {rol_nombre} --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+    deshace: aws iam detach-role-policy --role-name {rol_nombre} --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy

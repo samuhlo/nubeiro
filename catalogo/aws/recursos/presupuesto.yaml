@@ -1,0 +1,18 @@
+# Tipo de recurso «presupuesto» para el explorador. Formato en docs/design/recetas.md.
+recurso: presupuesto
+titulo: presupuesto
+plural: presupuestos
+grupo: varios
+orden: 2
+servicio: Budgets
+global: sí
+lista:
+  orden: aws budgets describe-budgets --account-id {cuenta}
+  elementos: "Budgets[]"
+  id: BudgetName
+  nombre: BudgetName
+  columnas:
+    límite: "join(' ', [BudgetLimit.Amount, BudgetLimit.Unit])"
+    gastado: "join(' ', [CalculatedSpend.ActualSpend.Amount || '0', CalculatedSpend.ActualSpend.Unit || ''])"
+consola: "billing/home#/budgets"
+borrar: aws budgets delete-budget --account-id {cuenta} --budget-name {id}

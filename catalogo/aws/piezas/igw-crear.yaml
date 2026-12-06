@@ -1,0 +1,29 @@
+pieza: igw-crear
+titulo: crear un internet gateway
+sobre: vpc
+grupo: redes
+resumen: la puerta de la vpc a internet
+valores:
+  vpc_id:     { titulo: vpc, tipo: recurso, de: vpc }
+  igw_nombre: { titulo: internet gateway · nombre, defecto: "IGW-{perfil.alumno}" }
+pasos:
+  - id: igw
+    titulo: internet gateway
+    explica: >
+      El internet gateway es la puerta de la VPC a internet. Sin él, ninguna
+      subred puede salir, aunque sus máquinas tengan IP pública.
+    existe: aws ec2 describe-internet-gateways --filters Name=tag:Name,Values={igw_nombre}
+    guarda_si_existe: { igw_id: "InternetGateways[0].InternetGatewayId" }
+    orden: aws ec2 create-internet-gateway {etiquetas:internet-gateway:igw_nombre}
+    guarda: { igw_id: InternetGateway.InternetGatewayId }
+    deshace: aws ec2 delete-internet-gateway --internet-gateway-id {igw_id}
+    consola: internet-gateway
+  - id: adjuntar
+    titulo: adjuntar a la vpc
+    explica: >
+      Un internet gateway nuevo no está en ninguna VPC: hay que adjuntarlo.
+      Cada VPC tiene uno como mucho. Para borrarlo, primero se suelta.
+    existe: aws ec2 describe-internet-gateways --internet-gateway-ids {igw_id} --filters Name=attachment.vpc-id,Values={vpc_id}
+    guarda_si_existe: { igw_vpc: "InternetGateways[0].Attachments[0].VpcId" }
+    orden: aws ec2 attach-internet-gateway --internet-gateway-id {igw_id} --vpc-id {vpc_id}
+    deshace: aws ec2 detach-internet-gateway --internet-gateway-id {igw_id} --vpc-id {vpc_id}

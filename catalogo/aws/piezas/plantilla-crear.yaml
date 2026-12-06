@@ -1,0 +1,35 @@
+pieza: plantilla-crear
+titulo: crear una plantilla de lanzamiento
+grupo: cómputo
+valores:
+  plantilla_nombre: { titulo: plantilla · nombre, defecto: "LT-Web-{perfil.alumno}" }
+  grupo_id:         { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+  tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
+  con_clave:        { titulo: con clave (y ssh), tipo: si_no, defecto: sí }
+  clave:            { titulo: clave, defecto: "{perfil.defecto.clave}", cuando: con_clave }
+  perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: sí }
+  perfil_instancia: { titulo: perfil de instancia · nombre, defecto: LabInstanceProfile, avanzado: sí, cuando: perfil_lab }
+  imds:             { titulo: imdsv2, tipo: eleccion, de: [required, optional], defecto: required, avanzado: sí, explica: "required: los metadatos de la máquina solo se leen con token (IMDSv2)." }
+  web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
+  ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público que AWS resuelve al lanzar." }
+  montar_disco:     { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí }
+  disco_punto:      { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
+pasos:
+  - id: plantilla
+    titulo: plantilla de lanzamiento
+    explica: >
+      Una plantilla de lanzamiento guarda cómo es una máquina (AMI, tipo,
+      grupo, user-data) para que el auto scaling lance todas iguales.
+    existe: aws ec2 describe-launch-templates --launch-template-names {plantilla_nombre}
+    guarda_si_existe: { plantilla_id: "LaunchTemplates[0].LaunchTemplateId" }
+    # MOTIVO -> Un JSON no puede quitar un campo según un sí/no: hay uno por
+    # combinación de clave y perfil.
+    orden: aws ec2 create-launch-template --launch-template-name {plantilla_nombre} {etiquetas:launch-template:plantilla_nombre}
+    opciones:
+      "con_clave, perfil_lab": --launch-template-data file://{fichero:plantilla.json}
+      "no con_clave, perfil_lab": --launch-template-data file://{fichero:plantilla-sin-clave.json}
+      "con_clave, no perfil_lab": --launch-template-data file://{fichero:plantilla-sin-perfil.json}
+      "no con_clave, no perfil_lab": --launch-template-data file://{fichero:plantilla-sin-clave-sin-perfil.json}
+    guarda: { plantilla_id: LaunchTemplate.LaunchTemplateId }
+    deshace: aws ec2 delete-launch-template --launch-template-id {plantilla_id}
+    consola: plantilla-lanzamiento

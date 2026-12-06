@@ -1,0 +1,274 @@
+// =============================================================================
+// [FLOW] ENTRADA
+// nubeiro y sus subórdenes, con flag de la librería estándar y el reparto a
+// mano, como n_ein. Cada subórden vive en su propio fichero de este paquete.
+// =============================================================================
+
+package main
+
+import (
+	"bufio"
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/user"
+	"strings"
+	"time"
+
+	"github.com/charmbracelet/x/term"
+
+	"github.com/samuhlo/nubeiro/catalogo"
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/entrega"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/plano"
+)
+
+// app es todo lo que una subórden toca fuera de sí: salida, programas,
+// carpetas y reloj. Las pruebas lo montan con un doble y carpetas temporales.
+type app struct {
+	ent       io.Reader
+	sal, errs io.Writer
+	// leerOculto lee una línea sin eco; solo existe si la entrada es una terminal.
+	leerOculto func() (string, error)
+	tty        bool // la salida es una terminal: se puede abrir la pantalla completa
+	lanzador   orden.Lanzador
+	rutas      hogar.Rutas
+	home       string
+	usuario    string
+	ahora      func() time.Time
+	editor     string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
+	hay        func(programa string) bool                       // nil: lo busca en PATH
+	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
+	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
+
+	lector   *bufio.Reader
+	lectorDe io.Reader
+}
+
+func main() {
+	home, _ := os.UserHomeDir()
+	usuario := os.Getenv("USER")
+	if u, err := user.Current(); err == nil && usuario == "" {
+		usuario = u.Username
+	}
+	a := &app{
+		ent: os.Stdin, sal: os.Stdout, errs: os.Stderr,
+		lanzador: orden.Sistema{},
+		rutas:    hogar.RutasDelSistema(),
+		home:     home,
+		usuario:  usuario,
+		ahora:    time.Now,
+	}
+	// Cada programa lleva las variables de entorno que pide su proveedor.
+	if provs, err := a.proveedores(); err == nil {
+		for _, p := range provs {
+			if len(p.Entorno) > 0 {
+				a.lanzador = orden.ConEntorno{Lanzador: a.lanzador, Programa: p.Programa, Entorno: p.Entorno}
+			}
+		}
+	}
+	a.entrega = instaladorDelSistema(a.rutas)
+	a.tty = term.IsTerminal(os.Stdout.Fd())
+	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
+		a.leerOculto = func() (string, error) {
+			b, err := term.ReadPassword(fd)
+			return string(b), err
+		}
+	}
+	os.Exit(a.ejecutar(os.Args[1:]))
+}
+
+// ejecutar reparte a la subórden y devuelve el código de salida:
+// 0 bien, 1 algo de lo mirado o hecho está mal, 2 la orden no se entiende.
+func (a *app) ejecutar(args []string) int {
+	if len(args) == 0 || args[0] == "-once" || args[0] == "--once" || args[0] == "-vista" || args[0] == "--vista" {
+		return a.pantallaCompleta(args)
+	}
+	switch args[0] {
+	case "version", "-version", "--version":
+		fmt.Fprintln(a.sal, "nubeiro "+version)
+		return 0
+	case "ayuda", "-h", "-help", "--help":
+		return a.ayuda()
+	case "doctor":
+		return a.doctor()
+	case "contexto":
+		return a.contexto(args[1:])
+	case "conectar":
+		return a.conectar(args[1:])
+	case "receta":
+		return a.receta(args[1:])
+	case "recetas":
+		return a.recetas()
+	case "seguir":
+		return a.seguir(args[1:])
+	case "limpiar":
+		return a.limpiar(args[1:])
+	case "ejecuciones":
+		return a.ejecuciones()
+	case "comprobar":
+		return a.comprobar(args[1:])
+	case "ver":
+		return a.ver(args[1:])
+	case "piezas":
+		return a.piezas()
+	case "pieza":
+		if len(args) < 2 {
+			return a.fallo(2, "FALTA_PIEZA", "reason", "di qué pieza: nubeiro pieza <nombre>; mira «nubeiro piezas»")
+		}
+		return a.recetaEjecutar(args[1:])
+	case "etiquetar":
+		return a.etiquetar(args[1:])
+	case "borrar":
+		return a.borrar(args[1:])
+	case "tarifa":
+		return a.tarifa(args[1:])
+	case "instalar", "actualizar":
+		return a.instalar(args[0], args[1:])
+	case "volver":
+		return a.volver(args[1:])
+	case "desinstalar":
+		return a.desinstalar(args[1:])
+	}
+	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
+}
+
+func (a *app) ayuda() int {
+	fmt.Fprint(a.sal, `nubeiro `+version+` · el que lleva las nubes
+
+  nubeiro                     abre la pantalla completa (sin terminal, la pinta una vez)
+      -once                   pinta una vez y sale
+      -vista inicio|contexto  la vista con la que empieza
+  nubeiro contexto [nombre]   lista los contextos o cambia al que digas
+      --real sí|no            marca el contexto como real (avisa y pide confirmación)
+      --region <región>       fija la región del contexto
+  nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
+      --region <región>       la región del contexto
+      --ordenes               enseña las órdenes lanzadas (sin secretos)
+  nubeiro recetas             lista las recetas
+  nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace
+      --variante <v>          los valores de una práctica guardada
+      --valor clave=dato      cambia un valor (se puede repetir)
+      --si                    no pregunta: valores por defecto y sin confirmar
+      --ordenes · --explica   enseña las órdenes lanzadas · el porqué de cada paso
+      --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada
+      --json                  una línea json por paso
+      --contexto c · --region r · --confirmar <contexto real>
+  nubeiro receta leer <nombre>       la receta como documento, para estudiarla
+  nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
+  nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
+  nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
+  nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
+  nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
+      --variante · --valor · --ordenes · --informe
+  nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno
+      --region r · --mias · --ordenes
+  nubeiro piezas              lista las piezas (operaciones sueltas y acciones)
+  nubeiro pieza <nombre>      una sola operación, con las mismas opciones que receta
+  nubeiro etiquetar <tipo> <id> clave=valor|-clave
+  nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
+  nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
+      --contexto c · --si · --ordenes
+  nubeiro ejecuciones         lista las ejecuciones
+  nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
+  nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
+  nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
+  nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
+      --canal preview|estable · --version <v> · --en-seco
+  nubeiro volver              vuelve a la versión anterior
+  nubeiro instalar            lo mismo que actualizar, también si aún no está instalado
+  nubeiro desinstalar         quita el programa y deja tu configuración y tus ejecuciones
+      --todo                  las quita también, tras escribir nubeiro (--confirmar nubeiro)
+  nubeiro version             la versión de nubeiro
+  nubeiro ayuda               esto
+`)
+	return 0
+}
+
+// errorOrden es un fallo con su código de salida y su línea [ERR], para
+// pintarlo en modo plano o dar su razón en la pantalla.
+type errorOrden struct {
+	codigo int
+	cod    string
+	pares  []string
+}
+
+func (e *errorOrden) Error() string {
+	for i := 0; i+1 < len(e.pares); i += 2 {
+		if e.pares[i] == "reason" {
+			return e.pares[i+1]
+		}
+	}
+	return e.cod
+}
+
+// informar pinta un error como línea [ERR] y da su código de salida.
+func (a *app) informar(err error) int {
+	if eo, ok := err.(*errorOrden); ok {
+		return a.fallo(eo.codigo, eo.cod, eo.pares...)
+	}
+	return a.fallo(1, "ERROR", "reason", err.Error())
+}
+
+// fallo escribe «[ERR] :: CODIGO :: k: v · …» en la salida de errores.
+func (a *app) fallo(codigo int, cod string, pares ...string) int {
+	e := plano.Error{Codigo: cod}
+	for i := 0; i+1 < len(pares); i += 2 {
+		e.Campos = append(e.Campos, [2]string{pares[i], pares[i+1]})
+	}
+	fmt.Fprintln(a.errs, plano.LineaError(e))
+	return codigo
+}
+
+// catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,
+// que ganan si se llaman igual.
+func (a *app) catalogo() *archivo.Catalogo {
+	return archivo.Cargar(
+		archivo.Fuente{Nombre: "serie", FS: catalogo.FS, Raiz: "catalogo"},
+		archivo.Fuente{Nombre: "propia", FS: os.DirFS(a.rutas.Config), Raiz: a.conTilde(a.rutas.Config)},
+	)
+}
+
+// proveedores son los proveedores del catálogo, en orden.
+func (a *app) proveedores() ([]archivo.Proveedor, error) {
+	cat := a.catalogo()
+	var provs []archivo.Proveedor
+	for _, nombre := range cat.Nombres() {
+		n := cat.Nubes[nombre]
+		for _, e := range n.Errores {
+			if strings.HasSuffix(e.Ruta, "/proveedor.yaml") {
+				return nil, e
+			}
+		}
+		provs = append(provs, n.Proveedor)
+	}
+	return provs, nil
+}
+
+// hogar abre el hogar, creándolo la primera vez.
+func (a *app) hogar() (*hogar.Hogar, error) {
+	return hogar.Abrir(a.rutas, hogar.Plantillas{
+		Perfil:       catalogo.PlantillaPerfil,
+		Preferencias: catalogo.PlantillaPreferencias,
+	}, a.usuario)
+}
+
+// leerOpciones lee opciones y argumentos mezclados («contexto ud4 --real sí»):
+// flag para en el primer argumento suelto, así que se sigue después de cada uno.
+func leerOpciones(fs *flag.FlagSet, args []string) ([]string, error) {
+	var sueltos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		if fs.NArg() == 0 {
+			return sueltos, nil
+		}
+		sueltos = append(sueltos, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
+}

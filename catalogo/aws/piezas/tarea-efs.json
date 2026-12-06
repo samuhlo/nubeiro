@@ -1,0 +1,41 @@
+{
+  "family": "{familia}",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "{cpu}",
+  "memory": "{memoria}",
+  "runtimePlatform": { "cpuArchitecture": "X86_64", "operatingSystemFamily": "LINUX" },
+  "executionRoleArn": "{rol_arn}",
+  "taskRoleArn": "{rol_arn}",
+  "volumes": [
+    {
+      "name": "datos",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "{efs_id}",
+        "transitEncryption": "ENABLED",
+        "authorizationConfig": { "accessPointId": "{ap_id}", "iam": "DISABLED" }
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "web",
+      "image": "{imagen}",
+      "essential": true,
+      "portMappings": [{ "containerPort": 80, "protocol": "tcp" }],
+      "mountPoints": [{ "sourceVolume": "datos", "containerPath": "/datos" }],
+      "environment": [
+        { "name": "APP_TITULO", "value": "{app_titulo}" },
+        { "name": "APP_VERSION", "value": "{app_version}" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/{familia}",
+          "awslogs-region": "{region}",
+          "awslogs-stream-prefix": "web"
+        }
+      }
+    }
+  ]
+}

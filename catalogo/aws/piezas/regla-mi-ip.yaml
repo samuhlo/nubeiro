@@ -1,0 +1,17 @@
+pieza: regla-mi-ip
+titulo: abrir un puerto a mi ip
+sobre: grupo-seguridad
+grupo: redes
+valores:
+  grupo_id: { titulo: grupo, tipo: recurso, de: grupo-seguridad }
+  puerto:   { titulo: puerto, defecto: "22" }
+pasos:
+  - id: regla
+    titulo: regla desde mi ip
+    explica: >
+      Solo desde la IP pública desde la que trabajas ahora (con /32: una sola
+      dirección). Si cambias de red, hay que volver a ponerla.
+    existe: aws ec2 describe-security-group-rules --filters Name=group-id,Values={grupo_id}
+    guarda_si_existe: { regla_id: "SecurityGroupRules[?!IsEgress && IpProtocol=='tcp' && FromPort==`{puerto}` && CidrIpv4=='{mi_ip}'].SecurityGroupRuleId | [0]" }
+    orden: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol tcp --port {puerto} --cidr {mi_ip}
+    deshace: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol tcp --port {puerto} --cidr {mi_ip}

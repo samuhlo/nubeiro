@@ -1,0 +1,37 @@
+pieza: ssm-orden-grupo
+titulo: lanzar una orden por ssm en las máquinas de un auto scaling
+sobre: auto-scaling
+grupo: varios
+valores:
+  asg_nombre: { titulo: auto scaling, tipo: recurso, de: auto-scaling }
+  orden_ssm:  { titulo: orden, defecto: "hostname -f", explica: "Una línea de bash, sin comillas dobles." }
+  maquinas:   { titulo: máquinas que esperar en ssm, tipo: numero, defecto: 1 }
+pasos:
+  # MOTIVO -> Una orden por etiqueta va a las máquinas que ssm ve en ese
+  # momento: recién lanzadas aún no están y la orden «va bien» sin llegar a
+  # ninguna (visto en el lab: TargetCount 0).
+  - id: en_ssm
+    titulo: las máquinas del grupo están en ssm
+    explica: >
+      Se espera a que las máquinas del grupo aparezcan en Systems Manager (su
+      agente tarda en registrarse al arrancar). Hasta entonces, la orden no
+      les llegaría.
+    orden: aws ssm describe-instance-information --filters Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
+    espera:
+      orden: aws ssm describe-instance-information --filters Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
+      extrae: "length(InstanceInformationList[?PingStatus=='Online']) >= `{maquinas}`"
+      hasta: "true"
+      cada: 10s
+      maximo: 10m
+    deshace: "no"
+  - id: enviar
+    titulo: orden por ssm en el grupo
+    explica: >
+      La orden va a todas las máquinas que llevan la etiqueta del grupo
+      (aws:autoscaling:groupName). No se espera: sirve para lanzar algo que
+      dura, como una prueba de carga.
+    orden: >
+      aws ssm send-command --targets Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
+      --document-name AWS-RunShellScript --parameters file://{fichero:ssm-orden.json}
+    guarda: { comando_id: Command.CommandId }
+    deshace: "no"

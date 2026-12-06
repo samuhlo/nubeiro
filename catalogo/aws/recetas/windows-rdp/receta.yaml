@@ -1,0 +1,101 @@
+receta: windows-rdp
+titulo: windows con rdp
+grupo: cómputo
+orden: 5
+proveedor: aws
+origen: MP5164 · Windows Server desde Marketplace
+resumen: ec2 windows, contraseña
+programas: [aws]
+describe: >
+  Una máquina Windows Server en la VPC por defecto, con escritorio remoto
+  (RDP) abierto solo a tu IP, un par de claves propio y la contraseña de
+  Administrator descifrada en un fichero que solo lees tú.
+
+valores:
+  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
+  maquina_nombre: { titulo: máquina · nombre, defecto: "{patron:instancia:Windows}" }
+  windows:        { titulo: versión de windows, tipo: eleccion, de: [Windows_Server-2025-English-Full-Base, Windows_Server-2022-English-Full-Base, Windows_Server-2019-English-Full-Base], defecto: Windows_Server-2025-English-Full-Base }
+  tipo:           { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: t3.micro }
+  disco_gib:      { titulo: disco · gib, tipo: numero, defecto: 30 }
+  clave_nombre:   { titulo: par de claves · nombre, defecto: "clave-{maquina_nombre}" }
+  grupo_nombre:   { titulo: grupo · nombre, defecto: "SG-{maquina_nombre}" }
+  perfil_lab:     { titulo: perfil de instancia (LabInstanceProfile), tipo: si_no, defecto: no }
+
+variantes:
+  acmecorp:
+    describe: el windows server de acmecorp en MP5164
+    maquina_nombre: acmecorp-windows-rdp
+    windows: Windows_Server-2025-English-Full-Base
+    tipo: t3.micro
+    disco_gib: 30
+
+pasos:
+  - id: vpc
+    titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto en cada región; se busca su id
+      para crear lo demás dentro. No se crea ni se borra.
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: subred
+    titulo: subred por defecto de la zona
+    explica: >
+      La VPC por defecto trae una subred pública en cada zona, con IP pública
+      automática y ruta a internet. Se usa la de la zona elegida; no se crea
+      ni se borra.
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
+    guarda: { subred_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+  - id: clave
+    titulo: par de claves propio
+    explica: >
+      La contraseña de Windows se descifra con la clave privada; con vockey
+      no la tienes en tu equipo, así que se crea una propia.
+    usa: par-claves-crear
+    con: { clave_nombre: "{clave_nombre}" }
+  - id: grupo
+    titulo: grupo de seguridad
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_id}", grupo_nombre: "{grupo_nombre}", descripcion: "rdp desde mi ip" }
+  - id: rdp
+    titulo: rdp solo desde mi ip
+    explica: >
+      El escritorio remoto va por el 3389. Abierto a todo internet, lo
+      prueban miles de robots al día: solo desde tu IP.
+    usa: regla-mi-ip
+    con: { grupo_id: "{grupo_id}", puerto: "3389" }
+  - id: maquina
+    titulo: máquina windows
+    usa: maquina-windows-crear
+    con:
+      subred_id: "{subred_id}"
+      grupo_id: "{grupo_id}"
+      maquina_nombre: "{maquina_nombre}"
+      ami: "resolve:ssm:/aws/service/ami-windows-latest/{windows}"
+      tipo: "{tipo}"
+      clave: "{clave_nombre}"
+      disco_gib: "{disco_gib}"
+      perfil_lab: "{perfil_lab}"
+  - id: contrasena
+    titulo: contraseña de administrator
+    usa: windows-contrasena
+    con: { maquina_id: "{maquina_id}", clave_pem: "~/.ssh/{clave_nombre}.pem", salida: "~/.ssh/{maquina_nombre}.txt" }
+
+comprobaciones:
+  - titulo: el 3389 solo está abierto a mi ip
+    orden: aws ec2 describe-security-group-rules --filters Name=group-id,Values={grupo_id}
+    extrae: "length(SecurityGroupRules[?!IsEgress && FromPort==`3389` && CidrIpv4!='{mi_ip}'])"
+    es: 0
+  - titulo: el disco es gp3 con sus gib
+    orden: aws ec2 describe-volumes --filters Name=attachment.instance-id,Values={maquina_id}
+    extrae: "join(' ', [Volumes[0].VolumeType, to_string(Volumes[0].Size)])"
+    es: "gp3 {disco_gib}"
+  - titulo: la máquina está en marcha
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    extrae: "Reservations[0].Instances[0].State.Name"
+    es: running
+  - titulo: entrar por rdp
+    manual: >
+      con un cliente de escritorio remoto (Remmina, xfreerdp) a {ip_publica},
+      usuario Administrator y la contraseña de ~/.ssh/{maquina_nombre}.txt

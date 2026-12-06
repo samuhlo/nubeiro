@@ -1,0 +1,18 @@
+{
+  "Rules": [
+    {
+      "ID": "{regla_ia}",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "NoncurrentVersionTransitions": [
+        { "NoncurrentDays": {dias_ia}, "StorageClass": "STANDARD_IA" }
+      ]
+    },
+    {
+      "ID": "{regla_borrar}",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "NoncurrentVersionExpiration": { "NoncurrentDays": {dias_borrar} }
+    }
+  ]
+}

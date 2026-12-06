@@ -1,0 +1,56 @@
+pieza: maquina-windows-crear
+titulo: lanzar una máquina windows
+sobre: subred
+grupo: cómputo
+resumen: windows server, con su contraseña cuando esté
+valores:
+  subred_id:        { titulo: subred, tipo: recurso, de: subred }
+  grupo_id:         { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+  maquina_nombre:   { titulo: máquina · nombre, defecto: "{patron:instancia:Windows}" }
+  ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-windows-latest/Windows_Server-2025-English-Full-Base", explica: "Un id de ami, o «resolve:ssm:» y el parámetro público de la versión de Windows." }
+  tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: t3.micro }
+  clave:            { titulo: "clave (propia: con ella se descifra la contraseña)" }
+  disco_gib:        { titulo: disco · gib, tipo: numero, defecto: 30, explica: "Windows pide 30 GiB por lo menos." }
+  disco_tipo:       { titulo: disco · tipo, tipo: eleccion, de: [gp3, gp2], defecto: gp3 }
+  perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: no }
+  perfil_instancia: { titulo: perfil de instancia · nombre, defecto: LabInstanceProfile, avanzado: sí, cuando: perfil_lab }
+pasos:
+  - id: maquina
+    titulo: máquina windows
+    explica: >
+      Windows Server tarda más que Linux en arrancar. Al primer arranque
+      genera la contraseña de Administrator y AWS la guarda cifrada con la
+      clave pública del par de claves.
+    existe: aws ec2 describe-instances --filters Name=tag:Name,Values={maquina_nombre} Name=instance-state-name,Values=pending,running,stopping,stopped Name=subnet-id,Values={subred_id}
+    guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
+    orden: >
+      aws ec2 run-instances --image-id {ami} --instance-type {tipo}
+      --subnet-id {subred_id} --security-group-ids {grupo_id} --key-name {clave}
+      --metadata-options HttpTokens=required
+      --block-device-mappings file://{fichero:disco-windows.json} {etiquetas:instance:maquina_nombre}
+    opciones:
+      perfil_lab: --iam-instance-profile Name={perfil_instancia}
+    guarda: { maquina_id: "Instances[0].InstanceId" }
+    espera: aws ec2 wait instance-running --instance-ids {maquina_id}
+    deshace:
+      - aws ec2 terminate-instances --instance-ids {maquina_id}
+      - aws ec2 wait instance-terminated --instance-ids {maquina_id}
+    consola: maquina
+    si_falla:
+      UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }
+      InvalidKeyPair.NotFound: { cambia: clave, dice: esa clave no existe en esta región }
+  - id: ip_publica
+    titulo: ip pública
+    explica: >
+      Solo se lee: la IP pública a la que se conecta el escritorio remoto
+      (RDP). Cambia si la máquina se para y arranca.
+    existe: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda_si_existe: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
+    orden: aws ec2 describe-instances --instance-ids {maquina_id}
+    guarda: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
+    deshace: "no"
+  - id: contrasena_lista
+    titulo: esperar la contraseña
+    explica: Unos minutos después de arrancar, la contraseña está lista para descifrarla.
+    orden: aws ec2 wait password-data-available --instance-id {maquina_id}
+    deshace: "no"

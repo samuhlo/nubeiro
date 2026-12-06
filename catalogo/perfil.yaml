@@ -1,0 +1,27 @@
+# perfil de nubeiro: quién eres, cómo se llaman tus recursos y qué se usa
+# por defecto. Edítalo cuando quieras; nubeiro no lo vuelve a escribir.
+#
+# Los {…} se sustituyen al usarlos: {alumno} es el valor de abajo y {papel}
+# lo pone cada receta (publica, privada, web…).
+
+alumno: {usuario}
+nombre_completo: ""
+region: us-east-1
+
+# etiquetas que llevan todos los recursos que crea nubeiro, además de Name
+etiquetas:
+  Owner: "{alumno}"
+
+# cómo se llama cada tipo de recurso si la receta o la variante no dicen otra cosa
+patrones:
+  vpc: "VPC-{alumno}"
+  subred: "Subred-{papel}-{alumno}"
+  instancia: "EC2-{papel}-{alumno}"
+  grupo-seguridad: "SG-{papel}-{alumno}"
+
+# valores que usan las recetas cuando no dicen otro
+defecto:
+  tipo: t3.micro
+  ami: al2023
+  clave: vockey
+  disco: { gib: 8, tipo: gp3 }

@@ -1,0 +1,385 @@
+receta: dos-regiones
+titulo: bucket en dos regiones
+grupo: almacenamiento
+orden: 11
+proveedor: aws
+origen: MP5162 · UD2 puntuable (replicación y punto de acceso multirregión)
+resumen: s3, replicación, mrap
+programas: [aws]
+describe: >
+  Dos buckets privados con versionado, uno en cada región, una regla que
+  replica de uno al otro y un punto de acceso multirregión con los dos. Para
+  probarlo desde dentro, en cada región una VPC con una máquina que lo lee
+  por SSM.
+
+valores:
+  region_a:       { titulo: región a, tipo: region, defecto: "{perfil.region}" }
+  apodo_a:        { titulo: región a · apodo, defecto: Virginia }
+  region_b:       { titulo: región b, tipo: region, defecto: us-west-2 }
+  apodo_b:        { titulo: región b · apodo, defecto: Oregon }
+  bucket_a:       { titulo: bucket de la región a, defecto: "a-{cuenta}-{region_a}", explica: "Único en todo S3: minúsculas, cifras, puntos y guiones; sin «_»." }
+  bucket_b:       { titulo: bucket de la región b, defecto: "b-{cuenta}-{region_b}" }
+
+  red:            { titulo: red y máquina en cada región, tipo: si_no, defecto: sí, explica: "Para probar el punto de acceso desde dentro de cada región." }
+  vpc_a:          { titulo: vpc a · nombre, defecto: "LabVPC-{apodo_a}-{perfil.alumno}", cuando: red }
+  vpc_a_cidr:     { titulo: vpc a · cidr, tipo: cidr, defecto: 10.0.0.0/24, cuando: red }
+  subred_a:       { titulo: subred a · nombre, defecto: "SubRed-Host-{apodo_a}-{perfil.alumno}", cuando: red }
+  subred_a_cidr:  { titulo: subred a · cidr, tipo: cidr, dentro_de: vpc_a_cidr, defecto: 10.0.0.0/28, cuando: red }
+  zona_a:         { titulo: zona a, defecto: "{region_a}a", cuando: red }
+  igw_a:          { titulo: internet gateway a · nombre, defecto: "ig-{apodo_a}-{perfil.alumno}", cuando: red }
+  tabla_a:        { titulo: tabla a · nombre, defecto: "tr-pública-{apodo_a}-{perfil.alumno}", cuando: red }
+  maquina_a:      { titulo: máquina a · nombre, defecto: "Host-PC-{apodo_a}-{perfil.alumno}", cuando: red }
+  clave_a:        { titulo: clave en la región a, defecto: "{perfil.defecto.clave}", cuando: red }
+  vpc_b:          { titulo: vpc b · nombre, defecto: "LabVPC-{apodo_b}-{perfil.alumno}", cuando: red }
+  vpc_b_cidr:     { titulo: vpc b · cidr, tipo: cidr, defecto: 10.0.1.0/24, cuando: red }
+  subred_b:       { titulo: subred b · nombre, defecto: "SubRed-Host-{apodo_b}-{perfil.alumno}", cuando: red }
+  subred_b_cidr:  { titulo: subred b · cidr, tipo: cidr, dentro_de: vpc_b_cidr, defecto: 10.0.1.0/28, cuando: red }
+  zona_b:         { titulo: zona b, defecto: "{region_b}a", cuando: red }
+  igw_b:          { titulo: internet gateway b · nombre, defecto: "ig-{apodo_b}-{perfil.alumno}", cuando: red }
+  tabla_b:        { titulo: tabla b · nombre, defecto: "tr-pública-{apodo_b}-{perfil.alumno}", cuando: red }
+  maquina_b:      { titulo: máquina b · nombre, defecto: "Host-PC-{apodo_b}-{perfil.alumno}", cuando: red }
+  clave_b:        { titulo: clave en la región b, defecto: "clave-{apodo_b}-{perfil.alumno}", cuando: red, explica: "vockey solo existe en us-east-1: en la otra región se crea un par de claves." }
+  tipo:           { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: t3.micro, cuando: red }
+
+  replicacion:    { titulo: replicar de a en b, tipo: si_no, defecto: sí }
+  regla_nombre:   { titulo: regla · nombre, defecto: "Replicar datos en {apodo_b}", cuando: replicacion }
+  prefijo:        { titulo: "prefijo (vacío, todo el bucket)", defecto: datos/, cuando: replicacion }
+  marcadores:     { titulo: replicar los marcadores de borrado, tipo: eleccion, de: [Disabled, Enabled], defecto: Disabled, cuando: replicacion }
+  vuelta:         { titulo: replicar también de b en a, tipo: si_no, defecto: no, cuando: replicacion }
+  mrap:           { titulo: punto de acceso multirregión, tipo: si_no, defecto: sí, explica: "Tarda minutos en estar y en irse." }
+  mrap_nombre:    { titulo: punto de acceso · nombre, defecto: "mrap-{cuenta}", cuando: mrap }
+  ficheros:       { titulo: ficheros de prueba, tipo: si_no, defecto: sí }
+  info_a:         { titulo: info.txt de a dice, defecto: "Servidor de {apodo_a}", cuando: ficheros }
+  info_b:         { titulo: info.txt de b dice, defecto: "Servidor de {apodo_b}", cuando: ficheros }
+  datos_texto:    { titulo: datos/fichero.txt dice, defecto: Bienvenid@s, cuando: ficheros }
+
+variantes:
+  ud2-mrap:
+    describe: la práctica puntuable de la UD2 de MP5162, entre Virginia y Oregón
+    region_a: us-east-1
+    apodo_a: Virginia
+    region_b: us-west-2
+    apodo_b: Oregon
+    vpc_a: LabVPC-Virginia-samuel_l
+    subred_a: SubRed-Host-Virginia-samuel_l
+    igw_a: ig-Virginia-samuel_l
+    tabla_a: tr-pública-Virginia-samuel_l
+    maquina_a: Host-PC-Virginia-samuel_l
+    clave_a: vockey
+    vpc_b: LabVPC-Oregon-samuel_l
+    subred_b: SubRed-Host-Oregon-samuel_l
+    igw_b: ig-Oregon-samuel_l
+    tabla_b: tr-pública-Oregón-samuel_l
+    maquina_b: Host-PC-Oregón-samuel_l
+    clave_b: OregonKeys
+    tipo: t3.micro
+    bucket_a: "virginia-samuel-l-{cuenta.fin}"
+    bucket_b: "oregon-samuel-l-{cuenta.fin}"
+    regla_nombre: Replicar datos en Oregon
+    prefijo: datos/
+    marcadores: Disabled
+    vuelta: no
+    mrap_nombre: mrap-virginia-oregon-samuel-l
+    info_a: Servidor de Virginia
+    info_b: Servidor de Oregón
+    datos_texto: Bienvenid@s
+
+pasos:
+  # --- red y máquina en cada región ---
+  - id: vpc_a
+    titulo: vpc de la región a
+    cuando: red
+    region: "{region_a}"
+    usa: vpc-crear
+    con: { vpc_nombre: "{vpc_a}", vpc_cidr: "{vpc_a_cidr}" }
+    guarda: { vpc_a_id: vpc_id }
+  - id: subred_a
+    titulo: subred de la región a
+    cuando: red
+    region: "{region_a}"
+    usa: subred-crear
+    con: { vpc_id: "{vpc_a_id}", subred_nombre: "{subred_a}", subred_cidr: "{subred_a_cidr}", zona: "{zona_a}" }
+    guarda: { subred_a_id: subred_id }
+  - id: subred_a_ip
+    titulo: ip pública automática en la región a
+    cuando: red
+    region: "{region_a}"
+    usa: subred-ip-publica
+    con: { subred_id: "{subred_a_id}" }
+  - id: igw_a
+    titulo: internet gateway de la región a
+    cuando: red
+    region: "{region_a}"
+    usa: igw-crear
+    con: { vpc_id: "{vpc_a_id}", igw_nombre: "{igw_a}" }
+    guarda: { igw_a_id: igw_id }
+  - id: tabla_a
+    titulo: tabla de rutas de la región a
+    cuando: red
+    region: "{region_a}"
+    usa: tabla-crear
+    con: { vpc_id: "{vpc_a_id}", tabla_nombre: "{tabla_a}" }
+    guarda: { tabla_a_id: tabla_id }
+  - id: ruta_a
+    titulo: ruta a internet en la región a
+    cuando: red
+    region: "{region_a}"
+    usa: ruta-internet
+    con: { tabla_id: "{tabla_a_id}", igw_id: "{igw_a_id}" }
+  - id: asociar_a
+    titulo: la subred de la región a usa su tabla
+    cuando: red
+    region: "{region_a}"
+    usa: tabla-asociar
+    con: { subred_id: "{subred_a_id}", tabla_id: "{tabla_a_id}" }
+    guarda: { asociacion_a: asociacion_id }
+  - id: grupo_a
+    titulo: grupo de la máquina de la región a
+    cuando: red
+    region: "{region_a}"
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_a_id}", grupo_nombre: "SG-Host-{apodo_a}-{perfil.alumno}", descripcion: "ssh desde mi ip" }
+    guarda: { grupo_a_id: grupo_id }
+  - id: grupo_a_ssh
+    titulo: ssh a la máquina de la región a desde mi ip
+    cuando: red
+    region: "{region_a}"
+    usa: regla-mi-ip
+    con: { grupo_id: "{grupo_a_id}", puerto: "22" }
+  - id: vpc_b
+    titulo: vpc de la región b
+    cuando: red
+    region: "{region_b}"
+    usa: vpc-crear
+    con: { vpc_nombre: "{vpc_b}", vpc_cidr: "{vpc_b_cidr}" }
+    guarda: { vpc_b_id: vpc_id }
+  - id: subred_b
+    titulo: subred de la región b
+    cuando: red
+    region: "{region_b}"
+    usa: subred-crear
+    con: { vpc_id: "{vpc_b_id}", subred_nombre: "{subred_b}", subred_cidr: "{subred_b_cidr}", zona: "{zona_b}" }
+    guarda: { subred_b_id: subred_id }
+  - id: subred_b_ip
+    titulo: ip pública automática en la región b
+    cuando: red
+    region: "{region_b}"
+    usa: subred-ip-publica
+    con: { subred_id: "{subred_b_id}" }
+  - id: igw_b
+    titulo: internet gateway de la región b
+    cuando: red
+    region: "{region_b}"
+    usa: igw-crear
+    con: { vpc_id: "{vpc_b_id}", igw_nombre: "{igw_b}" }
+    guarda: { igw_b_id: igw_id }
+  - id: tabla_b
+    titulo: tabla de rutas de la región b
+    cuando: red
+    region: "{region_b}"
+    usa: tabla-crear
+    con: { vpc_id: "{vpc_b_id}", tabla_nombre: "{tabla_b}" }
+    guarda: { tabla_b_id: tabla_id }
+  - id: ruta_b
+    titulo: ruta a internet en la región b
+    cuando: red
+    region: "{region_b}"
+    usa: ruta-internet
+    con: { tabla_id: "{tabla_b_id}", igw_id: "{igw_b_id}" }
+  - id: asociar_b
+    titulo: la subred de la región b usa su tabla
+    cuando: red
+    region: "{region_b}"
+    usa: tabla-asociar
+    con: { subred_id: "{subred_b_id}", tabla_id: "{tabla_b_id}" }
+    guarda: { asociacion_b: asociacion_id }
+  - id: grupo_b
+    titulo: grupo de la máquina de la región b
+    cuando: red
+    region: "{region_b}"
+    usa: grupo-crear
+    con: { vpc_id: "{vpc_b_id}", grupo_nombre: "SG-Host-{apodo_b}-{perfil.alumno}", descripcion: "ssh desde mi ip" }
+    guarda: { grupo_b_id: grupo_id }
+  - id: grupo_b_ssh
+    titulo: ssh a la máquina de la región b desde mi ip
+    cuando: red
+    region: "{region_b}"
+    usa: regla-mi-ip
+    con: { grupo_id: "{grupo_b_id}", puerto: "22" }
+  - id: clave_b
+    titulo: par de claves en la región b
+    cuando: red
+    region: "{region_b}"
+    usa: par-claves-crear
+    con: { clave_nombre: "{clave_b}" }
+  - id: maquina_a
+    titulo: máquina de la región a
+    cuando: red
+    region: "{region_a}"
+    usa: maquina-crear
+    con:
+      subred_id: "{subred_a_id}"
+      grupo_id: "{grupo_a_id}"
+      maquina_nombre: "{maquina_a}"
+      tipo: "{tipo}"
+      clave: "{clave_a}"
+      perfil_lab: "sí"
+      web_texto: "{maquina_a}"
+    guarda: { maquina_a_id: maquina_id, maquina_a_ip: ip_publica }
+  - id: maquina_b
+    titulo: máquina de la región b
+    cuando: red
+    region: "{region_b}"
+    usa: maquina-crear
+    con:
+      subred_id: "{subred_b_id}"
+      grupo_id: "{grupo_b_id}"
+      maquina_nombre: "{maquina_b}"
+      tipo: "{tipo}"
+      clave: "{clave_b}"
+      perfil_lab: "sí"
+      web_texto: "{maquina_b}"
+    guarda: { maquina_b_id: maquina_id, maquina_b_ip: ip_publica }
+
+  # --- buckets ---
+  - id: bucket_a
+    titulo: bucket de la región a
+    region: "{region_a}"
+    usa: bucket-crear
+    con: { bucket_nombre: "{bucket_a}" }
+  - id: versionado_a
+    titulo: versionado en la región a
+    region: "{region_a}"
+    usa: bucket-versionado
+    con: { bucket_nombre: "{bucket_a}" }
+  - id: bucket_b
+    titulo: bucket de la región b
+    region: "{region_b}"
+    usa: bucket-crear
+    con: { bucket_nombre: "{bucket_b}" }
+  - id: versionado_b
+    titulo: versionado en la región b
+    region: "{region_b}"
+    usa: bucket-versionado
+    con: { bucket_nombre: "{bucket_b}" }
+
+  # --- replicación ---
+  - id: replicacion
+    titulo: replicar de a en b
+    cuando: replicacion
+    region: "{region_a}"
+    usa: replicacion-crear
+    con: { bucket_nombre: "{bucket_a}", destino: "{bucket_b}", regla_nombre: "{regla_nombre}", prefijo: "{prefijo}", marcadores: "{marcadores}" }
+  - id: vuelta
+    titulo: replicar de b en a
+    cuando: vuelta
+    region: "{region_b}"
+    usa: replicacion-crear
+    con: { bucket_nombre: "{bucket_b}", destino: "{bucket_a}", regla_nombre: "Replicar datos en {apodo_a}", prefijo: "{prefijo}", marcadores: "{marcadores}" }
+
+  # --- ficheros ---
+  - id: info_a
+    titulo: info.txt en la región a
+    cuando: ficheros
+    region: "{region_a}"
+    usa: objeto-subir
+    con: { bucket_nombre: "{bucket_a}", objeto_clave: info.txt, texto: "{info_a}" }
+  - id: info_b
+    titulo: info.txt en la región b
+    cuando: ficheros
+    region: "{region_b}"
+    usa: objeto-subir
+    con: { bucket_nombre: "{bucket_b}", objeto_clave: info.txt, texto: "{info_b}" }
+  - id: datos
+    titulo: datos/fichero.txt en la región a
+    cuando: ficheros
+    region: "{region_a}"
+    usa: objeto-subir
+    con: { bucket_nombre: "{bucket_a}", objeto_clave: datos/fichero.txt, texto: "{datos_texto}" }
+    guarda: { datos_version: objeto_version }
+  - id: replica
+    titulo: la réplica llega a la región b
+    cuando: [replicacion, ficheros]
+    region: "{region_b}"
+    explica: >
+      La replicación tarda de segundos a minutos. La réplica guarda el mismo
+      id de versión que el original: al limpiar se borra por él.
+    orden: aws s3api list-object-versions --bucket {bucket_b} --prefix datos/fichero.txt
+    espera:
+      orden: aws s3api list-object-versions --bucket {bucket_b} --prefix datos/fichero.txt
+      extrae: "length(Versions || `[]`)"
+      hasta: "1"
+      cada: 15s
+      maximo: 15m
+    deshace: aws s3api delete-object --bucket {bucket_b} --key datos/fichero.txt --version-id {datos_version}
+
+  # --- punto de acceso multirregión ---
+  - id: mrap
+    titulo: punto de acceso multirregión
+    cuando: mrap
+    usa: mrap-crear
+    con: { mrap_nombre: "{mrap_nombre}", bucket_a: "{bucket_a}", bucket_b: "{bucket_b}" }
+
+comprobaciones:
+  - titulo: versionado activo en a
+    region: "{region_a}"
+    orden: aws s3api get-bucket-versioning --bucket {bucket_a}
+    extrae: Status
+    es: Enabled
+  - titulo: versionado activo en b
+    region: "{region_b}"
+    orden: aws s3api get-bucket-versioning --bucket {bucket_b}
+    extrae: Status
+    es: Enabled
+  - titulo: la regla está activa con su prefijo
+    cuando: replicacion
+    region: "{region_a}"
+    orden: aws s3api get-bucket-replication --bucket {bucket_a}
+    extrae: "ReplicationConfiguration.Rules[0].Filter.Prefix"
+    es: "{prefijo}"
+  - titulo: datos/fichero.txt está en b como réplica
+    cuando: [replicacion, ficheros]
+    region: "{region_b}"
+    orden: aws s3api head-object --bucket {bucket_b} --key datos/fichero.txt
+    extrae: ReplicationStatus
+    es: REPLICA
+  - titulo: info.txt de a es el de a
+    cuando: ficheros
+    region: "{region_a}"
+    orden: aws s3 cp s3://{bucket_a}/info.txt -
+    contiene: "{info_a}"
+  - titulo: info.txt de b es el de b
+    cuando: ficheros
+    region: "{region_b}"
+    orden: aws s3 cp s3://{bucket_b}/info.txt -
+    contiene: "{info_b}"
+  - titulo: el punto de acceso está listo con los dos buckets
+    cuando: mrap
+    region: us-west-2
+    orden: aws s3control get-multi-region-access-point --account-id {cuenta} --name {mrap_nombre}
+    extrae: "join(' ', [AccessPoint.Status, to_string(length(AccessPoint.Regions))])"
+    es: READY 2
+  - titulo: por el punto de acceso se lee datos/fichero.txt
+    cuando: [mrap, ficheros]
+    orden: aws s3 cp s3://arn:aws:s3::{cuenta}:accesspoint/{mrap_alias}/datos/fichero.txt -
+    contiene: "{datos_texto}"
+  - titulo: desde la máquina de a, el punto de acceso da el info.txt de a
+    cuando: [mrap, ficheros, red]
+    region: "{region_a}"
+    usa: ssm-orden
+    con: { maquina_id: "{maquina_a_id}", orden_ssm: "aws s3 cp s3://arn:aws:s3::{cuenta}:accesspoint/{mrap_alias}/info.txt - --region {region_a}" }
+    extrae: salida
+    contiene: "{info_a}"
+  - titulo: desde la máquina de b, el punto de acceso da el info.txt de b
+    cuando: [mrap, ficheros, red]
+    region: "{region_b}"
+    usa: ssm-orden
+    con: { maquina_id: "{maquina_b_id}", orden_ssm: "aws s3 cp s3://arn:aws:s3::{cuenta}:accesspoint/{mrap_alias}/info.txt - --region {region_b}" }
+    extrae: salida
+    contiene: "{info_b}"
+  - titulo: si ssm no contesta, por ssh
+    cuando: [mrap, red]
+    manual: >
+      ssh ec2-user@{maquina_a_ip} (y a la de b con su clave) y dentro «aws s3
+      cp s3://arn:aws:s3::{cuenta}:accesspoint/{mrap_alias}/info.txt -»: cada
+      una lee el de su región

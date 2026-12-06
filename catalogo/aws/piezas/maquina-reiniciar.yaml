@@ -1,0 +1,14 @@
+pieza: maquina-reiniciar
+titulo: reiniciar la máquina
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+pasos:
+  - id: reiniciar
+    titulo: reiniciar
+    explica: >
+      Reinicia el sistema de la máquina, como apagar y encender dentro de
+      ella. No es parar: conserva la IP pública y lo que hay en sus discos.
+    orden: aws ec2 reboot-instances --instance-ids {maquina_id}
+    deshace: "no"

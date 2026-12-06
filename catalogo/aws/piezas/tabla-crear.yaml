@@ -1,0 +1,19 @@
+pieza: tabla-crear
+titulo: crear una tabla de rutas
+sobre: vpc
+grupo: redes
+valores:
+  vpc_id:       { titulo: vpc, tipo: recurso, de: vpc }
+  tabla_nombre: { titulo: tabla · nombre, defecto: "RT-{perfil.alumno}" }
+pasos:
+  - id: tabla
+    titulo: tabla de rutas
+    explica: >
+      Una tabla de rutas dice adónde va el tráfico que sale de las subredes
+      asociadas a ella. La ruta «local» (dentro de la VPC) ya viene puesta.
+    existe: aws ec2 describe-route-tables --filters Name=tag:Name,Values={tabla_nombre} Name=vpc-id,Values={vpc_id}
+    guarda_si_existe: { tabla_id: "RouteTables[0].RouteTableId" }
+    orden: aws ec2 create-route-table --vpc-id {vpc_id} {etiquetas:route-table:tabla_nombre}
+    guarda: { tabla_id: RouteTable.RouteTableId }
+    deshace: aws ec2 delete-route-table --route-table-id {tabla_id}
+    consola: tabla-rutas

@@ -1,0 +1,19 @@
+pieza: volumen-crear
+titulo: crear un volumen
+grupo: cómputo
+valores:
+  volumen_nombre: { titulo: volumen · nombre, defecto: "disco-{perfil.alumno}" }
+  zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a", explica: "La de la máquina a la que se va a adjuntar." }
+  gib:            { titulo: gib, tipo: numero, defecto: 8 }
+  volumen_tipo:   { titulo: tipo, tipo: eleccion, de: [gp3, gp2, io1, st1, sc1], defecto: gp3 }
+pasos:
+  - id: volumen
+    titulo: volumen
+    explica: Un disco EBS. Vive en una zona y solo se adjunta a máquinas de esa zona.
+    existe: aws ec2 describe-volumes --filters Name=tag:Name,Values={volumen_nombre} Name=status,Values=creating,available,in-use
+    guarda_si_existe: { volumen_id: "Volumes[0].VolumeId" }
+    orden: aws ec2 create-volume --availability-zone {zona} --size {gib} --volume-type {volumen_tipo} {etiquetas:volume:volumen_nombre}
+    guarda: { volumen_id: VolumeId }
+    espera: aws ec2 wait volume-available --volume-ids {volumen_id}
+    deshace: aws ec2 delete-volume --volume-id {volumen_id}
+    consola: volumen

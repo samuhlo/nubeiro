@@ -1,0 +1,221 @@
+package hogar
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/samuhlo/nubeiro/internal/archivo"
+)
+
+// Hogar es lo que nubeiro sabe de ti al arrancar.
+type Hogar struct {
+	Rutas        Rutas
+	Perfil       Perfil
+	Preferencias Preferencias
+}
+
+// Plantillas son los archivos que se escriben la primera vez. Vienen del
+// catálogo para que el motor no lleve valores de ninguna nube.
+type Plantillas struct {
+	Perfil       []byte // «{usuario}» se cambia por el usuario del sistema
+	Preferencias []byte
+}
+
+// Rutas de los archivos de configuración.
+func (r Rutas) ArchivoPerfil() string       { return filepath.Join(r.Config, "perfil.yaml") }
+func (r Rutas) ArchivoPreferencias() string { return filepath.Join(r.Config, "preferencias.yaml") }
+func (r Rutas) ArchivoContextos() string    { return filepath.Join(r.Config, "contextos.yaml") }
+
+// Abrir prepara el hogar: crea las carpetas que falten, escribe perfil y
+// preferencias desde las plantillas si no existen, y los lee. Lo que ya
+// existe no se toca.
+func Abrir(r Rutas, p Plantillas, usuario string) (*Hogar, error) {
+	for _, d := range []string{r.Config, r.Estado, r.Ejecuciones} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	perfil := bytes.ReplaceAll(p.Perfil, []byte("{usuario}"), []byte(usuario))
+	if err := escribirSiFalta(r.ArchivoPerfil(), perfil); err != nil {
+		return nil, err
+	}
+	if err := escribirSiFalta(r.ArchivoPreferencias(), p.Preferencias); err != nil {
+		return nil, err
+	}
+	h := &Hogar{Rutas: r}
+	var err error
+	if h.Perfil, err = LeerPerfil(r); err != nil {
+		return nil, err
+	}
+	if h.Preferencias, err = LeerPreferencias(r); err != nil {
+		return nil, err
+	}
+	return h, nil
+}
+
+// escribirSiFalta crea el archivo solo si no existe.
+// GUARD -> O_EXCL: si alguien lo crea entre medias, no se pisa.
+func escribirSiFalta(ruta string, datos []byte) error {
+	f, err := os.OpenFile(ruta, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(datos); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// =============================================================================
+// [DATA] PERFIL
+// Quién eres, cómo se llaman tus recursos y qué se usa por defecto. Los «{…}»
+// de dentro se sustituyen al usarlos, no aquí.
+// =============================================================================
+
+// Perfil es el contenido de perfil.yaml.
+type Perfil struct {
+	Alumno         string            `yaml:"alumno"`
+	NombreCompleto string            `yaml:"nombre_completo"`
+	Region         string            `yaml:"region"`
+	Etiquetas      Pares             `yaml:"etiquetas"`
+	Patrones       map[string]string `yaml:"patrones"`
+	Defecto        map[string]any    `yaml:"defecto"`
+
+	datos map[string]any // el archivo entero, para Dato
+}
+
+// LeerPerfil lee perfil.yaml sin crear nada. Si no existe, el error cumple
+// os.IsNotExist.
+func LeerPerfil(r Rutas) (Perfil, error) {
+	datos, err := os.ReadFile(r.ArchivoPerfil())
+	if err != nil {
+		return Perfil{}, err
+	}
+	p, err := LeerPerfilDe(datos)
+	if err != nil {
+		return p, fmt.Errorf("%s: %w", r.ArchivoPerfil(), err)
+	}
+	return p, nil
+}
+
+// LeerPerfilDe lee un perfil ya cargado en memoria.
+func LeerPerfilDe(datos []byte) (Perfil, error) {
+	var p Perfil
+	if err := archivo.Decodificar(datos, &p); err != nil {
+		return p, err
+	}
+	if strings.TrimSpace(p.Alumno) == "" {
+		return p, fmt.Errorf("falta «alumno», que es la base de los nombres")
+	}
+	if err := yaml.Unmarshal(datos, &p.datos); err != nil {
+		return p, err
+	}
+	return p, nil
+}
+
+// Dato devuelve un dato del perfil por su ruta con puntos («defecto.disco.gib»),
+// como lo pide la sustitución {perfil.…}. Solo devuelve valores sueltos: un
+// grupo entero no es un dato.
+func (p Perfil) Dato(ruta string) (string, bool) {
+	var actual any = p.datos
+	for _, parte := range strings.Split(ruta, ".") {
+		m, ok := actual.(map[string]any)
+		if !ok {
+			return "", false
+		}
+		if actual, ok = m[parte]; !ok {
+			return "", false
+		}
+	}
+	switch v := actual.(type) {
+	case string:
+		return v, true
+	case int:
+		return strconv.Itoa(v), true
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64), true
+	case bool:
+		if v {
+			return "sí", true
+		}
+		return "no", true
+	}
+	return "", false
+}
+
+// Par es una clave con su valor.
+type Par struct{ Clave, Valor string }
+
+// Pares es un mapa de YAML que conserva el orden en que está escrito.
+// MOTIVO -> Las etiquetas acaban en órdenes que se enseñan y se repiten; tienen
+// que salir siempre en el mismo orden, el del archivo.
+type Pares []Par
+
+func (ps *Pares) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("línea %d: aquí van pares «clave: valor»", n.Line)
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i], n.Content[i+1]
+		if v.Kind != yaml.ScalarNode {
+			return fmt.Errorf("línea %d: el valor de «%s» tiene que ser un texto", v.Line, k.Value)
+		}
+		*ps = append(*ps, Par{Clave: k.Value, Valor: v.Value})
+	}
+	return nil
+}
+
+// =============================================================================
+// [DATA] PREFERENCIAS
+// Cómo quieres que se comporte nubeiro, aparte de quién eres.
+// =============================================================================
+
+// Cuando dice si algo se enseña siempre o solo al pedirlo.
+type Cuando string
+
+const (
+	APeticion Cuando = "a petición"
+	Siempre   Cuando = "siempre"
+)
+
+// Preferencias es el contenido de preferencias.yaml.
+type Preferencias struct {
+	// VerOrdenes: con «siempre», las órdenes salen sin pulsar «v».
+	VerOrdenes Cuando `yaml:"ver_ordenes"`
+}
+
+// LeerPreferencias lee preferencias.yaml; si no existe, valen las de serie.
+func LeerPreferencias(r Rutas) (Preferencias, error) {
+	p := Preferencias{VerOrdenes: APeticion}
+	datos, err := os.ReadFile(r.ArchivoPreferencias())
+	if errors.Is(err, fs.ErrNotExist) {
+		return p, nil
+	}
+	if err != nil {
+		return p, err
+	}
+	if err := archivo.Decodificar(datos, &p); err != nil {
+		return p, fmt.Errorf("%s: %w", r.ArchivoPreferencias(), err)
+	}
+	switch p.VerOrdenes {
+	case "":
+		p.VerOrdenes = APeticion
+	case APeticion, Siempre:
+	default:
+		return p, fmt.Errorf("%s: ver_ordenes «%s» no vale; es «%s» o «%s»",
+			r.ArchivoPreferencias(), p.VerOrdenes, APeticion, Siempre)
+	}
+	return p, nil
+}

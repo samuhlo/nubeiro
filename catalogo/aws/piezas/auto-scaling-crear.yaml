@@ -1,0 +1,45 @@
+pieza: auto-scaling-crear
+titulo: crear un grupo de auto scaling
+grupo: balanceo
+resumen: máquinas desde una plantilla, registradas en el balanceador
+valores:
+  asg_nombre:       { titulo: auto scaling · nombre, defecto: "ASG-Web-{perfil.alumno}" }
+  plantilla_id:     { titulo: plantilla de lanzamiento, tipo: recurso, de: plantilla-lanzamiento }
+  plantilla_version: { titulo: versión de la plantilla, defecto: $Default, avanzado: sí }
+  subredes:         { titulo: subredes, tipo: lista, de: subred }
+  tg_arn:           { titulo: grupo de destino, tipo: recurso, de: grupo-destino }
+  minimo:           { titulo: mínimo, tipo: numero, defecto: 1 }
+  deseado:          { titulo: deseado, tipo: numero, defecto: 2 }
+  maximo:           { titulo: máximo, tipo: numero, defecto: 3 }
+  gracia:           { titulo: gracia del chequeo · segundos, tipo: numero, defecto: 300, avanzado: sí }
+pasos:
+  - id: auto_scaling
+    titulo: grupo de auto scaling
+    explica: >
+      El grupo mantiene entre el mínimo y el máximo de máquinas, lanzadas
+      desde la plantilla y repartidas por las subredes. Las registra solo en
+      el grupo de destino y, si el balanceador dice que una no está sana
+      (tras la gracia), la cambia por otra.
+    existe: aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names {asg_nombre}
+    guarda_si_existe: { asg_arn: "AutoScalingGroups[0].AutoScalingGroupARN" }
+    orden: >
+      aws autoscaling create-auto-scaling-group --auto-scaling-group-name {asg_nombre}
+      --launch-template LaunchTemplateId={plantilla_id},Version={plantilla_version}
+      --min-size {minimo} --desired-capacity {deseado} --max-size {maximo}
+      --vpc-zone-identifier '{subredes}' --target-group-arns {tg_arn}
+      --health-check-type ELB --health-check-grace-period {gracia}
+      --tags Key=Name,Value={asg_nombre},PropagateAtLaunch=true
+    # MOTIVO -> AWS CLI no tiene «autoscaling wait»: se pregunta hasta que
+    # las máquinas en servicio llegan a las deseadas.
+    espera:
+      orden: aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names {asg_nombre}
+      extrae: "length(AutoScalingGroups[0].Instances[?LifecycleState=='InService']) >= AutoScalingGroups[0].DesiredCapacity"
+      hasta: "true"
+      cada: 15s
+      maximo: 15m
+    # Al borrar, se espera a que terminen sus máquinas (llevan la etiqueta
+    # aws:autoscaling:groupName): si no, la subred y la vpc no se dejan borrar.
+    deshace:
+      - aws autoscaling delete-auto-scaling-group --auto-scaling-group-name {asg_nombre} --force-delete
+      - aws ec2 wait instance-terminated --filters Name=tag:aws:autoscaling:groupName,Values={asg_nombre}
+    consola: auto-scaling

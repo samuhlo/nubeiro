@@ -1,0 +1,109 @@
+# Distribución y versiones
+
+Cómo se numera, se instala, se comprueba y se publica nubeiro. La decisión de fondo está en el [ADR 0006](adr/0006-instalador.md).
+
+## Versiones y canales
+
+| Tipo | Ejemplo | Canal |
+| :--- | :--- | :--- |
+| Alpha | `0.1.0-alpha.1` | preview |
+| Siguiente alpha, también para un arreglo | `0.1.0-alpha.2` | preview |
+| Candidata | `0.1.0-rc.1` | preview |
+| Estable | `0.1.0` | estable |
+| Parche | `0.1.1` | estable |
+| Construida en casa | `0.1.0-alpha.1+local.abc1234` | ninguno: no se publica |
+
+SemVer con tres números; los tags llevan `v`. `VERSION` nombra la próxima entrega y el binario la recibe al construir. Un tag y sus adjuntos no se cambian después de publicados: un arreglo es la versión siguiente.
+
+Quien sigue **preview** recibe también las estables; quien sigue **estable**, solo esas. Elegir por canal nunca baja de versión; `--version` sí puede, y no se combina con `--canal`. Bajar a una versión concreta no saca de preview: el siguiente `nubeiro actualizar` vuelve a la más nueva. Instalar una alpha por su número pasa la instalación a preview.
+
+## Instalación
+
+```bash
+curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
+curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash -s -- --en-seco
+curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash -s -- --canal preview
+curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash -s -- --version 0.1.0-alpha.1
+```
+
+`install.sh` solo descarga el nubeiro de la release que lleva fijada, comprueba su SHA-256 y lo ejecuta con `instalar`. Todo lo demás lo hace ese binario, y es el mismo código de `nubeiro actualizar`:
+
+```text
+install.sh → nubeiro-<versión fijada> instalar
+           → consulta las releases de GitHub (sin gh ni jq)
+           → descarta borradores, tags que no son una versión y releases sin binario o sin suma para la plataforma
+           → elige la más nueva del canal
+           → descarga, comprueba el SHA-256 y que el binario arranca diciendo esa versión
+           → cambia el enlace de ~/.local/bin
+           → nubeiro doctor
+```
+
+Sin canal ni versión se instala la estable. Si la consulta contesta bien y aún no hay ninguna estable para la plataforma, se instala la preview y se dice. Un error de red no activa ese cambio.
+
+| Qué | Dónde |
+| :--- | :--- |
+| Cada versión guardada | `~/.local/share/nubeiro/versiones/<versión>/nubeiro` |
+| Versión en uso, canal y anterior | `~/.local/share/nubeiro/instalacion.json` |
+| El enlace | `~/.local/bin/nubeiro` |
+
+Se guardan la versión en uso y la anterior; `nubeiro volver` las cambia. `nubeiro desinstalar` quita el programa y deja lo del usuario; con `--todo` lo quita también, tras escribir `nubeiro`. No se usa sudo, no se tocan `~/.config/nubeiro`, `~/.local/state/nubeiro` ni `~/.aws`, y tampoco los archivos de arranque de la shell: si `~/.local/bin` no está en el PATH, se dice. Un `nubeiro` que ya estuviera en `~/.local/bin` sin haberlo puesto el instalador no se pisa.
+
+Plataformas: `linux-amd64` y `darwin-arm64`. Requisitos del instalador: Bash, curl, certificados y `sha256sum` o `shasum`. AWS CLI es un requisito de uso y no se instala: `doctor` dice si falta.
+
+`NUBEIRO_BOOTSTRAP_BASE_URL` y `NUBEIRO_RELEASES_API` existen solo para las pruebas, que apuntan a un servidor de este equipo; fuera de HTTPS solo aceptan `127.0.0.1` y `localhost`.
+
+## Comprobaciones
+
+| Guion | Qué comprueba |
+| :--- | :--- |
+| `scripts/check.sh` | `VERSION` e `install.sh` dicen la misma versión, formato, `go vet`, pruebas con detector de carreras, el catálogo contra el AWS CLI instalado y los guiones de bash. |
+| `scripts/build-release.sh <versión> [salida]` | Construye los adjuntos: un binario por plataforma con su `.sha256` y el `install.sh` de esa versión. En `pruebas/` deja una versión anterior de mentira, que no se publica. |
+| `scripts/installer-e2e.sh <adjuntos> <versión>` | La orden de curl de verdad contra un servidor local, en un hogar vacío con espacios en la ruta y sin Go en el PATH: en seco, instalador con bytes cambiados, instalar, primer uso, actualizar, repetir, versión con suma ajena, volver, lo del usuario byte a byte y desinstalar. |
+| `scripts/check-catalogo-aws.sh` | Cada orden `aws …` del catálogo contra los modelos del AWS CLI instalado, sin red. |
+
+```bash
+scripts/check.sh
+scripts/build-release.sh "$(cat VERSION)"
+scripts/installer-e2e.sh dist/releases "$(cat VERSION)"
+```
+
+En GitHub, `check.yml` llama a `candidate.yml` en cada push a `main`, en cada PR y una vez por semana:
+
+| Trabajo | Dónde | Qué |
+| :--- | :--- | :--- |
+| Construir y probar | Ubuntu 24.04 | `check.sh`, construye los bytes candidatos una sola vez y los instala. |
+| Probar | macOS 15 arm64 | `check.sh` y la instalación con el binario de macOS de esos mismos bytes. |
+| Sistema limpio | contenedores de Arch y Ubuntu 24.04 | El mismo binario de Linux, con un usuario sin privilegios. |
+| Catálogo | contenedor de Arch | El catálogo contra el AWS CLI que instala Arch. |
+
+La pasada semanal avisa cuando cambia algo de fuera: Arch, AWS CLI o la red.
+
+## Publicación
+
+1. Revisar la rama, las notas y la candidata instalada en un equipo real.
+2. Integrar en `main`. `VERSION` y la línea `bootstrap_tag` de `install.sh` tienen que decir la versión que sale; `check.sh` lo exige.
+3. Escribir `docs/releases/<versión>.md`: son las notas de la release.
+4. Crear el tag `v<versión>` en el commit aprobado y subirlo.
+5. `release.yml` comprueba que el tag es la versión de `VERSION` y que tiene notas, y repite la matriz entera. Si falla un trabajo, no se publica nada.
+6. `publish.yml` toma los bytes que pasó esa matriz, vuelve a comprobar sus sumas, firma su procedencia y crea la release. Una alpha o una candidata sale como prerelease y nunca como `latest`.
+7. Después se despliega en Pages el `install.sh` de esa release: la orden corta no cambia.
+
+Cualquiera puede comprobar de dónde sale un binario descargado:
+
+```bash
+gh attestation verify nubeiro-0.1.0-alpha.1-linux-amd64 --repo samuhlo/nubeiro
+```
+
+Revisar una candidata no autoriza a publicarla: el tag lo pide Samu.
+
+## Ajustes del repositorio
+
+Lo que no está en los archivos y hay que repetir si se recrea el repositorio:
+
+- Pages con origen «GitHub Actions», y en el entorno `github-pages` permiso de despliegue para la rama `main` y los tags `v*`.
+- Aviso de secretos y bloqueo al subirlos, activados.
+- Dependabot revisa cada semana las acciones y los módulos de Go (`.github/dependabot.yml`); Bubble Tea y Lip Gloss quedan fuera a propósito.
+
+## Más adelante
+
+Homebrew, AUR y mise, como envoltorios de este mismo instalador. Windows y los paquetes `.deb` y `.rpm` no están previstos.

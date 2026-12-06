@@ -1,0 +1,33 @@
+# Tipo de recurso «subred» para el explorador. Formato en docs/design/recetas.md.
+recurso: subred
+titulo: subred
+plural: subredes
+grupo: redes
+orden: 2
+servicio: EC2
+lista:
+  orden: aws ec2 describe-subnets
+  elementos: "Subnets[]"
+  id: SubnetId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    cidr: CidrBlock
+    zona: AvailabilityZone
+    ip pública automática: MapPublicIpOnLaunch
+ver:
+  orden: aws ec2 describe-subnets --subnet-ids {id}
+  elemento: "Subnets[0]"
+  campos:
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+    - { titulo: cidr, valor: CidrBlock }
+    - { titulo: zona, valor: AvailabilityZone }
+    - { titulo: ip pública automática, valor: MapPublicIpOnLaunch }
+    - { titulo: ips libres, valor: AvailableIpAddressCount }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+detalle:
+  - { titulo: máquinas, recurso: maquina, filtro: "--filters Name=subnet-id,Values={id}" }
+  - { titulo: tabla de rutas, recurso: tabla-rutas, filtro: "--filters Name=association.subnet-id,Values={id}" }
+consola: "vpcconsole/home?region={region}#SubnetDetails:subnetId={id}"
+borrar: aws ec2 delete-subnet --subnet-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

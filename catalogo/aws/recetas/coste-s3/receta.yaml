@@ -1,0 +1,122 @@
+receta: coste-s3
+titulo: coste de s3
+grupo: costes
+orden: 12
+proveedor: aws
+origen: MP5162 · estimación de costes de S3
+resumen: cálculo, no crea nada
+describe: >
+  Lo que cuesta al mes guardar datos en S3 y sacarlos a internet, por bucket
+  y por clase de almacenamiento. No crea nada: calcula con los precios de
+  lista de la tarifa. No cuenta peticiones, impuestos, los mínimos de
+  Standard-IA (128 KB y 30 días) ni la replicación.
+
+valores:
+  b1_nombre:     { titulo: bucket 1 · nombre, defecto: bucket 1 }
+  b1_region:     { titulo: bucket 1 · región, tipo: region, defecto: "{perfil.region}" }
+  b1_almacenado:
+    titulo: bucket 1 · guardado
+    tipo: tamaño
+    defecto: 500 GB
+    explica: Lo que hay guardado en el bucket a lo largo del mes.
+  b1_entrada:    { titulo: bucket 1 · entrada al mes, tipo: tamaño, defecto: 50 GB, explica: Lo que se sube. Meter datos en S3 es gratis. }
+  b1_salida:     { titulo: bucket 1 · salida al mes, tipo: tamaño, defecto: 100 GB, explica: Lo que se descarga hacia internet. Es lo que más se paga. }
+  segundo:       { titulo: segundo bucket, tipo: si_no, defecto: no }
+  b2_nombre:     { titulo: bucket 2 · nombre, cuando: segundo, defecto: bucket 2 }
+  b2_region:     { titulo: bucket 2 · región, tipo: region, cuando: segundo, defecto: us-west-2 }
+  b2_almacenado: { titulo: bucket 2 · guardado, tipo: tamaño, cuando: segundo, defecto: 5 TB }
+  b2_entrada:    { titulo: bucket 2 · entrada al mes, tipo: tamaño, cuando: segundo, defecto: 3 TB }
+  b2_salida:     { titulo: bucket 2 · salida al mes, tipo: tamaño, cuando: segundo, defecto: 10 TB }
+  clases:
+    titulo: clases que se comparan
+    tipo: lista
+    defecto: [standard, standard-ia]
+    explica: >
+      Una columna por clase: standard, standard-ia o deep-archive. Son
+      alternativas para los mismos datos; no se suman.
+  recuperacion:
+    titulo: contar la recuperación
+    tipo: si_no
+    defecto: no
+    explica: En Standard-IA leer los datos se paga aparte, por GB recuperado.
+  propia:
+    titulo: franquicia por bucket
+    tipo: si_no
+    defecto: no
+    avanzado: sí
+    explica: >
+      Los 100 GB gratis de salida son de la cuenta entera. A sí, cada bucket
+      tiene los suyos, como si estuvieran en cuentas distintas.
+
+variantes:
+  ud2-costes:
+    describe: el ejercicio de MP5162
+    b1_region: us-east-1
+    b1_almacenado: 500 GB
+    b1_entrada: 50 GB
+    b1_salida: 100 GB
+    segundo: sí
+    b2_region: us-west-2
+    b2_almacenado: 5 TB
+    b2_entrada: 3 TB
+    b2_salida: 10 TB
+    clases: [standard, standard-ia]
+  ud2-costes-recuperacion:
+    describe: el ejercicio de MP5162, contando la recuperación de Standard-IA
+    b1_region: us-east-1
+    b1_almacenado: 500 GB
+    b1_entrada: 50 GB
+    b1_salida: 100 GB
+    segundo: sí
+    b2_region: us-west-2
+    b2_almacenado: 5 TB
+    b2_entrada: 3 TB
+    b2_salida: 10 TB
+    clases: [standard, standard-ia]
+    recuperacion: sí
+  ud2-costes-franquicia:
+    describe: el ejercicio de MP5162, con 100 GB gratis por bucket
+    b1_region: us-east-1
+    b1_almacenado: 500 GB
+    b1_entrada: 50 GB
+    b1_salida: 100 GB
+    segundo: sí
+    b2_region: us-west-2
+    b2_almacenado: 5 TB
+    b2_entrada: 3 TB
+    b2_salida: 10 TB
+    clases: [standard, standard-ia]
+    propia: sí
+
+pasos:
+  - id: coste
+    titulo: coste al mes
+    explica: >
+      En S3 se paga por tener los datos guardados y por sacarlos a internet.
+      Meterlos es gratis. En Standard-IA guardar cuesta menos, pero leer se
+      paga.
+    calcula:
+      tarifa: aws/tarifas/s3
+      escenarios: "{clases}"
+      cuenta_por_grupo: "{propia}"
+      lineas:
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: "almacenamiento.{escenario}", cantidad: "{b1_almacenado}" }
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: entrada, cantidad: "{b1_entrada}" }
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: salida, cantidad: "{b1_salida}" }
+        - { grupo: "{b1_nombre}", region: "{b1_region}", concepto: "recuperacion.{escenario}", cantidad: "{b1_salida}", cuando: recuperacion }
+        - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: "almacenamiento.{escenario}", cantidad: "{b2_almacenado}", cuando: segundo }
+        - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: entrada, cantidad: "{b2_entrada}", cuando: segundo }
+        - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: salida, cantidad: "{b2_salida}", cuando: segundo }
+        - { grupo: "{b2_nombre}", region: "{b2_region}", concepto: "recuperacion.{escenario}", cantidad: "{b2_salida}", cuando: [segundo, recuperacion] }
+
+# Los resultados del ejercicio de MP5162, ya corregido: cada variante con
+# sus cifras.
+comprobaciones:
+  - { titulo: bucket 1 en standard, variante: ud2-costes, total: { grupo: "{b1_nombre}", escenario: standard }, es: 11.50 }
+  - { titulo: bucket 1 en standard-ia, variante: ud2-costes, total: { grupo: "{b1_nombre}", escenario: standard-ia }, es: 6.25 }
+  - { titulo: bucket 2 en standard, variante: ud2-costes, total: { grupo: "{b2_nombre}", escenario: standard }, es: 1039.36 }
+  - { titulo: bucket 2 en standard-ia, variante: ud2-costes, total: { grupo: "{b2_nombre}", escenario: standard-ia }, es: 985.60 }
+  - { titulo: bucket 1 en standard-ia con recuperación, variante: ud2-costes-recuperacion, total: { grupo: "{b1_nombre}", escenario: standard-ia }, es: 7.25 }
+  - { titulo: bucket 2 en standard-ia con recuperación, variante: ud2-costes-recuperacion, total: { grupo: "{b2_nombre}", escenario: standard-ia }, es: 1088.00 }
+  - { titulo: bucket 2 en standard con franquicia propia, variante: ud2-costes-franquicia, total: { grupo: "{b2_nombre}", escenario: standard }, es: 1030.36 }
+  - { titulo: bucket 2 en standard-ia con franquicia propia, variante: ud2-costes-franquicia, total: { grupo: "{b2_nombre}", escenario: standard-ia }, es: 976.60 }

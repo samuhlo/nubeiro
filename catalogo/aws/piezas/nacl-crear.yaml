@@ -1,0 +1,20 @@
+pieza: nacl-crear
+titulo: crear una nacl
+sobre: vpc
+grupo: redes
+valores:
+  vpc_id:      { titulo: vpc, tipo: recurso, de: vpc }
+  nacl_nombre: { titulo: nacl · nombre, defecto: "NACL-{perfil.alumno}" }
+pasos:
+  - id: nacl
+    titulo: nacl
+    explica: >
+      Una NACL es un cortafuegos de la subred, sin estado: hay que dejar
+      pasar la ida y la vuelta (los puertos efímeros 1024-65535). Una nueva
+      lo niega todo hasta que se le ponen reglas.
+    existe: aws ec2 describe-network-acls --filters Name=tag:Name,Values={nacl_nombre} Name=vpc-id,Values={vpc_id}
+    guarda_si_existe: { nacl_id: "NetworkAcls[0].NetworkAclId" }
+    orden: aws ec2 create-network-acl --vpc-id {vpc_id} {etiquetas:network-acl:nacl_nombre}
+    guarda: { nacl_id: NetworkAcl.NetworkAclId }
+    deshace: aws ec2 delete-network-acl --network-acl-id {nacl_id}
+    consola: nacl

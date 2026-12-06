@@ -1,0 +1,15 @@
+pieza: maquina-arrancar
+titulo: arrancar la máquina
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+pasos:
+  - id: arrancar
+    titulo: arrancar
+    explica: >
+      Arranca una máquina parada. Si no tiene IP elástica, recibe otra IP
+      pública; la privada y los discos siguen igual.
+    orden: aws ec2 start-instances --instance-ids {maquina_id}
+    espera: aws ec2 wait instance-running --instance-ids {maquina_id}
+    deshace: aws ec2 stop-instances --instance-ids {maquina_id}

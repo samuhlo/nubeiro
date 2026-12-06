@@ -1,0 +1,36 @@
+pieza: peering-crear
+titulo: conectar dos vpc
+sobre: vpc
+grupo: redes
+valores:
+  vpc_id:         { titulo: vpc que pide, tipo: recurso, de: vpc }
+  otra_vpc_id:    { titulo: vpc que acepta, tipo: recurso, de: vpc }
+  peering_nombre: { titulo: peering · nombre, defecto: "Peering-{perfil.alumno}" }
+pasos:
+  - id: peering
+    titulo: conexión de peering
+    explica: >
+      Una conexión de peering une dos VPC para que se hablen con IP
+      privadas. Una la pide y la otra la acepta; después hacen falta rutas
+      en los dos sentidos y abrir los grupos. Los CIDR no pueden pisarse.
+    existe: aws ec2 describe-vpc-peering-connections --filters Name=tag:Name,Values={peering_nombre} Name=status-code,Values=pending-acceptance,active
+    guarda_si_existe: { peering_id: "VpcPeeringConnections[0].VpcPeeringConnectionId" }
+    orden: aws ec2 create-vpc-peering-connection --vpc-id {vpc_id} --peer-vpc-id {otra_vpc_id} {etiquetas:vpc-peering-connection:peering_nombre}
+    guarda: { peering_id: VpcPeeringConnection.VpcPeeringConnectionId }
+    espera: aws ec2 wait vpc-peering-connection-exists --vpc-peering-connection-ids {peering_id}
+    deshace: aws ec2 delete-vpc-peering-connection --vpc-peering-connection-id {peering_id}
+    consola: peering
+  - id: aceptar
+    titulo: aceptar el peering
+    explica: >
+      La conexión nace pendiente: la otra VPC tiene que aceptarla. Aquí las
+      dos son de la misma cuenta, así que se acepta en el acto.
+    orden: aws ec2 accept-vpc-peering-connection --vpc-peering-connection-id {peering_id}
+    espera:
+      orden: aws ec2 describe-vpc-peering-connections --vpc-peering-connection-ids {peering_id}
+      extrae: "VpcPeeringConnections[0].Status.Code"
+      hasta: active
+      falla_si: failed
+      cada: 5s
+      maximo: 2m
+    deshace: "no"

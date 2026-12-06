@@ -1,0 +1,28 @@
+pieza: efs-crear
+titulo: crear un sistema de ficheros efs
+grupo: almacenamiento
+resumen: disco de red compartido, cifrado
+valores:
+  efs_nombre: { titulo: efs · nombre, defecto: "efs-{perfil.alumno}" }
+pasos:
+  - id: efs
+    titulo: sistema de ficheros efs
+    explica: >
+      EFS es un disco de red (NFS) que pueden montar a la vez varias
+      máquinas o contenedores; crece solo y se paga por lo que se guarda.
+      Para usarlo en una subred hace falta un destino de montaje en ella.
+    existe: aws efs describe-file-systems --creation-token {efs_nombre}
+    guarda_si_existe: { efs_id: "FileSystems[0].FileSystemId" }
+    orden: >
+      aws efs create-file-system --creation-token {efs_nombre} --performance-mode generalPurpose
+      --encrypted --tags Key=Name,Value={efs_nombre}
+    guarda: { efs_id: FileSystemId }
+    espera:
+      orden: aws efs describe-file-systems --file-system-id {efs_id}
+      extrae: "FileSystems[0].LifeCycleState"
+      hasta: available
+      falla_si: error
+      cada: 5s
+      maximo: 5m
+    deshace: aws efs delete-file-system --file-system-id {efs_id}
+    consola: efs

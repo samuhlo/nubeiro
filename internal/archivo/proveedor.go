@@ -1,0 +1,159 @@
+// =============================================================================
+// [DATA] PROVEEDOR
+// Una nube vista por nubeiro: su programa oficial, cómo se sabe su versión,
+// quién eres en ella y dónde está su consola (ADR 0005). Cada carpeta de primer
+// nivel con un proveedor.yaml es un proveedor (ver Cargar).
+// =============================================================================
+
+package archivo
+
+import (
+	"strings"
+	"time"
+)
+
+// Proveedor es el contenido de proveedor.yaml.
+type Proveedor struct {
+	Proveedor     string            `yaml:"proveedor"`
+	Programa      string            `yaml:"programa"`
+	VersionMinima string            `yaml:"version_minima"`
+	Version       VersionOrden      `yaml:"version"`
+	QuienSoy      QuienSoyOrden     `yaml:"quien_soy"`
+	Consola       string            `yaml:"consola"`
+	Regiones      []string          `yaml:"regiones"` // las que se pueden escribir tal cual en un paso
+	Grupos        []string          `yaml:"grupos"`   // orden de los grupos en la lista de recetas
+	Etiquetas     Etiquetas         `yaml:"etiquetas"`
+	MiIP          string            `yaml:"mi_ip"`   // orden que contesta la ip pública desde la que se trabaja
+	Entorno       map[string]string `yaml:"entorno"` // variables que lleva cada orden del programa
+	Guion         Guion             `yaml:"guion"`
+	Anade         Anade             `yaml:"anade"`
+	Errores       Errores           `yaml:"errores"`
+	Contextos     Contextos         `yaml:"contextos"`
+}
+
+// Contextos dice cómo ve nubeiro los perfiles del programa. En cada orden,
+// «{perfil}» es el perfil por el que se pregunta. Estas órdenes se lanzan tal
+// cual, sin lo de Anade.
+type Contextos struct {
+	Donde    string           `yaml:"donde"`    // dónde guarda el programa sus perfiles, para enseñarlo
+	Perfiles string           `yaml:"perfiles"` // contesta un perfil por línea
+	Region   string           `yaml:"region"`   // contesta la región del perfil, o nada
+	SSO      []string         `yaml:"sso"`      // si alguna contesta algo, el perfil es de sso
+	Clases   map[string]Clase `yaml:"clases"`
+	Conectar Conectar         `yaml:"conectar"`
+}
+
+// Conectar dice cómo se guardan en un perfil unas credenciales pegadas. En
+// Escribe, «{perfil}», «{region}» y «{<clave>}» se cambian por lo suyo; los
+// valores de las claves son secretos.
+type Conectar struct {
+	Donde   string            `yaml:"donde"` // dónde quedan, para enseñarlo
+	Claves  []ClaveCredencial `yaml:"claves"`
+	Escribe []string          `yaml:"escribe"`
+}
+
+// ClaveCredencial es una línea «clave=valor» del bloque que se pega.
+type ClaveCredencial struct {
+	Nombre  string `yaml:"nombre"`
+	Muestra int    `yaml:"muestra"` // cuántos caracteres del principio se pueden enseñar
+}
+
+// ComprobacionClase es algo que tiene que existir en un contexto de esa clase.
+type ComprobacionClase struct {
+	Titulo string `yaml:"titulo"`
+	Orden  string `yaml:"orden"`
+	Origen string `yaml:"origen"`
+}
+
+// Clase es un tipo de contexto con reglas propias (por ejemplo, un laboratorio
+// cuya sesión dura unas horas desde que se pegan las credenciales).
+type Clase struct {
+	Dura      time.Duration       `yaml:"dura"`      // cuánto dura la sesión desde que se conecta
+	Pega      SiNo                `yaml:"pega"`      // se conecta pegando un bloque de credenciales
+	Como      string              `yaml:"como"`      // de dónde se copia ese bloque
+	Comprueba []ComprobacionClase `yaml:"comprueba"` // lo que se mira al conectar
+	Inicia    string              `yaml:"inicia"`    // orden interactiva que inicia la sesión («{perfil}»)
+}
+
+// Anade es lo que nubeiro pone al final de cada orden del programa: el perfil
+// y la región del contexto (o la del paso) y lo que va siempre. En Perfil y
+// Region, «{perfil}» y «{region}» se cambian por los suyos; si no hay perfil o
+// región, esas opciones no se ponen.
+type Anade struct {
+	Perfil  []string `yaml:"perfil"`
+	Region  []string `yaml:"region"`
+	Siempre []string `yaml:"siempre"`
+}
+
+// Errores dice cómo leer los fallos del programa.
+type Errores struct {
+	// Forma es una expresión regular sobre el texto de error; sus grupos son
+	// código, operación y mensaje.
+	Forma string `yaml:"forma"`
+	// Textos reconoce fallos que no traen código y les pone uno.
+	Textos []TextoError `yaml:"textos"`
+	// Caducada son los códigos que quieren decir que la sesión se acabó.
+	Caducada []string `yaml:"caducada"`
+	// SinConectar son los códigos que quieren decir que el perfil no tiene
+	// credenciales que valgan.
+	SinConectar []string `yaml:"sin_conectar"`
+	// NoExiste son los códigos que quieren decir que el recurso ya no está;
+	// «*.NotFound» vale para todos los que acaban así. Al limpiar, borrar lo
+	// que ya no está cuenta como hecho.
+	NoExiste []string `yaml:"no_existe"`
+	// Claros dice en castellano qué quiere decir cada código.
+	Claros map[string]string `yaml:"claros"`
+}
+
+// TextoError: si el error contiene ese texto, tiene ese código.
+type TextoError struct {
+	Contiene string `yaml:"contiene"`
+	Codigo   string `yaml:"codigo"`
+}
+
+// VersionOrden dice cómo preguntar la versión del programa y dónde leerla en
+// la respuesta: Patron es una expresión regular cuyo primer grupo es la versión.
+type VersionOrden struct {
+	Orden  string `yaml:"orden"`
+	Patron string `yaml:"patron"`
+}
+
+// QuienSoyOrden dice qué orden contesta quién eres y en qué campos.
+type QuienSoyOrden struct {
+	Orden     string `yaml:"orden"`
+	Cuenta    string `yaml:"cuenta"`
+	Identidad string `yaml:"identidad"`
+	Corta     string `yaml:"corta"`  // expresión regular: su primer grupo es la identidad para enseñar
+	Origen    string `yaml:"origen"` // el servicio que contesta, para la columna de origen
+}
+
+// Etiquetas dice cómo se escribe {etiquetas:<tipo>} en una orden: la opción y
+// su argumento. En Forma, «{tipo}» y «{lista}» se cambian por el tipo y las
+// etiquetas, cada una escrita con Una («{clave}», «{valor}») y separadas por comas.
+type Etiquetas struct {
+	Opcion string `yaml:"opcion"`
+	Forma  string `yaml:"forma"`
+	Una    string `yaml:"una"`
+}
+
+// EsNoExiste dice si un código de error quiere decir «ya no está».
+func (e Errores) EsNoExiste(codigo string) bool {
+	for _, c := range e.NoExiste {
+		if sufijo, ok := strings.CutPrefix(c, "*"); ok && strings.HasSuffix(codigo, sufijo) {
+			return true
+		}
+		if c == codigo {
+			return true
+		}
+	}
+	return false
+}
+
+// Guion dice cómo sacar un dato de una respuesta en un guion de bash: las
+// opciones que se añaden («{consulta}» es la expresión), lo que sobra de
+// Anade.Siempre al hacerlo, y cómo escribe el programa «no hay nada».
+type Guion struct {
+	Extrae []string `yaml:"extrae"`
+	Quita  []string `yaml:"quita"`
+	Nulo   string   `yaml:"nulo"`
+}

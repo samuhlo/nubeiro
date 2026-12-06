@@ -1,0 +1,123 @@
+# Amazon Web Services, manejado con AWS CLI (ADR 0002).
+proveedor: aws
+programa: aws
+version_minima: "2.15"
+version:
+  orden: aws --version
+  patron: 'aws-cli/([0-9.]+)'
+quien_soy:
+  orden: aws sts get-caller-identity
+  cuenta: Account
+  identidad: Arn
+  corta: ':(?:assumed-role|user|federated-user)/(.+)$'   # «voclabs/user3141592»
+  origen: STS
+consola: "https://{region}.console.aws.amazon.com/"
+# orden de los grupos en la lista de recetas
+grupos: [redes, cómputo, balanceo, contenedores y lotes, almacenamiento, costes, varios]
+
+# regiones que un paso puede escribir tal cual (sacadas de AWS CLI 2.37.9, botocore/data/endpoints.json)
+regiones: [af-south-1, ap-east-1, ap-east-2, ap-northeast-1, ap-northeast-2, ap-northeast-3,
+  ap-south-1, ap-south-2, ap-southeast-1, ap-southeast-2, ap-southeast-3, ap-southeast-4,
+  ap-southeast-5, ap-southeast-6, ap-southeast-7, ca-central-1, ca-west-1, eu-central-1,
+  eu-central-2, eu-north-1, eu-south-1, eu-south-2, eu-west-1, eu-west-2, eu-west-3,
+  il-central-1, me-central-1, me-south-1, mx-central-1, sa-east-1, us-east-1, us-east-2,
+  us-west-1, us-west-2]
+
+# cómo se escribe {etiquetas:<tipo>} en una orden; «{tipo}», «{lista}»,
+# «{clave}» y «{valor}» los pone nubeiro (aquí no son sustituciones de receta)
+etiquetas:
+  opcion: --tag-specifications
+  forma: "ResourceType={tipo},Tags=[{lista}]"
+  una: "{Key={clave},Value={valor}}"
+
+# variables que lleva cada orden de aws. Sin esta, un perfil sin credenciales
+# tarda unos 2 s en fallar buscando las de una máquina EC2, que aquí no hay.
+entorno:
+  AWS_EC2_METADATA_DISABLED: "true"
+
+# la ip pública desde la que se trabaja, para {mi_ip}
+mi_ip: curl -s -m 5 https://checkip.amazonaws.com
+
+# en un guion de bash: cómo sacar un dato de la respuesta, lo que sobra de
+# «anade.siempre» al hacerlo y cómo escribe aws «no hay nada»
+guion:
+  extrae: [--query, "{consulta}", --output, text]
+  quita: [--output, json]
+  nulo: None
+
+# lo que nubeiro pone al final de cada orden de aws (ADR 0002)
+anade:
+  perfil: [--profile, "{perfil}"]
+  region: [--region, "{region}"]
+  siempre: [--output, json, --no-cli-pager]
+
+errores:
+  # grupos: código, operación (no siempre viene) y mensaje
+  forma: 'An error occurred \(([^)]+)\)(?: when calling the ([A-Za-z0-9]+) operation)?: ?(.*)'
+  # fallos que no traen código: nubeiro les pone uno
+  textos:
+    - { contiene: "could not be found", codigo: PerfilNoExiste }
+    - { contiene: "Unable to locate credentials", codigo: NoCredentials }
+    - { contiene: "Token has expired and refresh failed", codigo: SesionSSOCaducada }
+    - { contiene: "SSO session associated with this profile has expired", codigo: SesionSSOCaducada }
+    - { contiene: "Error when retrieving token from sso", codigo: SesionSSOCaducada }
+    - { contiene: "Max attempts exceeded", codigo: EsperaAgotada }
+  # la sesión se acabó: se puede reconectar y repetir la orden
+  caducada: [ExpiredToken, ExpiredTokenException, RequestExpired, SesionSSOCaducada]
+  # el perfil no tiene credenciales que valgan
+  sin_conectar: [NoCredentials, PerfilNoExiste, InvalidClientTokenId, SignatureDoesNotMatch]
+  # el recurso ya no está: al limpiar, cuenta como borrado («*» vale para el principio)
+  no_existe: ["*NotFound", "*NotFoundException", NoSuchBucket, NoSuchEntity, NoSuchKey, NoSuchMultiRegionAccessPoint]
+  claros:
+    PerfilNoExiste: ese perfil de aws cli no existe en ~/.aws
+    NoCredentials: este perfil no tiene credenciales
+    InvalidClientTokenId: las credenciales no valen; pégalas otra vez
+    SignatureDoesNotMatch: la clave secreta no coincide; pégala otra vez
+    ExpiredToken: la sesión ha caducado
+    ExpiredTokenException: la sesión ha caducado
+    RequestExpired: la sesión ha caducado o el reloj va desfasado
+    SesionSSOCaducada: la sesión de sso ha caducado
+    EsperaAgotada: se acabó el tiempo de espera y el recurso no llegó al estado buscado
+    UnauthorizedOperation: no tienes permiso para esto en esta cuenta
+    AccessDenied: no tienes permiso para esto en esta cuenta
+    AccessDeniedException: no tienes permiso para esto en esta cuenta
+    DependencyViolation: otro recurso lo está usando; hay que quitar eso antes
+    InvalidSubnet.Conflict: la subred pisa a otra que ya existe
+    InvalidVpc.Range: el cidr no vale para una vpc
+    InvalidSubnet.Range: la subred no cabe en el cidr de la vpc
+    VpcLimitExceeded: ya hay tantas vpc como deja la cuenta en esta región
+    InsufficientInstanceCapacity: aws no tiene máquinas de ese tipo en esa zona ahora mismo
+    BucketAlreadyExists: ese nombre de bucket ya es de otra cuenta; los nombres son de todo el mundo
+    BucketAlreadyOwnedByYou: ese bucket ya es tuyo
+
+# cómo ve nubeiro los perfiles de aws cli; «{perfil}» es el perfil por el que
+# se pregunta. Estas órdenes se lanzan tal cual, sin lo de «anade».
+contextos:
+  donde: ~/.aws
+  perfiles: aws configure list-profiles
+  region: aws configure get region --profile {perfil}
+  sso:
+    - aws configure get sso_session --profile {perfil}
+    - aws configure get sso_start_url --profile {perfil}
+  clases:
+    learner lab:
+      dura: 4h          # la sesión del lab, contada desde que se pegan las credenciales
+      pega: sí
+      como: pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
+      comprueba:
+        - { titulo: LabRole, orden: aws iam get-role --role-name LabRole, origen: IAM }
+        - { titulo: vockey, orden: aws ec2 describe-key-pairs --key-names vockey, origen: EC2 }
+    sso:
+      inicia: aws sso login --profile {perfil}   # abre el navegador y enseña un código
+  # cómo se guardan unas credenciales pegadas: donde las pondría «aws configure»
+  conectar:
+    donde: ~/.aws/credentials
+    claves:
+      - { nombre: aws_access_key_id, muestra: 4 }
+      - { nombre: aws_secret_access_key }
+      - { nombre: aws_session_token }
+    escribe:
+      - aws configure set aws_access_key_id {aws_access_key_id} --profile {perfil}
+      - aws configure set aws_secret_access_key {aws_secret_access_key} --profile {perfil}
+      - aws configure set aws_session_token {aws_session_token} --profile {perfil}
+      - aws configure set region {region} --profile {perfil}

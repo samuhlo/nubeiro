@@ -1,0 +1,13 @@
+{
+  "Role": "{rol_arn}",
+  "Rules": [
+    {
+      "ID": "{regla_nombre}",
+      "Priority": 1,
+      "Status": "Enabled",
+      "Filter": { "Prefix": "{prefijo}" },
+      "DeleteMarkerReplication": { "Status": "{marcadores}" },
+      "Destination": { "Bucket": "arn:aws:s3:::{destino}" }
+    }
+  ]
+}

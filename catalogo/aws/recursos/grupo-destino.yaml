@@ -1,0 +1,24 @@
+# Tipo de recurso «grupo-destino» para el explorador. Formato en docs/design/recetas.md.
+recurso: grupo-destino
+titulo: grupo de destino
+plural: grupos de destino
+grupo: balanceo
+orden: 1
+servicio: ELB
+lista:
+  orden: aws elbv2 describe-target-groups
+  elementos: "TargetGroups[]"
+  id: TargetGroupArn
+  nombre: TargetGroupName
+  columnas:
+    protocolo: Protocol
+    puerto: Port
+    vpc: VpcId
+ver:
+  orden: aws elbv2 describe-target-health --target-group-arn {id}
+  campos:
+    - { titulo: destinos, valor: "length(TargetHealthDescriptions)" }
+  listas:
+    - { titulo: salud, elementos: "TargetHealthDescriptions[]", texto: "join(' · ', [Target.Id, TargetHealth.State])" }
+consola: "ec2/home?region={region}#TargetGroup:targetGroupArn={id}"
+borrar: aws elbv2 delete-target-group --target-group-arn {id}

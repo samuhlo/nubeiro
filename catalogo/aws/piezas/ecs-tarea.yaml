@@ -1,0 +1,47 @@
+pieza: ecs-tarea
+titulo: ejecutar una tarea en fargate
+sobre: cluster-ecs
+grupo: contenedores y lotes
+valores:
+  cluster_nombre: { titulo: clúster, tipo: recurso, de: cluster-ecs }
+  tarea_def_arn:  { titulo: definición de tarea, tipo: recurso, de: definicion-tarea }
+  familia:        { titulo: familia de la definición, defecto: "web-{perfil.alumno}" }
+  subred_id:      { titulo: subred pública, tipo: recurso, de: subred }
+  grupo_id:       { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+pasos:
+  - id: tarea
+    titulo: tarea
+    explica: >
+      Una tarea es la definición corriendo. En Fargate tiene su propia
+      tarjeta de red en la subred; con IP pública se le llega desde fuera.
+    existe: aws ecs list-tasks --cluster {cluster_nombre} --family {familia} --desired-status RUNNING
+    guarda_si_existe: { tarea_arn: "taskArns[0]" }
+    orden: >
+      aws ecs run-task --cluster {cluster_nombre} --task-definition {tarea_def_arn}
+      --launch-type FARGATE --network-configuration file://{fichero:tarea-red.json}
+    guarda: { tarea_arn: "tasks[0].taskArn" }
+    espera: aws ecs wait tasks-running --cluster {cluster_nombre} --tasks {tarea_arn}
+    deshace:
+      - aws ecs stop-task --cluster {cluster_nombre} --task {tarea_arn}
+      - aws ecs wait tasks-stopped --cluster {cluster_nombre} --tasks {tarea_arn}
+    consola: tarea
+  - id: eni
+    titulo: tarjeta de red de la tarea
+    explica: >
+      Solo se lee: el id de la tarjeta de red que Fargate le puso a la tarea,
+      que es donde está su IP.
+    existe: aws ecs describe-tasks --cluster {cluster_nombre} --tasks {tarea_arn}
+    guarda_si_existe: { tarea_eni: "tasks[0].attachments[0].details[?name=='networkInterfaceId'].value | [0]" }
+    orden: aws ecs describe-tasks --cluster {cluster_nombre} --tasks {tarea_arn}
+    guarda: { tarea_eni: "tasks[0].attachments[0].details[?name=='networkInterfaceId'].value | [0]" }
+    deshace: "no"
+  - id: ip
+    titulo: ip pública de la tarea
+    explica: >
+      Solo se lee: la IP pública de esa tarjeta. Con ella se abre la
+      aplicación en el navegador.
+    existe: aws ec2 describe-network-interfaces --network-interface-ids {tarea_eni}
+    guarda_si_existe: { tarea_ip: "NetworkInterfaces[0].Association.PublicIp" }
+    orden: aws ec2 describe-network-interfaces --network-interface-ids {tarea_eni}
+    guarda: { tarea_ip: "NetworkInterfaces[0].Association.PublicIp" }
+    deshace: "no"

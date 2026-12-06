@@ -1,0 +1,19 @@
+pieza: windows-contrasena
+titulo: sacar la contraseña de windows
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id: { titulo: máquina windows, tipo: recurso, de: maquina }
+  clave_pem:  { titulo: clave privada, defecto: "~/.ssh/clave-{perfil.alumno}.pem" }
+  salida:     { titulo: dónde dejarla, defecto: "~/.ssh/windows-{maquina_id}.txt" }
+pasos:
+  - id: contrasena
+    titulo: contraseña de administrador
+    explica: >
+      Windows genera la contraseña de Administrator al arrancar y AWS la
+      guarda cifrada con tu clave pública. Con la privada se descifra. Tarda
+      unos minutos en estar; es un secreto: va a un fichero, no a la
+      pantalla.
+    orden: aws ec2 get-password-data --instance-id {maquina_id} --priv-launch-key {clave_pem}
+    guarda_en_fichero: { ruta: "{salida}", extrae: PasswordData }
+    deshace: "no"

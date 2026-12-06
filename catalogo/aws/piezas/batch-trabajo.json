@@ -1,0 +1,12 @@
+{
+  "image": "{imagen}",
+  "command": ["sh", "-c", "{orden_trabajo}"],
+  "executionRoleArn": "{rol_arn}",
+  "jobRoleArn": "{rol_arn}",
+  "resourceRequirements": [
+    { "type": "VCPU", "value": "{vcpu}" },
+    { "type": "MEMORY", "value": "{memoria}" }
+  ],
+  "networkConfiguration": { "assignPublicIp": "ENABLED" },
+  "fargatePlatformConfiguration": { "platformVersion": "LATEST" }
+}

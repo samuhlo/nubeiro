@@ -1,0 +1,46 @@
+pieza: efs-montaje
+titulo: crear un destino de montaje de efs
+sobre: efs
+grupo: almacenamiento
+programas: [aws, sleep]
+valores:
+  efs_id:    { titulo: efs, tipo: recurso, de: efs }
+  subred_id: { titulo: subred, tipo: recurso, de: subred }
+  grupo_id:  { titulo: grupo de seguridad (2049), tipo: recurso, de: grupo-seguridad }
+pasos:
+  - id: montaje
+    titulo: destino de montaje
+    explica: >
+      Un destino de montaje pone el EFS en una subred con una IP privada.
+      Su grupo de seguridad tiene que dejar entrar el 2049 (NFS) desde quien
+      lo monta.
+    existe: aws efs describe-mount-targets --file-system-id {efs_id}
+    guarda_si_existe: { montaje_id: "MountTargets[?SubnetId=='{subred_id}'].MountTargetId | [0]" }
+    orden: aws efs create-mount-target --file-system-id {efs_id} --subnet-id {subred_id} --security-groups {grupo_id}
+    guarda: { montaje_id: MountTargetId }
+    espera:
+      orden: aws efs describe-mount-targets --mount-target-id {montaje_id}
+      extrae: "MountTargets[0].LifeCycleState"
+      hasta: available
+      falla_si: error
+      cada: 10s
+      maximo: 10m
+    deshace:
+      - aws efs delete-mount-target --mount-target-id {montaje_id}
+      - orden: aws efs describe-mount-targets --file-system-id {efs_id}
+        extrae: "length(MountTargets[?MountTargetId=='{montaje_id}'])"
+        hasta: "0"
+        cada: 10s
+        maximo: 10m
+  # MOTIVO -> «available» no basta: el nombre del efs tarda hasta 90 s en
+  # resolverse dentro de la vpc, y no hay nada que preguntar para saberlo. En
+  # el lab, una tarea de fargate lanzada justo después no arrancó
+  # (ResourceInitializationError: Failed to resolve fs-….efs…).
+  - id: dns
+    titulo: el nombre del efs se ve en la vpc
+    explica: >
+      AWS avisa de que el nombre DNS de un destino de montaje nuevo tarda
+      hasta 90 segundos en verse dentro de la VPC. Quien monte el EFS antes
+      falla al resolverlo.
+    orden: sleep 90
+    deshace: "no"

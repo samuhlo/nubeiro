@@ -1,0 +1,18 @@
+pieza: bucket-crear
+titulo: crear un bucket
+grupo: almacenamiento
+resumen: privado, en la región del contexto
+valores:
+  bucket_nombre: { titulo: bucket · nombre, defecto: "proba-{cuenta}-{region}", explica: "Único en todo S3: minúsculas, cifras, puntos y guiones; sin «_»." }
+pasos:
+  - id: bucket
+    titulo: bucket
+    explica: >
+      Un bucket es un sitio donde guardar ficheros (objetos). Su nombre es
+      único en todo S3. Nace privado: el acceso público está bloqueado por
+      defecto. «s3 mb» pone solo la región (fuera de us-east-1 hace falta
+      decirla al crearlo).
+    existe: aws s3api head-bucket --bucket {bucket_nombre}
+    orden: aws s3 mb s3://{bucket_nombre}
+    deshace: aws s3api delete-bucket --bucket {bucket_nombre}
+    consola: bucket

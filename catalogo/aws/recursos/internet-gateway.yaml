@@ -1,0 +1,25 @@
+# Tipo de recurso «internet-gateway» para el explorador. Formato en docs/design/recetas.md.
+recurso: internet-gateway
+titulo: internet gateway
+plural: internet gateways
+grupo: redes
+orden: 4
+servicio: EC2
+lista:
+  orden: aws ec2 describe-internet-gateways
+  elementos: "InternetGateways[]"
+  id: InternetGatewayId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    vpc: "Attachments[0].VpcId"
+ver:
+  orden: aws ec2 describe-internet-gateways --internet-gateway-ids {id}
+  elemento: "InternetGateways[0]"
+  campos:
+    - { titulo: vpc, valor: "Attachments[0].VpcId", recurso: vpc }
+    - { titulo: estado, valor: "Attachments[0].State" }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+consola: "vpcconsole/home?region={region}#InternetGatewayDetails:InternetGatewayId={id}"
+borrar: aws ec2 delete-internet-gateway --internet-gateway-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

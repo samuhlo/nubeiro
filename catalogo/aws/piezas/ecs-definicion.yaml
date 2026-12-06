@@ -1,0 +1,40 @@
+pieza: ecs-definicion
+titulo: registrar una definición de tarea
+grupo: contenedores y lotes
+valores:
+  familia:     { titulo: familia, defecto: "web-{perfil.alumno}" }
+  imagen:      { titulo: imagen (uri:etiqueta) }
+  cpu:         { titulo: cpu (unidades), tipo: eleccion, de: ["256", "512", "1024"], defecto: "256" }
+  memoria:     { titulo: memoria (mib), tipo: eleccion, de: ["512", "1024", "2048"], defecto: "512" }
+  rol_arn:     { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", explica: "En Learner Lab no se crean roles: la tarea usa LabRole." }
+  app_titulo:  { titulo: APP_TITULO, defecto: "web de {perfil.alumno}" }
+  app_version: { titulo: APP_VERSION, defecto: config-A }
+  con_efs:     { titulo: con efs en /datos, tipo: si_no, defecto: no }
+  efs_id:      { titulo: efs, tipo: recurso, de: efs, cuando: con_efs }
+  ap_id:       { titulo: access point, cuando: con_efs }
+pasos:
+  # MOTIVO -> Con «awslogs-create-group» lo crea el rol de la tarea al
+  # arrancar, y un rol propio con solo los permisos de ejecución no puede
+  # (logs:CreateLogGroup denegado en la cuenta del instituto; LabRole sí).
+  - id: logs
+    titulo: grupo de logs
+    explica: >
+      Lo que escribe el contenedor va a CloudWatch Logs, a este grupo. Se
+      crea antes para que el rol de la tarea solo tenga que escribir en él.
+    existe: aws logs describe-log-groups --log-group-name-prefix /ecs/{familia}
+    guarda_si_existe: { grupo_logs: "logGroups[?logGroupName=='/ecs/{familia}'] | [0].logGroupName" }
+    orden: aws logs create-log-group --log-group-name /ecs/{familia}
+    deshace: aws logs delete-log-group --log-group-name /ecs/{familia}
+  - id: definicion
+    titulo: definición de tarea
+    explica: >
+      Una definición de tarea dice qué contenedor corre, con cuánta cpu y memoria, con qué rol y variables. Cada cambio es una revisión nueva.
+    existe: aws ecs describe-task-definition --task-definition {familia}
+    guarda_si_existe: { tarea_def_arn: taskDefinition.taskDefinitionArn }
+    orden: aws ecs register-task-definition
+    opciones:
+      no con_efs: --cli-input-json file://{fichero:tarea.json}
+      con_efs: --cli-input-json file://{fichero:tarea-efs.json}
+    guarda: { tarea_def_arn: taskDefinition.taskDefinitionArn }
+    deshace: aws ecs deregister-task-definition --task-definition {tarea_def_arn}
+    consola: definicion-tarea

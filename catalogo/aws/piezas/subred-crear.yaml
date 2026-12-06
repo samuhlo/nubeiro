@@ -1,0 +1,27 @@
+pieza: subred-crear
+titulo: crear una subred
+grupo: redes
+resumen: subred dentro de una vpc, en una zona
+valores:
+  vpc_id:        { titulo: vpc, tipo: recurso, de: vpc }
+  subred_nombre: { titulo: subred · nombre, defecto: "{patron:subred:Publica}" }
+  subred_cidr:   { titulo: subred · cidr, tipo: cidr, defecto: 10.0.1.0/24 }
+  zona:          { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
+pasos:
+  - id: subred
+    titulo: subred
+    explica: >
+      Una subred es un trozo del CIDR de la VPC en una sola zona. Que sea
+      pública o privada no lo decide ella: lo decide su tabla de rutas.
+    existe: aws ec2 describe-subnets --filters Name=tag:Name,Values={subred_nombre} Name=vpc-id,Values={vpc_id}
+    guarda_si_existe: { subred_id: "Subnets[0].SubnetId" }
+    orden: aws ec2 create-subnet --vpc-id {vpc_id} --cidr-block {subred_cidr} --availability-zone {zona} {etiquetas:subnet:subred_nombre}
+    guarda: { subred_id: Subnet.SubnetId }
+    espera: aws ec2 wait subnet-available --subnet-ids {subred_id}
+    deshace: aws ec2 delete-subnet --subnet-id {subred_id}
+    consola: subred
+    # MOTIVO -> AWS mira el solape antes de crear y no crea nada; aquí se
+    # dice en claro y se propone cambiar el cidr.
+    si_falla:
+      InvalidSubnet.Conflict: { cambia: subred_cidr, dice: ese cidr se pisa con otra subred de la vpc }
+      InvalidSubnet.Range: { cambia: subred_cidr, dice: ese cidr no cabe en el de la vpc }

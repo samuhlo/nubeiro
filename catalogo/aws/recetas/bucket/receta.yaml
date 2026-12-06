@@ -1,0 +1,47 @@
+receta: bucket
+titulo: bucket con ficheros
+grupo: almacenamiento
+orden: 8
+proveedor: aws
+origen: MP5162 · MP5163 · parte de las recetas 1 y 11
+resumen: s3, ficheros, versionado
+programas: [aws]
+describe: >
+  Un bucket privado con unos ficheros de prueba y, si se quiere,
+  versionado. Al limpiar se borran los ficheros por su versión y el bucket.
+
+valores:
+  bucket_nombre: { titulo: bucket · nombre, defecto: "proba-{cuenta}-{region}", explica: "Único en todo S3: minúsculas, cifras, puntos y guiones." }
+  versionado:    { titulo: versionado, tipo: si_no, defecto: no }
+  ficheros:      { titulo: ficheros, tipo: lista, defecto: [proba.txt, datos/fichero.txt] }
+
+pasos:
+  - id: bucket
+    titulo: bucket
+    usa: bucket-crear
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: versionado
+    titulo: versionado
+    cuando: versionado
+    usa: bucket-versionado
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: ficheros
+    titulo: ficheros
+    repite: ficheros
+    usa: objeto-subir
+    con: { bucket_nombre: "{bucket_nombre}", objeto_clave: "{elemento}", texto: "{elemento} de {perfil.alumno}" }
+
+comprobaciones:
+  - titulo: el bucket no es público
+    orden: aws s3api get-public-access-block --bucket {bucket_nombre}
+    extrae: "PublicAccessBlockConfiguration.BlockPublicAcls && PublicAccessBlockConfiguration.BlockPublicPolicy && PublicAccessBlockConfiguration.IgnorePublicAcls && PublicAccessBlockConfiguration.RestrictPublicBuckets"
+    es: true
+  - titulo: el versionado está activo
+    cuando: versionado
+    orden: aws s3api get-bucket-versioning --bucket {bucket_nombre}
+    extrae: Status
+    es: Enabled
+  - titulo: el bucket tiene ficheros
+    orden: aws s3api list-objects-v2 --bucket {bucket_nombre}
+    extrae: "length(Contents || `[]`) > `0`"
+    es: true

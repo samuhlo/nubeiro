@@ -1,0 +1,29 @@
+# Tipo de recurso «cola-batch» para el explorador. Formato en docs/design/recetas.md.
+recurso: cola-batch
+titulo: cola
+plural: colas
+grupo: contenedores y lotes
+orden: 6
+servicio: Batch
+lista:
+  orden: aws batch describe-job-queues
+  elementos: "jobQueues[]"
+  id: jobQueueName
+  nombre: jobQueueName
+  columnas:
+    estado: state
+    prioridad: priority
+ver:
+  orden: aws batch describe-job-queues --job-queues {id}
+  elemento: "jobQueues[0]"
+  campos:
+    - { titulo: estado, valor: state }
+    - { titulo: prioridad, valor: priority }
+  listas:
+    - { titulo: entornos, elementos: "computeEnvironmentOrder[]", texto: computeEnvironment }
+detalle:
+  - { titulo: trabajos, recurso: trabajo, filtro: "--job-queue {id}" }
+consola: "batch/home?region={region}#queues"
+borrar:
+  - aws batch update-job-queue --job-queue {id} --state DISABLED
+  - aws batch delete-job-queue --job-queue {id}

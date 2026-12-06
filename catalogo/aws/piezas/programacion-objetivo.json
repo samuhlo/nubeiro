@@ -1,0 +1,1 @@
+{"Arn": "arn:aws:scheduler:::aws-sdk:batch:submitJob", "RoleArn": "{rol_arn}", "Input": "{\"JobName\": \"{trabajo_nombre}\", \"JobQueue\": \"{cola_arn}\", \"JobDefinition\": \"{definicion_arn}\"}"}

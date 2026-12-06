@@ -1,0 +1,33 @@
+pieza: imagen-crear
+titulo: crear una ami de una máquina
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id:    { titulo: máquina, tipo: recurso, de: maquina }
+  imagen_nombre: { titulo: ami · nombre, defecto: "ami-web-{perfil.alumno}" }
+pasos:
+  - id: imagen
+    titulo: ami
+    explica: >
+      Una AMI es una foto de la máquina (sus discos) para lanzar copias
+      iguales. AWS reinicia la máquina para que la foto quede limpia.
+    existe: aws ec2 describe-images --owners self --filters Name=name,Values={imagen_nombre}
+    guarda_si_existe: { imagen_id: "Images[0].ImageId" }
+    orden: aws ec2 create-image --instance-id {maquina_id} --name {imagen_nombre} {etiquetas:image:imagen_nombre}
+    guarda: { imagen_id: ImageId }
+    espera: aws ec2 wait image-available --image-ids {imagen_id}
+    deshace: aws ec2 deregister-image --image-id {imagen_id} --delete-associated-snapshots
+    consola: imagen
+  # MOTIVO -> Una máquina lanzada desde la AMI no puede tener el disco raíz
+  # más pequeño que su foto (InvalidBlockDeviceMapping): si se amplió antes de
+  # hacerla, las copias necesitan ese tamaño.
+  - id: tamaño
+    titulo: tamaño del disco de la ami
+    explica: >
+      Solo se lee: el tamaño del disco de la AMI. Una máquina lanzada desde
+      ella no puede tener un disco más pequeño.
+    existe: aws ec2 describe-images --image-ids {imagen_id}
+    guarda_si_existe: { imagen_gib: "Images[0].BlockDeviceMappings[0].Ebs.VolumeSize" }
+    orden: aws ec2 describe-images --image-ids {imagen_id}
+    guarda: { imagen_gib: "Images[0].BlockDeviceMappings[0].Ebs.VolumeSize" }
+    deshace: "no"

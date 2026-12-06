@@ -1,0 +1,23 @@
+pieza: ciclo-vida
+titulo: ciclo de vida de las versiones viejas
+sobre: bucket
+grupo: almacenamiento
+resumen: pasar a standard-ia y borrar las versiones anteriores
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+  regla_ia:      { titulo: regla 1 · nombre, defecto: versiones-a-ia }
+  dias_ia:       { titulo: días hasta standard-ia, tipo: numero, defecto: 30, explica: "AWS pide 30 días por lo menos para pasar a Standard-IA." }
+  regla_borrar:  { titulo: regla 2 · nombre, defecto: borrar-versiones }
+  dias_borrar:   { titulo: días hasta borrarlas, tipo: numero, defecto: 365 }
+pasos:
+  - id: ciclo
+    titulo: dos reglas de ciclo de vida
+    explica: >
+      S3 mira las reglas una vez al día. Una versión deja de ser la actual
+      cuando se sube otra o se borra el objeto; desde ese día cuenta. La
+      primera regla la pasa a Standard-IA (guardar cuesta menos, leer se
+      paga) y la segunda la borra para siempre. Son dos reglas separadas,
+      sobre todo el bucket. Escribir el ciclo de vida sustituye el que
+      hubiera.
+    orden: aws s3api put-bucket-lifecycle-configuration --bucket {bucket_nombre} --lifecycle-configuration file://{fichero:ciclo-vida.json}
+    deshace: aws s3api delete-bucket-lifecycle --bucket {bucket_nombre}

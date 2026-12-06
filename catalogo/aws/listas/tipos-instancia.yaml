@@ -1,0 +1,6 @@
+# Los tipos t2 y t3 que se ofrecen en la región (los del lab están entre ellos).
+lista: tipos-instancia
+titulo: tipos de máquina
+orden: aws ec2 describe-instance-type-offerings --filters Name=instance-type,Values=t2.*,t3.*
+elementos: "InstanceTypeOfferings[]"
+valor: InstanceType

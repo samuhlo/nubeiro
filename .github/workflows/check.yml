@@ -1,0 +1,28 @@
+name: Comprobaciones
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Una vez por semana: avisa si cambia algo de fuera (Arch, AWS CLI, la red).
+    - cron: '37 6 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: comprobaciones-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: echo "value=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+  candidate:
+    needs: version
+    uses: ./.github/workflows/candidate.yml
+    with:
+      version: ${{ needs.version.outputs.value }}

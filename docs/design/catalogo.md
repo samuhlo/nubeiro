@@ -21,6 +21,8 @@ Todo lo de AWS hecho en el máster, convertido en recetas, variantes y piezas. S
 | MP5164 | Windows Server desde Marketplace | 5 windows con rdp | `acmecorp` |
 | MP5164 | U02 T01–T03 Batch | 7 trabajos por lotes | `t01`, `t02`, `t03` |
 | MP5164 | Presupuesto de 1 USD | 9 presupuesto | `acmecorp` |
+| AWS Academy | Module 8 Activity 8: Work with Amazon S3 | 13 bucket compartido con aviso | — |
+| AWS Academy | Challenge Lab: web estática del café | 14 web estática en s3 | — |
 
 Redundancias juntadas: la red de cada región de la receta 11 es la mitad pública de la receta 1; la 2.5 también; las prácticas 03, 05 y A2 son la misma arquitectura con o sin auto scaling; la 02 y la A1 son el mismo ciclo de vida con distintos nombres.
 
@@ -39,7 +41,7 @@ Conexión, aceptación, etiqueta, rutas en los dos sentidos, reglas de SG y NACL
 ### 3 · servidor web
 Máquina con Apache por user-data, grupo de seguridad y etiquetas.
 Sí/no, y también como piezas sueltas después: segundo disco (creado, adjuntado y, en una máquina nueva, formateado y montado por user-data) · ampliar un volumen · cambiar el tipo (parar, cambiar, arrancar) · crear una AMI · lanzar una copia desde la AMI · alarma de CPU en CloudWatch.
-- `practica-02`: `ec2-web-base` · AL2023 · t3.micro · `vockey` · SG 22 y 80 · disco raíz 8→10 GiB · `ami-web-apache` · `ec2-web-copia` con `sg-web`.
+- `practica-02`: `ec2-web-base` · AL2023 · t3.micro · `vockey` · SG 22 y 80 · disco raíz 8→10 GiB · `ami-web-apache` · `ec2-web-copia` con `SG-web` (AWS no deja que un grupo se llame `sg-…`).
 - `a1`: `ec2-base` t2.micro en us-east-1d · `disco_aux` gp3 8→12 GiB · `ami-servidor-web` · `ec2-web` · t2.micro→t2.medium · `SG-EC2-Base` (22), `SG-EC2-Web` (22, 80, 443) · etiquetas `proyecto=MP5161-UD2`, `funcion=…`, `responsable=Samuel-Lopez-Lopez` · alarma CPU > 80 %.
 
 ### 4 · web balanceada
@@ -116,6 +118,9 @@ No sale en la memoria y falta por saber: el grupo de seguridad de las máquinas 
 No crea nada: calcula. Pide, por bucket, la región y cuánto se guarda, cuánto entra y cuánto sale al mes; y qué clases comparar. Enseña la tabla por bucket y clase, con el total. No necesita estar conectado.
 Sí/no: segundo bucket · contar la recuperación de Standard-IA (lo leído se paga aparte) · cada bucket con su propia franquicia, como si fueran cuentas distintas · añadir Glacier Deep Archive como referencia.
 - `ud2-costes`: bucket 1 en us-east-1 con 500 GB guardados, 50 GB de entrada y 100 GB de salida · bucket 2 en us-west-2 con 5 TB, 3 TB y 10 TB · clases Standard y Standard-IA · 1 TB = 1.024 GB · tarifas del 2026-12-04.
+- `ud2-costes-recuperacion` y `ud2-costes-franquicia`: lo mismo con la recuperación contada, o con 100 GB gratis por bucket. Son los otros dos casos del ejercicio; así cada variante lleva sus cifras esperadas.
+
+Glacier Deep Archive no es un sí/no: se escribe `deep-archive` en las clases que se comparan (la tarifa no trae precio de recuperación de Deep Archive; con la recuperación a sí, nubeiro lo dice en vez de inventarlo).
 
 Comprobaciones (los resultados del ejercicio, que sirven de prueba de la calculadora): bucket 1, 11,50 $ en Standard y 6,25 $ en Standard-IA · bucket 2, 1.039,36 $ y 985,60 $ · con recuperación, 7,25 $ y 1.088,00 $ · con franquicia propia, el bucket 2 baja a 1.030,36 $ y 976,60 $.
 
@@ -125,7 +130,15 @@ Lo que hay que saber:
 - Los 100 GB gratis de salida son de la cuenta entera, no de cada bucket. Se gastan en el orden en que se escriben los buckets.
 - Las clases son alternativas: la tabla compara, no suma columnas.
 - No cuenta peticiones, impuestos, mínimos de Standard-IA (128 KB y 30 días) ni replicación. La pantalla lo dice.
-- La pieza «actualizar tarifas» pide los precios con `aws pricing get-products`, que solo responde en unas pocas regiones (us-east-1 entre ellas) y devuelve cada producto como un texto con JSON dentro. No está probado si Learner Lab la deja usar; si no, se queda el archivo con su fecha.
+- `nubeiro tarifa actualizar s3` pide los precios con `aws pricing get-products`, que solo responde en unas pocas regiones (us-east-1 entre ellas) y devuelve cada producto como un texto con JSON dentro. Learner Lab no la deja usar (AccessDenied, 2026-12-05); la cuenta del instituto sí. Sin permiso, se queda el archivo con su fecha.
+
+### 13 · bucket compartido con aviso
+Bucket `mompopcafe-<cuenta>` (la política de mediacouser solo deja tocar `mompopcafe-*`), las imágenes de una carpeta tuya en `images/`, el tema `s3NotificationTopic` con la política que deja publicar a S3 desde ese bucket, la suscripción de un correo y el aviso de `s3:ObjectCreated:*` y `s3:ObjectRemoved:*` bajo `images/`.
+Lo de IAM y la consola (revisar mompopuser, el grupo mediaco y mediacouser; entrar como mediacouser) y las pruebas como mediacouser van como comprobaciones a mano. Las imágenes del ejercicio están en el CLI Host: se traen con `scp`.
+
+### 14 · web estática en s3
+Bucket en us-east-1 sin el bloqueo de acceso público, con ACLs (BucketOwnerPreferred), alojamiento de web con `index.html` y política de lectura pública; la web de una carpeta tuya; versionado; dos reglas de ciclo de vida separadas para las versiones anteriores (Standard-IA a los 30 días, borrar a los 365); un segundo bucket con versionado en otra región y replicación de todo el bucket con `CafeRole`, sin lo que ya había.
+Al limpiar, lo que subió nubeiro se borra por su versión; lo que se suba después a mano (y sus réplicas) se borra antes con la acción «vaciar un bucket».
 
 ## Piezas
 
@@ -133,17 +146,17 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 
 | Grupo | Piezas |
 |---|---|
-| red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl · endpoint · peering (crear, aceptar) |
-| cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla |
-| balanceo | grupo de destino · registrar destinos · balanceador · listener · auto scaling · capacidad · política de escalado |
-| almacenamiento | bucket · subir fichero · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
-| contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea |
-| lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · programación |
-| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm · presupuesto · actualizar tarifas |
+| red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl (y de ping) · asociar nacl · endpoint (de gateway o de interfaz) · peering (crear, aceptar) |
+| cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla · máquina desde plantilla · máquina windows |
+| balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado |
+| almacenamiento | bucket · subir fichero · subir una carpeta · web estática · lectura pública · ciclo de vida de las versiones viejas · aviso de cambios a sns · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
+| contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
+| lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
+| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · tema de sns · correo al tema |
 
 ## Tipos de recurso del explorador
 
-vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto
+vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns
 
 ## Valores que cambian entre enunciados
 

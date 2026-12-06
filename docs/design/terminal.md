@@ -27,7 +27,9 @@ Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mir
 - **`v` · ver órdenes.** Enseña, debajo de la fila en la que estás, la orden exacta de `aws` que hay detrás, con los valores ya puestos. Otra vez `v` la esconde. `V` las enseña todas. Vale en una receta antes de ejecutar, durante, después, y en cualquier acción del explorador.
 - **`?` · explica.** Enseña el texto `explica` de ese paso: qué es y por qué se hace.
 
-Por defecto nubeiro no enseña ni una cosa ni la otra. Si prefieres verlas siempre, se fija en preferencias (`ver_ordenes: siempre`).
+Por defecto nubeiro no enseña ni una cosa ni la otra. Si prefieres verlas siempre, se fija en preferencias (`ver_ordenes: siempre`): las vistas empiezan con todas a la vista (`V` las esconde) y en modo plano es como poner `--ordenes`.
+
+Dónde está cada una: 001 contexto (`v`, `V`: la orden de quién soy de cada uno; al pegar, las de escribir el perfil), 003 valores (`?`: el `explica` del valor), 004 lo que va a pasar (`v`, `V`, `?`), 005 ejecutando (`v`/`V`: lo lanzado de verdad; `?`: el porqué de cada paso), 006 hecho (`v`, `V`: lo lanzado por cada fila).
 
 ## La línea de contexto
 
@@ -63,7 +65,9 @@ Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de
                          nubeiro 0.1.0
 ```
 
-- La letra de la derecha es el atajo, como en n_ein.
+- La letra de la derecha es el atajo, como en n_ein. `tab` pasa a la siguiente vista de arriba.
+- Mientras mira la sesión, la línea de contexto dice `mirando el contexto…`. La pantalla no llama a la nube al pintar: la sesión se mira al cargar cada vista y al conectar.
+- Lo que aún no tiene vista dice `todavía no está` encima del pie.
 - El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas.
 - El lema es una propuesta.
 
@@ -113,6 +117,8 @@ Con `v` en «identidad»:
 ```
 
 - Lo pegado se enmascara al instante. Se escribe en el perfil de AWS CLI, que es donde lo pondría `aws configure`.
+- `s` sobre un contexto de sso suelta la terminal para `aws sso login` (abre el navegador y enseña un código) y, al volver, comprueba igual que al pegar.
+- `n` pide el nombre de un contexto nuevo (será el del perfil de AWS CLI) y pasa a pegar sus credenciales.
 - Las claves no salen nunca en «ver órdenes», ni en el registro, ni en los guiones.
 
 ## 002 · recetas
@@ -141,7 +147,11 @@ Con `v` en «identidad»:
   enter abrir · l leer · e editar · n nueva · f buscar · q salir
 ```
 
-- `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor.
+- `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor (`$VISUAL`, `$EDITOR` o `nvim`); si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
+- `n` pide el nombre (minúsculas, cifras y guiones) y crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`.
+- En modo plano: `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
+- La columna del medio es el `resumen` de la receta (o los títulos de sus primeros pasos); la última, la práctica de `origen`.
+- `f` filtra mientras escribes; `enter` deja el filtro y `esc` lo quita.
 
 ## 003 · receta: los valores
 
@@ -170,7 +180,7 @@ Con `v` en «identidad»:
     etiquetas         Owner=samuel_l                    [perfil]
 
   18 valores · 0 cambiados
-  enter cambiar · a avanzado · g guardar variante · x seguir · esc volver
+  enter cambiar · a avanzado · g guardar variante · ? explica · x seguir · esc volver
 ```
 
 - Todo viene relleno. Si el enunciado coincide, `x`.
@@ -252,7 +262,9 @@ Con las órdenes a la vista (`V`), cada paso enseña lo que se lanzó de verdad:
       $ aws ec2 attach-internet-gateway --internet-gateway-id igw-07a8b9c0 --vpc-id vpc-0a1b2c3d
 ```
 
-Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa; al seguir, se retoma la espera sin repetir la orden.
+Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa: nunca corta una orden a mitad (el recurso quedaría creado sin apuntar), se para al terminar lo que está haciendo o en la espera; al seguir (`x`), se retoma la espera sin repetir la orden.
+
+En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la sesión ha caducado»: se conecta en la vista de contexto y `r` reintenta. (En modo plano, nubeiro reconecta solo.)
 
 ### Cuando falla un paso
 
@@ -273,6 +285,7 @@ Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregi�
 - Primera línea: qué pasó, en claro. Segunda: el código de AWS y la orden.
 - La primera opción es el arreglo más probable para ese error.
 - `d` pide escribir el número de ejecución antes de borrar nada.
+- `t` abre el valor que propone el arreglo de `si_falla`; al cambiarlo, sigue la ejecución con el valor nuevo. `s` da el paso por saltado y sigue.
 
 ## 006 · receta: hecho
 
@@ -293,7 +306,7 @@ Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregi�
   ✓ la privada no tiene ip pública
   · ssh a la privada desde la pública: a mano
 
-  enter abrir en la consola · x explorar · c copiar ids · m informe · o órdenes · esc inicio
+  enter abrir en la consola · v ver órdenes · x explorar · c copiar ids · m informe · o órdenes · esc inicio
 ```
 
 - `↗` abre la página de ese recurso en la consola de AWS.
@@ -323,11 +336,13 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   los 100 gb gratis de salida son de la cuenta: se gastaron en el bucket 1
   sin contar: recuperación de standard-ia · peticiones · impuestos
 
-  r con recuperación · v ver cuentas · ? explica · t tarifas · m informe · esc inicio
+  r con recuperación · v ver cuentas · ? explica · t tarifas · a actualizar tarifas · m informe · esc inicio
 ```
 
+- Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `cálculo` en lugar del contexto, porque no toca la nube.
 - `v` aquí enseña las cuentas en vez de órdenes: `5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`.
-- `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas.
+- En modo plano, `nubeiro receta coste-s3 --variante ud2-costes --si` pinta la misma tabla al terminar; `--ordenes` añade las cuentas y `--informe` escribe `informe.md` en la ejecución.
+- `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas. `a` lanza en la terminal `nubeiro tarifa actualizar` con el contexto de la receta: enseña qué cambia, pregunta antes de guardar y, al volver con enter, la tabla se calcula con lo guardado.
 - Las columnas son alternativas; no hay total de totales entre clases.
 - Si las tarifas tienen más de unos meses, la fecha de la cabecera va en amarillo.
 
@@ -357,7 +372,10 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · q salir
 ```
 
-- `R` cambia la región que se mira, sin cambiar de contexto. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre, con su región en una columna.
+- `R` cambia la región que se mira, sin cambiar de contexto: abre la lista de regiones del proveedor y recarga. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre.
+- `m` deja solo las mías en las listas (ids que guardó alguna ejecución que no se ha limpiado).
+- Desde la lista de un tipo, `enter` abre el recurso; en un recurso, el cursor recorre los campos que llevan a otro recurso y lo relacionado, y `enter` (o `→`) salta allí. `o` abre su página en la consola.
+- En modo plano: `nubeiro ver` (tipos), `nubeiro ver subred` (la lista; también vale el título o el plural), `nubeiro ver vpc vpc-0a1b2c3d` (uno, con lo relacionado y el enlace a la consola); `--region`, `--mias`, `--ordenes`.
 
 ### Un recurso
 
@@ -416,6 +434,11 @@ Una acción es un formulario corto, igual que una receta de un paso:
 
 Borrar pide escribir el nombre del recurso. Si otros lo usan, lo dice antes.
 
+- `a` lista las acciones del tipo (las piezas con `sobre:` ese tipo); al elegir una, se abren sus valores con el recurso ya puesto, y sigue como una receta: lo que va a pasar, ejecutar, y queda su ejecución (que se puede limpiar: deshace la acción).
+- `t` pide `clave=valor` para poner una etiqueta, o `-clave` para quitarla (con las órdenes `etiquetar`/`desetiquetar` del tipo).
+- `B` mira qué lo usa, lo avisa en amarillo y pide escribir el nombre (o el id, si no tiene).
+- En modo plano: `nubeiro piezas`, `nubeiro pieza <nombre> [--valor k=v] [--si]`, `nubeiro etiquetar <tipo> <id> clave=valor|-clave`, `nubeiro borrar <tipo> <id> [--confirmar <nombre>]`.
+
 ## 008 · leer una receta
 
 La receta como documento, para estudiar. Con `l` desde la lista de recetas.
@@ -440,7 +463,23 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 ```
 
 - Aquí las órdenes van con los valores sin sustituir, para ver la forma general.
+- Cada paso dice, si los tiene, cuándo se hace (`solo si «nat gateway» está a sí`), cuántas veces (`una vez por cada uno de «puertos»`), en qué región y qué pieza usa; debajo, su `existe` (`mira si ya existe; si existe, se reutiliza`), su orden, su espera y `para borrarlo: …`. De una pieza se ven sus órdenes. Al final, las comprobaciones.
+- `j/k` recorren, `espacio` avanza una página, `x` pasa a los valores para ejecutarla.
+- En modo plano: `nubeiro receta leer <nombre>` escribe el mismo documento, sin colores.
 - `s` exporta un guion con variables arriba, al estilo de `crear_infra.sh`.
+
+### El guion
+
+`s` (en 004 y 008) lo deja en `~/.local/state/nubeiro/guiones/<receta>.sh`; en modo plano, `nubeiro receta guion <nombre> [--variante v] [--valor k=v] [-o fichero]` lo escribe en la salida o en un fichero ejecutable. Corre solo, con bash y AWS CLI:
+
+- arriba, `PERFIL`, `REGION` y cada valor como variable (las listas, como array y como `X_COMAS`); las sustituciones de las órdenes pasan a ser esas variables, bien citadas;
+- comprueba que están los programas, y saca `CUENTA` y `MI_IP` solo si hacen falta;
+- cada paso mira si ya existe y, si existe, reutiliza sus ids (`ok 'vpc' "vpc-… · ya existía, se reutiliza"`); si no, crea y guarda lo suyo con `--query … --output text`;
+- `cuando` es un `if`, `repite` un `for ELEMENTO in …`, la espera un `wait` o un bucle que pregunta hasta el estado buscado;
+- los ficheros (user-data, JSON) se escriben con un heredoc en `<receta>-ficheros/`, con el `$` de bash protegido;
+- al final, cómo borrarlo, comentado y en orden inverso.
+
+Repetir sobre algo guardado se hace con un bucle: sobre una lista de ids, `for ELEMENTO in ${NACLS}`; si el paso usa campos del elemento (`{elemento.Key}`, `{elemento.VersionId}`), la consulta que lo guarda saca una fila por elemento con esos campos en orden y el bucle la lee con `while IFS=$'\t' read -r EL_KEY EL_VERSIONID`. Lo que un guion no puede hacer (un paso que calcula) lo dice con un comentario y sigue.
 
 ## 009 · comprobar
 
@@ -464,6 +503,11 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 ```
 
 - Se puede comprobar una ejecución, o una receta con unos valores contra una infraestructura hecha a mano.
+- Desde el inicio (`b`) sale la lista de recetas; al elegir una se ven sus valores y `x` comprueba con ellos. Desde las ejecuciones (010), `b` comprueba esa ejecución.
+- El cursor va en el sangrado (`▸ ✓ vpc …`) para no tapar la marca.
+- `m` escribe el informe: en la carpeta de la ejecución (`comprobar.md`) o en `~/.local/state/nubeiro/comprobaciones/`.
+
+En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ordenes] [--informe]`. Lo que cumple sale `[ok]`; lo que no, `[ERR] :: NO_CUMPLE :: comprobación: … · reason: …`; lo que es a mano o no se puede, `[--]`. Sale con 1 si algo no cumple. Con una receta que tiene variantes y sin `--variante`, una línea avisa de que mira los valores por defecto y cuáles hay; con ella, la cabecera dice cuál.
 - Solo sale `✓` en lo que nubeiro ha mirado. Lo que no puede mirar sale como «a mano».
 - `enter` sobre un `✗` lleva al recurso en el explorador, para arreglarlo.
 
@@ -478,6 +522,9 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 
   enter ver · s seguir · b comprobar · o órdenes · L limpiar · q salir
 ```
+
+- `enter` en una hecha abre su 006 (para las capturas); en una a medias, sus pasos con el fallo (`s` la sigue desde ahí).
+- `s` sigue con los valores que tenía; `o` abre su `ordenes.sh` en el paginador (`$PAGER`, o `less`).
 
 ```
   // 010  LIMPIAR · ejecución 0007 · red pública y privada
@@ -495,6 +542,9 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 
   escribe 0007 para borrar · v ver órdenes · esc volver
 ```
+
+- Al lado de cada cosa salen sus ids, sacados de sus órdenes de borrado; `V` enseña las órdenes enteras.
+- Si no se escribe el número exacto, no se borra nada.
 
 ## Modo plano
 
@@ -517,9 +567,30 @@ Con `--ordenes`:
        $ aws ec2 create-vpc --cidr-block 10.0.0.0/16 --tag-specifications '…'
 ```
 
-- Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes.
-- `--valor clave=dato` cambia un valor. `--explica` añade el porqué de cada paso. `--json` saca una línea JSON por paso.
-- `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada.
+- Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes (`vpc · cidr [10.0.0.0/16]: `); enter lo deja. Los avanzados y los que un sí/no deja fuera no se preguntan. Un valor que no vale sale como `[ERR] :: VALOR_NO_VALE :: …` y se vuelve a preguntar. Después enseña lo que va a crear y pide `¿crear? [s/N]`.
+- `--valor clave=dato` cambia un valor (se puede repetir). `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
+- `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
+- En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
+- Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
+- Lo que ya existía sale `[ok]   vpc   vpc-0a1b2c3d · ya existía, se reutiliza`; lo que un sí/no deja fuera, `[--]   nat gateway   no se hace`.
+
+```
+$ nubeiro limpiar 7
+nubeiro · academy · us-east-1 · 4712…8830 · limpiar ejecución 0007 · red pública y privada
+se borra, en este orden
+    1  máquina privada   aws ec2 terminate-instances --instance-ids i-0cd3ef4ab · aws ec2 wait instance-terminated …
+    …
+no se toca: nada que esta ejecución no haya creado
+escribe 0007 para borrar: 0007
+[..]   máquina privada   borrando
+[ok]   máquina privada   borrado
+…
+[ok]   limpiada · ejecución 0007
+```
+
+Cada cosa sale una vez como `borrando`, aunque se borre con varias órdenes (terminar y esperar), y como `borrado` al acabar; con `--ordenes`, sus órdenes van debajo.
+
+`--confirmar 0007` sirve para no tener que escribirlo (scripts, agentes). Si un borrado falla, lo borrado queda apuntado y `nubeiro limpiar 0007` sigue por ahí.
 
 ## Órdenes
 
@@ -527,18 +598,26 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 
 | Orden | Qué hace |
 |---|---|
-| `nubeiro` | abre el inicio |
-| `nubeiro contexto [nombre]` | lista o cambia de contexto |
-| `nubeiro conectar [contexto]` | pega credenciales o inicia SSO, y comprueba |
+| `nubeiro [-once] [-vista inicio\|contexto]` | abre el inicio (o esa vista). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
+| `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
+| `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro recetas` | lista las recetas |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
-| `nubeiro pieza <nombre>` | una sola operación |
+| `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
+| `nubeiro piezas` | lista las piezas |
+| `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
+| `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
+| `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
+| `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
-| `nubeiro ejecuciones` | lista las ejecuciones |
+| `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
+| `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos |
+| `nubeiro volver` | pone en uso la versión anterior |
+| `nubeiro desinstalar [--todo]` | quita el programa; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
 
 Opciones comunes: `--si`, `--valor k=v`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

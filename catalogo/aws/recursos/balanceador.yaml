@@ -1,0 +1,30 @@
+# Tipo de recurso «balanceador» para el explorador. Formato en docs/design/recetas.md.
+recurso: balanceador
+titulo: balanceador
+plural: balanceadores
+grupo: balanceo
+orden: 2
+servicio: ELB
+lista:
+  orden: aws elbv2 describe-load-balancers
+  elementos: "LoadBalancers[]"
+  id: LoadBalancerArn
+  nombre: LoadBalancerName
+  columnas:
+    estado: State.Code
+    dns: DNSName
+ver:
+  orden: aws elbv2 describe-load-balancers --load-balancer-arns {id}
+  elemento: "LoadBalancers[0]"
+  campos:
+    - { titulo: nombre, valor: LoadBalancerName }
+    - { titulo: dns, valor: DNSName }
+    - { titulo: estado, valor: State.Code }
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+  listas:
+    - { titulo: zonas, elementos: "AvailabilityZones[]", texto: "join(' · ', [ZoneName, SubnetId])" }
+    - { titulo: grupos de seguridad, elementos: "SecurityGroups[]", texto: "@" }
+consola: "ec2/home?region={region}#LoadBalancer:loadBalancerArn={id}"
+borrar:
+  - aws elbv2 delete-load-balancer --load-balancer-arn {id}
+  - aws elbv2 wait load-balancers-deleted --load-balancer-arns {id}

@@ -1,0 +1,29 @@
+# Tipo de recurso «nacl» para el explorador. Formato en docs/design/recetas.md.
+recurso: nacl
+titulo: nacl
+plural: nacl
+grupo: redes
+orden: 8
+servicio: EC2
+explica: Una NACL no tiene estado; hay que abrir también la vuelta (puertos efímeros 1024-65535).
+lista:
+  orden: aws ec2 describe-network-acls
+  elementos: "NetworkAcls[]"
+  id: NetworkAclId
+  nombre: "Tags[?Key=='Name']|[0].Value"
+  columnas:
+    vpc: VpcId
+    por defecto: IsDefault
+ver:
+  orden: aws ec2 describe-network-acls --network-acl-ids {id}
+  elemento: "NetworkAcls[0]"
+  campos:
+    - { titulo: vpc, valor: VpcId, recurso: vpc }
+    - { titulo: etiquetas, valor: "join(' · ', Tags[].join('=', [Key, Value]))" }
+  listas:
+    - { titulo: reglas, elementos: "Entries[]", texto: "join(' ', [to_string(RuleNumber), Egress && 'salida' || 'entrada', RuleAction, Protocol, CidrBlock, to_string(PortRange.From || ''), to_string(PortRange.To || '')])" }
+    - { titulo: subredes, elementos: "Associations[]", texto: SubnetId }
+consola: "vpcconsole/home?region={region}#NetworkAclDetails:networkAclId={id}"
+borrar: aws ec2 delete-network-acl --network-acl-id {id}
+etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
+desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}

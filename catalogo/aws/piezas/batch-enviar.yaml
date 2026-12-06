@@ -1,0 +1,27 @@
+pieza: batch-enviar
+titulo: enviar un trabajo a batch
+sobre: cola-batch
+grupo: contenedores y lotes
+valores:
+  trabajo_nombre: { titulo: trabajo · nombre, defecto: "pedidos-{perfil.alumno}" }
+  cola_arn:       { titulo: cola, tipo: recurso, de: cola-batch }
+  definicion_arn: { titulo: definición, tipo: recurso, de: definicion-trabajo }
+  final:          { titulo: cómo tiene que acabar, tipo: eleccion, de: [SUCCEEDED, FAILED], defecto: SUCCEEDED, explica: "FAILED para ver un trabajo que falla y sus reintentos." }
+  contrario:      { titulo: lo contrario, tipo: eleccion, de: [FAILED, SUCCEEDED], defecto: FAILED, avanzado: sí }
+pasos:
+  - id: trabajo
+    titulo: trabajo
+    explica: >
+      El trabajo pasa por SUBMITTED, RUNNABLE, STARTING y RUNNING hasta
+      SUCCEEDED o FAILED. Con Fargate, arrancar tarda un par de minutos.
+    orden: aws batch submit-job --job-name {trabajo_nombre} --job-queue {cola_arn} --job-definition {definicion_arn}
+    guarda: { trabajo_id: jobId }
+    espera:
+      orden: aws batch describe-jobs --jobs {trabajo_id}
+      extrae: "jobs[0].status"
+      hasta: "{final}"
+      falla_si: "{contrario}"
+      cada: 15s
+      maximo: 20m
+      guarda: { log_stream: "jobs[0].container.logStreamName", intentos_hechos: "length(jobs[0].attempts)" }
+    deshace: "no"

@@ -1,0 +1,1 @@
+{"type": "FARGATE", "maxvCpus": {max_vcpu}, "subnets": ["{subred_id}"], "securityGroupIds": ["{grupo_id}"]}

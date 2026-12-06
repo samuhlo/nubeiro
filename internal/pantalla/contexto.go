@@ -1,0 +1,429 @@
+package pantalla
+
+import (
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+)
+
+// =============================================================================
+// [UI] 001 · CONTEXTO
+// Los contextos con su sesión; elegir uno, pegar credenciales, iniciar sso o
+// crear uno nuevo. «v» enseña la orden de quién soy de cada uno.
+// =============================================================================
+
+// Contextos es la vista 001.
+type Contextos struct {
+	cursor  int
+	filas   []FilaContexto
+	err     error
+	linea   string
+	real    bool
+	ver     map[int]bool
+	todas   bool
+	cargado bool
+}
+
+type contextosCargados struct {
+	filas []FilaContexto
+	err   error
+	linea string
+	real  bool
+}
+
+func (v *Contextos) Nombre() string { return "contexto" }
+
+func (v *Contextos) Cargar(a *App) tea.Msg {
+	fs, err := a.F.Contextos()
+	linea, real := a.F.Linea()
+	return contextosCargados{filas: fs, err: err, linea: linea, real: real}
+}
+
+func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
+	switch m := msg.(type) {
+	case contextosCargados:
+		if !v.cargado {
+			v.todas = a.F.VerSiempre()
+		}
+		v.filas, v.err, v.linea, v.real, v.cargado = m.filas, m.err, m.linea, m.real, true
+		if v.cursor == 0 {
+			for i, f := range v.filas {
+				if f.Actual {
+					v.cursor = i
+				}
+			}
+		}
+		v.cursor = min(v.cursor, max(len(v.filas)-1, 0))
+	case tea.KeyPressMsg:
+		tecla := m.String()
+		if mover(&v.cursor, len(v.filas), tecla) {
+			return nil
+		}
+		switch tecla {
+		case "q":
+			return tea.Quit
+		case "esc":
+			return a.Cambiar("inicio")
+		case "v":
+			if v.ver == nil {
+				v.ver = map[int]bool{}
+			}
+			v.ver[v.cursor] = !v.ver[v.cursor]
+		case "V":
+			v.todas = !v.todas
+		case "n":
+			return a.Abrir(&Nuevo{})
+		}
+		if len(v.filas) == 0 {
+			return nil
+		}
+		f := v.filas[v.cursor]
+		switch tecla {
+		case "enter":
+			if err := a.F.Usar(f.Nombre); err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			a.Aviso = "ahora en «" + f.Nombre + "»"
+			return func() tea.Msg { return v.Cargar(a) }
+		case "p":
+			return a.Abrir(&Pegar{nombre: f.Nombre})
+		case "s":
+			return iniciarSesion(a, f.Nombre)
+		}
+	}
+	return nil
+}
+
+func (v *Contextos) Pintar(a *App) string {
+	var b strings.Builder
+	b.WriteString(cabecera("contexto", v.linea, v.real) + "\n\n")
+	b.WriteString(titulo("001", "contexto", "") + "\n\n")
+	switch {
+	case !v.cargado:
+		b.WriteString("  " + gris("mirando los contextos…") + "\n")
+	case v.err != nil:
+		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
+	case len(v.filas) == 0:
+		b.WriteString("  " + gris("ninguno · n para crear uno") + "\n")
+	}
+	var fs []Fila
+	for i, f := range v.filas {
+		fila := Fila{Clave: f.Nombre, Valor: f.Resumen, Estado: f.Estado, Origen: f.Origen, Aviso: f.Real}
+		if (v.todas || v.ver[i]) && f.Orden != "" {
+			fila.Debajo = []string{"$ " + f.Orden}
+		}
+		fs = append(fs, fila)
+	}
+	for _, l := range filas(fs, v.cursor) {
+		b.WriteString(l + "\n")
+	}
+	b.WriteString("\n" + pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "q salir") + "\n")
+	return b.String()
+}
+
+// -----------------------------------------------------------------------------
+// PEGAR CREDENCIALES
+// -----------------------------------------------------------------------------
+
+// Pegar recoge el bloque de credenciales, lo enseña enmascarado al instante y,
+// con enter en una línea vacía, lo escribe y lo comprueba.
+type Pegar struct {
+	nombre   string
+	claves   []archivo.ClaveCredencial
+	como     string
+	lineas   []string
+	actual   string
+	pasos    []contexto.Paso
+	err      error
+	enviando bool
+	hecho    bool
+	ver      bool
+}
+
+type pegadoListo struct {
+	claves []archivo.ClaveCredencial
+	como   string
+	err    error
+}
+
+type conectado struct {
+	pasos []contexto.Paso
+	err   error
+}
+
+func (v *Pegar) escribiendo() bool { return !v.hecho }
+
+func (v *Pegar) Nombre() string { return "contexto" }
+
+func (v *Pegar) Cargar(a *App) tea.Msg {
+	if v.claves != nil {
+		return nil
+	}
+	claves, como, err := a.F.Pegado(v.nombre)
+	return pegadoListo{claves: claves, como: como, err: err}
+}
+
+func (v *Pegar) Actualizar(a *App, msg tea.Msg) tea.Cmd {
+	switch m := msg.(type) {
+	case pegadoListo:
+		v.claves, v.como, v.err, v.ver = m.claves, m.como, m.err, a.F.VerSiempre()
+	case conectado:
+		v.pasos, v.err, v.enviando, v.hecho = m.pasos, m.err, false, true
+	case tea.PasteMsg:
+		if !v.hecho && !v.enviando {
+			v.anadir(m.Content)
+		}
+	case tea.KeyPressMsg:
+		tecla := m.String()
+		if v.hecho {
+			switch tecla {
+			case "enter", "esc":
+				return a.Volver()
+			case "r":
+				*v = Pegar{nombre: v.nombre, claves: v.claves, como: v.como}
+			case "v":
+				v.ver = !v.ver
+			case "q":
+				return tea.Quit
+			}
+			return nil
+		}
+		if v.enviando {
+			return nil
+		}
+		switch tecla {
+		case "esc":
+			return a.Volver()
+		case "enter":
+			if v.actual == "" && len(v.lineas) > 0 {
+				return v.enviar(a)
+			}
+			v.anadir("\n")
+		case "backspace":
+			if r := []rune(v.actual); len(r) > 0 {
+				v.actual = string(r[:len(r)-1])
+			}
+		default:
+			if m.Text != "" {
+				v.actual += m.Text
+			}
+		}
+	}
+	return nil
+}
+
+// anadir mete texto pegado o escrito, partiendo por líneas.
+func (v *Pegar) anadir(s string) {
+	partes := strings.Split(strings.ReplaceAll(s, "\r", ""), "\n")
+	v.actual += partes[0]
+	for _, p := range partes[1:] {
+		if strings.TrimSpace(v.actual) != "" {
+			v.lineas = append(v.lineas, v.actual)
+		}
+		v.actual = p
+	}
+}
+
+func (v *Pegar) enviar(a *App) tea.Cmd {
+	v.enviando = true
+	texto := strings.Join(v.lineas, "\n")
+	nombre := v.nombre
+	return func() tea.Msg {
+		pasos, err := a.F.Pegar(nombre, texto)
+		return conectado{pasos: pasos, err: err}
+	}
+}
+
+func (v *Pegar) Pintar(a *App) string {
+	var b strings.Builder
+	linea, real := a.F.Linea()
+	b.WriteString(cabecera("contexto", linea, real) + "\n\n")
+	b.WriteString(titulo("001", "contexto", v.nombre+" · pegar credenciales") + "\n\n")
+	como := v.como
+	if como == "" {
+		como = "pega el bloque de credenciales y pulsa enter dos veces"
+	}
+	b.WriteString("  " + texto(como) + "\n\n")
+	visibles := append([]string{}, v.lineas...)
+	if v.actual != "" {
+		visibles = append(visibles, v.actual)
+	}
+	for _, l := range visibles {
+		b.WriteString("  " + gris("│") + " " + texto(contexto.Enmascarar(l, v.claves)) + "\n")
+	}
+	if len(visibles) == 0 {
+		b.WriteString("  " + gris("│") + "\n")
+	}
+	b.WriteString("\n")
+	if v.enviando {
+		b.WriteString("  " + gris("guardando y comprobando…") + "\n")
+	}
+	if v.err != nil {
+		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
+	}
+	for _, l := range filas(filasDePasos(v.pasos, v.ver), -1) {
+		b.WriteString(l + "\n")
+	}
+	if v.hecho {
+		b.WriteString("\n" + pie("enter seguir", "r pegar otra vez", "v ver órdenes", "q salir") + "\n")
+	} else {
+		b.WriteString("\n" + pie("pega y pulsa enter dos veces", "esc volver") + "\n")
+	}
+	return b.String()
+}
+
+// filasDePasos convierte el resultado de conectar en filas con su marca.
+func filasDePasos(pasos []contexto.Paso, ver bool) []Fila {
+	var fs []Fila
+	for _, p := range pasos {
+		f := Fila{Marca: "✓", Clave: p.Clave, Valor: p.Valor, Origen: p.Origen}
+		switch p.Estado {
+		case contexto.PasoMal:
+			f.Marca, f.Aviso = "✗", true
+			if f.Valor == "" {
+				f.Valor = p.Razon
+			} else if p.Razon != "" {
+				f.Valor += " · " + p.Razon
+			}
+		case contexto.PasoNota:
+			f.Marca = "·"
+		}
+		if ver && p.Orden != "" {
+			for _, o := range strings.Split(p.Orden, "\n") {
+				f.Debajo = append(f.Debajo, "$ "+o)
+			}
+		}
+		fs = append(fs, f)
+	}
+	return fs
+}
+
+// -----------------------------------------------------------------------------
+// INICIAR SESIÓN (SSO)
+// -----------------------------------------------------------------------------
+
+// iniciarSesion suelta la terminal para la orden de inicio de sesión (abre el
+// navegador y enseña un código) y, al volver, comprueba.
+func iniciarSesion(a *App, nombre string) tea.Cmd {
+	cmd, err := a.F.Sesion(nombre)
+	if err != nil {
+		a.Aviso = err.Error()
+		return nil
+	}
+	if cmd == nil {
+		a.Aviso = "«" + nombre + "» no se conecta con sso; pulsa p para pegar credenciales"
+		return nil
+	}
+	r := &Resultado{nombre: nombre, que: "iniciar sesión"}
+	a.pila = append(a.pila, r)
+	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+		if err != nil {
+			return conectado{err: err}
+		}
+		pasos, err := a.F.TrasSesion(nombre)
+		return conectado{pasos: pasos, err: err}
+	})
+}
+
+// Resultado enseña cómo fue conectar un contexto.
+type Resultado struct {
+	nombre string
+	que    string
+	pasos  []contexto.Paso
+	err    error
+	listo  bool
+	ver    bool
+}
+
+func (v *Resultado) Nombre() string        { return "contexto" }
+func (v *Resultado) Cargar(a *App) tea.Msg { return nil }
+
+func (v *Resultado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
+	switch m := msg.(type) {
+	case conectado:
+		v.pasos, v.err, v.listo, v.ver = m.pasos, m.err, true, a.F.VerSiempre()
+	case tea.KeyPressMsg:
+		switch m.String() {
+		case "enter", "esc":
+			return a.Volver()
+		case "v":
+			v.ver = !v.ver
+		case "q":
+			return tea.Quit
+		}
+	}
+	return nil
+}
+
+func (v *Resultado) Pintar(a *App) string {
+	var b strings.Builder
+	linea, real := a.F.Linea()
+	b.WriteString(cabecera("contexto", linea, real) + "\n\n")
+	b.WriteString(titulo("001", "contexto", v.nombre+" · "+v.que) + "\n\n")
+	if !v.listo {
+		b.WriteString("  " + gris("esperando a que termine…") + "\n")
+	}
+	if v.err != nil {
+		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
+	}
+	for _, l := range filas(filasDePasos(v.pasos, v.ver), -1) {
+		b.WriteString(l + "\n")
+	}
+	b.WriteString("\n" + pie("enter seguir", "v ver órdenes", "q salir") + "\n")
+	return b.String()
+}
+
+// -----------------------------------------------------------------------------
+// NUEVO
+// -----------------------------------------------------------------------------
+
+// Nuevo pide el nombre de un contexto nuevo y pasa a pegar sus credenciales.
+type Nuevo struct {
+	nombre string
+}
+
+func (v *Nuevo) escribiendo() bool     { return true }
+func (v *Nuevo) Nombre() string        { return "contexto" }
+func (v *Nuevo) Cargar(a *App) tea.Msg { return nil }
+
+func (v *Nuevo) Actualizar(a *App, msg tea.Msg) tea.Cmd {
+	m, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return nil
+	}
+	switch m.String() {
+	case "esc":
+		return a.Volver()
+	case "enter":
+		nombre := strings.TrimSpace(v.nombre)
+		if nombre == "" {
+			return nil
+		}
+		a.pila = a.pila[:len(a.pila)-1]
+		return a.Abrir(&Pegar{nombre: nombre})
+	case "backspace":
+		if r := []rune(v.nombre); len(r) > 0 {
+			v.nombre = string(r[:len(r)-1])
+		}
+	default:
+		if m.Text != "" && !strings.ContainsAny(m.Text, " /") {
+			v.nombre += m.Text
+		}
+	}
+	return nil
+}
+
+func (v *Nuevo) Pintar(a *App) string {
+	var b strings.Builder
+	linea, real := a.F.Linea()
+	b.WriteString(cabecera("contexto", linea, real) + "\n\n")
+	b.WriteString(titulo("001", "contexto", "nuevo") + "\n\n")
+	b.WriteString("  " + texto("nombre del contexto (será también el del perfil de aws cli)") + "\n\n")
+	b.WriteString("  " + amarillo("▸") + " " + texto(v.nombre) + amarillo("▏") + "\n\n")
+	b.WriteString(pie("enter seguir", "esc volver") + "\n")
+	return b.String()
+}

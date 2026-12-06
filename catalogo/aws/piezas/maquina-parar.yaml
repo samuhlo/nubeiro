@@ -1,0 +1,16 @@
+pieza: maquina-parar
+titulo: parar la máquina
+sobre: maquina
+grupo: cómputo
+valores:
+  maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
+pasos:
+  - id: parar
+    titulo: parar
+    explica: >
+      Apaga la máquina. Mientras está parada no se paga por ella, solo por
+      sus discos, que se quedan. Al volver a arrancar, la IP pública cambia
+      (si no es elástica).
+    orden: aws ec2 stop-instances --instance-ids {maquina_id}
+    espera: aws ec2 wait instance-stopped --instance-ids {maquina_id}
+    deshace: aws ec2 start-instances --instance-ids {maquina_id}

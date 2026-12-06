@@ -1,0 +1,17 @@
+# Tipo de recurso «definicion-trabajo» para el explorador. Formato en docs/design/recetas.md.
+recurso: definicion-trabajo
+titulo: definición de trabajo
+plural: definiciones de trabajo
+grupo: contenedores y lotes
+orden: 7
+servicio: Batch
+lista:
+  orden: aws batch describe-job-definitions --status ACTIVE
+  elementos: "jobDefinitions[]"
+  id: jobDefinitionArn
+  nombre: jobDefinitionName
+  columnas:
+    revisión: revision
+    imagen: containerProperties.image
+consola: "batch/home?region={region}#job-definition"
+borrar: aws batch deregister-job-definition --job-definition {id}

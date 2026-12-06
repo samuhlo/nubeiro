@@ -1,0 +1,22 @@
+pieza: etiqueta-poner
+titulo: poner o cambiar una etiqueta
+grupo: varios
+valores:
+  recurso_id: { titulo: recurso (id de ec2 o vpc) }
+  clave:      { titulo: clave, defecto: Owner }
+  valor:      { titulo: valor, defecto: "{perfil.alumno}" }
+pasos:
+  - id: poner
+    titulo: etiqueta
+    explica: >
+      Una etiqueta es un par clave=valor pegado a un recurso. Poner una que
+      ya existe cambia su valor.
+    orden: aws ec2 create-tags --resources {recurso_id} --tags Key={clave},Value={valor}
+    deshace: aws ec2 delete-tags --resources {recurso_id} --tags Key={clave}
+  - id: ver
+    titulo: cómo queda
+    explica: >
+      Solo se lee, para ver la etiqueta como ha quedado en AWS.
+    orden: aws ec2 describe-tags --filters Name=resource-id,Values={recurso_id} Name=key,Values={clave}
+    guarda: { etiqueta_valor: "Tags[0].Value" }
+    deshace: "no"

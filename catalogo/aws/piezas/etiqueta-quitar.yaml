@@ -1,0 +1,21 @@
+pieza: etiqueta-quitar
+titulo: quitar una etiqueta
+grupo: varios
+valores:
+  recurso_id: { titulo: recurso (id de ec2 o vpc) }
+  clave:      { titulo: clave }
+pasos:
+  - id: quitar
+    titulo: quitar la etiqueta
+    explica: >
+      Se quita por su clave, tenga el valor que tenga. Quitar una que no
+      está no da error: por eso después se mira cuántas quedan.
+    orden: aws ec2 delete-tags --resources {recurso_id} --tags Key={clave}
+    deshace: "no"
+  - id: ver
+    titulo: cuántas quedan con esa clave
+    explica: >
+      Solo se lee: si no queda ninguna con esa clave, se quitó bien.
+    orden: aws ec2 describe-tags --filters Name=resource-id,Values={recurso_id} Name=key,Values={clave}
+    guarda: { quedan: "length(Tags)" }
+    deshace: "no"

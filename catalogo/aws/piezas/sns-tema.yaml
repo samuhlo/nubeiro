@@ -1,0 +1,17 @@
+pieza: sns-tema
+titulo: crear un tema de sns
+grupo: varios
+resumen: un tema al que se publican avisos
+valores:
+  tema_nombre: { titulo: tema · nombre, defecto: s3NotificationTopic }
+pasos:
+  - id: tema
+    titulo: tema de sns
+    explica: >
+      Un tema de SNS recibe mensajes y los reparte a quien esté suscrito
+      (correo, una cola, una función). Estándar: no garantiza el orden.
+      Crear uno que ya existe con el mismo nombre devuelve el mismo.
+    orden: aws sns create-topic --name {tema_nombre}
+    guarda: { tema_arn: TopicArn }
+    deshace: aws sns delete-topic --topic-arn {tema_arn}
+    consola: tema-sns

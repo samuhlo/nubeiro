@@ -1,0 +1,14 @@
+pieza: batch-logs
+titulo: leer lo que dijo un trabajo de batch
+grupo: contenedores y lotes
+valores:
+  log_stream: { titulo: flujo de logs del trabajo }
+pasos:
+  - id: logs
+    titulo: lo que escribió el trabajo
+    explica: >
+      Lo que un trabajo escribe por pantalla va a CloudWatch Logs, al grupo
+      /aws/batch/job, en un flujo por intento.
+    orden: aws logs get-log-events --log-group-name /aws/batch/job --log-stream-name {log_stream}
+    guarda: { salida: "join(' | ', events[].message)" }
+    deshace: "no"

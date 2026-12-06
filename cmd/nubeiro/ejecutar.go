@@ -1,0 +1,696 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/calculo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/plano"
+	"github.com/samuhlo/nubeiro/internal/valores"
+)
+
+// =============================================================================
+// [FLOW] RECETAS EN MODO PLANO
+// nubeiro recetas · receta <nombre> · seguir <n> · limpiar <n> · ejecuciones
+// =============================================================================
+
+// opcionesEjecutar son las opciones comunes de receta y seguir.
+type opcionesEjecutar struct {
+	variante, contexto, region, confirmar string
+	valores                               []string
+	si, ordenes, explica, enSeco, json    bool
+	informe                               bool
+}
+
+func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
+	fs.StringVar(&o.variante, "variante", "", "variante")
+	fs.StringVar(&o.contexto, "contexto", "", "contexto")
+	fs.StringVar(&o.region, "region", "", "región")
+	fs.StringVar(&o.confirmar, "confirmar", "", "confirmación escrita")
+	fs.Func("valor", "clave=dato", func(s string) error { o.valores = append(o.valores, s); return nil })
+	fs.BoolVar(&o.si, "si", false, "sin preguntar")
+	fs.BoolVar(&o.ordenes, "ordenes", false, "enseña las órdenes")
+	fs.BoolVar(&o.explica, "explica", false, "enseña el porqué")
+	fs.BoolVar(&o.enSeco, "en-seco", false, "no lanza nada")
+	fs.BoolVar(&o.json, "json", false, "una línea json por evento")
+	fs.BoolVar(&o.informe, "informe", false, "escribe informe.md en la ejecución")
+}
+
+// -----------------------------------------------------------------------------
+// RECETAS
+// -----------------------------------------------------------------------------
+
+// recetas lista las recetas por grupos.
+func (a *app) recetas() int {
+	cat := a.catalogo()
+	type fila struct {
+		grupo, nombre, titulo, variantes, origen, fuente string
+		orden                                            int
+	}
+	var filas []fila
+	var grupos []string
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		for nombre, e := range n.Recetas {
+			r := e.Valor
+			grupo := r.Grupo
+			if grupo == "" {
+				grupo = "sin grupo"
+			}
+			filas = append(filas, fila{grupo, nombre, r.Titulo, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente, r.Orden})
+		}
+		grupos = append(grupos, n.Proveedor.Grupos...)
+	}
+	posicion := func(g string) int {
+		for i, x := range grupos {
+			if x == g {
+				return i
+			}
+		}
+		return len(grupos)
+	}
+	sort.Slice(filas, func(i, j int) bool {
+		pi, pj := posicion(filas[i].grupo), posicion(filas[j].grupo)
+		if pi != pj {
+			return pi < pj
+		}
+		if filas[i].grupo != filas[j].grupo {
+			return filas[i].grupo < filas[j].grupo
+		}
+		return archivo.AntesEnSuGrupo(filas[i].orden, filas[i].nombre, filas[j].orden, filas[j].nombre)
+	})
+	fmt.Fprintln(a.sal, "nubeiro · recetas")
+	if len(filas) == 0 {
+		fmt.Fprintln(a.sal, "  ninguna")
+		return 0
+	}
+	var anchos [4]int
+	for _, f := range filas {
+		for i, c := range []string{f.nombre, f.titulo, f.variantes, f.origen} {
+			anchos[i] = max(anchos[i], utf8.RuneCountInString(c))
+		}
+	}
+	grupo := ""
+	for _, f := range filas {
+		if f.grupo != grupo {
+			grupo = f.grupo
+			fmt.Fprintln(a.sal, "  "+grupo)
+		}
+		var b strings.Builder
+		b.WriteString("  ")
+		for i, c := range []string{f.nombre, f.titulo, f.variantes, f.origen} {
+			b.WriteString(c + strings.Repeat(" ", anchos[i]-utf8.RuneCountInString(c)+3))
+		}
+		b.WriteString("[" + f.fuente + "]")
+		fmt.Fprintln(a.sal, b.String())
+	}
+	return 0
+}
+
+// buscarReceta busca una receta por nombre en todas las nubes.
+func buscarReceta(cat *archivo.Catalogo, nombre string) (*archivo.Nube, archivo.Entrada[archivo.Receta], bool) {
+	for _, prov := range cat.Nombres() {
+		if e, ok := cat.Nubes[prov].Ejecutable(nombre); ok {
+			return cat.Nubes[prov], e, true
+		}
+	}
+	return nil, archivo.Entrada[archivo.Receta]{}, false
+}
+
+// -----------------------------------------------------------------------------
+// CONTEXTO DE TRABAJO
+// -----------------------------------------------------------------------------
+
+// trabajo es dónde va a caer una ejecución.
+type trabajo struct {
+	c       contexto.Contexto
+	s       contexto.Sesion
+	p       archivo.Proveedor
+	calculo bool // solo calcula: la nube da igual
+}
+
+// linea es la línea de cabecera de una ejecución.
+func (t trabajo) linea() string {
+	if t.calculo {
+		return "cálculo"
+	}
+	return contexto.Linea(t.c, t.s)
+}
+
+// contextoDeTrabajo elige el contexto (el forzado o el actual), mira que sea
+// de esa nube y que esté conectado. Lo pinta si falla.
+func (a *app) contextoDeTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, region string) (trabajo, int) {
+	return a.contextoDeTrabajoSi(h, p, forzado, region, true)
+}
+
+// contextoDeTrabajoSi es contextoDeTrabajo; sin exigir sesión, un contexto
+// sin conectar también vale (para enseñar lo que se haría).
+func (a *app) contextoDeTrabajoSi(h *hogar.Hogar, p archivo.Proveedor, forzado, region string, exigirSesion bool) (trabajo, int) {
+	t, err := a.buscarTrabajo(h, p, forzado, region, exigirSesion)
+	if err != nil {
+		return t, a.informar(err)
+	}
+	return t, 0
+}
+
+// buscarTrabajo es contextoDeTrabajoSi sin pintar nada.
+func (a *app) buscarTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, region string, exigirSesion bool) (trabajo, error) {
+	var t trabajo
+	provs, err := a.proveedores()
+	if err != nil {
+		return t, &errorOrden{1, "CATALOGO_ROTO", []string{"reason", err.Error()}}
+	}
+	arch, err := contexto.LeerArchivo(h.Rutas.ArchivoContextos())
+	if err != nil {
+		return t, &errorOrden{1, "CONTEXTOS_ROTOS", []string{"reason", err.Error()}}
+	}
+	ctx := context.Background()
+	cs, err := contexto.Listar(ctx, a.lanzador, provs, arch, h.Perfil.Region)
+	if err != nil {
+		return t, &errorOrden{1, "CONTEXTOS_ROTOS", []string{"reason", err.Error()}}
+	}
+	c, ok := arch.ElActual(cs, forzado)
+	if !ok {
+		return t, &errorOrden{1, "CONTEXTO_NO_EXISTE", []string{"contexto", forzado, "reason", "no hay ningún contexto «" + forzado + "»; mira «nubeiro contexto»"}}
+	}
+	if c.Proveedor != p.Proveedor {
+		return t, &errorOrden{1, "CONTEXTO_DE_OTRA_NUBE", []string{"contexto", c.Nombre, "reason", "es de " + c.Proveedor + " y la receta de " + p.Proveedor}}
+	}
+	if region != "" {
+		c.Region = region
+	}
+	s := contexto.MirarSesion(ctx, a.lanzador, p, c, a.ahora())
+	if s.Estado != contexto.Conectado && exigirSesion {
+		return t, &errorOrden{1, "SIN_SESION", []string{"contexto", c.Nombre, "reason", s.Texto() + " · conéctate con «nubeiro conectar " + c.Nombre + "»"}}
+	}
+	return trabajo{c: c, s: s, p: p}, nil
+}
+
+// motor monta el motor de ejecución para un trabajo.
+func (a *app) motor(n *archivo.Nube, t trabajo, avisar func(ejecucion.Evento)) *ejecucion.Motor {
+	reconectar, _ := a.reconectador(t.c.Nombre)
+	return &ejecucion.Motor{
+		Nube: n, Lanzador: a.lanzador,
+		Contexto:   ejecucion.Contexto{Nombre: t.c.Nombre, Perfil: t.c.Perfil, Region: t.c.Region, Cuenta: t.s.Cuenta},
+		Dir:        a.rutas.Ejecuciones,
+		Ahora:      a.ahora,
+		Dormir:     a.dormir,
+		Hay:        a.hay,
+		Avisar:     avisar,
+		Reconectar: reconectar,
+		MiIP: func() (string, error) {
+			args, err := orden.Partir(n.Proveedor.MiIP)
+			if err != nil {
+				return "", err
+			}
+			r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: args})
+			if err != nil {
+				return "", err
+			}
+			if r.Codigo != 0 {
+				return "", fmt.Errorf("«%s» terminó con salida %d", n.Proveedor.MiIP, r.Codigo)
+			}
+			return strings.TrimSpace(string(r.Salida)), nil
+		},
+	}
+}
+
+// -----------------------------------------------------------------------------
+// RECETA <NOMBRE>
+// -----------------------------------------------------------------------------
+
+func (a *app) recetaEjecutar(args []string) int {
+	fs := flag.NewFlagSet("receta", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var o opcionesEjecutar
+	o.flags(fs)
+	sueltos, err := leerOpciones(fs, args)
+	if err != nil {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", err.Error())
+	}
+	nombre := sueltos[0]
+
+	h, err := a.hogar()
+	if err != nil {
+		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	nube, entrada, ok := buscarReceta(a.catalogo(), nombre)
+	if !ok {
+		return a.fallo(1, "NO_EXISTE", "receta", nombre, "reason", "no hay ninguna receta «"+nombre+"»; mira «nubeiro recetas»")
+	}
+	o.ordenes = o.ordenes || h.Preferencias.VerOrdenes == hogar.Siempre
+	solo := ejecucion.SoloCalcula(entrada.Valor)
+	t, err := a.buscarTrabajo(h, nube.Proveedor, o.contexto, o.region, !o.enSeco && !solo)
+	switch {
+	case err != nil && solo:
+		// MOTIVO -> Un cálculo no toca la nube: vale sin conectar y hasta sin
+		// ningún perfil de aws.
+		t = trabajo{c: contexto.Contexto{Nombre: "sin contexto", Guardado: contexto.Guardado{Region: h.Perfil.Region}}, p: nube.Proveedor}
+	case err != nil:
+		return a.informar(err)
+	}
+	t.calculo = solo
+
+	f, err := valores.Nuevo(&entrada.Valor.Cabecera, h.Perfil, nube.Proveedor)
+	if err != nil {
+		return a.fallo(1, "RECETA_ROTA", "receta", nombre, "reason", err.Error())
+	}
+	f.PonerContexto(t.s.Cuenta, t.c.Region)
+	if o.variante != "" {
+		if err := f.ElegirVariante(o.variante); err != nil {
+			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
+		}
+	}
+	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+		return codigo
+	}
+	if !o.si && !o.enSeco && !o.json {
+		a.preguntar(f)
+	}
+	if errs := f.Validar(); len(errs) > 0 {
+		for _, err := range errs {
+			a.fallo(2, "VALOR_NO_VALE", "reason", err.Error())
+		}
+		return 2
+	}
+
+	m := a.motor(nube, t, nil)
+	plan, err := m.Plan(nombre, f)
+	if err != nil {
+		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
+	}
+	if o.enSeco {
+		fmt.Fprintln(a.sal, "nubeiro · "+contexto.Linea(t.c, t.s)+" · "+nombre)
+		fmt.Fprintln(a.sal, "en seco · no se lanza nada")
+		a.pintarPlan(plan, true, o.explica)
+		return 0
+	}
+	if !o.si && !solo {
+		fmt.Fprintf(a.sal, "va a crear en %s · cuenta %s · %s\n", t.c.Nombre, contexto.CuentaCorta(t.s.Cuenta), contar(len(plan), "paso", "pasos"))
+		a.pintarPlan(plan, o.ordenes, o.explica)
+		fmt.Fprint(a.sal, "¿crear? [s/N]: ")
+		r, _ := a.leerLinea()
+		if si, err := archivo.LeerSiNo(r); err != nil || !bool(si) {
+			fmt.Fprintln(a.sal, "no se crea nada")
+			return 1
+		}
+	}
+	if !solo && bool(t.c.Real) && !a.confirmarReal(t.c.Nombre, o.confirmar) {
+		fmt.Fprintln(a.sal, "no se crea nada")
+		return 1
+	}
+
+	im := nuevaImpresora(a.sal, entrada.Valor.Pasos, o.ordenes, o.explica, o.json)
+	m.Avisar = im.evento
+	ej, err := m.Nueva(nombre, f)
+	if err != nil {
+		return a.fallo(1, "EJECUCION_ROTA", "reason", err.Error())
+	}
+	return a.correrEjecucionCon(m, ej, f, t, im, o)
+}
+
+// ponerValores aplica los --valor clave=dato.
+func (a *app) ponerValores(f *valores.Formulario, pares []string) int {
+	for _, par := range pares {
+		k, v, ok := strings.Cut(par, "=")
+		if !ok {
+			return a.fallo(2, "OPCION_NO_VALE", "opción", "--valor "+par, "reason", "se escribe clave=dato")
+		}
+		if err := f.Cambiar(strings.TrimSpace(k), v); err != nil {
+			return a.fallo(2, "VALOR_NO_VALE", "valor", k, "reason", err.Error())
+		}
+	}
+	return 0
+}
+
+// preguntar pide uno a uno los valores que se ven y no son avanzados, con el
+// actual entre corchetes; enter lo deja.
+func (a *app) preguntar(f *valores.Formulario) {
+	for _, v := range f.Valores() {
+		if !f.Visible(v.Nombre) || bool(v.Def.Avanzado) {
+			continue
+		}
+		for intento := 0; intento < 5; intento++ {
+			fmt.Fprintf(a.sal, "%s [%s]: ", v.Titulo(), v.Texto())
+			r, ok := a.leerLinea()
+			if !ok {
+				fmt.Fprintln(a.sal)
+				return
+			}
+			if strings.TrimSpace(r) == "" {
+				break
+			}
+			if err := f.Cambiar(v.Nombre, r); err != nil {
+				fmt.Fprintln(a.sal, plano.LineaError(plano.Error{Codigo: "VALOR_NO_VALE", Campos: [][2]string{{"valor", v.Nombre}, {"reason", err.Error()}}}))
+				continue
+			}
+			break
+		}
+	}
+}
+
+// pintarPlan escribe los pasos numerados y, si se pide, su porqué y sus órdenes.
+func (a *app) pintarPlan(plan []ejecucion.PasoPlan, conOrdenes, conExplica bool) {
+	for _, p := range plan {
+		linea := fmt.Sprintf("%5d  %s", p.Numero, p.Titulo)
+		if !p.Hace {
+			linea += " · no se hace"
+		}
+		fmt.Fprintln(a.sal, linea)
+		if conExplica && p.Explica != "" {
+			for _, l := range partirTexto(strings.ToLower(strings.TrimSpace(p.Explica)), 70) {
+				fmt.Fprintln(a.sal, "       "+l)
+			}
+		}
+		if conOrdenes && p.Hace {
+			for _, o := range p.Ordenes {
+				fmt.Fprintln(a.sal, "       $ "+o)
+			}
+		}
+	}
+}
+
+// confirmarReal pide escribir el nombre del contexto antes de crear en una
+// cuenta real. --si no se lo salta; --confirmar <contexto> sí.
+func (a *app) confirmarReal(nombre, confirmar string) bool {
+	if confirmar == nombre {
+		return true
+	}
+	fmt.Fprintf(a.sal, "%s es una cuenta real · escribe %s para crear: ", nombre, nombre)
+	r, _ := a.leerLinea()
+	return strings.TrimSpace(r) == nombre
+}
+
+// correrEjecucionCon es correrEjecucion y, si la receta calcula, la tabla
+// (con sus cuentas si se piden las órdenes) y el informe si se pide.
+func (a *app) correrEjecucionCon(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *valores.Formulario, t trabajo, im *impresora, o opcionesEjecutar) int {
+	codigo := a.correrEjecucion(m, ej, f, t, im)
+	if im.json {
+		return codigo
+	}
+	for _, p := range ej.Pasos {
+		for _, tr := range p.Tramos {
+			r := tr.Calculo
+			if r == nil {
+				continue
+			}
+			fmt.Fprintf(a.sal, "\n%s · al mes · tarifas del %s\n", ej.Titulo, r.Fecha)
+			for _, l := range calculo.Tabla(*r, o.ordenes) {
+				fmt.Fprintln(a.sal, l)
+			}
+			for _, n := range r.Notas {
+				fmt.Fprintln(a.sal, n)
+			}
+		}
+	}
+	if o.informe {
+		ruta, err := escribirInforme(ej)
+		if err != nil {
+			return a.fallo(1, "INFORME_FALLA", "reason", err.Error())
+		}
+		fmt.Fprintln(a.sal, "informe: "+a.conTilde(ruta))
+	}
+	return codigo
+}
+
+// escribirInforme deja informe.md en la carpeta de la ejecución: las tablas
+// de sus cálculos, o su estado si no calcula.
+func escribirInforme(ej *ejecucion.Ejecucion) (string, error) {
+	var md strings.Builder
+	for _, p := range ej.Pasos {
+		for _, tr := range p.Tramos {
+			if tr.Calculo != nil {
+				md.WriteString(calculo.Markdown(*tr.Calculo, ej.Titulo+" · "+p.Titulo))
+			}
+		}
+	}
+	texto := md.String()
+	if texto == "" {
+		texto = "# " + ej.Titulo + "\n\nEjecución " + ej.Numero + ": " + string(ej.Estado) + ".\n"
+	}
+	ruta := filepath.Join(ej.Dir(), "informe.md")
+	return ruta, os.WriteFile(ruta, []byte(texto), 0o600)
+}
+
+// correrEjecucion ejecuta y pinta el final: hecha, o el fallo con su arreglo.
+func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *valores.Formulario, t trabajo, im *impresora) int {
+	if im.json {
+		im.escribirJSON(map[string]any{"tipo": "inicio", "ejecucion": ej.Numero, "receta": ej.Receta, "contexto": t.c.Nombre, "region": t.c.Region})
+	} else {
+		fmt.Fprintln(a.sal, "nubeiro · "+t.linea()+" · ejecución "+ej.Numero)
+	}
+	err := m.Ejecutar(context.Background(), ej, f)
+	hechos := 0
+	for _, p := range ej.Pasos {
+		if p.Estado.Terminado() {
+			hechos++
+		}
+	}
+	if im.json {
+		fin := map[string]any{"tipo": "fin", "ejecucion": ej.Numero, "estado": ej.Estado, "hechos": hechos, "pasos": len(ej.Pasos)}
+		if err != nil {
+			fin["error"] = err.Error()
+		}
+		im.escribirJSON(fin)
+		if err != nil {
+			return 1
+		}
+		return 0
+	}
+	if err == nil {
+		fmt.Fprintf(a.sal, "hecha · %d de %d · ejecución %s\n", hechos, len(ej.Pasos), ej.Numero)
+		return 0
+	}
+	var ep *ejecucion.ErrorPaso
+	if !errors.As(err, &ep) {
+		fmt.Fprintln(a.sal, plano.LineaError(plano.Error{Codigo: "EJECUCION_FALLA", Campos: [][2]string{{"ejecución", ej.Numero}, {"reason", err.Error()}}}))
+		return 1
+	}
+	razon := ep.Fallo.Claro
+	detalle := ordenCorta(ep.Fallo.Orden)
+	if ep.Fallo.Codigo != "" && detalle != "" {
+		detalle = ep.Fallo.Codigo + " · " + detalle
+	} else if ep.Fallo.Codigo != "" {
+		detalle = ep.Fallo.Codigo
+	}
+	if detalle != "" {
+		razon += " (" + detalle + ")"
+	}
+	fmt.Fprintln(a.sal, plano.LineaError(plano.Error{Codigo: "PASO_FALLO", Campos: [][2]string{{"paso", im.titulos[ep.Paso]}, {"reason", razon}}}))
+	im.vaciarPaso(ep.Paso)
+	if ar := ep.Fallo.Arreglo; ar != nil && ar.Cambia != "" {
+		dice := ar.Dice
+		if dice == "" {
+			dice = "prueba otro valor"
+		}
+		fmt.Fprintf(a.sal, "arreglo: %s · cambia «%s»: nubeiro seguir %s --valor %s=…\n", dice, ar.Cambia, ej.Numero, ar.Cambia)
+	}
+	fmt.Fprintln(a.sal, "lo creado se queda como está · sigue con: nubeiro seguir "+ej.Numero)
+	return 1
+}
+
+// ordenCorta deja el programa y la subórden: «aws ec2 run-instances».
+func ordenCorta(o string) string {
+	campos := strings.Fields(o)
+	if len(campos) > 3 {
+		campos = campos[:3]
+	}
+	return strings.Join(campos, " ")
+}
+
+// -----------------------------------------------------------------------------
+// SEGUIR, LIMPIAR, EJECUCIONES
+// -----------------------------------------------------------------------------
+
+// leerEjecucion lee una ejecución por número («7» o «0007»).
+func (a *app) leerEjecucion(numero string) (*ejecucion.Ejecucion, int) {
+	n, err := strconv.Atoi(numero)
+	if err != nil {
+		return nil, a.fallo(2, "OPCION_NO_VALE", "ejecución", numero, "reason", "una ejecución es un número")
+	}
+	ej, err := ejecucion.Leer(filepath.Join(a.rutas.Ejecuciones, fmt.Sprintf("%04d", n)))
+	if err != nil {
+		return nil, a.fallo(1, "NO_EXISTE", "ejecución", numero, "reason", "no hay ninguna ejecución "+fmt.Sprintf("%04d", n)+"; mira «nubeiro ejecuciones»")
+	}
+	return ej, 0
+}
+
+// seguir retoma una ejecución a medias.
+func (a *app) seguir(args []string) int {
+	fs := flag.NewFlagSet("seguir", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var o opcionesEjecutar
+	o.flags(fs)
+	sueltos, err := leerOpciones(fs, args)
+	if err != nil || len(sueltos) == 0 {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "di qué ejecución: nubeiro seguir <n>")
+	}
+	h, err := a.hogar()
+	if err != nil {
+		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	ej, codigo := a.leerEjecucion(sueltos[0])
+	if codigo != 0 {
+		return codigo
+	}
+	o.ordenes = o.ordenes || h.Preferencias.VerOrdenes == hogar.Siempre
+	switch ej.Estado {
+	case ejecucion.Hecha:
+		fmt.Fprintln(a.sal, "[ok]   la ejecución "+ej.Numero+" ya está hecha")
+		return 0
+	case ejecucion.Limpiada:
+		return a.fallo(1, "LIMPIADA", "ejecución", ej.Numero, "reason", "está limpiada; para volver a montarla, lanza la receta otra vez")
+	}
+	nube := a.catalogo().Nubes[ej.Proveedor]
+	if nube == nil {
+		return a.fallo(1, "SIN_PROVEEDOR", "reason", "no hay proveedor «"+ej.Proveedor+"»")
+	}
+	t, codigo := a.contextoDeTrabajo(h, nube.Proveedor, ej.Contexto, ej.Region)
+	if codigo != 0 {
+		return codigo
+	}
+	f, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	if err != nil {
+		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
+	}
+	f.PonerContexto(t.s.Cuenta, t.c.Region)
+	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+		return codigo
+	}
+	ej.ApuntarValores(f)
+	entrada, _ := nube.Ejecutable(ej.Receta)
+	im := nuevaImpresora(a.sal, entrada.Valor.Pasos, o.ordenes, o.explica, o.json)
+	m := a.motor(nube, t, im.evento)
+	return a.correrEjecucionCon(m, ej, f, t, im, o)
+}
+
+// limpiar borra lo que creó una ejecución, tras escribir su número.
+func (a *app) limpiar(args []string) int {
+	fs := flag.NewFlagSet("limpiar", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	confirmar := fs.String("confirmar", "", "el número de la ejecución")
+	ordenes := fs.Bool("ordenes", false, "enseña las órdenes")
+	sueltos, err := leerOpciones(fs, args)
+	if err != nil || len(sueltos) == 0 {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "di qué ejecución: nubeiro limpiar <n>")
+	}
+	h, err := a.hogar()
+	if err != nil {
+		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	ej, codigo := a.leerEjecucion(sueltos[0])
+	if codigo != 0 {
+		return codigo
+	}
+	if ej.Estado == ejecucion.Limpiada {
+		fmt.Fprintln(a.sal, "[ok]   la ejecución "+ej.Numero+" ya está limpiada")
+		return 0
+	}
+	nube := a.catalogo().Nubes[ej.Proveedor]
+	if nube == nil {
+		return a.fallo(1, "SIN_PROVEEDOR", "reason", "no hay proveedor «"+ej.Proveedor+"»")
+	}
+	t, codigo := a.contextoDeTrabajo(h, nube.Proveedor, ej.Contexto, ej.Region)
+	if codigo != 0 {
+		return codigo
+	}
+
+	fmt.Fprintf(a.sal, "nubeiro · %s · limpiar ejecución %s · %s\n", contexto.Linea(t.c, t.s), ej.Numero, ej.Titulo)
+	var pendientes []ejecucion.Deshacer
+	ancho := 0
+	for _, d := range ej.Deshacer() {
+		if !d.Hecho() {
+			pendientes = append(pendientes, d)
+			ancho = max(ancho, utf8.RuneCountInString(d.Titulo))
+		}
+	}
+	if len(pendientes) == 0 {
+		fmt.Fprintln(a.sal, "nada que borrar: esta ejecución no creó nada")
+	} else {
+		fmt.Fprintln(a.sal, "se borra, en este orden")
+		for i, d := range pendientes {
+			fmt.Fprintf(a.sal, "%5d  %s%s%s\n", i+1, d.Titulo, strings.Repeat(" ", ancho-utf8.RuneCountInString(d.Titulo)+3), strings.Join(d.Ordenes, " · "))
+		}
+		if fs := ej.FicherosABorrar(); len(fs) > 0 {
+			for i := range fs {
+				fs[i] = ejecucion.Abreviar(fs[i])
+			}
+			fmt.Fprintln(a.sal, "y sus ficheros: "+strings.Join(fs, " · "))
+		}
+		fmt.Fprintln(a.sal, "no se toca: nada que esta ejecución no haya creado")
+	}
+	conf := *confirmar
+	if conf == "" {
+		fmt.Fprintf(a.sal, "escribe %s para borrar: ", ej.Numero)
+		conf, _ = a.leerLinea()
+	}
+	if strings.TrimSpace(conf) != ej.Numero {
+		return a.fallo(1, "SIN_CONFIRMAR", "ejecución", ej.Numero, "reason", "no se ha escrito "+ej.Numero+"; no se borra nada")
+	}
+
+	im := &impresora{sal: a.sal, ordenes: *ordenes, ancho: ancho, titulos: map[string]string{}, colas: map[string][]string{}, dichos: map[string]bool{}}
+	m := a.motor(nube, t, im.evento)
+	if err := m.Limpiar(context.Background(), ej, conf); err != nil {
+		fmt.Fprintln(a.sal, plano.LineaError(plano.Error{Codigo: "LIMPIAR_FALLA", Campos: [][2]string{{"ejecución", ej.Numero}, {"reason", err.Error()}}}))
+		fmt.Fprintln(a.sal, "lo borrado queda apuntado · sigue con: nubeiro limpiar "+ej.Numero)
+		return 1
+	}
+	fmt.Fprintln(a.sal, "[ok]   limpiada · ejecución "+ej.Numero)
+	return 0
+}
+
+// ejecuciones lista las ejecuciones, de la más nueva a la más vieja.
+func (a *app) ejecuciones() int {
+	ejs, err := ejecucion.Ejecuciones(a.rutas.Ejecuciones)
+	if err != nil {
+		return a.fallo(1, "EJECUCIONES_ROTAS", "reason", err.Error())
+	}
+	fmt.Fprintln(a.sal, "nubeiro · ejecuciones")
+	if len(ejs) == 0 {
+		fmt.Fprintln(a.sal, "  ninguna")
+		return 0
+	}
+	var filas [][]string
+	for _, e := range ejs {
+		hechos := 0
+		for _, p := range e.Pasos {
+			if p.Estado.Terminado() {
+				hechos++
+			}
+		}
+		estado := fmt.Sprintf("%s · %d de %d", e.Estado, hechos, len(e.Pasos))
+		if e.Estado == ejecucion.Limpiada {
+			estado = string(e.Estado)
+		}
+		filas = append(filas, []string{"", e.Numero, e.Titulo, ejecucion.Cuando(e.Inicio, a.ahora()), estado, e.Contexto})
+	}
+	plano.Tabla(a.sal, filas)
+	return 0
+}
+
+// leerLinea lee una línea de la entrada; false si se acabó.
+func (a *app) leerLinea() (string, bool) {
+	if a.lector == nil || a.lectorDe != a.ent {
+		a.lector, a.lectorDe = bufio.NewReader(a.ent), a.ent
+	}
+	l, err := a.lector.ReadString('\n')
+	if err != nil && l == "" {
+		return "", false
+	}
+	return strings.TrimRight(l, "\r\n"), true
+}

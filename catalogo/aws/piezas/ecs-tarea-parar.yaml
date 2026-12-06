@@ -1,0 +1,14 @@
+pieza: ecs-tarea-parar
+titulo: parar una tarea
+sobre: tarea
+grupo: contenedores y lotes
+valores:
+  cluster_nombre: { titulo: clúster, tipo: recurso, de: cluster-ecs }
+  tarea_arn:      { titulo: tarea, tipo: recurso, de: tarea }
+pasos:
+  - id: parar
+    titulo: parar la tarea
+    explica: Lo que la tarea guardó dentro del contenedor se pierde; lo de un EFS montado, no.
+    orden: aws ecs stop-task --cluster {cluster_nombre} --task {tarea_arn}
+    espera: aws ecs wait tasks-stopped --cluster {cluster_nombre} --tasks {tarea_arn}
+    deshace: "no"

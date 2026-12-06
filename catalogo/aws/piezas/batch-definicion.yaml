@@ -1,0 +1,26 @@
+pieza: batch-definicion
+titulo: registrar una definición de trabajo de batch
+grupo: contenedores y lotes
+valores:
+  definicion_nombre: { titulo: definición · nombre, defecto: "{perfil.alumno}-procesar-pedidos" }
+  imagen:            { titulo: imagen, defecto: "public.ecr.aws/amazonlinux/amazonlinux:latest" }
+  orden_trabajo:     { titulo: orden, defecto: "echo procesando pedidos; sleep 15; exit 0", explica: "Una línea de sh, sin comillas dobles." }
+  vcpu:              { titulo: vcpu, tipo: eleccion, de: ["0.25", "0.5", "1"], defecto: "0.25" }
+  memoria:           { titulo: memoria (mib), tipo: eleccion, de: ["512", "1024", "2048"], defecto: "512" }
+  intentos:          { titulo: intentos, tipo: numero, defecto: 1, explica: "Con más de uno, Batch lo reintenta si falla." }
+  rol_arn:           { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí, explica: "En Learner Lab no se crean roles: se usa LabRole." }
+pasos:
+  - id: definicion
+    titulo: definición de trabajo
+    explica: >
+      La definición dice qué contenedor corre, qué orden, con cuántos
+      recursos y cuántas veces se intenta. Cada cambio es una revisión.
+    existe: aws batch describe-job-definitions --job-definition-name {definicion_nombre} --status ACTIVE
+    guarda_si_existe: { definicion_arn: "jobDefinitions[0].jobDefinitionArn" }
+    orden: >
+      aws batch register-job-definition --job-definition-name {definicion_nombre} --type container
+      --platform-capabilities FARGATE --container-properties file://{fichero:batch-trabajo.json}
+      --retry-strategy attempts={intentos}
+    guarda: { definicion_arn: jobDefinitionArn }
+    deshace: aws batch deregister-job-definition --job-definition {definicion_arn}
+    consola: definicion-trabajo

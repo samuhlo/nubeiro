@@ -1,0 +1,21 @@
+pieza: alarma-cpu
+titulo: alarma de cpu
+sobre: maquina
+grupo: varios
+valores:
+  maquina_id:    { titulo: máquina, tipo: recurso, de: maquina }
+  alarma_nombre: { titulo: alarma · nombre, defecto: "cpu-alta-{perfil.alumno}" }
+  umbral:        { titulo: umbral %, tipo: numero, defecto: 80 }
+pasos:
+  - id: alarma
+    titulo: alarma
+    explica: >
+      CloudWatch mira la CPU media cada 5 minutos y pasa a «ALARM» si supera
+      el umbral dos veces seguidas.
+    orden: >
+      aws cloudwatch put-metric-alarm --alarm-name {alarma_nombre} --namespace AWS/EC2
+      --metric-name CPUUtilization --dimensions Name=InstanceId,Value={maquina_id}
+      --statistic Average --period 300 --evaluation-periods 2 --threshold {umbral}
+      --comparison-operator GreaterThanThreshold
+    deshace: aws cloudwatch delete-alarms --alarm-names {alarma_nombre}
+    consola: alarma

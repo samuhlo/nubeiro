@@ -1,0 +1,21 @@
+pieza: listener-crear
+titulo: crear un listener
+sobre: balanceador
+grupo: balanceo
+valores:
+  alb_arn: { titulo: balanceador, tipo: recurso, de: balanceador }
+  tg_arn:  { titulo: grupo de destino, tipo: recurso, de: grupo-destino }
+  puerto:  { titulo: puerto, tipo: numero, defecto: 80 }
+pasos:
+  - id: listener
+    titulo: listener
+    explica: >
+      El listener es la puerta del balanceador: escucha en un puerto y
+      manda lo que llega al grupo de destino.
+    existe: aws elbv2 describe-listeners --load-balancer-arn {alb_arn}
+    guarda_si_existe: { listener_arn: "Listeners[?Port==`{puerto}`].ListenerArn | [0]" }
+    orden: >
+      aws elbv2 create-listener --load-balancer-arn {alb_arn} --protocol HTTP --port {puerto}
+      --default-actions Type=forward,TargetGroupArn={tg_arn}
+    guarda: { listener_arn: "Listeners[0].ListenerArn" }
+    deshace: aws elbv2 delete-listener --listener-arn {listener_arn}

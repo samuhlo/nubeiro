@@ -1,0 +1,21 @@
+pieza: politica-cpu
+titulo: política de escalado por cpu
+sobre: auto-scaling
+grupo: balanceo
+valores:
+  asg_nombre:    { titulo: auto scaling, tipo: recurso, de: auto-scaling }
+  politica:      { titulo: política · nombre, defecto: "CPU-Target-{perfil.alumno}" }
+  cpu_objetivo:  { titulo: cpu objetivo %, tipo: numero, defecto: 50 }
+pasos:
+  - id: politica
+    titulo: política de escalado
+    explica: >
+      Target tracking: el grupo añade máquinas si la CPU media pasa del
+      objetivo y las quita si baja, sin salirse del mínimo ni del máximo.
+      AWS crea por su cuenta las alarmas de CloudWatch que la mueven.
+    orden: >
+      aws autoscaling put-scaling-policy --auto-scaling-group-name {asg_nombre}
+      --policy-name {politica} --policy-type TargetTrackingScaling
+      --target-tracking-configuration file://{fichero:politica-cpu.json}
+    guarda: { politica_arn: PolicyARN }
+    deshace: aws autoscaling delete-policy --auto-scaling-group-name {asg_nombre} --policy-name {politica}

@@ -1,0 +1,479 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/comprobar"
+	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/documento"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/guion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/orden"
+	"github.com/samuhlo/nubeiro/internal/pantalla"
+	"github.com/samuhlo/nubeiro/internal/valores"
+)
+
+// =============================================================================
+// [UI] RECETAS EN LA PANTALLA
+// Una receta abierta en el contexto actual: el mismo formulario, motor y
+// ejecuciones que el modo plano.
+// =============================================================================
+
+func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
+	cat := f.a.catalogo()
+	var fs []pantalla.FilaReceta
+	var grupos []string
+	ordenes := map[string]int{}
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		grupos = append(grupos, n.Proveedor.Grupos...)
+		for nombre, e := range n.Recetas {
+			r := e.Valor
+			ordenes[nombre] = r.Orden
+			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
+				Resumen: resumenReceta(r), Origen: strings.SplitN(r.Origen, " · ", 2)[0], Variantes: len(r.Variantes.Claves)})
+		}
+	}
+	posicion := func(g string) int {
+		for i, x := range grupos {
+			if x == g {
+				return i
+			}
+		}
+		return len(grupos)
+	}
+	sort.Slice(fs, func(i, j int) bool {
+		if pi, pj := posicion(fs[i].Grupo), posicion(fs[j].Grupo); pi != pj {
+			return pi < pj
+		}
+		if fs[i].Grupo != fs[j].Grupo {
+			return fs[i].Grupo < fs[j].Grupo
+		}
+		return archivo.AntesEnSuGrupo(ordenes[fs[i].Nombre], fs[i].Nombre, ordenes[fs[j].Nombre], fs[j].Nombre)
+	})
+	return fs, nil
+}
+
+// resumenReceta es lo que lleva una receta, en pocas palabras: su «resumen»
+// si lo tiene, si no los títulos de sus primeros pasos.
+func resumenReceta(r archivo.Receta) string {
+	if r.Resumen != "" {
+		return r.Resumen
+	}
+	var ts []string
+	for _, p := range r.Pasos {
+		if len(ts) == 4 {
+			break
+		}
+		if p.Titulo != "" {
+			ts = append(ts, p.Titulo)
+		}
+	}
+	return strings.Join(ts, ", ")
+}
+
+func (f *fuente) Receta(nombre string) (pantalla.Receta, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	nube, entrada, ok := buscarReceta(f.a.catalogo(), nombre)
+	if !ok {
+		return nil, errors.New("no hay ninguna receta «" + nombre + "»")
+	}
+	solo := ejecucion.SoloCalcula(entrada.Valor)
+	t, err := f.a.buscarTrabajo(h, nube.Proveedor, "", "", false)
+	switch {
+	case err != nil && solo:
+		t = trabajo{c: contexto.Contexto{Nombre: "sin contexto", Guardado: contexto.Guardado{Region: h.Perfil.Region}}, p: nube.Proveedor}
+	case err != nil:
+		return nil, err
+	}
+	t.calculo = solo
+	form, err := valores.Nuevo(&entrada.Valor.Cabecera, h.Perfil, nube.Proveedor)
+	if err != nil {
+		return nil, err
+	}
+	form.PonerContexto(t.s.Cuenta, t.c.Region)
+	r := &recetaAbierta{a: f.a, nube: nube, entrada: entrada, form: form, t: t}
+	r.m = f.a.motor(nube, t, nil)
+	r.m.Reconectar = nil
+	return r, nil
+}
+
+func (f *fuente) AbrirEnlace(url string) error {
+	return exec.Command(abridorDeEnlaces(runtime.GOOS), url).Start()
+}
+
+// abridorDeEnlaces es el programa que abre una dirección en el navegador:
+// «open» en macOS y «xdg-open» en lo demás.
+func abridorDeEnlaces(sistema string) string {
+	if sistema == "darwin" {
+		return "open"
+	}
+	return "xdg-open"
+}
+
+func (f *fuente) VerOrdenes(ej *ejecucion.Ejecucion) tea.Cmd {
+	visor := os.Getenv("PAGER")
+	if visor == "" {
+		visor = "less"
+	}
+	return tea.ExecProcess(exec.Command(visor, filepath.Join(ej.Dir(), "ordenes.sh")), nil)
+}
+
+type recetaAbierta struct {
+	a       *app
+	nube    *archivo.Nube
+	entrada archivo.Entrada[archivo.Receta]
+	form    *valores.Formulario
+	t       trabajo
+	m       *ejecucion.Motor
+
+	comprobado *aComprobar
+}
+
+func (r *recetaAbierta) Nombre() string            { return r.entrada.Nombre }
+func (r *recetaAbierta) Titulo() string            { return r.entrada.Valor.Titulo }
+func (r *recetaAbierta) Form() *valores.Formulario { return r.form }
+func (r *recetaAbierta) Linea() (string, bool)     { return r.t.linea(), bool(r.t.c.Real) && !r.t.calculo }
+func (r *recetaAbierta) SoloCalcula() bool         { return r.t.calculo }
+
+func (r *recetaAbierta) Informe(ej *ejecucion.Ejecucion) (string, error) {
+	ruta, err := escribirInforme(ej)
+	return r.a.conTilde(ruta), err
+}
+
+// Tarifa es el archivo de la primera tarifa que usa la receta.
+func (r *recetaAbierta) Tarifa() (string, []byte, error) {
+	for _, p := range r.entrada.Valor.Pasos {
+		if p.Calcula == nil {
+			continue
+		}
+		e, ok := r.nube.BuscarTarifa(p.Calcula.Tarifa)
+		if !ok {
+			return "", nil, errors.New("no hay ninguna tarifa «" + p.Calcula.Tarifa + "»")
+		}
+		datos, err := e.Datos()
+		return e.Ruta, datos, err
+	}
+	return "", nil, errors.New("esta receta no usa tarifas")
+}
+func (r *recetaAbierta) Plan() ([]ejecucion.PasoPlan, error) {
+	return r.m.Plan(r.entrada.Nombre, r.form)
+}
+func (r *recetaAbierta) Nueva() (*ejecucion.Ejecucion, error) {
+	if r.t.s.Estado != contexto.Conectado && !r.t.calculo {
+		return nil, errors.New(r.t.c.Nombre + ": " + r.t.s.Texto() + "; conéctate en la vista de contexto")
+	}
+	return r.m.Nueva(r.entrada.Nombre, r.form)
+}
+
+func (r *recetaAbierta) Variantes() archivo.Ordenado[archivo.Variante] {
+	return r.entrada.Valor.Variantes
+}
+
+func (r *recetaAbierta) GuardarVariante(nombre string) error {
+	if nombre == "" {
+		return errors.New("la variante necesita un nombre")
+	}
+	vals := r.form.ParaVariante()
+	if err := archivo.GuardarVariante(r.a.rutas.Config, r.nube.Proveedor.Proveedor, r.entrada.Nombre, nombre, "", vals); err != nil {
+		return err
+	}
+	vs := &r.entrada.Valor.Variantes
+	if vs.Mapa == nil {
+		vs.Mapa = map[string]archivo.Variante{}
+	}
+	if _, ok := vs.Mapa[nombre]; !ok {
+		vs.Claves = append(vs.Claves, nombre)
+	}
+	vs.Mapa[nombre] = archivo.Variante{Valores: vals}
+	return nil
+}
+
+func (r *recetaAbierta) Destino() pantalla.Destino {
+	d := pantalla.Destino{Contexto: r.t.c.Nombre, Real: bool(r.t.c.Real)}
+	if r.t.s.Cuenta != "" {
+		d.Cuenta = contexto.CuentaCorta(r.t.s.Cuenta)
+	}
+	vistas := map[string]bool{}
+	if plan, err := r.Plan(); err == nil {
+		for _, p := range plan {
+			if p.Hace && !vistas[p.Region] {
+				vistas[p.Region] = true
+				d.Regiones = append(d.Regiones, p.Region)
+			}
+		}
+	}
+	return d
+}
+
+func (r *recetaAbierta) Ejecutar(ctx context.Context, ej *ejecucion.Ejecucion, avisar func(ejecucion.Evento), pausa func() bool) error {
+	r.m.Avisar, r.m.Pausa = avisar, pausa
+	ej.ApuntarValores(r.form)
+	return r.m.Ejecutar(ctx, ej, r.form)
+}
+
+func (r *recetaAbierta) Limpiar(ctx context.Context, ej *ejecucion.Ejecucion, confirmacion string, avisar func(ejecucion.Evento)) error {
+	r.m.Avisar = avisar
+	return r.m.Limpiar(ctx, ej, confirmacion)
+}
+
+// Enlace forma la página de la consola de lo que creó un paso: la base del
+// proveedor y la del tipo de recurso que dice «consola», con su id.
+func (r *recetaAbierta) Enlace(ej *ejecucion.Ejecucion, paso string) string {
+	return enlaceConsola(r.nube, r.entrada.Valor.Pasos, ej, paso)
+}
+
+func enlaceConsola(n *archivo.Nube, pasos []archivo.Paso, ej *ejecucion.Ejecucion, paso string) string {
+	var tipo string
+	for _, p := range pasos {
+		if p.ID == paso {
+			tipo = p.Consola
+		}
+	}
+	rec, ok := n.BuscarRecurso(tipo)
+	pe := ej.Paso(paso)
+	if tipo == "" || !ok || rec.Valor.Consola == "" || pe == nil || len(pe.Tramos) == 0 {
+		return ""
+	}
+	id := pe.Tramos[0].Resumen
+	if id == "" {
+		return ""
+	}
+	region := pe.Region
+	if region == "" {
+		region = ej.Region
+	}
+	url := n.Proveedor.Consola + rec.Valor.Consola
+	return strings.NewReplacer("{region}", region, "{id}", id, "{cuenta}", ej.Cuenta).Replace(url)
+}
+
+func (f *fuente) VerSiempre() bool {
+	h, err := f.a.hogar()
+	return err == nil && h.Preferencias.VerOrdenes == hogar.Siempre
+}
+
+func (f *fuente) Ejecuciones() ([]*ejecucion.Ejecucion, error) {
+	return ejecucion.Ejecuciones(f.a.rutas.Ejecuciones)
+}
+
+func (f *fuente) RecetaDe(ej *ejecucion.Ejecucion) (pantalla.Receta, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	nube := f.a.catalogo().Nubes[ej.Proveedor]
+	if nube == nil {
+		return nil, errors.New("no hay proveedor «" + ej.Proveedor + "»")
+	}
+	entrada, ok := nube.Ejecutable(ej.Receta)
+	if !ok {
+		return nil, errors.New("la receta «" + ej.Receta + "» de la ejecución " + ej.Numero + " ya no existe")
+	}
+	t, err := f.a.buscarTrabajo(h, nube.Proveedor, ej.Contexto, ej.Region, false)
+	if err != nil {
+		return nil, err
+	}
+	form, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	if err != nil {
+		return nil, err
+	}
+	form.PonerContexto(t.s.Cuenta, t.c.Region)
+	r := &recetaAbierta{a: f.a, nube: nube, entrada: entrada, form: form, t: t}
+	r.m = f.a.motor(nube, t, nil)
+	r.m.Reconectar = nil
+	return r, nil
+}
+
+func (f *fuente) VerTexto(nombre string, datos []byte) tea.Cmd {
+	dir := filepath.Join(f.a.rutas.Estado, "vistos")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil
+	}
+	ruta := filepath.Join(dir, filepath.Base(nombre))
+	if err := os.WriteFile(ruta, datos, 0o600); err != nil {
+		return nil
+	}
+	visor := os.Getenv("PAGER")
+	if visor == "" {
+		visor = "less"
+	}
+	return tea.ExecProcess(exec.Command(visor, ruta), nil)
+}
+
+// Comprobar pasa las comprobaciones de la receta con sus valores: contra lo
+// que hay, o contra lo que hizo una ejecución si se da.
+func (r *recetaAbierta) Comprobar(ctx context.Context, ej *ejecucion.Ejecucion) ([]comprobar.Linea, error) {
+	q := &aComprobar{a: r.a, t: r.t, nube: r.nube, entrada: r.entrada, form: r.form}
+	if ej != nil {
+		q.deEjecucion(ej)
+	} else if err := q.deReceta(); err != nil {
+		return nil, err
+	}
+	r.comprobado = q
+	return q.lanzar(ctx), nil
+}
+
+// InformeComprobar escribe el informe de la última comprobación.
+func (r *recetaAbierta) InformeComprobar(ls []comprobar.Linea) (string, error) {
+	if r.comprobado == nil {
+		return "", errors.New("todavía no se ha comprobado nada")
+	}
+	ruta, err := r.comprobado.informe(ls)
+	return r.a.conTilde(ruta), err
+}
+
+func (r *recetaAbierta) Documento() (string, []documento.Linea) {
+	return r.entrada.Valor.Origen, documento.Receta(r.nube, r.entrada)
+}
+
+// Guion escribe la receta con sus valores como bash en
+// ~/.local/state/nubeiro/guiones/<receta>.sh.
+func (r *recetaAbierta) Guion() (string, error) {
+	g, err := guion.Escribir(r.nube, r.entrada, r.form, guion.Opciones{Perfil: r.t.c.Perfil, Region: r.t.c.Region, Version: version, Fecha: r.a.ahora().Format("2006-01-02")})
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(r.a.rutas.Estado, "guiones")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	ruta := filepath.Join(dir, r.entrada.Nombre+".sh")
+	if err := os.WriteFile(ruta, []byte(g), 0o755); err != nil {
+		return "", err
+	}
+	return r.a.conTilde(ruta), nil
+}
+
+// EditarReceta prepara la edición (con copia propia si es de serie) y da la
+// orden del editor.
+func (f *fuente) EditarReceta(nombre string) (*exec.Cmd, string, error) {
+	ruta, copia, err := f.a.prepararEdicion(nombre)
+	if err != nil {
+		return nil, "", err
+	}
+	aviso := ""
+	if copia != "" {
+		aviso = "copia propia en " + copia + "; gana a la de serie · "
+	}
+	cmd, err := f.ordenEditor(ruta)
+	return cmd, aviso, err
+}
+
+// NuevaReceta crea una receta desde la plantilla y da la orden del editor.
+func (f *fuente) NuevaReceta(nombre string) (*exec.Cmd, error) {
+	ruta, err := f.a.crearReceta(nombre)
+	if err != nil {
+		return nil, err
+	}
+	return f.ordenEditor(ruta)
+}
+
+func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
+	args, err := orden.Partir(f.a.editorElegido())
+	if err != nil {
+		return nil, err
+	}
+	return exec.Command(args[0], append(args[1:], ruta)...), nil
+}
+
+// TrasEditar dice cómo ha quedado una receta.
+func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
+
+func (f *fuente) Explorador(region string) (*explorar.Explorador, string, bool, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, "", false, err
+	}
+	x, t, err := f.a.explorador(h, "", region)
+	linea, real := t.linea(), bool(t.c.Real)
+	if err != nil {
+		l, r := f.Linea()
+		return nil, l, r, err
+	}
+	return x, linea, real, nil
+}
+
+func (f *fuente) Regiones() []string {
+	cat := f.a.catalogo()
+	for _, n := range cat.Nombres() {
+		return cat.Nubes[n].Proveedor.Regiones
+	}
+	return nil
+}
+
+func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
+	cat := f.a.catalogo()
+	var fs []pantalla.FilaReceta
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		for nombre, p := range n.Piezas {
+			if tipo != "" && p.Valor.Sobre != tipo {
+				continue
+			}
+			grupo := "sueltas"
+			if p.Valor.Sobre != "" {
+				grupo = "sobre " + p.Valor.Sobre
+			}
+			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Grupo: grupo, Resumen: p.Valor.Resumen})
+		}
+	}
+	sort.Slice(fs, func(i, j int) bool {
+		if fs[i].Grupo != fs[j].Grupo {
+			return fs[i].Grupo < fs[j].Grupo
+		}
+		return fs[i].Titulo < fs[j].Titulo
+	})
+	return fs, nil
+}
+
+// ActualizarTarifa lanza «nubeiro tarifa actualizar» en la terminal con el
+// contexto de la receta y espera a un enter para volver a la pantalla.
+func (r *recetaAbierta) ActualizarTarifa() (*exec.Cmd, error) {
+	nombre := ""
+	for _, p := range r.entrada.Valor.Pasos {
+		if p.Calcula != nil {
+			if e, ok := r.nube.BuscarTarifa(p.Calcula.Tarifa); ok {
+				nombre = e.Nombre
+				break
+			}
+		}
+	}
+	if nombre == "" {
+		return nil, errors.New("esta receta no usa tarifas")
+	}
+	yo, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"tarifa", "actualizar", nombre}
+	if r.t.c.Nombre != "" {
+		args = append(args, "--contexto", r.t.c.Nombre)
+	}
+	guion := `"$0" "$@"; printf '\n  enter para volver '; read -r _`
+	return exec.Command("bash", append([]string{"-c", guion, yo}, args...)...), nil
+}
+
+// Recargar vuelve a leer el catálogo (una tarifa recién guardada).
+func (r *recetaAbierta) Recargar() error {
+	n, ok := r.a.catalogo().Nubes[r.nube.Proveedor.Proveedor]
+	if !ok {
+		return errors.New("el catálogo ya no tiene «" + r.nube.Proveedor.Proveedor + "»")
+	}
+	r.nube, r.m.Nube = n, n
+	return nil
+}

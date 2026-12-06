@@ -1,0 +1,23 @@
+# Tipo de recurso «efs» para el explorador. Formato en docs/design/recetas.md.
+recurso: efs
+titulo: sistema efs
+plural: sistemas efs
+grupo: almacenamiento
+orden: 3
+servicio: EFS
+lista:
+  orden: aws efs describe-file-systems
+  elementos: "FileSystems[]"
+  id: FileSystemId
+  nombre: Name
+  columnas:
+    estado: LifeCycleState
+    destinos de montaje: NumberOfMountTargets
+ver:
+  orden: aws efs describe-mount-targets --file-system-id {id}
+  campos:
+    - { titulo: destinos de montaje, valor: "length(MountTargets)" }
+  listas:
+    - { titulo: destinos, elementos: "MountTargets[]", texto: "join(' · ', [MountTargetId, SubnetId, LifeCycleState])" }
+consola: "efs/home?region={region}#/file-systems/{id}"
+borrar: aws efs delete-file-system --file-system-id {id}

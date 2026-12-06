@@ -1,0 +1,6 @@
+# Las zonas de disponibilidad de la región.
+lista: zonas
+titulo: zonas de la región
+orden: aws ec2 describe-availability-zones --filters Name=state,Values=available
+elementos: "AvailabilityZones[]"
+valor: ZoneName

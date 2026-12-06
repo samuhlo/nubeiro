@@ -1,0 +1,28 @@
+pieza: batch-programacion
+titulo: programar un trabajo de batch
+sobre: cola-batch
+grupo: contenedores y lotes
+resumen: eventbridge scheduler
+valores:
+  programacion_nombre: { titulo: programación · nombre, defecto: "{perfil.alumno}-pedidos-cada-5-min" }
+  expresion:           { titulo: cuándo, defecto: rate(5 minutes), explica: "rate(5 minutes), o cron(0 9 * * ? *)." }
+  zona_horaria:        { titulo: zona horaria, defecto: Europe/Madrid }
+  trabajo_nombre:      { titulo: trabajo · nombre, defecto: "pedidos-programado-{perfil.alumno}" }
+  cola_arn:            { titulo: cola, tipo: recurso, de: cola-batch }
+  definicion_arn:      { titulo: definición, tipo: recurso, de: definicion-trabajo }
+  rol_arn:             { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí }
+pasos:
+  - id: programacion
+    titulo: programación
+    explica: >
+      EventBridge Scheduler envía el trabajo a la cola cada vez que toca,
+      con el rol que se le da. Sigue enviando hasta que se borra.
+    existe: aws scheduler get-schedule --name {programacion_nombre}
+    guarda_si_existe: { programacion_arn: Arn }
+    orden: >
+      aws scheduler create-schedule --name {programacion_nombre}
+      --schedule-expression {expresion} --schedule-expression-timezone {zona_horaria}
+      --flexible-time-window Mode=OFF --target file://{fichero:programacion-objetivo.json}
+    guarda: { programacion_arn: ScheduleArn }
+    deshace: aws scheduler delete-schedule --name {programacion_nombre}
+    consola: programacion

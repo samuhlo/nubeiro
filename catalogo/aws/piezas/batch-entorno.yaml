@@ -1,0 +1,45 @@
+pieza: batch-entorno
+titulo: crear un entorno de cómputo de batch
+grupo: contenedores y lotes
+resumen: fargate, sin máquinas propias
+valores:
+  entorno_nombre: { titulo: entorno · nombre, defecto: "{perfil.alumno}-batch-fargate-env" }
+  max_vcpu:       { titulo: vcpu como mucho, tipo: numero, defecto: 1 }
+  subred_id:      { titulo: subred (con salida a internet), tipo: recurso, de: subred }
+  grupo_id:       { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+pasos:
+  - id: entorno
+    titulo: entorno de cómputo
+    explica: >
+      Un entorno de cómputo es de dónde saca Batch la capacidad para los
+      trabajos. Con Fargate no hay máquinas: cada trabajo corre como un
+      contenedor, hasta el máximo de vCPU.
+    existe: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+    guarda_si_existe: { entorno_arn: "computeEnvironments[?status!='DELETED' && status!='DELETING'].computeEnvironmentArn | [0]" }
+    orden: >
+      aws batch create-compute-environment --compute-environment-name {entorno_nombre}
+      --type MANAGED --compute-resources file://{fichero:batch-recursos.json}
+    guarda: { entorno_arn: computeEnvironmentArn }
+    espera:
+      orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+      extrae: "computeEnvironments[0].status"
+      hasta: VALID
+      falla_si: INVALID
+      cada: 5s
+      maximo: 5m
+    # MOTIVO -> Batch no borra un entorno activo ni tiene «wait»: se
+    # deshabilita, se espera, se borra y se espera a que desaparezca.
+    deshace:
+      - aws batch update-compute-environment --compute-environment {entorno_nombre} --state DISABLED
+      - orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+        extrae: "join(' ', [computeEnvironments[0].state, computeEnvironments[0].status])"
+        hasta: DISABLED VALID
+        cada: 5s
+        maximo: 5m
+      - aws batch delete-compute-environment --compute-environment {entorno_nombre}
+      - orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+        extrae: "length(computeEnvironments[?status!='DELETED'])"
+        hasta: "0"
+        cada: 5s
+        maximo: 10m
+    consola: entorno-batch
