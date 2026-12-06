@@ -16,7 +16,8 @@ import (
 //
 // En sus órdenes se cambian «{home}», «{carpeta}», «{ficheros}», «{puerto}»,
 // «{imagen}», «{contenedor}», «{memoria}», «{reposo}», «{paquete}»,
-// «{perfil}», «{region}», «{uid}», «{gid}» y «{usuario}».
+// «{perfil}», «{region}», «{uid}», «{gid}» y «{usuario}»; en las de «remoto»,
+// además, «{equipo}», «{zocalo}» y «{fichero}».
 // =============================================================================
 
 // Emulador es el contenido de emulador.yaml.
@@ -37,6 +38,38 @@ type Emulador struct {
 	Perfil     PerfilEmulador     `yaml:"perfil"`
 	// Siembra es lo que se crea tras cada arranque: el emulador nace vacío.
 	Siembra []ComprobacionClase `yaml:"siembra"`
+	// Remoto dice cómo se maneja cuando corre en otro equipo.
+	Remoto RemotoEmulador `yaml:"remoto"`
+}
+
+// RemotoEmulador dice cómo corre el emulador en otro equipo, al que se entra
+// por ssh: las órdenes de la imagen y del contenedor se lanzan allí, los
+// ficheros de cada arranque se traen aquí y el puerto llega por un túnel.
+type RemotoEmulador struct {
+	Programas []string `yaml:"programas"`
+	// Lanza recibe por la entrada un guion de sh con la orden: así da igual
+	// qué shell tenga el equipo. «{equipo}» es el nombre con el que se entra.
+	Lanza string `yaml:"lanza"`
+	// Camino se pone delante del PATH de ese guion: donde suele estar lo que
+	// una orden por ssh no encuentra.
+	Camino string `yaml:"camino"`
+	// Equipo es un guion que contesta, una por línea: home, sistema,
+	// arquitectura, uid y gid del equipo.
+	Equipo  string `yaml:"equipo"`
+	Memoria string `yaml:"memoria"` // el tope allí, si no es el de siempre
+	// Trae son los ficheros de cada arranque que se traen a «{ficheros}» de
+	// aquí; Lee contesta uno («{fichero}» es su ruta allí).
+	Trae  []string      `yaml:"trae"`
+	Lee   string        `yaml:"lee"`
+	Tunel TunelEmulador `yaml:"tunel"`
+}
+
+// TunelEmulador dice cómo se trae el puerto del emulador a este equipo.
+// «{zocalo}» es el fichero por el que se maneja el túnel abierto.
+type TunelEmulador struct {
+	Abre   string `yaml:"abre"`
+	Esta   string `yaml:"esta"` // sale bien si está abierto
+	Cierra string `yaml:"cierra"`
 }
 
 // ImagenEmulador dice cómo se construye la imagen en el equipo donde corre.
@@ -135,7 +168,23 @@ func (n *Nube) validarEmulador(e Entrada[Emulador]) []Aviso {
 	for _, s := range em.Siembra {
 		ordenes = append(ordenes, s.Orden)
 	}
+	// Sin «remoto» el emulador solo corre en este equipo; con él, entero.
+	if r := em.Remoto; r.Lanza != "" || len(r.Programas) > 0 {
+		for _, f := range []struct{ clave, valor string }{
+			{"remoto.lanza", r.Lanza}, {"remoto.equipo", r.Equipo}, {"remoto.lee", r.Lee},
+			{"remoto.tunel.abre", r.Tunel.Abre}, {"remoto.tunel.esta", r.Tunel.Esta}, {"remoto.tunel.cierra", r.Tunel.Cierra},
+		} {
+			if strings.TrimSpace(f.valor) == "" {
+				mal("falta «%s»", f.clave)
+			}
+		}
+		if len(r.Trae) == 0 {
+			mal("«remoto.trae» no dice qué ficheros se traen")
+		}
+		ordenes = append(ordenes, r.Lanza, r.Lee, r.Tunel.Abre, r.Tunel.Esta, r.Tunel.Cierra)
+	}
 	permitidos := append([]string{n.Proveedor.Programa}, em.Programas...)
+	permitidos = append(permitidos, em.Remoto.Programas...)
 	for _, o := range ordenes {
 		campos := strings.Fields(o)
 		if len(campos) == 0 {

@@ -41,6 +41,7 @@ type Guardado struct {
 	Clase     string       `yaml:"clase,omitempty"`
 	Real      archivo.SiNo `yaml:"real"`
 	Endpoint  string       `yaml:"endpoint,omitempty"`
+	En        string       `yaml:"en,omitempty"`        // un emulador: el equipo donde corre («aqui», o el nombre de ssh)
 	Conectado time.Time    `yaml:"conectado,omitempty"` // cuándo se pegaron las credenciales
 	Cuenta    string       `yaml:"cuenta,omitempty"`    // la última que contestó quién soy
 }

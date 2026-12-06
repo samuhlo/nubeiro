@@ -12,6 +12,12 @@ Tres reglas van con él:
 - **Cada arranque siembra lo que el lab trae puesto**: `LabRole`, `LabInstanceProfile` y el par de claves `vockey`. El emulador nace vacío y las recetas dan esos nombres por hechos.
 - **Lo que sale hacia una dirección que dio el emulador no se lanza.** Entrar en una máquina, copiarle ficheros, mirar por dónde se corta o pedirle una web son operaciones «a mano» en este contexto, con su razón.
 
+## Dónde corre
+
+En el homelab, no en el equipo donde se usa nubeiro: un portátil no lo aguanta (Samu, 2026-12-06). `nubeiro emulador arrancar --en <equipo>` lo arranca en ese equipo lanzando allí por `ssh` las mismas órdenes que lanzaría aquí, se trae las claves y el certificado, y abre un túnel que deja el puerto del emulador en el `127.0.0.1` de este equipo. El equipo queda guardado en el contexto. Sin saber dónde, `arrancar` no arranca nada: correr en este equipo hay que pedirlo (`--en aqui`).
+
+El perfil no cambia según dónde corra: siempre apunta a `127.0.0.1`, y por eso el guardia sigue valiendo tal cual.
+
 ## Por qué
 
 - **La tecla `v` sigue diciendo la verdad.** Con el endpoint en el perfil, la orden que se enseña es la que se lanza, y copiada a la terminal hace lo mismo. Con `--endpoint-url` en cada orden o con variables de entorno, lo enseñado y lo lanzado se separan.
@@ -23,6 +29,6 @@ Tres reglas van con él:
 ## Coste asumido
 
 - El perfil se rehace en cada arranque: las claves y el certificado son nuevos cada vez. Con las de otro arranque AWS CLI da `InvalidClientTokenId`, y parado da «Could not connect to the endpoint URL»; nubeiro traduce los dos a «arráncalo».
-- El certificado solo vale para `localhost` y `127.0.0.1`: desde otro equipo se llega por un túnel, nunca abriendo el puerto.
+- El certificado solo vale para `localhost` y `127.0.0.1`, y el emulador solo escucha en el `127.0.0.1` de su equipo, como pide AWS: desde otro equipo se llega por un túnel, nunca abriendo el puerto. El túnel es un proceso de `ssh` que queda abierto hasta `parar`; si el emulador se para solo, el túnel sigue ahí hasta entonces y nubeiro lo da por parado.
 - Pasar en el emulador no prueba el lab: no niega nada por permisos, no separa regiones, y las comprobaciones que piden una web o una sesión quedan a mano. La regla de `AGENTS.md` sigue: una receta está hecha cuando corrió y se limpió en una cuenta real.
-- nubeiro usa dos programas más fuera: `docker`, y `ssh` si el emulador corre en otro equipo.
+- nubeiro usa dos programas más fuera: `ssh` aquí y `docker` en el equipo del emulador (o `docker` aquí, con `--en aqui`). En ese equipo no se instala nada de nubeiro.

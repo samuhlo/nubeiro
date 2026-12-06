@@ -60,6 +60,31 @@ contenedor:
   # lo último que dijo, para la razón si no llega a contestar
   registro: docker logs --tail 5 {contenedor}
 
+# en otro equipo (--en <equipo>, el nombre con el que entras por ssh): las
+# órdenes de la imagen y del contenedor se lanzan allí, las claves y el
+# certificado se traen aquí y el puerto llega por un túnel, porque el emulador
+# solo escucha en el 127.0.0.1 de su equipo y su certificado solo vale ahí.
+remoto:
+  programas: [ssh, cat]
+  # la orden va como guion por la entrada de «sh -s»: así da igual la shell
+  # que tenga el equipo
+  lanza: ssh -o BatchMode=yes -o ConnectTimeout=10 {equipo} sh -s
+  # donde está docker en macos, que una orden por ssh no mira
+  camino: /usr/local/bin:/opt/homebrew/bin
+  # contesta, una por línea: home, sistema, arquitectura, uid y gid
+  equipo: 'echo "$HOME"; uname -s; uname -m; id -u; id -g'
+  # un equipo que hace más cosas: tope más bajo que el de la guía. En las
+  # pruebas el emulador no pasó de 420 MiB
+  memoria: 1g
+  trae: [emulator_credentials, ca.pem]
+  lee: cat {fichero}
+  tunel:
+    abre: >-
+      ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -M -S {zocalo} -f -N
+      -L 127.0.0.1:{puerto}:127.0.0.1:{puerto} {equipo}
+    esta: ssh -S {zocalo} -O check {equipo}
+    cierra: ssh -S {zocalo} -O exit {equipo}
+
 # mirar la salud no cuenta como llamada: no lo mantiene despierto
 salud:
   orden: curl -s -m 2 --cacert {ficheros}/ca.pem https://127.0.0.1:{puerto}/__admin/health

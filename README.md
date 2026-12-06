@@ -100,7 +100,7 @@ en seco · no se lanza nada
 nubeiro                          # pantalla completa
 nubeiro doctor                   # AWS CLI, reloj y carpetas
 nubeiro conectar <contexto>      # pega credenciales y comprueba quién eres
-nubeiro emulador arrancar        # el emulador de AWS en docker, para ensayar sin gastar lab; parar, vaciar, estado
+nubeiro emulador arrancar --en macmini   # el emulador de AWS en el homelab, para ensayar sin gastar lab; parar, vaciar, estado
 nubeiro buscar <texto>           # recetas, acciones y tipos de recurso; vale «target group»
 nubeiro recetas                  # las recetas, por grupo
 nubeiro receta <nombre>          # montar; --variante, --valor, --hoja, --hasta, --si, --en-seco, --ordenes, --explica, --json

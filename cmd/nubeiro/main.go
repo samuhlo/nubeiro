@@ -51,6 +51,7 @@ type app struct {
 	// del sistema.
 	so, arq  string
 	uid, gid int
+	zocalos  string // carpeta del fichero del túnel del emulador; vacío: la del sistema
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
@@ -276,10 +277,12 @@ func (a *app) ayuda() int {
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)
-  nubeiro emulador            el emulador de aws en este equipo: en marcha o parado
-      arrancar                lo arranca en docker, escribe su perfil y deja el contexto
-                              «emulador» listo; la primera vez construye la imagen
-                              (--reconstruir: otra vez, con el paquete más nuevo)
+  nubeiro emulador            el emulador de aws: en marcha o parado, y en qué equipo
+      arrancar --en <equipo>  lo arranca en docker en ese equipo (el del homelab, con el
+                              nombre con el que entras por ssh), abre el túnel, escribe
+                              su perfil y deja el contexto «emulador» listo. El equipo
+                              queda dicho: después basta «arrancar». «--en aqui», en este
+      --reconstruir           construye la imagen otra vez, con el paquete más nuevo
       parar · vaciar          lo para (lo creado se pierde) · lo para y lo arranca vacío
       --ordenes · --en-seco   enseña las órdenes lanzadas · las enseña y no lanza nada
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas

@@ -140,7 +140,7 @@ El emulador sale siempre en la lista, aunque no se haya arrancado nunca: entonce
   enter usar · a arrancar · x parar · n nuevo · v ver órdenes · esc inicio · q salir
 ```
 
-- `a` lo arranca y `x` lo para. Mientras tanto la vista dice `arrancando… la primera vez construye la imagen y tarda un minuto`; al acabar enseña las mismas filas que `nubeiro emulador arrancar`, con `v` para ver las órdenes (las claves, ocultas).
+- `a` lo arranca y `x` lo para, en el equipo que quedó dicho con `nubeiro emulador arrancar --en <equipo>`. Si nunca se dijo, `a` contesta que hay que decirlo así una vez: la pantalla no elige equipo. Mientras tanto la vista dice `arrancando… la primera vez construye la imagen y tarda un minuto`; al acabar enseña las mismas filas que `nubeiro emulador arrancar`, con `v` para ver las órdenes (las claves, ocultas).
 - No se conecta: `p` y `s` en él contestan `«emulador» no se conecta: a lo arranca y x lo para`. `a` y `x` en una cuenta contestan que es una cuenta, no un emulador.
 - Arrancarlo no lo elige: se trabaja en él con `enter`, como en cualquier otro.
 
@@ -888,8 +888,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro encargo comprobar\|guion\|limpiar [nombre]` | sobre todas sus ejecuciones: pasa sus comprobaciones; junta sus órdenes lanzadas en un guion (`-o fichero`); o las limpia de la última a la primera, tras escribir el nombre del encargo (`--confirmar <nombre>`). Sin nombre, el abierto |
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
-| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas; y, solo si hay un contexto de emulador, docker y la versión del emulador de la imagen |
-| `nubeiro emulador [estado\|arrancar\|parar\|vaciar]` | el emulador de AWS en este equipo: `arrancar` lo deja en marcha con su perfil y su contexto al día (`--reconstruir` rehace la imagen), `parar` lo para, `vaciar` lo para y lo arranca vacío; `--ordenes`, `--en-seco` |
+| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas; y, solo si hay un contexto de emulador, que se llega a su equipo, docker allí y la versión del emulador de la imagen |
+| `nubeiro emulador [estado\|arrancar\|parar\|vaciar]` | el emulador de AWS en el equipo del homelab: `arrancar --en <equipo>` lo arranca allí por ssh, abre el túnel y deja su perfil y su contexto al día (el equipo queda dicho; `--en aqui` es este; `--reconstruir` rehace la imagen), `parar` lo para y cierra el túnel, `vaciar` lo para y lo arranca vacío; `--ordenes`, `--en-seco`. Sin saber el equipo, `FALTA_EQUIPO` |
 | `nubeiro skill [--en <carpeta>]` | escribe la skill que enseña a un agente a manejar nubeiro, o la deja en `<carpeta>/nubeiro/SKILL.md`. Va dentro del ejecutable: es siempre la de esa versión |
 | `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
 | `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |

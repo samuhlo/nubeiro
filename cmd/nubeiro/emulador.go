@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"time"
 
@@ -19,14 +21,15 @@ import (
 
 // =============================================================================
 // [FLOW] EMULADOR
-// nubeiro emulador [estado|arrancar|parar|vaciar]: el emulador de la nube en
-// este equipo. Arrancar deja además su contexto al día (ADR 0008).
+// nubeiro emulador [estado|arrancar|parar|vaciar]: el emulador de la nube,
+// en el equipo que se diga con --en (el del homelab, por ssh) o, si se pide,
+// en este. Arrancar deja además su contexto al día (ADR 0008).
 // =============================================================================
 
 // emulador mira, arranca, para o vacía el emulador.
 //
 //	nubeiro emulador [estado]
-//	nubeiro emulador arrancar [--reconstruir] [--ordenes] [--en-seco]
+//	nubeiro emulador arrancar [--en <equipo>|aqui] [--reconstruir] [--ordenes] [--en-seco]
 //	nubeiro emulador parar|vaciar [--ordenes] [--en-seco]
 func (a *app) emulador(args []string) int {
 	fs := flag.NewFlagSet("emulador", flag.ContinueOnError)
@@ -34,6 +37,7 @@ func (a *app) emulador(args []string) int {
 	ordenes := fs.Bool("ordenes", false, "enseña las órdenes")
 	enSeco := fs.Bool("en-seco", false, "enseña lo que haría")
 	reconstruir := fs.Bool("reconstruir", false, "construye la imagen otra vez")
+	en := fs.String("en", "", "el equipo donde corre, o aqui")
 	sueltos, err := leerOpciones(fs, args)
 	if err != nil {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", err.Error())
@@ -45,13 +49,23 @@ func (a *app) emulador(args []string) int {
 	if len(sueltos) > 1 || (que != "estado" && que != "arrancar" && que != "parar" && que != "vaciar") {
 		return a.fallo(2, "ORDEN_NO_VALE", "reason", "nubeiro emulador [estado|arrancar|parar|vaciar]")
 	}
-	m, err := a.motorEmulador()
+	m, err := a.motorEmulador(*en)
+	var sinEquipo *errSinEquipo
+	if errors.As(err, &sinEquipo) && que == "estado" {
+		// Mirar no arranca nada: sin saber dónde, se dice y ya.
+		fmt.Fprintln(a.sal, "nubeiro · emulador")
+		plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Nada, Clave: "emulador", Valor: "sin arrancar · di dónde con «nubeiro emulador arrancar --en <equipo>»"}})
+		return 0
+	}
 	if err != nil {
 		return a.informar(err)
 	}
 	cabecera := "nubeiro · emulador"
 	if que != "estado" {
 		cabecera += " · " + que
+	}
+	if m.En != "" {
+		cabecera += " · " + m.En
 	}
 	fmt.Fprintln(a.sal, cabecera)
 
@@ -90,7 +104,7 @@ func (a *app) emulador(args []string) int {
 			mas, g, err = m.Arrancar(ctx, *reconstruir)
 			pasos = append(pasos, mas...)
 			if err == nil {
-				err = a.guardarEmulador(m.Def.Contexto, g)
+				err = a.guardarEmulador(m, g)
 			}
 		}
 	}
@@ -111,8 +125,23 @@ func (a *app) emulador(args []string) int {
 	return 0
 }
 
-// motorEmulador monta el motor del emulador del primer proveedor que lo tiene.
-func (a *app) motorEmulador() (*emulador.Motor, error) {
+var nombreDeEquipo = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.@-]*$`)
+
+// aqui es cómo se dice, en --en y en el contexto guardado, que el emulador
+// corre en este equipo.
+const aqui = "aqui"
+
+// errSinEquipo: no se sabe en qué equipo corre el emulador. No se arranca en
+// este por las buenas: el que usa nubeiro puede no aguantarlo.
+type errSinEquipo struct{}
+
+func (*errSinEquipo) Error() string {
+	return "di en qué equipo corre el emulador: «nubeiro emulador arrancar --en <equipo>», con el nombre con el que entras por ssh; «--en aqui» es este equipo"
+}
+
+// motorEmulador monta el motor del emulador del primer proveedor que lo
+// tiene. en es el equipo pedido; vacío, el que quedó guardado en su contexto.
+func (a *app) motorEmulador(en string) (*emulador.Motor, error) {
 	cat := a.catalogo()
 	for _, nombre := range cat.Nombres() {
 		n := cat.Nubes[nombre]
@@ -131,9 +160,27 @@ func (a *app) motorEmulador() (*emulador.Motor, error) {
 		if arch, err := contexto.LeerArchivo(a.rutas.ArchivoContextos()); err == nil {
 			g, ok := arch.Contextos[n.Emulador.Valor.Contexto]
 			conocido = ok && g.Perfil == n.Emulador.Valor.Contexto && g.Clase == n.Emulador.Valor.Clase
+			if conocido && en == "" {
+				en = g.En
+			}
+		}
+		if en == "" {
+			return nil, &errSinEquipo{}
+		}
+		// BLINDAJE -> El equipo acaba como argumento de ssh, venga de --en o
+		// de contextos.yaml: un nombre, nunca algo que ssh lea como opción.
+		if !nombreDeEquipo.MatchString(en) {
+			return nil, &errorOrden{2, "OPCION_NO_VALE", []string{"opción", "--en", "reason", "«" + en + "» no es un nombre de equipo: el de ~/.ssh/config, o usuario@equipo"}}
+		}
+		if en == aqui {
+			en = ""
 		}
 		return &emulador.Motor{
 			Conocido: conocido,
+			En:       en,
+			Zocalo:   filepath.Join(a.dirZocalos(), fmt.Sprintf("nubeiro-emulador-%d.sock", n.Emulador.Valor.Puerto)),
+			Escribir: escribirSecreto,
+			Quitar:   os.Remove,
 			Def:      n.Emulador.Valor, Proveedor: n.Proveedor,
 			Lanzador: a.lanzador, Libre: libre, Equipo: eq,
 			Hay:    a.tiene,
@@ -178,9 +225,35 @@ func (a *app) esperar(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// guardarEmulador deja el contexto del emulador en contextos.yaml. No lo
-// elige: arrancar el emulador no cambia dónde se trabaja.
-func (a *app) guardarEmulador(nombre string, g contexto.Guardado) error {
+// escribirSecreto deja un fichero traído de otro equipo, solo para su dueño.
+func escribirSecreto(ruta string, datos []byte) error {
+	if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(ruta, datos, 0o600)
+}
+
+// dirZocalos es donde va el fichero por el que se maneja el túnel. Su ruta
+// no puede ser larga (ssh no admite más de unos cien bytes): la carpeta de
+// ejecución del usuario si la hay, y si no la de estado.
+func (a *app) dirZocalos() string {
+	if a.zocalos != "" {
+		return a.zocalos
+	}
+	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
+		return d
+	}
+	return a.rutas.Estado
+}
+
+// guardarEmulador deja el contexto del emulador en contextos.yaml, con el
+// equipo donde corre. No lo elige: arrancar el emulador no cambia dónde se
+// trabaja.
+func (a *app) guardarEmulador(m *emulador.Motor, g contexto.Guardado) error {
+	nombre := m.Def.Contexto
+	if g.En = m.En; g.En == "" {
+		g.En = aqui
+	}
 	if _, err := a.hogar(); err != nil {
 		return &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
 	}
@@ -201,6 +274,10 @@ func (a *app) guardarEmulador(nombre string, g contexto.Guardado) error {
 
 // falloEmulador pasa un fallo del motor a la línea [ERR].
 func falloEmulador(err error) (*errorOrden, bool) {
+	var sin *errSinEquipo
+	if errors.As(err, &sin) {
+		return &errorOrden{2, "FALTA_EQUIPO", []string{"reason", sin.Error()}}, true
+	}
 	var f *emulador.Fallo
 	if !errors.As(err, &f) {
 		return nil, false
@@ -211,7 +288,7 @@ func falloEmulador(err error) (*errorOrden, bool) {
 // doctorEmulador es la fila del emulador en doctor. Solo la hay si existe un
 // contexto de emulador: quien no lo usa no necesita docker.
 func (a *app) doctorEmulador(ctx context.Context) (doctor.Fila, bool) {
-	m, err := a.motorEmulador()
+	m, err := a.motorEmulador("")
 	if err != nil {
 		return doctor.Fila{}, false
 	}
@@ -234,4 +311,10 @@ func (a *app) doctorEmulador(ctx context.Context) (doctor.Fila, bool) {
 		fila.Valor = valor
 	}
 	return fila, true
+}
+
+// emuladorDelCatalogo es el motor sin equipo: para saber qué emulador hay,
+// no para lanzar nada.
+func (a *app) emuladorDelCatalogo() (*emulador.Motor, error) {
+	return a.motorEmulador(aqui)
 }

@@ -6,9 +6,12 @@ set -euo pipefail
 # docs/emulador.md. Pide docker, así que no va en check.sh ni en CI. Trabaja
 # en un home propio: no toca ~/.aws ni tus ejecuciones.
 #
-#   scripts/ensayo-emulador.sh                 todas las recetas y variantes
-#   scripts/ensayo-emulador.sh bucket lotes    solo esas; la tabla no se escribe
-#   ENSAYO_TOPE=600 scripts/ensayo-emulador.sh    segundos por pasada (240)
+#   ENSAYO_EN=macmini scripts/ensayo-emulador.sh                todas las recetas y variantes
+#   ENSAYO_EN=macmini scripts/ensayo-emulador.sh bucket lotes   solo esas; la tabla no se escribe
+#   ENSAYO_TOPE=600                                             segundos por pasada (240)
+#
+# ENSAYO_EN es el equipo donde corre el emulador, con el nombre con el que se
+# entra por ssh; «aqui» es este, y entonces hace falta docker.
 #
 # Prueba que el emulador acepta los pasos, no que AWS los acepte: una receta
 # sigue estando hecha solo cuando corrió y se limpió en una cuenta real.
@@ -19,9 +22,13 @@ falla() { printf 'FALLA: %s\n' "$1" >&2; exit 1; }
 # pasa del tope está esperando algo que el emulador no hace.
 tope="${ENSAYO_TOPE:-240}"   # segundos por pasada
 
-command -v docker >/dev/null || falla 'hace falta docker'
-[[ -z "$(docker ps -q --filter 'name=^nubeiro-emulador$')" ]] ||
+en="${ENSAYO_EN:?di en qué equipo corre el emulador: ENSAYO_EN=<equipo de ssh>, o ENSAYO_EN=aqui}"
+[[ "$en" != aqui ]] || command -v docker >/dev/null || falla 'hace falta docker'
+# El puerto del emulador cogido aquí es un emulador o su túnel: el ensayo
+# arranca el suyo y lo vacía a cada pasada, así que no se mete con otro.
+if (exec 3<>/dev/tcp/127.0.0.1/9297) 2>/dev/null; then
   falla 'ya hay un emulador en marcha y el ensayo arranca el suyo: páralo antes con «nubeiro emulador parar»'
+fi
 
 area="$(mktemp -d)"
 nubeiro="$area/nubeiro"
@@ -74,9 +81,16 @@ mas() {
 mapfile -t pasadas < <("$nubeiro" recetas --json | variantes "$@")
 ((${#pasadas[@]} > 0)) || falla "no hay ninguna receta: $*"
 
-"$nubeiro" emulador arrancar >"$area/arranque" 2>&1 || { cat "$area/arranque" >&2; falla 'el emulador no arranca'; }
+"$nubeiro" emulador arrancar --en "$en" >"$area/arranque" 2>&1 || { cat "$area/arranque" >&2; falla 'el emulador no arranca'; }
+if grep -q 'ya estaba en marcha' "$area/arranque"; then
+  # GUARD -> Corría en ese equipo sin túnel aquí: es de otro, y no se para.
+  trap 'rm -rf "$area"' EXIT
+  falla "ya hay un emulador en marcha en $en y el ensayo arranca el suyo: páralo antes con «nubeiro emulador parar»"
+fi
 "$nubeiro" contexto emulador >/dev/null
-version="$(sed -n 's/.*en marcha · \(.*[0-9]\) *\[.*/\1/p' "$area/arranque" | head -1)"
+version="$(sed -n 's/.*en marcha · \([^·]*[0-9]\) .*/\1/p' "$area/arranque" | head -1)"
+donde='en este equipo'
+[[ "$en" == aqui ]] || donde="en $en"
 
 filas=()
 pasan=0
@@ -161,7 +175,7 @@ doc="docs/emulador.md"
 bloque="$area/bloque"
 {
   printf '<!-- ensayo:inicio · lo escribe scripts/ensayo-emulador.sh -->\n'
-  printf 'Ensayo del %s con %s: pasan %s de %s pasadas (cada receta con sus valores por defecto y con cada variante).\n\n' "$(date +%F)" "${version:-AWS Emulator}" "$pasan" "${#pasadas[@]}"
+  printf 'Ensayo del %s con %s, %s: pasan %s de %s pasadas (cada receta con sus valores por defecto y con cada variante).\n\n' "$(date +%F)" "${version:-AWS Emulator}" "$donde" "$pasan" "${#pasadas[@]}"
   printf '| Receta · variante | Veredicto | Ejecutar | Comprobar | Limpiar | Por qué no |\n| --- | --- | --- | --- | --- | --- |\n'
   printf '%s\n' "${filas[@]}"
   printf '<!-- ensayo:fin -->\n'

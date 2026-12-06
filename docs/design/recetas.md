@@ -585,7 +585,9 @@ contextos:
     emulador:
       emulador: sí
       endpoint: aws configure get endpoint_url --profile {perfil}   # si no es este equipo, no se lanza nada
-      parado: ["Could not connect to the endpoint URL"]            # el texto de «no contesta nadie»
+      parado:                                                      # los textos de «no contesta nadie»
+        - Could not connect to the endpoint URL
+        - Connection was closed before we received a valid response    # por un túnel, sin nadie al otro lado
       de_otro: ["SSL validation failed"]                           # contesta uno que no es el del perfil
       no_lanza:                                                    # programa: por qué no
         curl: la dirección que da el emulador es inventada y en internet es de otro
@@ -655,7 +657,7 @@ Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la
 
 ## Emulador
 
-`emulador.yaml` dice cómo corre en un equipo el emulador de una nube (ADR 0008). El motor que lo arranca no sabe nada de docker ni de AWS: lanza estas órdenes.
+`emulador.yaml` dice cómo corre en un equipo el emulador de una nube (ADR 0008), y cómo se llega a él cuando ese equipo es otro. El motor que lo arranca no sabe nada de docker, de ssh ni de AWS: lanza estas órdenes.
 
 ```yaml
 emulador: aws-emulator
@@ -705,10 +707,33 @@ perfil:                       # se rehace en cada arranque
 
 siembra:                      # lo que se crea tras cada arranque: el emulador nace vacío
   - { titulo: vockey, origen: EC2, orden: aws ec2 create-key-pair --key-name vockey }
+
+remoto:                       # en otro equipo: --en <equipo>
+  programas: [ssh, cat]
+  lanza: ssh -o BatchMode=yes -o ConnectTimeout=10 {equipo} sh -s   # la orden va por su entrada, como guion de sh
+  camino: /usr/local/bin:/opt/homebrew/bin     # delante del PATH de ese guion
+  equipo: 'echo "$HOME"; uname -s; uname -m; id -u; id -g'   # contesta cómo es el equipo
+  memoria: 1g                                  # el tope allí, si no es el de siempre
+  trae: [emulator_credentials, ca.pem]         # los ficheros que se traen a «{ficheros}» de aquí
+  lee: cat {fichero}
+  tunel:
+    abre: ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -M -S {zocalo} -f -N -L 127.0.0.1:{puerto}:127.0.0.1:{puerto} {equipo}
+    esta: ssh -S {zocalo} -O check {equipo}    # sale bien si está abierto
+    cierra: ssh -S {zocalo} -O exit {equipo}
 ```
 
+Con `--en <equipo>`:
+
+- Las órdenes de `imagen` y `contenedor` se lanzan en ese equipo, con su home, su sistema y su arquitectura (lo que contesta `remoto.equipo`): cada una va como guion por la entrada de `remoto.lanza`, con `camino` delante de su `PATH`. Así da igual qué shell tenga el equipo y dónde tenga docker.
+- `salud`, `perfil`, `siembra` y el quién soy siguen saliendo de este equipo, por el túnel: el perfil es el mismo corra donde corra.
+- Tras arrancar se abre el túnel (o se deja el que hay) y se traen los ficheros de `trae` a la misma ruta de aquí, con permisos 0600. `parar` cierra el túnel y los borra.
+- Si el túnel no abre, lo recién arrancado se para: no queda un emulador encendido al que no se llega.
+- `{zocalo}` va en la carpeta de ejecución del usuario (`$XDG_RUNTIME_DIR`): ssh no admite una ruta de más de unos cien bytes.
+- El equipo queda en el contexto (`en: macmini`); sin él y sin `--en`, las órdenes contestan `FALTA_EQUIPO` y no arrancan nada. `--en aqui` es este equipo. Solo vale un nombre de equipo (el de `~/.ssh/config`, o `usuario@equipo`).
+- Fallos propios: `FALTA_EQUIPO`, `EQUIPO_NO_CONTESTA` (ssh no llega o no entra), `TUNEL_NO_ABRE` (el puerto de aquí está cogido), y `FALTA_PROGRAMA` dice en qué equipo falta.
+
 - En las órdenes se cambian `{home}`, `{carpeta}`, `{ficheros}`, `{puerto}`, `{imagen}`, `{contenedor}`, `{memoria}`, `{reposo}`, `{paquete}`, `{perfil}`, `{region}`, `{uid}`, `{gid}` y `{usuario}`; en `perfil.escribe`, además, cada clave de `credenciales`. Se sustituye argumento a argumento: una ruta con espacios sigue siendo un argumento.
-- `nubeiro emulador arrancar` hace, por este orden: `corre`; si no corría, `imagen.hay` (y `construye` si falta o con `--reconstruir`), `prepara` y `arranca`; `salud` hasta que diga lo suyo o pase `espera`; `perfil.escribe`; `siembra`, solo si lo arrancó él; y quién soy. Deja el contexto en `contextos.yaml` sin elegirlo.
+- `nubeiro emulador arrancar` hace, por este orden: `corre`; si no corría, `imagen.hay` (y `construye` si falta o con `--reconstruir`), `prepara` y `arranca`; en otro equipo, el túnel y traer los ficheros; `salud` hasta que diga lo suyo o pase `espera`; `perfil.escribe`; `siembra`, solo si lo arrancó él; y quién soy. Deja el contexto en `contextos.yaml` sin elegirlo.
 - Las órdenes del emulador y las que escriben el perfil no pasan por el guardia de los contextos de emulador (son las que dejan el perfil apuntando aquí); la siembra y el quién soy, sí.
 - Si AWS CLI ya tiene un perfil con el nombre de `contexto` que no apunta a este equipo y nubeiro no lo conoce como emulador, `arrancar` se niega (`EMULADOR_SIN_PERFIL`): es de otra cosa y no se pisa.
 - Las claves de un arranque son secretas: con `--ordenes` salen como `<oculto>`.

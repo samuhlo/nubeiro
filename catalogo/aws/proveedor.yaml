@@ -328,8 +328,11 @@ contextos:
       emulador: sí
       # a dónde apunta el perfil: si no es este equipo, no se lanza nada
       endpoint: aws configure get endpoint_url --profile {perfil}
-      # lo que dice aws cuando en ese puerto no contesta nadie
-      parado: ["Could not connect to the endpoint URL"]
+      # lo que dice aws cuando en ese puerto no contesta nadie; lo segundo, si
+      # el puerto es un túnel a otro equipo y al otro lado no hay emulador
+      parado:
+        - Could not connect to the endpoint URL
+        - Connection was closed before we received a valid response
       # lo que dice cuando contesta un emulador que no es el del perfil: el
       # certificado de cada arranque es distinto
       de_otro: ["SSL validation failed"]
