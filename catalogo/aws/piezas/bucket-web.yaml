@@ -1,0 +1,47 @@
+pieza: bucket-web
+titulo: alojar una web estática en un bucket
+sobre: bucket
+grupo: almacenamiento
+resumen: acceso público, acls y alojamiento de web
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+  indice:        { titulo: documento índice, defecto: index.html }
+  acls:
+    titulo: activar las acls
+    tipo: si_no
+    defecto: sí
+    explica: Lo pide el Challenge Lab. Con las ACLs apagadas (lo de por defecto) los permisos van solo por políticas.
+pasos:
+  - id: acceso
+    titulo: quitar el bloqueo de acceso público
+    explica: >
+      Un bucket nace con el bloqueo de acceso público puesto: ni una política
+      ni una ACL pueden abrirlo. Quitarlo no lo hace público todavía; solo
+      deja que una política lo haga.
+    orden: aws s3api delete-public-access-block --bucket {bucket_nombre}
+    deshace: >
+      aws s3api put-public-access-block --bucket {bucket_nombre}
+      --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  - id: acls
+    titulo: activar las acls
+    cuando: acls
+    explica: >
+      «Propietario del bucket preferido»: las ACLs vuelven a contar y lo que
+      sube otra cuenta pasa a ser del dueño del bucket si lo pide. Por
+      defecto están apagadas (BucketOwnerEnforced).
+    orden: >
+      aws s3api put-bucket-ownership-controls --bucket {bucket_nombre}
+      --ownership-controls file://{fichero:acls-preferido.json}
+    deshace: >
+      aws s3api put-bucket-ownership-controls --bucket {bucket_nombre}
+      --ownership-controls file://{fichero:acls-apagadas.json}
+  - id: web
+    titulo: alojamiento de web
+    explica: >
+      El bucket sirve sus ficheros por http en
+      http://<bucket>.s3-website-<región>.amazonaws.com, con el documento
+      índice para «/». Sin una política de lectura pública, la web da 403.
+    existe: aws s3api get-bucket-website --bucket {bucket_nombre}
+    guarda_si_existe: { web_indice: IndexDocument.Suffix }
+    orden: aws s3api put-bucket-website --bucket {bucket_nombre} --website-configuration file://{fichero:web.json}
+    deshace: aws s3api delete-bucket-website --bucket {bucket_nombre}

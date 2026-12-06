@@ -1,0 +1,9 @@
+{
+  "TopicConfigurations": [
+    {
+      "TopicArn": "{tema_arn}",
+      "Events": ["s3:ObjectCreated:*", "s3:ObjectRemoved:*"],
+      "Filter": { "Key": { "FilterRules": [ { "Name": "prefix", "Value": "{prefijo}" } ] } }
+    }
+  ]
+}

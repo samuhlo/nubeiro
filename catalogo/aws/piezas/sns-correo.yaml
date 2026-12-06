@@ -1,0 +1,18 @@
+pieza: sns-correo
+titulo: suscribir un correo a un tema de sns
+sobre: tema-sns
+grupo: varios
+resumen: los avisos del tema llegan por correo
+valores:
+  tema_arn: { titulo: tema, tipo: recurso, de: tema-sns }
+  correo:   { titulo: correo, explica: "Uno que puedas abrir: llega un correo para confirmar la suscripción." }
+pasos:
+  - id: suscripcion
+    titulo: suscripción por correo
+    explica: >
+      La suscripción queda «pendiente de confirmar» hasta que se pulsa el
+      enlace del correo que manda AWS; hasta entonces no llega ningún aviso.
+      Se borra sola al borrar el tema.
+    orden: aws sns subscribe --topic-arn {tema_arn} --protocol email --notification-endpoint {correo}
+    guarda: { suscripcion: SubscriptionArn }
+    deshace: "no"

@@ -1,6 +1,8 @@
 package valores
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -333,4 +335,36 @@ pasos:
 	f.Cambiar("clave", "otra")
 	f.Cambiar("propias", "no")
 	comprobar(t, f, "clave", "otra", Tu)
+}
+
+// AWS CLI no entiende «~»: una carpeta se escribe con él y llega entera.
+func TestUnaCarpetaSeLeeConElHomeYTieneQueExistir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, "web", "img"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r, err := archivo.LeerReceta([]byte("receta: x\ntitulo: x\nvalores:\n  carpeta: { titulo: carpeta, tipo: carpeta, defecto: ~/web }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Nuevo(&r.Cabecera, perfil(t), aws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Valor("carpeta").Texto(); got != filepath.Join(home, "web") {
+		t.Errorf("defecto = %q", got)
+	}
+	if err := f.Cambiar("carpeta", "~/web/img"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Valor("carpeta").Texto(); got != filepath.Join(home, "web", "img") {
+		t.Errorf("escrito = %q", got)
+	}
+	if err := f.Cambiar("carpeta", "~/no-esta"); err == nil || !strings.Contains(err.Error(), "no hay ninguna carpeta") {
+		t.Errorf("una carpeta que no existe: %v", err)
+	}
+	if err := f.Cambiar("carpeta", filepath.Join(home, "web")); err != nil {
+		t.Errorf("una ruta entera también vale: %v", err)
+	}
 }

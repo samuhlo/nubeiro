@@ -368,6 +368,9 @@ func (f *Formulario) calcular(v *Valor, hechos, visitando map[string]bool) error
 	if v.Def.Tipo == "lista" && !d.EsLista {
 		d = partirLista(d.Texto)
 	}
+	if v.Def.Tipo == "carpeta" {
+		d.Texto = ConHome(d.Texto)
+	}
 	if v.Def.Tipo == "si_no" && d.Texto != "" {
 		if s, err := archivo.LeerSiNo(d.Texto); err == nil {
 			d.Texto = s.String()

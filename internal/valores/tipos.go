@@ -3,6 +3,8 @@ package valores
 import (
 	"fmt"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -59,8 +61,26 @@ func leer(v *Valor, texto string, prov archivo.Proveedor) (archivo.Dato, error) 
 		d.Texto = m[1] + " " + strings.ToUpper(m[2])
 	case "lista":
 		return partirLista(texto), nil
+	case "carpeta":
+		d.Texto = ConHome(texto)
+		if st, err := os.Stat(d.Texto); err != nil || !st.IsDir() {
+			return d, fmt.Errorf("%s: no hay ninguna carpeta «%s»", t, texto)
+		}
 	}
 	return d, nil
+}
+
+// ConHome cambia un «~» del principio por la carpeta de casa: los programas
+// que se lanzan sin shell (AWS CLI) no lo entienden.
+func ConHome(ruta string) string {
+	if ruta != "~" && !strings.HasPrefix(ruta, "~/") {
+		return ruta
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ruta
+	}
+	return filepath.Join(home, strings.TrimPrefix(ruta, "~"))
 }
 
 // partirLista lee «a, b ,c» como una lista.

@@ -117,7 +117,7 @@ Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas 
 
 ### Claves de un valor
 
-`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada; y cualquier otro que no se pregunta vale su defecto, aunque la variante diga otro: con «claves propias» a no, las máquinas usan `vockey`), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`, `carpeta`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada; y cualquier otro que no se pregunta vale su defecto, aunque la variante diga otro: con «claves propias» a no, las máquinas usan `vockey`), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
@@ -223,6 +223,7 @@ Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/vari
 | `lista` | varios separados por comas |
 | `region` | una de las `regiones` del proveedor |
 | `tamaño` | un número con `MB`, `GB` o `TB` (`500 GB`, `5 TB`) |
+| `carpeta` | una carpeta de tu equipo que existe; `~` al principio es tu home (AWS CLI no lo entiende y le llega la ruta entera) |
 
 ### Cómo se ejecuta
 
@@ -304,7 +305,7 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 - En las órdenes de un tipo valen `{id}`, `{nombre}`, `{region}`, `{cuenta}`, y en etiquetar `{clave}` y `{valor}`.
 - Ojo con `--filters` en la orden de lista: las relaciones añaden el suyo y AWS CLI se queda con el último; un filtro propio del tipo va en `elementos` (`Reservations[].Instances[?State.Name != 'terminated'][]`).
 
-El catálogo trae los 33 tipos de `catalogo.md`; una prueba compila todas sus expresiones.
+El catálogo trae los 34 tipos de `catalogo.md`; una prueba compila todas sus expresiones.
 
 Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
 

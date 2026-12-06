@@ -1,0 +1,17 @@
+pieza: politica-publica
+titulo: dejar leer un bucket a cualquiera
+sobre: bucket
+grupo: almacenamiento
+resumen: política de lectura pública (s3:GetObject para todos)
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+pasos:
+  - id: politica
+    titulo: política de lectura pública
+    explica: >
+      Una política del bucket que deja a cualquiera, sin cuenta, leer sus
+      objetos (s3:GetObject sobre bucket/*): lo que se suba después también
+      queda público, sin tocar objeto a objeto. Solo funciona sin el bloqueo
+      de acceso público. Listar el bucket sigue sin dejarse.
+    orden: aws s3api put-bucket-policy --bucket {bucket_nombre} --policy file://{fichero:politica-publica.json}
+    deshace: aws s3api delete-bucket-policy --bucket {bucket_nombre}

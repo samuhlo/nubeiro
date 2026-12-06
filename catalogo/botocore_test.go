@@ -126,6 +126,7 @@ var personalizadas = map[string][]string{
 	"ec2 delete-network-acl-entry":         {"--ingress"},
 	"ec2 replace-network-acl-entry":        {"--ingress"},
 	"ec2 get-password-data":                {"--priv-launch-key"},
+	"sns subscribe":                        {"--notification-endpoint"},
 	"ec2 run-instances":                    {"--count", "--associate-public-ip-address", "--no-associate-public-ip-address", "--secondary-private-ip-addresses", "--secondary-private-ip-address-count"},
 }
 

@@ -1,0 +1,26 @@
+pieza: carpeta-subir
+titulo: subir una carpeta a un bucket
+sobre: bucket
+grupo: almacenamiento
+resumen: aws s3 sync de una carpeta de tu equipo
+valores:
+  bucket_nombre: { titulo: bucket, tipo: recurso, de: bucket }
+  carpeta:
+    titulo: carpeta de tu equipo
+    tipo: carpeta
+    defecto: "~/Descargas"
+    explica: Vale con ~ (~/Descargas/web). Se sube lo que tiene dentro, con sus subcarpetas.
+  prefijo:
+    titulo: "prefijo en el bucket (vacío, la raíz)"
+    defecto: ""
+    explica: "Una «carpeta» del bucket (images): las claves quedan images/Donuts.jpg."
+pasos:
+  - id: subir
+    titulo: subir la carpeta
+    explica: >
+      «s3 sync» compara la carpeta con el bucket y sube solo lo que falta o
+      ha cambiado; cada subcarpeta pasa a ser parte de la clave. Se puede
+      repetir sin duplicar nada. Al deshacer se borra todo lo que hay bajo
+      el prefijo, también lo que subió otro.
+    orden: aws s3 sync {carpeta} s3://{bucket_nombre}/{prefijo}
+    deshace: aws s3 rm s3://{bucket_nombre}/{prefijo} --recursive

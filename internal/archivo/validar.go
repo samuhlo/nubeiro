@@ -46,7 +46,7 @@ type OpcionesValidar struct {
 }
 
 // TiposDeValor son los tipos que puede tener un valor.
-var TiposDeValor = []string{"texto", "cidr", "numero", "si_no", "eleccion", "recurso", "lista", "region", "tamaño"}
+var TiposDeValor = []string{"texto", "cidr", "numero", "si_no", "eleccion", "recurso", "lista", "region", "tamaño", "carpeta"}
 
 // Sustituciones que no son valores ni algo guardado.
 var propias = []string{"cuenta", "mi_ip", "region"}
