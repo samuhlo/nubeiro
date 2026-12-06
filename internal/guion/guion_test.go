@@ -485,3 +485,79 @@ pasos:
 		}
 	}
 }
+
+// Un paso que repite sobre algo guardado se hace en el guion: sobre una lista
+// de ids, con un for; sobre una lista con campos ({elemento.Key}), leyendo
+// cada fila con sus campos en orden.
+func TestRepetirSobreUnaListaGuardada(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(prov)},
+		"aws/recetas/rep/receta.yaml": {Data: []byte(`receta: rep
+titulo: rep
+pasos:
+  - id: nacls
+    orden: aws ec2 describe-network-acls
+    guarda: { nacls: "NetworkAcls[].NetworkAclId" }
+    deshace: "no"
+  - id: regla
+    repite: nacls
+    orden: aws ec2 create-network-acl-entry --network-acl-id {elemento}
+    deshace: "no"
+  - id: versiones
+    orden: aws s3api list-object-versions --bucket b
+    guarda: { vs: "Versions[].{Key: Key, VersionId: VersionId}" }
+    deshace: "no"
+  - id: cada
+    repite: vs
+    orden: aws s3api head-object --bucket b --key {elemento.Key} --version-id {elemento.VersionId}
+    deshace: aws s3api delete-object --bucket b --key {elemento.Key} --version-id {elemento.VersionId}
+`)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["rep"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	g, err := Escribir(nube, e, f, Opciones{Perfil: "academy", Region: "us-east-1", Version: "0.1.0", Fecha: "2026-12-06"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(g, "no se puede hacer desde un guion") {
+		t.Fatalf("el guion se para:\n%s", g)
+	}
+	if !strings.Contains(g, "--query 'Versions[].{Key: Key, VersionId: VersionId} | [].[Key, VersionId]'") {
+		t.Errorf("la consulta tiene que dar los campos en orden:\n%s", g)
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	os.MkdirAll(bin, 0o755)
+	os.WriteFile(filepath.Join(bin, "aws"), []byte(`#!/usr/bin/env bash
+echo "$*" >> "$LLAMADAS"
+case "$*" in
+  *"describe-network-acls"*) printf 'acl-1\tacl-2\n' ;;
+  *"list-object-versions"*) printf 'index.html\tv1\nimages/a b.jpg\tnull\n' ;;
+esac
+exit 0
+`), 0o755)
+	ruta := filepath.Join(dir, "rep.sh")
+	os.WriteFile(ruta, []byte(g), 0o755)
+	llamadas := filepath.Join(dir, "llamadas")
+	cmd := exec.Command("bash", ruta)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "PATH="+bin+":/usr/bin:/bin", "LLAMADAS="+llamadas)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("el guion falla: %v\n%s\n--- guion:\n%s", err, out, g)
+	}
+	hechas, _ := os.ReadFile(llamadas)
+	for _, trozo := range []string{
+		"create-network-acl-entry --network-acl-id acl-1 ",
+		"create-network-acl-entry --network-acl-id acl-2 ",
+		"head-object --bucket b --key index.html --version-id v1 ",
+		"head-object --bucket b --key images/a b.jpg --version-id null ",
+	} {
+		if !strings.Contains(string(hechas), trozo) {
+			t.Errorf("falta la llamada %q en:\n%s", trozo, hechas)
+		}
+	}
+}

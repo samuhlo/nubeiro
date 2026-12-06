@@ -479,7 +479,7 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
 - los ficheros (user-data, JSON) se escriben con un heredoc en `<receta>-ficheros/`, con el `$` de bash protegido;
 - al final, cómo borrarlo, comentado y en orden inverso.
 
-Lo que un guion no puede hacer (un paso que calcula, repetir sobre algo guardado) lo dice con un comentario o un mensaje y para.
+Repetir sobre algo guardado se hace con un bucle: sobre una lista de ids, `for ELEMENTO in ${NACLS}`; si el paso usa campos del elemento (`{elemento.Key}`, `{elemento.VersionId}`), la consulta que lo guarda saca una fila por elemento con esos campos en orden y el bucle la lee con `while IFS=$'\t' read -r EL_KEY EL_VERSIONID`. Lo que un guion no puede hacer (un paso que calcula) lo dice con un comentario y sigue.
 
 ## 009 · comprobar
 

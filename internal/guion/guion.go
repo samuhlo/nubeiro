@@ -40,18 +40,22 @@ type escritor struct {
 	pre       []string // ficheros que escribir antes de la orden actual
 	region    string   // la expresión de la región del paso actual
 	enRepite  bool
-	leyendo   []string                     // ficheros que se están escribiendo, para no entrar en bucle
-	opcs      []string                     // las líneas que llenan OPCIONES antes de la orden actual
-	leer      func(string) ([]byte, error) // los ficheros de quien escribe el paso: la receta o la pieza
-	actual    *valores.Formulario          // el de la pieza mientras se escriben sus pasos; si no, nil
-	etqPaso   archivo.Ordenado[string]     // las etiquetas del paso de la receta que se escribe
-	err       error
+	// campos son, por cada lista guardada sobre la que repite un paso, los
+	// campos de sus elementos que se usan ({elemento.Key}), en orden.
+	campos  map[string][]string
+	leyendo []string                     // ficheros que se están escribiendo, para no entrar en bucle
+	opcs    []string                     // las líneas que llenan OPCIONES antes de la orden actual
+	leer    func(string) ([]byte, error) // los ficheros de quien escribe el paso: la receta o la pieza
+	actual  *valores.Formulario          // el de la pieza mientras se escriben sus pasos; si no, nil
+	etqPaso archivo.Ordenado[string]     // las etiquetas del paso de la receta que se escribe
+	err     error
 }
 
 // Escribir hace el guion.
 func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.Formulario, op Opciones) (string, error) {
 	w := &escritor{n: n, e: e, f: f, op: op, leer: e.Fichero}
 	r := e.Valor
+	w.campos = camposRepetidos(r.Pasos, f)
 	cuerpo := w.cuerpo(r.Pasos)
 	if w.err != nil {
 		return "", w.err
@@ -170,12 +174,23 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 		w.region = w.convertir(p.Region, fueraComillas, true)
 	}
 	if p.Repite != "" {
-		if v := w.f.Valor(p.Repite); v == nil || !v.Dato.EsLista {
-			w.linea("echo " + sq("«"+t+"» repite sobre algo guardado; este paso no se puede hacer desde un guion, usa nubeiro") + " >&2; exit 1")
-			w.cerrar(p, antes)
-			return
+		lista := variable(p.Repite)
+		switch campos := w.campos[p.Repite]; {
+		case w.f.Valor(p.Repite) != nil && w.f.Valor(p.Repite).Dato.EsLista:
+			w.linea(fmt.Sprintf("for ELEMENTO in \"${%s[@]}\"; do", lista))
+		case len(campos) == 0:
+			// MOTIVO -> Lo guardado llega como texto con los ids separados
+			// por tabuladores: se parte por palabras.
+			w.linea("for ELEMENTO in ${" + lista + "}; do")
+			w.linea("  nulo \"$ELEMENTO\" && continue")
+		default:
+			var vs []string
+			for _, c := range campos {
+				vs = append(vs, variable("el_"+c))
+			}
+			w.linea("while IFS=$'\\t' read -r " + strings.Join(vs, " ") + "; do")
+			w.linea("  nulo \"$" + vs[0] + "\" && continue")
 		}
-		w.linea(fmt.Sprintf("for ELEMENTO in \"${%s[@]}\"; do", variable(p.Repite)))
 		w.sangria += "  "
 		w.enRepite = true
 	}
@@ -187,7 +202,11 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 	if p.Repite != "" {
 		w.enRepite = false
 		w.sangria = strings.TrimSuffix(w.sangria, "  ")
-		w.linea("done")
+		if len(w.campos[p.Repite]) > 0 && (w.f.Valor(p.Repite) == nil || !w.f.Valor(p.Repite).Dato.EsLista) {
+			w.linea("done <<< \"${" + variable(p.Repite) + "}\"")
+		} else {
+			w.linea("done")
+		}
 	}
 	w.cerrar(p, antes)
 }
@@ -283,7 +302,7 @@ func (w *escritor) tramo(t string, p archivo.Paso) {
 			}
 			return
 		}
-		orden := w.orden(p.Orden, guarda.Claves, guarda) + w.opciones(p)
+		orden := w.orden(p.Orden, guarda.Claves, w.conCampos(guarda)) + w.opciones(p)
 		if p.Entrada != "" {
 			orden = w.orden(p.Entrada, nil, archivo.Ordenado[string]{}) + " | " + orden
 		}
@@ -584,7 +603,7 @@ func (w *escritor) marca(m archivo.Marca, estado comillas) string {
 		return strings.Trim(w.region, "\"")
 	case "elemento":
 		if m.Campo != "" {
-			w.err = fmt.Errorf("«{%s}» no se puede exportar a un guion todavía", m.Texto)
+			return ref(variable("el_"+m.Campo), estado, false)
 		}
 		return ref("ELEMENTO", estado, false)
 	}
@@ -841,6 +860,51 @@ func partir(s string, n int) []string {
 	}
 	if actual != "" {
 		out = append(out, actual)
+	}
+	return out
+}
+
+// camposRepetidos mira, por cada paso que repite sobre algo guardado, qué
+// campos de sus elementos usa ({elemento.Key}), en el orden en que salen.
+func camposRepetidos(pasos []archivo.Paso, f *valores.Formulario) map[string][]string {
+	out := map[string][]string{}
+	for _, p := range pasos {
+		if p.Repite == "" || (f.Valor(p.Repite) != nil && f.Valor(p.Repite).Dato.EsLista) {
+			continue
+		}
+		textos := append([]string{p.Orden, p.Existe}, p.Deshace...)
+		for _, k := range p.Opciones.Claves {
+			textos = append(textos, p.Opciones.Mapa[k])
+		}
+		for _, k := range p.Con.Claves {
+			textos = append(textos, p.Con.Mapa[k].Texto)
+			textos = append(textos, p.Con.Mapa[k].Lista...)
+		}
+		if p.Espera != nil {
+			textos = append(textos, p.Espera.Orden)
+		}
+		for _, t := range textos {
+			ms, _ := archivo.Marcas(t)
+			for _, m := range ms {
+				if m.Clase == "" && m.Nombre == "elemento" && m.Campo != "" && !slices.Contains(out[p.Repite], m.Campo) {
+					out[p.Repite] = append(out[p.Repite], m.Campo)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// conCampos cambia la consulta de lo guardado sobre lo que luego se repite
+// con campos: una fila por elemento, con sus campos en orden y separados por
+// tabuladores, que el bucle lee con read.
+func (w *escritor) conCampos(g archivo.Ordenado[string]) archivo.Ordenado[string] {
+	out := archivo.Ordenado[string]{Claves: g.Claves, Mapa: map[string]string{}}
+	for _, k := range g.Claves {
+		out.Mapa[k] = g.Mapa[k]
+		if cs := w.campos[k]; len(cs) > 0 {
+			out.Mapa[k] = g.Mapa[k] + " | [].[" + strings.Join(cs, ", ") + "]"
+		}
 	}
 	return out
 }
