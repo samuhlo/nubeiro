@@ -27,3 +27,8 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **guion** — una receta exportada como bash con AWS CLI, que corre sin nubeiro.
 - **mías** — recursos creados en una ejecución de nubeiro.
 - **modo plano** — lo mismo sin pantalla completa, línea a línea.
+- **versión** — el número de una entrega de nubeiro, SemVer de tres números: `0.1.0-alpha.1`, `0.1.0`. No confundir con la versión de AWS CLI que mira `doctor`.
+- **canal** — la serie de versiones que sigue una instalación: `preview` (alphas y candidatas, y también las estables) o `estable`.
+- **candidata** — los binarios de una versión ya construidos y probados en todas las plataformas, antes de publicarse. Se publican esos mismos bytes.
+- **adjunto** — un archivo de una release: el binario de una plataforma, su `.sha256` o `install.sh`.
+- **volver** — poner en uso la versión anterior, que se guarda al actualizar. No confundir con **seguir** ni con **limpiar**, que son de ejecuciones.

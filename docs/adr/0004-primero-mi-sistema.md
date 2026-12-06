@@ -15,3 +15,7 @@ nubeiro se hace primero entero para Omarchy (Linux, x86-64), usando lo que ya ha
 ## Lo que queda abierto
 
 Cómo usar nubeiro fuera de casa. Opciones nombradas por Samu, sin decidir: pendrive con todo, o una aplicación web en el VPS que use las herramientas del Mac mini. Se piensa cuando lo demás esté hecho.
+
+## Después
+
+- 2026-12-06 · nubeiro se publica con instalador (ADR 0006). La decisión sigue en vigor: se añade macOS arm64 como plataforma comprobada en cada cambio, sin uso diario, y el programa instalado va a `~/.local/share/nubeiro` con un enlace en `~/.local/bin`.

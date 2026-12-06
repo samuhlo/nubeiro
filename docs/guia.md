@@ -1,0 +1,131 @@
+# nubeiro · guía de uso
+
+Lo que se puede hacer con nubeiro, orden por orden. `nubeiro ayuda` da la lista completa con todas las opciones; el significado exacto de cada palabra está en el [glosario](../GLOSSARY.md).
+
+## Instalar
+
+```bash
+curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
+```
+
+Linux x86_64 y macOS arm64. Hace falta Bash, curl y, para trabajar, [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: nubeiro no lo instala. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Al terminar sale `nubeiro doctor`, que dice si falta algo.
+
+| Orden | Qué hace |
+| :--- | :--- |
+| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas. No crea nada. |
+| `nubeiro actualizar` | Baja la versión más nueva de tu canal y la pone en uso. |
+| `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |
+| `nubeiro actualizar --version 0.1.0-alpha.1` | Una versión concreta, también si es anterior. |
+| `nubeiro actualizar --en-seco` | Enseña qué haría y no escribe. |
+| `nubeiro volver` | Vuelve a la versión anterior. |
+| `nubeiro desinstalar` | Quita el programa. Con `--todo`, también tu configuración y tus ejecuciones. |
+
+El detalle de versiones, canales y comprobaciones está en [distribucion.md](distribucion.md).
+
+## Contextos: dónde caen las operaciones
+
+Un contexto es un perfil de AWS CLI con su región. nubeiro no guarda credenciales: usa `~/.aws`.
+
+```bash
+nubeiro conectar academy          # pega el bloque de credenciales del Learner Lab y comprueba quién eres
+nubeiro contexto                  # lista los contextos
+nubeiro contexto instituto        # cambia de contexto
+nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y pide confirmación también al crear
+```
+
+`--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
+
+## Recetas: una práctica entera
+
+```bash
+nubeiro recetas                                   # las que hay, por grupo
+nubeiro receta red-publica-privada                # pregunta los valores, enseña lo que va a pasar y lo hace
+nubeiro receta web-balanceada --variante a2       # con los valores de una práctica guardada
+nubeiro receta servidor-web --valor tipo=t3.small --si   # sin preguntar: valores por defecto y sin confirmar
+nubeiro receta peering --en-seco                  # lo que haría, con sus órdenes, sin lanzar nada
+```
+
+| Opción | Para qué |
+| :--- | :--- |
+| `--variante <v>` | Los valores de una práctica guardada. |
+| `--valor clave=dato` | Cambia un valor; se puede repetir. |
+| `--si` | No pregunta. |
+| `--en-seco` | Enseña lo que haría y no lanza nada. |
+| `--ordenes` · `--explica` | Las órdenes de AWS CLI lanzadas · el porqué de cada paso. |
+| `--json` | Una línea JSON por paso, para guiones y agentes. |
+| `--contexto c` · `--region r` | Otro contexto u otra región para esta vez. |
+| `--confirmar <contexto>` | La confirmación que pide un contexto real, sin teclado. |
+
+Por defecto nubeiro no enseña órdenes: hace el trabajo y termina con nombres, ids y enlaces a la consola. Antes de crear, cada paso mira si ya existe un recurso con ese nombre y, si existe, lo reutiliza y lo dice.
+
+Para estudiar o cambiar una receta:
+
+```bash
+nubeiro receta leer dos-regiones          # la receta como documento
+nubeiro receta guion dos-regiones -o dos-regiones.sh   # como guion de bash, que corre sin nubeiro
+nubeiro receta editar servidor-web        # la abre en tu editor; de una de serie hace antes una copia propia
+nubeiro receta nueva mi-receta            # una receta nueva desde la plantilla
+nubeiro receta comprobar                  # revisa todo el catálogo sin llamar a la nube
+```
+
+Tus recetas, piezas, variantes y tarifas viven en `~/.config/nubeiro/aws/` y ganan a las de serie si se llaman igual. El formato está en [design/recetas.md](design/recetas.md) y lo que trae nubeiro, en [design/catalogo.md](design/catalogo.md).
+
+## Ejecuciones: seguir y limpiar
+
+Cada pasada de una receta es una ejecución con número. Guarda sus valores, los ids creados y las órdenes lanzadas en `~/.local/state/nubeiro/ejecuciones/<n>/`.
+
+```bash
+nubeiro ejecuciones          # las que hay y cómo quedaron
+nubeiro seguir 7             # retoma la 7 desde el paso que falló (--valor para corregir un dato)
+nubeiro limpiar 7            # borra, en orden inverso, lo que creó la 7 y nada más
+```
+
+Nada se borra al fallar, y limpiar pide escribir el número (`--confirmar 7` sin teclado).
+
+## Explorar y actuar sobre lo que hay
+
+```bash
+nubeiro ver                       # los tipos de recurso
+nubeiro ver vpc                   # las VPC de la cuenta
+nubeiro ver vpc vpc-0a1b2c3d      # una, con lo que tiene relacionado
+nubeiro ver maquina --mias        # solo lo que creó nubeiro
+nubeiro piezas                    # operaciones sueltas y acciones
+nubeiro pieza nat-crear           # una sola operación, con las mismas opciones que una receta
+nubeiro etiquetar vpc vpc-0a1b2c3d Proyecto=web -Borrador   # pone y quita etiquetas
+nubeiro borrar vpc vpc-0a1b2c3d   # tras escribir su nombre (--confirmar <nombre>)
+```
+
+## Comprobar
+
+```bash
+nubeiro comprobar red-publica-privada     # las comprobaciones de la receta contra lo que hay en la cuenta
+nubeiro comprobar 7 --informe             # las de la ejecución 7, con un informe en markdown
+```
+
+Vale aunque se haya montado a mano. Dice qué está bien, qué falta y qué tiene que mirar una persona.
+
+## Costes
+
+```bash
+nubeiro receta coste-s3 --variante ud2-costes --si   # no toca la nube: cantidades por tarifa
+nubeiro tarifa actualizar s3                          # pide los precios a la nube, enseña qué cambia y los guarda
+```
+
+## Pantalla completa
+
+`nubeiro` sin argumentos abre la pantalla completa: contexto, recetas, piezas, explorar, comprobar y ejecuciones. `tab` cambia de vista, `j`/`k` mueven, `enter` abre y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
+
+## Dónde guarda cada cosa
+
+| Carpeta | Qué hay |
+| :--- | :--- |
+| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml` y tus archivos propios. |
+| `~/.local/state/nubeiro/` | Las ejecuciones, cada una con sus órdenes. |
+| `~/.local/share/nubeiro/` | El programa: la versión en uso y la anterior. |
+| `~/.aws/` | Las credenciales, donde las pone AWS CLI. |
+
+La primera vez nubeiro escribe `perfil.yaml` y `preferencias.yaml`; después no los toca, tampoco al actualizar.
+
+## Códigos de salida
+
+`0` todo bien · `1` algo de lo mirado o hecho está mal · `2` la orden no se entiende. Los fallos salen por la salida de errores como `[ERR] :: CODIGO :: clave: valor · reason: …`.
