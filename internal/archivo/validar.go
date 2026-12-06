@@ -106,6 +106,9 @@ func (n *Nube) ValidarTodo(op OpcionesValidar) []Aviso {
 		avisos = append(avisos, a)
 	}
 	avisos = append(avisos, n.validarServicios(n.Proveedor.Proveedor+"/proveedor.yaml")...)
+	if n.Emulador != nil {
+		avisos = append(avisos, n.validarEmulador(*n.Emulador)...)
+	}
 	for _, nombre := range claves(n.Recetas) {
 		avisos = append(avisos, n.ValidarReceta(nombre, op)...)
 	}

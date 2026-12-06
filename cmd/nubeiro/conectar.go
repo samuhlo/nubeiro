@@ -134,6 +134,9 @@ func (a *app) entornoConexion(nombre string) (entornoConexion, error) {
 // clase es la clase con la que se conecta el contexto y si inicia sesión
 // con una orden (sso) en vez de pegar.
 func (e entornoConexion) clase() (string, bool, error) {
+	if e.p.Contextos.Clases[e.c.Clase].Emulador {
+		return "", false, &errorOrden{1, "NO_SE_CONECTA", []string{"contexto", e.c.Nombre, "reason", "un emulador no se conecta: se arranca con «nubeiro emulador arrancar»"}}
+	}
 	if e.p.Contextos.Clases[e.c.Clase].Inicia != "" {
 		return e.c.Clase, true, nil
 	}

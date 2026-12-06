@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -288,6 +289,9 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 	filas := doctor.Comprobar(context.Background(), doctor.Entorno{
 		Lanzador: f.a.lanzador, Proveedores: provs, Rutas: f.a.rutas, Home: f.a.home, Ahora: f.a.ahora(),
 	})
+	if fila, hay := f.a.doctorEmulador(context.Background()); hay {
+		filas = append(filas, fila)
+	}
 	filas = append(filas, f.a.doctorIA()...)
 	for _, fila := range filas {
 		fs := pantalla.FilaSistema{Marca: "✓", Clave: fila.Clave, Valor: fila.Valor, Origen: fila.Origen}
@@ -424,6 +428,9 @@ func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
 	for i, c := range cs {
 		filas[i] = pantalla.FilaContexto{Nombre: c.Nombre, Resumen: resumen(c, false), Origen: c.Origen,
 			Actual: c.Nombre == e.c.Nombre, Real: bool(c.Real), SSO: c.Clase == contexto.ClaseSSO}
+		if p, err := proveedor(provs, c.Proveedor); err == nil {
+			filas[i].Emulador = bool(p.Contextos.Clases[c.Clase].Emulador)
+		}
 		if c.SinPerfil {
 			filas[i].Estado = "el perfil «" + c.Perfil + "» ya no existe"
 			continue
@@ -448,7 +455,41 @@ func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
 		}()
 	}
 	wg.Wait()
+	// MOTIVO -> El emulador se ofrece aunque no se haya arrancado nunca y aún
+	// no tenga contexto: si no, desde la pantalla no habría por dónde empezar.
+	if m, err := f.a.motorEmulador(); err == nil && !slices.ContainsFunc(filas, func(fc pantalla.FilaContexto) bool { return fc.Nombre == m.Def.Contexto }) {
+		filas = append(filas, pantalla.FilaContexto{Nombre: m.Def.Contexto, Resumen: m.Def.Clase + " · " + m.Def.Region,
+			Estado: "sin arrancar · en " + m.En(), Origen: "catálogo", Emulador: true})
+	}
 	return filas, nil
+}
+
+// Emulador arranca o para el emulador desde la pantalla.
+func (f *fuente) Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error) {
+	m, err := f.a.motorEmulador()
+	if err != nil {
+		return nil, err
+	}
+	if nombre != m.Def.Contexto {
+		return nil, errors.New("«" + nombre + "» no es el emulador")
+	}
+	ctx := context.Background()
+	var pasos []contexto.Paso
+	if que == "parar" {
+		pasos, err = m.Parar(ctx)
+	} else {
+		var g contexto.Guardado
+		m.Hecho = func(p contexto.Paso) { aviso(p, false) }
+		m.Progreso = func(clave, texto string) { aviso(contexto.Paso{Clave: clave, Valor: texto}, true) }
+		if pasos, g, err = m.Arrancar(ctx, false); err == nil {
+			err = f.a.guardarEmulador(m.Def.Contexto, g)
+		}
+	}
+	f.refrescar()
+	if eo, ok := falloEmulador(err); ok {
+		return pasos, eo
+	}
+	return pasos, err
 }
 
 func (f *fuente) Usar(nombre string) error {

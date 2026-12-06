@@ -100,6 +100,7 @@ en seco · no se lanza nada
 nubeiro                          # pantalla completa
 nubeiro doctor                   # AWS CLI, reloj y carpetas
 nubeiro conectar <contexto>      # pega credenciales y comprueba quién eres
+nubeiro emulador arrancar        # el emulador de AWS, en el Mac mini del homelab, para ensayar sin gastar lab; parar, vaciar, estado
 nubeiro buscar <texto>           # recetas, acciones y tipos de recurso; vale «target group»
 nubeiro recetas                  # las recetas, por grupo
 nubeiro receta <nombre>          # montar; --variante, --valor, --hoja, --hasta, --si, --en-seco, --ordenes, --explica, --json
@@ -198,6 +199,7 @@ Cada push y cada PR repiten esas comprobaciones en Ubuntu, macOS y contenedores 
 | [docs/design/terminal.md](docs/design/terminal.md) | Cómo se ve cada pantalla |
 | [docs/design/recetas.md](docs/design/recetas.md) | El formato de los archivos de recetas, piezas y recursos |
 | [docs/design/motores.md](docs/design/motores.md) | El formato de los motores de IA (`ia.yaml`) |
+| [docs/design/emulador.md](docs/design/emulador.md) | El formato del emulador (`emulador.yaml`) |
 | [docs/design/catalogo.md](docs/design/catalogo.md) | Todo el curso convertido en recetas, variantes y piezas |
 | [docs/adr/](docs/adr/) | Go · AWS CLI · archivos · primero mi sistema · proveedores · instalador |
 | [docs/work/](docs/work/) | Los trabajos abiertos, tarea a tarea |

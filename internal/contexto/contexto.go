@@ -298,6 +298,10 @@ const (
 	Conectado
 	Caducada
 	SinConectar
+	// Parado y SinEndpoint solo los da un contexto de emulador: no contesta
+	// nadie, o su perfil no apunta a este equipo.
+	Parado
+	SinEndpoint
 )
 
 // Sesion es lo que contestó «quién soy».
@@ -308,19 +312,31 @@ type Sesion struct {
 	Queda     time.Duration // solo si la clase dice cuánto dura y se sabe cuándo se conectó
 	Motivo    string        // por qué no está conectado, en claro
 	Orden     string        // la orden que se lanzó, para «ver órdenes»
+	Emulador  bool          // el contexto es un emulador: se arranca, no se conecta
 }
 
 // MirarSesion pregunta quién soy en el contexto.
 func MirarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c Contexto, ahora time.Time) Sesion {
 	e := &orden.Ejecutor{Lanzador: l, Proveedor: p, Perfil: c.Perfil, Region: c.Region}
 	o := orden.Orden{Titulo: "quién soy", Linea: p.QuienSoy.Orden}
-	var s Sesion
+	clase := p.Contextos.Clases[c.Clase]
+	s := Sesion{Emulador: bool(clase.Emulador)}
 	if args, err := e.Preparar(o); err == nil {
 		s.Orden = orden.Mostrar(args, nil)
 	}
 	r, err := e.Lanzar(ctx, o)
 	var f *orden.Fallo
+	var sin *ErrSinEndpoint
 	switch {
+	case errors.As(err, &sin):
+		s.Estado, s.Motivo = SinEndpoint, sin.Error()
+		return s
+	case errors.As(err, &f) && s.Emulador && contieneAlguno(f.Mensaje, clase.Parado):
+		s.Estado, s.Motivo = Parado, f.Claro
+		return s
+	case errors.As(err, &f) && s.Emulador && contieneAlguno(f.Mensaje, clase.DeOtro):
+		s.Estado, s.Motivo = SinConectar, f.Claro
+		return s
 	case errors.As(err, &f) && f.Caducada:
 		s.Estado, s.Motivo = Caducada, f.Claro
 		return s
@@ -344,7 +360,7 @@ func MirarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c C
 	if v, err := orden.Extraer(r.JSON, p.QuienSoy.Identidad); err == nil {
 		s.Identidad = orden.Texto(v)
 	}
-	if clase, ok := p.Contextos.Clases[c.Clase]; ok && clase.Dura > 0 && !c.Conectado.IsZero() {
+	if clase.Dura > 0 && !c.Conectado.IsZero() {
 		if queda := c.Conectado.Add(clase.Dura).Sub(ahora); queda > 0 {
 			s.Queda = queda.Truncate(time.Minute)
 		}
@@ -352,8 +368,30 @@ func MirarSesion(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, c C
 	return s
 }
 
-// Texto es el estado de la sesión para la columna de estado.
+func contieneAlguno(texto string, trozos []string) bool {
+	for _, t := range trozos {
+		if t != "" && strings.Contains(texto, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// Texto es el estado de la sesión para la columna de estado. Un emulador no
+// se conecta: está en marcha o parado.
 func (s Sesion) Texto() string {
+	if s.Emulador {
+		switch s.Estado {
+		case Conectado:
+			return "en marcha"
+		case Parado:
+			return "parado"
+		case SinConectar:
+			return "perfil de otro arranque"
+		case SinEndpoint:
+			return "sin endpoint"
+		}
+	}
 	switch s.Estado {
 	case Conectado:
 		if s.Queda > 0 {

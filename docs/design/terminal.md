@@ -67,7 +67,7 @@ Va en la cabecera de todas las vistas. Dice dónde va a caer lo que hagas.
 academy · us-east-1 · 4712…8830 · 3 h 12 min
 ```
 
-Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. En un contexto marcado como real, toda la línea va en amarillo.
+Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. Un emulador en marcha enseña su cuenta, `0000…0000`; si no, `parado`. En un contexto marcado como real, toda la línea va en amarillo.
 
 ## 000 · inicio
 
@@ -128,10 +128,24 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
   ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
     instituto     sso · eu-north-1              sesión caducada          [~/.aws]
     personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
-    emulador      local · us-east-1             parado                   [contextos]
+    emulador      emulador · us-east-1          parado                   [~/.aws]
 
   enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
 ```
+
+### El emulador
+
+El emulador sale siempre en la lista, aunque no se haya arrancado nunca: entonces dice `sin arrancar · en macmini` y su origen es `[catálogo]`. Después es un contexto más y dice `en marcha` o `parado`. Con el cursor en él, el pie cambia:
+
+```
+    emulador      emulador · us-east-1          parado                   [~/.aws]
+
+  enter usar · a arrancar · x parar · n nuevo · v ver órdenes · esc inicio · q salir
+```
+
+- `a` lo arranca y `x` lo para, en el Mac mini del homelab: no hay otro sitio. Al pulsar `a` la vista dice `arrancando… la primera vez construye la imagen y tarda un minuto` y va sumando cada paso en cuanto termina (`✓ imagen`, `✓ emulador`, `✓ túnel`…), con lo que está haciendo en ese momento debajo (`· salud   esperando a que conteste`). Son las mismas filas que `nubeiro emulador arrancar`, con `v` para ver las órdenes (las claves, ocultas).
+- No se conecta: `p` y `s` en él contestan `«emulador» no se conecta: a lo arranca y x lo para`. `a` y `x` en una cuenta contestan que es una cuenta, no un emulador.
+- Arrancarlo no lo elige: se trabaja en él con `enter`, como en cualquier otro.
 
 ### Pegar las credenciales del lab
 
@@ -952,7 +966,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro opciones [<clave> [<dato>\|--quitar\|--renombrar <nombre>]] [--json]` | sin nada, todas las opciones por apartados (`// identidad`, `// etiquetas`…) con su origen; con una clave, esa; con dato, la cambia tras validarlo, tocando solo su línea del archivo. `--quitar` borra una etiqueta, un patrón o un valor por defecto; `--renombrar`, el nombre de una etiqueta o de un patrón |
 | `nubeiro identidad [<nombre>\|guardar <nombre> …\|quitar <nombre>] [--json]` | lista las identidades (`▸` la que está en uso), pone una en uso, guarda una (`--alumno`, `--nombre-completo`, `--etiqueta k=v`) o la quita. `--identidad <nombre>` en cualquier orden la usa solo esa vez, y en `encargo abrir` la fija para el encargo |
-| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas y la ia elegida |
+| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas y la ia elegida; y, solo si hay un contexto de emulador, que se llega a su equipo, docker allí y la versión del emulador de la imagen |
+| `nubeiro emulador [estado\|arrancar\|parar\|vaciar]` | el emulador de AWS, que corre en el Mac mini del homelab y en ningún otro sitio: `arrancar` lo arranca allí por ssh, abre el túnel y deja su perfil y su contexto al día, sacando cada paso según termina (`--reconstruir` rehace la imagen); `parar` lo para y cierra el túnel; `vaciar` lo para y lo arranca vacío; sin nada, su estado. `--ordenes`, `--en-seco` |
 | `nubeiro skill [--en <carpeta>]` | escribe la skill que enseña a un agente a manejar nubeiro, o la deja en `<carpeta>/nubeiro/SKILL.md`. Va dentro del ejecutable: es siempre la de esa versión |
 | `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
 | `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |

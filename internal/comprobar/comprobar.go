@@ -388,6 +388,11 @@ func (c *Comprobador) pasar(ctx context.Context, e archivo.Entrada[archivo.Recet
 			}
 		}
 		res, err := c.Motor.EjecutarPieza(ctx, cp.Usa, cp.Con, f, g, region)
+		var et *ejecucion.ErrorTramo
+		if errors.As(err, &et) && et.Codigo == ejecucion.CodigoNoSeLanza {
+			l.Estado, l.Detalle = AMano, et.Claro
+			return l
+		}
 		if err != nil {
 			l.Estado, l.Detalle = Mal, err.Error()
 			return l
@@ -396,6 +401,11 @@ func (c *Comprobador) pasar(ctx context.Context, e archivo.Entrada[archivo.Recet
 	} else {
 		if falta := faltan(cp.Orden, f, g); len(falta) > 0 {
 			return noSePuede(l, falta)
+		}
+		// GUARD -> Lo que aquí no se lanza no está mal: queda para mirarlo a mano.
+		if claro, no := c.Motor.NoSeLanza(cp.Orden); no {
+			l.Estado, l.Detalle = AMano, claro
+			return l
 		}
 		r, mostrada, fallo := c.lanzar(ctx, ent, cp.Orden, region)
 		l.Ordenes = []string{mostrada}

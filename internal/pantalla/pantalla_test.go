@@ -49,6 +49,9 @@ type falsa struct {
 	entradosIA   []string // motores con los que se pidió entrar
 	trasEntrarIA []string
 	salidosIA    []string
+
+	emulador string   // si no está vacío, hay un emulador en ese estado
+	emulados []string // lo pedido a Emulador
 }
 
 func (f *falsa) MotoresIA() ([]MotorIA, error) {
@@ -131,6 +134,17 @@ func (f *falsa) RenombrarOpcion(clave, nuevo string) error {
 	return nil
 }
 
+func (f *falsa) Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error) {
+	f.emulados = append(f.emulados, nombre+" "+que)
+	if que == "arrancar" {
+		aviso(contexto.Paso{Clave: "imagen", Valor: "construyendo nubeiro-aws-emulator en macmini"}, true)
+		for _, p := range f.pasos {
+			aviso(p, false)
+		}
+	}
+	return f.pasos, nil
+}
+
 func (f *falsa) Version() string { return "0.1.0" }
 func (f *falsa) Linea() (string, bool) {
 	return "academy · us-east-1 · 4712…8830 · 3 h 12 min", false
@@ -174,12 +188,16 @@ func (f *falsa) OrdenSistema(que string) (*exec.Cmd, error) {
 	return exec.Command("true"), nil
 }
 func (f *falsa) Contextos() ([]FilaContexto, error) {
-	return []FilaContexto{
+	cs := []FilaContexto{
 		{Nombre: "academy", Resumen: "learner lab · us-east-1", Estado: "conectado · 3 h 12 min", Origen: "~/.aws", Actual: true,
 			Orden: "aws sts get-caller-identity --profile academy --region us-east-1 --output json --no-cli-pager"},
 		{Nombre: "instituto", Resumen: "sso · eu-north-1", Estado: "sesión caducada", Origen: "~/.aws", SSO: true},
 		{Nombre: "personal", Resumen: "perfil · eu-west-1 · real", Estado: "sin conectar", Origen: "~/.aws", Real: true},
-	}, nil
+	}
+	if f.emulador != "" {
+		cs = append(cs, FilaContexto{Nombre: "emulador", Resumen: "emulador · us-east-1", Estado: f.emulador, Origen: "~/.aws", Emulador: true})
+	}
+	return cs, nil
 }
 func (f *falsa) Usar(n string) error { f.usados = append(f.usados, n); return nil }
 func (f *falsa) Pegado(string) ([]archivo.ClaveCredencial, string, error) {
@@ -309,6 +327,13 @@ func correr(a *App, cmd tea.Cmd) {
 }
 
 func tecla(a *App, t string) {
+	_, cmd := a.Update(teclaDe(t))
+	correr(a, cmd)
+}
+
+// teclaDe es la pulsación, sin mandarla: para mirar la pantalla antes de que
+// termine lo que arranca.
+func teclaDe(t string) tea.KeyPressMsg {
 	var k tea.KeyPressMsg
 	switch t {
 	case "enter":
@@ -325,8 +350,7 @@ func tecla(a *App, t string) {
 		r := []rune(t)[0]
 		k = tea.KeyPressMsg{Code: r, Text: t}
 	}
-	_, cmd := a.Update(k)
-	correr(a, cmd)
+	return k
 }
 
 func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }

@@ -94,6 +94,19 @@ type Clase struct {
 	Como      string              `yaml:"como"`      // de dónde se copia ese bloque
 	Comprueba []ComprobacionClase `yaml:"comprueba"` // lo que se mira al conectar
 	Inicia    string              `yaml:"inicia"`    // orden interactiva que inicia la sesión («{perfil}»)
+	// Emulador: sus contextos no son una cuenta sino un emulador de este
+	// equipo, que se arranca y se para. Endpoint contesta a dónde apunta el
+	// perfil («{perfil}»): si no es este equipo, no se lanza nada.
+	Emulador SiNo   `yaml:"emulador"`
+	Endpoint string `yaml:"endpoint"`
+	// Parado son los textos de error que quieren decir que no contesta nadie.
+	Parado []string `yaml:"parado"`
+	// DeOtro son los que quieren decir que contesta un emulador que no es el
+	// del perfil: su certificado es de otro arranque.
+	DeOtro []string `yaml:"de_otro"`
+	// NoLanza son los programas que no se lanzan en un contexto de esta
+	// clase, cada uno con su porqué.
+	NoLanza map[string]string `yaml:"no_lanza"`
 }
 
 // Anade es lo que nubeiro pone al final de cada orden del programa: el perfil

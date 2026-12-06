@@ -248,6 +248,9 @@ func (a *app) prepararAcceso(que, para string, o opcionesEntrar) (*acceso, error
 	if err != nil {
 		return nil, err
 	}
+	if porque, no := t.noLanza()["ssh"]; no {
+		return nil, &errorOrden{1, "NO_SE_LANZA", []string{"contexto", t.c.Nombre, "reason", "aquí no se lanza «ssh»: " + porque}}
+	}
 	ctx := context.Background()
 	m, err := a.buscarAcceso(ctx, x, que)
 	if err != nil {

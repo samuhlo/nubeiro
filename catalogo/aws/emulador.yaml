@@ -1,0 +1,129 @@
+# AWS Emulator, el emulador oficial de aws, en un contenedor del equipo del
+# homelab: nunca en el equipo donde se usa nubeiro, que puede no aguantarlo
+# (ADR 0008). Lo que aquí hay está probado con la 1.0.1046 y viene de su guía:
+# docs/research/2026-12-06-aws-emulator.md.
+emulador: aws-emulator
+titulo: AWS Emulator
+contexto: emulador            # el contexto que crea y el perfil de aws cli que escribe
+clase: emulador               # su clase en proveedor.yaml
+region: us-east-1
+# el equipo donde corre, con el nombre con el que se entra por ssh sin
+# contraseña: el mac mini de casa. No hay opción que lo lleve a otro sitio.
+equipo: macmini
+puerto: 9297
+programas: [docker, curl, mkdir, ssh, cat]
+# donde el emulador deja las claves y el certificado de cada arranque; los
+# borra él al parar
+carpeta: "{home}/.aws/emulator"
+ficheros: "{carpeta}/{puerto}"
+
+# aws no publica imagen: se construye en el equipo con el paquete de su
+# arquitectura. El dockerfile entra por la entrada estándar.
+imagen:
+  nombre: nubeiro-aws-emulator
+  paquete:
+    amd64: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-x86_64.rpm
+    arm64: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-aarch64.rpm
+  dockerfile: |
+    FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
+    ADD {paquete} /tmp/aws-emulator.rpm
+    RUN rpm -i /tmp/aws-emulator.rpm && rm /tmp/aws-emulator.rpm \
+        && mkdir -p /home/emulator && chown 1000 /home/emulator
+    USER 1000
+    ENV HOME=/home/emulator EMULATOR_BIND_ADDRESS=0.0.0.0
+    ENTRYPOINT ["aws-emulator"]
+  hay: docker image inspect {imagen}
+  construye: docker build -t {imagen} -
+  version:
+    orden: docker run --rm {imagen} -v
+    patron: 'Version: ([0-9.]+)'
+
+# solo escucha en 127.0.0.1, sin telemetría, y se para solo tras «reposo»
+# segundos sin llamadas. Con más memoria de la del tope (el de «remoto»),
+# docker lo mata y se pierde lo creado.
+contenedor:
+  nombre: nubeiro-emulador
+  memoria: 2g
+  reposo: 3600
+  corre: docker ps -q --filter name=^{contenedor}$
+  # la carpeta tiene que existir antes: si la crea docker, es de root y el
+  # emulador no puede dejar ahí sus claves
+  prepara:
+    - mkdir -p {carpeta}
+  arranca: >-
+    docker run -d --rm --name {contenedor} --memory={memoria} --memory-swap={memoria} {usuario}
+    -p 127.0.0.1:{puerto}:{puerto} -e HOME={home} -v {carpeta}:{carpeta}
+    {imagen} -p {puerto} --telemetry off --idle-timeout {reposo}
+  # en linux, para que los ficheros que deja sean de quien lo arranca
+  usuario:
+    linux: --user {uid}:{gid}
+  para: docker stop {contenedor}
+  # contesta algo mientras docker no ha quitado el contenedor parado: hasta
+  # entonces su nombre sigue cogido
+  queda: docker ps -aq --filter name=^{contenedor}$
+  # lo último que dijo, para la razón si no llega a contestar
+  registro: docker logs --tail 5 {contenedor}
+
+# cómo se llega al equipo: las órdenes de la imagen y del contenedor se
+# lanzan allí, las claves y el certificado se traen aquí y el puerto llega
+# por un túnel, porque el emulador solo escucha en el 127.0.0.1 de su equipo
+# y su certificado solo vale ahí.
+remoto:
+  # la orden va como guion por la entrada de «sh -s»: así da igual la shell
+  # que tenga el equipo
+  lanza: ssh -o BatchMode=yes -o ConnectTimeout=10 {equipo} sh -s
+  # donde está docker en macos, que una orden por ssh no mira
+  camino: /usr/local/bin:/opt/homebrew/bin
+  # contesta, una por línea: home, sistema, arquitectura, uid y gid
+  como_es: 'echo "$HOME"; uname -s; uname -m; id -u; id -g'
+  # el equipo hace más cosas (su docker tiene 3 GiB para todo): tope más
+  # bajo que el de la guía. En las pruebas el emulador no pasó de 420 MiB
+  memoria: 1g
+  trae: [emulator_credentials, ca.pem]
+  lee: cat {fichero}
+  tunel:
+    abre: >-
+      ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -M -S {zocalo} -f -N
+      -L 127.0.0.1:{puerto}:127.0.0.1:{puerto} {equipo}
+    esta: ssh -S {zocalo} -O check {equipo}
+    cierra: ssh -S {zocalo} -O exit {equipo}
+
+# mirar la salud no cuenta como llamada: no lo mantiene despierto
+salud:
+  orden: curl -s -m 2 --cacert {ficheros}/ca.pem https://127.0.0.1:{puerto}/__admin/health
+  dice: ok
+  espera: 30s
+
+# el perfil de aws cli se rehace en cada arranque: las claves y el
+# certificado son nuevos cada vez
+perfil:
+  donde: ~/.aws
+  credenciales: "{ficheros}/emulator_credentials"
+  claves:
+    - { nombre: aws_access_key_id, muestra: 8 }
+    - { nombre: aws_secret_access_key }
+  escribe:
+    - aws configure set endpoint_url https://127.0.0.1:{puerto} --profile {perfil}
+    - aws configure set ca_bundle {ficheros}/ca.pem --profile {perfil}
+    - aws configure set region {region} --profile {perfil}
+    - aws configure set s3.signature_version s3v4 --profile {perfil}
+    - aws configure set aws_access_key_id {aws_access_key_id} --profile {perfil}
+    - aws configure set aws_secret_access_key {aws_secret_access_key} --profile {perfil}
+
+# lo que el learner lab trae puesto y las recetas dan por hecho; el emulador
+# nace vacío en cada arranque
+siembra:
+  - titulo: LabRole
+    origen: IAM
+    orden: >-
+      aws iam create-role --role-name LabRole --assume-role-policy-document
+      '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":["ec2.amazonaws.com","ecs-tasks.amazonaws.com","batch.amazonaws.com","scheduler.amazonaws.com"]},"Action":"sts:AssumeRole"}]}'
+  - titulo: LabInstanceProfile
+    origen: IAM
+    orden: aws iam create-instance-profile --instance-profile-name LabInstanceProfile
+  - titulo: LabRole en LabInstanceProfile
+    origen: IAM
+    orden: aws iam add-role-to-instance-profile --instance-profile-name LabInstanceProfile --role-name LabRole
+  - titulo: vockey
+    origen: EC2
+    orden: aws ec2 create-key-pair --key-name vockey

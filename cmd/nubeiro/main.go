@@ -22,6 +22,7 @@ import (
 
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/ia"
@@ -38,6 +39,7 @@ type app struct {
 	leerOculto func() (string, error)
 	tty        bool // la salida es una terminal: se puede abrir la pantalla completa
 	lanzador   orden.Lanzador
+	libre      orden.Lanzador // el lanzador sin el guardia de los emuladores; nil: no lo hay
 	rutas      hogar.Rutas
 	home       string
 	usuario    string
@@ -46,6 +48,7 @@ type app struct {
 	hay        func(programa string) bool                       // nil: lo busca en PATH
 	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
+	zocalos    string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
@@ -93,6 +96,7 @@ func main() {
 			}
 		}
 	}
+	a.lanzador = a.conGuardia(a.lanzador)
 	a.entrega = instaladorDelSistema(a.rutas)
 	a.baseProgramas = os.Getenv("NUBEIRO_PROGRAMAS_BASE_URL")
 	// MOTIVO -> El programa de la nube que instala nubeiro queda junto a su
@@ -136,6 +140,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.contexto(args[1:])
 	case "conectar":
 		return a.conectar(args[1:])
+	case "emulador":
+		return a.emulador(args[1:])
 	case "receta":
 		return a.receta(args[1:])
 	case "recetas":
@@ -316,6 +322,14 @@ func (a *app) ayuda() int {
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)
+  nubeiro emulador            el emulador de aws, que corre en el mac mini del homelab:
+                              en marcha o parado, el túnel y su contexto
+      arrancar                lo arranca allí por ssh, abre el túnel, escribe su perfil y
+                              deja el contexto «emulador» listo; cada paso sale según
+                              termina. La primera vez construye la imagen (un minuto)
+      --reconstruir           construye la imagen otra vez, con el paquete más nuevo
+      parar · vaciar          lo para (lo creado se pierde) · lo para y lo arranca vacío
+      --ordenes · --en-seco   enseña las órdenes lanzadas · las enseña y no lanza nada
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
   nubeiro instalar aws        instala aws cli para tu usuario, si falta
   nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
@@ -356,6 +370,9 @@ func (e *errorOrden) Error() string {
 // informar pinta un error como línea [ERR] y da su código de salida.
 func (a *app) informar(err error) int {
 	if eo, ok := err.(*errorOrden); ok {
+		return a.fallo(eo.codigo, eo.cod, eo.pares...)
+	}
+	if eo, ok := falloEmulador(err); ok {
 		return a.fallo(eo.codigo, eo.cod, eo.pares...)
 	}
 	return a.fallo(1, "ERROR", "reason", err.Error())
@@ -402,6 +419,22 @@ func (a *app) catalogo() *archivo.Catalogo {
 		}
 	}
 	return cat
+}
+
+// conGuardia pone delante del lanzador el guardia de los contextos de
+// emulador: por él sale todo, así que ningún camino se lo salta.
+func (a *app) conGuardia(l orden.Lanzador) orden.Lanzador {
+	provs, err := a.proveedores()
+	if err != nil {
+		return l
+	}
+	a.libre = l
+	return &contexto.Guardia{
+		Lanzador:    l,
+		Proveedores: provs,
+		Contextos:   func() (contexto.Archivo, error) { return contexto.LeerArchivo(a.rutas.ArchivoContextos()) },
+		Ahora:       a.ahora,
+	}
 }
 
 // proveedores son los proveedores del catálogo, en orden.

@@ -140,7 +140,7 @@ Los patrones se pueden cambiar por receta y por ejecución: los módulos usan es
 
 ### Dependencias
 
-Go; Bubble Tea y Lip Gloss en la versión que usa n_ein; un lector de YAML; un evaluador de JMESPath. Fuera del programa: `aws` siempre, `docker` y `curl` solo para las recetas que los declaran.
+Go; Bubble Tea y Lip Gloss en la versión que usa n_ein; un lector de YAML; un evaluador de JMESPath. Fuera del programa: `aws` siempre; `docker` y `curl` para las recetas que los declaran; y para el emulador, `ssh` y `curl` aquí y `docker` en el equipo del homelab donde corre (ADR 0008).
 
 ## Horizonte
 
@@ -152,7 +152,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 
 ### Después
 
-- **Emulador:** contexto con endpoint local, arrancarlo y pararlo, y usarlo para probar recetas sin gastar lab.
+- **Emulador:** contexto con endpoint local, arrancarlo y pararlo, y usarlo para probar recetas sin gastar lab. Ya no es «después»: es el trabajo de `docs/work/2026-12-06-emulador.md`. Hecho con AWS Emulator, el oficial, corriendo en el Mac mini del homelab (`nubeiro emulador arrancar`, ADR 0008; qué recetas pasan, en `docs/emulador.md`).
 - **n_ein e IA dentro:** una skill que enseñe al agente a usar nubeiro, `--json` también al leer, y nubeiro llamando a un agente para montar recetas y resolver fallos. Ya no es «después»: es el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md`.
 - **Second brain:** informes y notas de práctica hacia el vault.
 - **Otras nubes:** Google Cloud cuando el máster llegue ahí; luego las que hagan falta.
