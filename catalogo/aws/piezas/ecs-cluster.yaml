@@ -1,5 +1,8 @@
 pieza: ecs-cluster
 titulo: crear un clúster de ecs
+describe: >
+  Crea un clúster de ECS: el grupo lógico donde corren las tareas. Con
+  Fargate está vacío de máquinas y no cuesta nada por sí solo.
 servicios: [ecs]
 grupo: contenedores y lotes
 valores:

@@ -1,5 +1,7 @@
 pieza: etiqueta-quitar
 titulo: quitar una etiqueta
+describe: >
+  Quita una etiqueta de un recurso por su clave.
 servicios: [ec2, vpc]
 grupo: varios
 valores:

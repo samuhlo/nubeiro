@@ -1,6 +1,9 @@
 # Tipo de recurso «alarma» para el explorador. Formato en docs/design/recetas.md.
 recurso: alarma
 titulo: alarma
+que_es: >
+  Una alarma de CloudWatch: vigila una métrica y cambia de estado (y avisa)
+  cuando pasa de un umbral.
 plural: alarmas
 grupo: varios
 orden: 1

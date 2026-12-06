@@ -1,5 +1,8 @@
 pieza: volumen-adjuntar
 titulo: adjuntar un volumen
+describe: >
+  Adjunta un volumen a una máquina de su misma zona. Dentro de la máquina
+  aparece como un disco nuevo, sin formatear ni montar.
 sobre: volumen
 grupo: cómputo
 valores:

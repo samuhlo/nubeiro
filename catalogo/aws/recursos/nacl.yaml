@@ -1,6 +1,9 @@
 # Tipo de recurso «nacl» para el explorador. Formato en docs/design/recetas.md.
 recurso: nacl
 titulo: nacl
+que_es: >
+  El cortafuegos de una subred entera, con reglas numeradas de entrada y de
+  salida. No recuerda las conexiones.
 plural: nacl
 grupo: redes
 orden: 8

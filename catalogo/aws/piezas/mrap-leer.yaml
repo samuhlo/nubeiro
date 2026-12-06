@@ -1,5 +1,8 @@
 pieza: mrap-leer
 titulo: leer un fichero por el punto de acceso multirregión
+describe: >
+  Lee un objeto a través del punto de acceso multirregión, para comprobar
+  que contesta el bucket de la región más cercana.
 sobre: mrap
 grupo: almacenamiento
 valores:

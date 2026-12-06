@@ -1,6 +1,9 @@
 # Tipo de recurso «par-claves» para el explorador. Formato en docs/design/recetas.md.
 recurso: par-claves
 titulo: par de claves
+que_es: >
+  La clave pública que EC2 pone en las máquinas; la privada la guardas tú y
+  es con la que entras.
 plural: pares de claves
 grupo: cómputo
 orden: 5

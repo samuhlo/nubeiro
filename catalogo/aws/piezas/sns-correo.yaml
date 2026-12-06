@@ -1,5 +1,8 @@
 pieza: sns-correo
 titulo: suscribir un correo a un tema de sns
+describe: >
+  Suscribe una dirección de correo a un tema de SNS. Hay que confirmar desde
+  el enlace que llega a ese correo.
 sobre: tema-sns
 grupo: varios
 resumen: los avisos del tema llegan por correo

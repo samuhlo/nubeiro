@@ -1,5 +1,8 @@
 pieza: bucket-aviso
 titulo: avisar por sns de los cambios de un bucket
+describe: >
+  Hace que un bucket publique en un tema de SNS cada vez que se crea o se
+  borra un objeto, para avisar por correo de los cambios.
 servicios: [s3, sns]
 sobre: bucket
 grupo: almacenamiento

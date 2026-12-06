@@ -1,5 +1,8 @@
 pieza: rol-tarea-crear
 titulo: crear un rol para tareas de ecs
+describe: >
+  Crea el rol que deja a las tareas de ECS bajar su imagen y escribir sus
+  registros. En Learner Lab no se puede crear roles: allí se usa LabRole.
 servicios: [iam, ecs]
 grupo: contenedores y lotes
 resumen: no en learner lab

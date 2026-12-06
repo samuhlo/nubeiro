@@ -1,6 +1,9 @@
 # Tipo de recurso «subred» para el explorador. Formato en docs/design/recetas.md.
 recurso: subred
 titulo: subred
+que_es: >
+  Un trozo de la VPC en una zona, con su rango de direcciones. Es pública o
+  privada según su tabla de rutas.
 plural: subredes
 grupo: redes
 orden: 2

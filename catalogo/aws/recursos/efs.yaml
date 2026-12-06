@@ -1,6 +1,9 @@
 # Tipo de recurso «efs» para el explorador. Formato en docs/design/recetas.md.
 recurso: efs
 titulo: sistema efs
+que_es: >
+  Un disco de red compartido (NFS) que varias máquinas o contenedores montan
+  a la vez.
 plural: sistemas efs
 grupo: almacenamiento
 orden: 3

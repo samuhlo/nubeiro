@@ -1,5 +1,8 @@
 pieza: bucket-versionado
 titulo: activar el versionado de un bucket
+describe: >
+  Activa el versionado de un bucket: al pisar o borrar un objeto se guarda
+  la versión anterior en lugar de perderse.
 sobre: bucket
 grupo: almacenamiento
 valores:

@@ -1,5 +1,9 @@
 pieza: plantilla-crear
 titulo: crear una plantilla de lanzamiento
+describe: >
+  Crea una plantilla de lanzamiento: la imagen, el tipo, el grupo de
+  seguridad y el user-data de las máquinas, para lanzarlas iguales a mano o
+  desde un auto scaling.
 servicios: [ec2]
 grupo: cómputo
 valores:

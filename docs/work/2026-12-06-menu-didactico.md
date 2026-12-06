@@ -3,7 +3,7 @@
 Estado: activo · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
 Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: T5.
+Siguiente: T6.
 
 ## Pedidos
 
@@ -102,7 +102,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 - [x] T2 · Ficha y Acciones por servicio — a 80×24 con la cuenta real: 15 servicios por apartado sin un `…` en la lista, la ficha dice qué es VPC y sus acciones; «lanzar una máquina» sale en EC2; a 44 columnas la ficha va debajo; pruebas de `pantalla`.
 - [x] T3 · Recetas con ficha y agrupación — la ficha dice servicios, práctica, qué monta, pasos y variantes; `m` recorre tema, módulo y servicio con el cursor en la misma receta («servidor web» bajo MP5161); `nubeiro recetas --por modulo`; pruebas de `pantalla`, `hogar` y `cmd`.
 - [x] T4 · Esquemas — 13 dibujos de hasta 44 columnas (todas las recetas que montan algo); a 80×24 la ficha de «red pública y privada» enseña la VPC con sus dos subredes; salen en `receta leer` y en `informe.md`; `receta comprobar` avisa de la que no lo tiene.
-- [ ] T5 · Textos del catálogo — `describe` en las 88 piezas, `que_es` en los 34 tipos de recurso; avisos en `receta comprobar`; ficha en el explorador (tipos y recurso). Blocked by: T2.
+- [x] T5 · Textos del catálogo — `describe` en las 88 piezas y `que_es` en los 34 tipos de recurso, contrastados con las órdenes de cada pieza; catálogo de serie sin avisos; Explorar va por servicio y la ficha del tipo dice qué es, cuáles hay enteros y qué se puede hacer (visto a 80×24 con la cuenta real).
 - [ ] T6 · Calculadora — carpeta `calculos`, vista propia, `nubeiro coste`, sin ejecuciones, compatibilidad de `nubeiro receta coste-s3`. Blocked by: none.
 - [ ] T7 · Inicio y «qué hice» — inicio con ficha y lo último hecho; ficha en Ejecuciones con receta, valores cambiados y lo creado. Blocked by: T2.
 - [ ] T8 · Cierre — `terminal.md`, glosario (servicio, ficha, esquema, calculadora), guía, portada del README, notas de la 0.1.0-alpha.2; maquetas contra lo construido a 80×24 y a 120×40; `check.sh`, e2e y revisión. Blocked by: T3–T7.

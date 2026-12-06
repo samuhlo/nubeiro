@@ -1,6 +1,9 @@
 # Tipo de recurso «balanceador» para el explorador. Formato en docs/design/recetas.md.
 recurso: balanceador
 titulo: balanceador
+que_es: >
+  Una sola dirección que reparte las peticiones entre varias máquinas de
+  zonas distintas.
 plural: balanceadores
 grupo: balanceo
 orden: 2

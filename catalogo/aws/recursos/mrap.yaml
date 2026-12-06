@@ -1,6 +1,9 @@
 # Tipo de recurso «mrap» para el explorador. Formato en docs/design/recetas.md.
 recurso: mrap
 titulo: punto de acceso multirregión
+que_es: >
+  Un punto de acceso multirregión de S3: una dirección para varios buckets
+  de regiones distintas.
 plural: puntos de acceso multirregión
 grupo: almacenamiento
 orden: 2

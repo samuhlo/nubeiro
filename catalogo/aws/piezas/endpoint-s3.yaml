@@ -1,5 +1,8 @@
 pieza: endpoint-s3
 titulo: crear un endpoint de s3
+describe: >
+  Crea un endpoint de puerta de enlace para S3 en una VPC: añade a las
+  tablas de rutas un camino a S3 que no pasa por internet. Es gratis.
 servicios: [vpc, s3]
 sobre: vpc
 grupo: redes

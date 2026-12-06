@@ -61,7 +61,7 @@ func TestValidarServicios(t *testing.T) {
 		t.Errorf("sin servicios: %v", as)
 	}
 	// Una pieza los hereda del tipo sobre el que actúa.
-	p, err := LeerPieza([]byte("pieza: p\ntitulo: p\nsobre: subred\n"))
+	p, err := LeerPieza([]byte("pieza: p\ntitulo: p\ndescribe: hace algo\nsobre: subred\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +69,12 @@ func TestValidarServicios(t *testing.T) {
 	n.Recursos = map[string]Entrada[Recurso]{"subred": {Nombre: "subred"}}
 	if as := n.ValidarPieza("p", OpcionesValidar{}); len(as) != 0 {
 		t.Errorf("pieza que hereda el servicio: %v", as)
+	}
+	// Una pieza que no dice qué hace: aviso, que su ficha quedaría vacía.
+	p.Describe = ""
+	n.Piezas["p"] = Entrada[Pieza]{Nombre: "p", Ruta: "p.yaml", Valor: p}
+	if as := n.ValidarPieza("p", OpcionesValidar{}); len(as) != 1 || as[0].Nivel != NivelAviso || !strings.Contains(as[0].Texto, "no tiene «describe»") {
+		t.Errorf("pieza sin describe: %v", as)
 	}
 	// Un proveedor sin servicios no pide nada.
 	if as := (&Nube{Recetas: n.Recetas}).ValidarReceta("r", OpcionesValidar{}); len(as) != 0 {
@@ -79,11 +85,12 @@ func TestValidarServicios(t *testing.T) {
 func TestValidarLosServiciosDelProveedor(t *testing.T) {
 	n := nubeConServicios()
 	n.Proveedor.Proveedor = "aws"
-	n.Recursos = map[string]Entrada[Recurso]{"vpc": {}, "subred": {}, "maquina": {}}
+	con := Entrada[Recurso]{Valor: Recurso{QueEs: "qué es"}}
+	n.Recursos = map[string]Entrada[Recurso]{"vpc": con, "subred": con, "maquina": con}
 	if as := n.ValidarTodo(OpcionesValidar{}); len(as) != 0 {
 		t.Errorf("servicios bien escritos: %v", as)
 	}
-	n.Recursos["bucket"] = Entrada[Recurso]{}
+	n.Recursos["bucket"] = Entrada[Recurso]{Ruta: "bucket.yaml"}
 	n.Proveedor.Servicios = append(n.Proveedor.Servicios,
 		Servicio{Nombre: "ec2", Titulo: "EC2 otra vez", Grupo: "x", QueEs: "x", Recursos: []string{"subred", "nube"}},
 		Servicio{Nombre: "s3"})
@@ -99,6 +106,7 @@ func TestValidarLosServiciosDelProveedor(t *testing.T) {
 		"el servicio «s3» no tiene «titulo»",
 		"el servicio «s3» no tiene «que_es»",
 		"ningún servicio lleva el tipo de recurso «bucket»",
+		"bucket.yaml:1: no tiene «que_es»",
 	} {
 		if !strings.Contains(todo, quiero) {
 			t.Errorf("falta %q en:\n%s", quiero, todo)

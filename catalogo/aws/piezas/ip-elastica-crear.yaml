@@ -1,5 +1,8 @@
 pieza: ip-elastica-crear
 titulo: reservar una ip elástica
+describe: >
+  Reserva una IP pública fija (elástica) para la cuenta. Mientras no esté
+  asociada a algo en marcha, se paga.
 servicios: [vpc]
 grupo: redes
 valores:

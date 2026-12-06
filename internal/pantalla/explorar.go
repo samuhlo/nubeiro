@@ -3,6 +3,7 @@ package pantalla
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -51,14 +52,16 @@ type ExplorarTipos struct {
 	buscar   string
 	buscando bool
 	regiones *elegirRegion
+	acciones []FilaReceta // las piezas, para decir qué se puede hacer con cada tipo
 }
 
 type tiposCargados struct {
-	tipos  []explorar.TipoResumen
-	err    error
-	linea  string
-	real   bool
-	region string
+	tipos    []explorar.TipoResumen
+	err      error
+	linea    string
+	real     bool
+	region   string
+	acciones []FilaReceta
 }
 
 func (v *ExplorarTipos) Nombre() string    { return "explorar" }
@@ -72,7 +75,62 @@ func (v *ExplorarTipos) Cargar(a *App) tea.Msg {
 	if err != nil {
 		return tiposCargados{err: err, linea: linea, real: real}
 	}
-	return tiposCargados{tipos: x.Tipos(context.Background()), linea: linea, real: real, region: x.Region}
+	// Los tipos van por servicio, en el orden del proveedor; dentro de cada
+	// uno, como venían. El que no es de ningún servicio va por su grupo.
+	tipos := x.Tipos(context.Background())
+	orden := map[string]int{}
+	for i, s := range a.F.Servicios() {
+		orden[s.Titulo] = i + 1
+	}
+	sort.SliceStable(tipos, func(i, j int) bool {
+		oi, oj := orden[tipos[i].De], orden[tipos[j].De]
+		if oi == 0 || oj == 0 {
+			return oi != 0 && oj == 0
+		}
+		return oi < oj
+	})
+	acciones, _ := a.F.Piezas("")
+	return tiposCargados{tipos: tipos, linea: linea, real: real, region: x.Region, acciones: acciones}
+}
+
+// fichaTipo es la ficha de un tipo de recurso: qué es, cuántos hay y cuáles,
+// quién lo contesta y qué se puede hacer con uno.
+func (v *ExplorarTipos) fichaTipo(t explorar.TipoResumen, n int) []string {
+	var de []string
+	if t.De != "" {
+		de = []string{t.De}
+	}
+	out := cabeceraFicha(t.Plural, de, n)
+	out = append(out, parrafo(strings.ToLower(t.QueEs), n)...)
+	out = append(out, "")
+	switch {
+	case t.Err != "":
+		out = append(out, gris("hay        ")+amarillo("no se puede mirar"))
+		for _, l := range partir(t.Err, n) {
+			out = append(out, gris(l))
+		}
+	case t.Cuenta == 0:
+		out = append(out, gris("hay        ")+texto("ninguno"))
+	default:
+		out = append(out, gris("hay        ")+texto(fmt.Sprint(t.Cuenta)))
+		for _, l := range partir(t.Resumen, n) {
+			out = append(out, texto(recortar(l, n)))
+		}
+	}
+	out = append(out, gris("origen     ")+gris("["+t.Servicio+"]"))
+	var puede []string
+	for _, f := range v.acciones {
+		if f.Sobre == t.Nombre {
+			puede = append(puede, f.Titulo)
+		}
+	}
+	if len(puede) > 0 {
+		out = append(out, "", gris("con uno se puede (enter, y luego a)"))
+		for _, p := range puede {
+			out = append(out, elemento(p, n)...)
+		}
+	}
+	return out
 }
 
 func (v *ExplorarTipos) visibles() []explorar.TipoResumen {
@@ -91,7 +149,7 @@ func (v *ExplorarTipos) visibles() []explorar.TipoResumen {
 func (v *ExplorarTipos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case tiposCargados:
-		v.tipos, v.err, v.linea, v.real, v.region, v.cargado = m.tipos, m.err, m.linea, m.real, m.region, true
+		v.tipos, v.err, v.linea, v.real, v.region, v.cargado, v.acciones = m.tipos, m.err, m.linea, m.real, m.region, true, m.acciones
 	case tea.KeyPressMsg:
 		tecla := m.String()
 		if v.regiones != nil {
@@ -181,36 +239,39 @@ func (v *ExplorarTipos) Pintar(a *App) string {
 		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
 	}
 	ts := v.visibles()
-	var aP, aC, aR int
+	var aP, aC int
 	for _, t := range ts {
-		aP, aC, aR = max(aP, ancho(t.Plural)), max(aC, ancho(fmt.Sprint(t.Cuenta))), max(aR, ancho(t.Resumen))
-	}
-	// GUARD -> El resumen (nombres y arn, a veces larguísimos) se corta para
-	// que el servicio de la derecha quepa en la terminal.
-	aS := 0
-	for _, t := range ts {
-		aS = max(aS, ancho(t.Servicio)+2)
-	}
-	if cabe := a.Ancho - (4 + aP + 3 + aC + 3 + 3 + aS); a.recorta && aR > cabe {
-		aR = max(cabe, 12)
+		aP, aC = max(aP, ancho(t.Plural)), max(aC, ancho(fmt.Sprint(t.Cuenta)))
 	}
 	var lineas []string
 	foco := 0
 	grupo := "\x00"
 	for i, t := range ts {
-		if t.Grupo != grupo {
-			grupo = t.Grupo
+		g := t.De
+		if g == "" {
+			g = t.Grupo
+		}
+		if g != grupo {
+			grupo = g
 			lineas = append(lineas, "    "+gris(grupo))
 		}
 		marca := "  "
 		if i == v.cursor {
 			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
-		cuenta, resumen := fmt.Sprint(t.Cuenta), t.Resumen
-		if t.Err != "" {
-			cuenta, resumen = "·", "no se puede mirar"
+		cuenta := texto(fmt.Sprint(t.Cuenta))
+		switch {
+		case t.Err != "":
+			cuenta = amarillo("·")
+		case t.Cuenta == 0:
+			cuenta = gris("0")
 		}
-		lineas = append(lineas, "  "+marca+rellenar(texto(t.Plural), aP+3)+rellenar(texto(cuenta), aC+3)+rellenar(gris(recortar(resumen, aR)), aR+3)+gris("["+t.Servicio+"]"))
+		lineas = append(lineas, "  "+marca+rellenar(texto(t.Plural), aP+3)+cuenta)
+	}
+	ficha := func(int) []string { return nil }
+	if v.cursor < len(ts) {
+		t := ts[v.cursor]
+		ficha = func(n int) []string { return v.fichaTipo(t, n) }
 	}
 	fijas := 9
 	if v.buscando || v.buscar != "" {
@@ -219,7 +280,7 @@ func (v *ExplorarTipos) Pintar(a *App) string {
 	if v.regiones != nil {
 		fijas += len(v.regiones.opciones) + 2
 	}
-	for _, l := range a.ventana(lineas, foco, fijas) {
+	for _, l := range a.columnas(lineas, foco, fijas, ficha) {
 		b.WriteString(l + "\n")
 	}
 	if v.regiones != nil {

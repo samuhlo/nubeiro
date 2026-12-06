@@ -1,5 +1,8 @@
 pieza: maquina-crear
 titulo: lanzar una máquina
+describe: >
+  Lanza una máquina de Amazon Linux 2023 en una subred, con Apache instalado
+  por user-data y el grupo de seguridad que digas.
 servicios: [ec2]
 sobre: subred
 grupo: cómputo

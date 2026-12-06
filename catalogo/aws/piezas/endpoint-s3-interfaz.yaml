@@ -1,5 +1,8 @@
 pieza: endpoint-s3-interfaz
 titulo: crear un endpoint de s3 de interfaz
+describe: >
+  Crea un endpoint de interfaz para S3: una IP privada dentro de la subred
+  por la que se llega a S3 sin salir a internet. Se paga por hora.
 servicios: [vpc, s3]
 sobre: vpc
 grupo: redes

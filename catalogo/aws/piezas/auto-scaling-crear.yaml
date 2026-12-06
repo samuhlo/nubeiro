@@ -1,5 +1,9 @@
 pieza: auto-scaling-crear
 titulo: crear un grupo de auto scaling
+describe: >
+  Crea un grupo de auto scaling que mantiene entre un mínimo y un máximo de
+  máquinas iguales, lanzadas desde una plantilla, y las registra en un grupo
+  de destino del balanceador.
 servicios: [autoscaling]
 grupo: balanceo
 resumen: máquinas desde una plantilla, registradas en el balanceador

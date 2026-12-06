@@ -1,5 +1,9 @@
 pieza: efs-montaje
 titulo: crear un destino de montaje de efs
+describe: >
+  Crea un destino de montaje de EFS en una subred: la dirección de red por
+  la que las máquinas o contenedores de esa subred llegan al sistema de
+  ficheros.
 sobre: efs
 grupo: almacenamiento
 programas: [aws, sleep]

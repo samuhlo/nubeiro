@@ -1,6 +1,9 @@
 # Tipo de recurso «nat-gateway» para el explorador. Formato en docs/design/recetas.md.
 recurso: nat-gateway
 titulo: nat gateway
+que_es: >
+  Deja salir a internet a una subred privada sin que nadie pueda entrar. Se
+  paga por hora y por tráfico.
 plural: nat gateways
 grupo: redes
 orden: 5

@@ -1,5 +1,8 @@
 pieza: maquina-desde-plantilla
 titulo: lanzar una máquina desde una plantilla
+describe: >
+  Lanza una máquina con lo que dice una plantilla de lanzamiento, en la
+  subred que digas.
 sobre: plantilla-lanzamiento
 grupo: cómputo
 valores:

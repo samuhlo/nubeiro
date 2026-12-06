@@ -1,5 +1,8 @@
 pieza: ruta-internet
 titulo: añadir ruta a internet
+describe: >
+  Añade a una tabla de rutas la ruta 0.0.0.0/0 hacia el internet gateway. Es
+  lo que hace pública a una subred.
 sobre: tabla-rutas
 grupo: redes
 valores:

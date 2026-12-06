@@ -1,5 +1,9 @@
 pieza: balanceador-crear
 titulo: crear un balanceador de aplicación
+describe: >
+  Crea un balanceador de aplicación (ALB) público en dos subredes de zonas
+  distintas. Luego hacen falta un grupo de destino y un listener para que
+  reparta algo.
 servicios: [elb]
 grupo: balanceo
 resumen: alb público en dos o más zonas

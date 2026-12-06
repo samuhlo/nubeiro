@@ -1,5 +1,8 @@
 pieza: quien-soy
 titulo: quién soy en esta cuenta
+describe: >
+  Dice con qué identidad y en qué cuenta se está trabajando. Es lo primero
+  que conviene mirar cuando algo da «sin permiso».
 servicios: [iam]
 grupo: varios
 pasos:

@@ -1,5 +1,8 @@
 pieza: ssm-orden
 titulo: lanzar una orden dentro de una máquina por ssm
+describe: >
+  Lanza una orden de shell dentro de una máquina por Systems Manager, sin
+  ssh ni puertos abiertos, y enseña lo que contesta.
 servicios: [ssm, ec2]
 sobre: maquina
 grupo: varios

@@ -1,5 +1,8 @@
 pieza: maquina-reiniciar
 titulo: reiniciar la máquina
+describe: >
+  Reinicia una máquina, como apagar y encender: conserva sus discos y sus
+  IP.
 sobre: maquina
 grupo: cómputo
 valores:

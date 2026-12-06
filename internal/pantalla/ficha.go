@@ -98,6 +98,19 @@ func parrafo(s string, n int) []string {
 	return ls
 }
 
+// elemento es un elemento de una lista dentro de una ficha: entero, y si no
+// cabe en una línea, sigue en la de debajo con sangría.
+func elemento(s string, n int) []string {
+	ls := partir(s, n)
+	for i, l := range ls {
+		if i > 0 {
+			l = "  " + l
+		}
+		ls[i] = texto(recortar(l, n))
+	}
+	return ls
+}
+
 // cabeceraFicha es el principio de una ficha: el título entero, en
 // mayúsculas, y los servicios; en la misma línea si caben.
 func cabeceraFicha(titulo string, servicios []string, n int) []string {

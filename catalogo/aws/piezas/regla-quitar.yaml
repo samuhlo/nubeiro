@@ -1,5 +1,7 @@
 pieza: regla-quitar
 titulo: quitar regla de entrada
+describe: >
+  Quita de un grupo de seguridad una regla de entrada.
 sobre: grupo-seguridad
 grupo: redes
 valores:

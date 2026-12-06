@@ -1,5 +1,8 @@
 pieza: maquina-arrancar
 titulo: arrancar la máquina
+describe: >
+  Arranca una máquina parada. Vuelve con otra IP pública, salvo que tenga
+  una elástica.
 sobre: maquina
 grupo: cómputo
 valores:

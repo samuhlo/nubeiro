@@ -1,5 +1,9 @@
 pieza: bucket-vaciar
 titulo: vaciar un bucket con todas sus versiones
+describe: >
+  Borra todos los objetos de un bucket, con todas sus versiones y marcas de
+  borrado. Con versionado, «aws s3 rm» deja las versiones viejas y el bucket
+  no se puede borrar.
 sobre: bucket
 grupo: almacenamiento
 resumen: lo que «aws s3 rm» no borra con versionado

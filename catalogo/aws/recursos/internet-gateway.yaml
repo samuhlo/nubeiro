@@ -1,6 +1,9 @@
 # Tipo de recurso «internet-gateway» para el explorador. Formato en docs/design/recetas.md.
 recurso: internet-gateway
 titulo: internet gateway
+que_es: >
+  La puerta de una VPC a internet. Una subred es pública si su tabla de
+  rutas manda 0.0.0.0/0 hacia él.
 plural: internet gateways
 grupo: redes
 orden: 4

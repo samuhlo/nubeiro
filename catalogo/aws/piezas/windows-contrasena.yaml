@@ -1,5 +1,8 @@
 pieza: windows-contrasena
 titulo: sacar la contraseña de windows
+describe: >
+  Saca la contraseña de Administrator de una máquina Windows y la descifra
+  con la clave privada de su par de claves.
 sobre: maquina
 grupo: cómputo
 valores:

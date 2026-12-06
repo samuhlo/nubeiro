@@ -1,5 +1,8 @@
 pieza: batch-programacion
 titulo: programar un trabajo de batch
+describe: >
+  Programa un trabajo de Batch con EventBridge Scheduler para que se envíe
+  solo a una hora o cada cierto tiempo.
 servicios: [batch, scheduler]
 sobre: cola-batch
 grupo: contenedores y lotes

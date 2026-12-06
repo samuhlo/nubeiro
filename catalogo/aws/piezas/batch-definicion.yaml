@@ -1,5 +1,8 @@
 pieza: batch-definicion
 titulo: registrar una definición de trabajo de batch
+describe: >
+  Registra una definición de trabajo de Batch: la imagen, la cpu, la memoria
+  y la orden que ejecuta cada trabajo que se envíe con ella.
 servicios: [batch]
 grupo: contenedores y lotes
 valores:

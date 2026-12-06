@@ -1,6 +1,8 @@
 # Tipo de recurso «volumen» para el explorador. Formato en docs/design/recetas.md.
 recurso: volumen
 titulo: volumen
+que_es: >
+  Un disco de EBS. Vive en una zona y se adjunta a una máquina de esa zona.
 plural: volúmenes
 grupo: cómputo
 orden: 2

@@ -1,5 +1,7 @@
 pieza: objeto-subir
 titulo: subir un fichero a un bucket
+describe: >
+  Sube un fichero de tu equipo a un bucket.
 sobre: bucket
 grupo: almacenamiento
 valores:

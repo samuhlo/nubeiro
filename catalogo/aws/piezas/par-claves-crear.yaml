@@ -1,5 +1,9 @@
 pieza: par-claves-crear
 titulo: crear un par de claves
+describe: >
+  Crea un par de claves de EC2 y guarda la privada en un fichero que solo
+  lees tú. Es lo que se usa para entrar por ssh o para descifrar la
+  contraseña de Windows.
 servicios: [ec2]
 grupo: cómputo
 valores:

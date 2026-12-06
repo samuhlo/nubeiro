@@ -1,6 +1,9 @@
 # Tipo de recurso «definicion-tarea» para el explorador. Formato en docs/design/recetas.md.
 recurso: definicion-tarea
 titulo: definición de tarea
+que_es: >
+  La receta de un contenedor de ECS: imagen, cpu, memoria, puertos y
+  variables. Cada cambio es una revisión nueva.
 plural: definiciones de tarea
 grupo: contenedores y lotes
 orden: 3

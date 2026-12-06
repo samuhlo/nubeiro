@@ -514,6 +514,8 @@ servicios:
     recursos: [vpc, subred, tabla-rutas]   # sus tipos de recurso
 ```
 
+Con los servicios va lo que hace didáctico al catálogo, y `receta comprobar` avisa de lo que falta: una pieza sin `describe` (qué hace y cuándo se usa, para su ficha en Acciones), un tipo de recurso sin `que_es` (qué es, para su ficha en Explorar) y una receta que monta algo sin `esquema`. Son avisos y solo en un proveedor que declara servicios: una pieza propia sin ellos funciona igual.
+
 Una receta o una pieza dice los que usa con `servicios: [vpc, ec2]`, el principal primero. Una pieza con `sobre` que no los dice lleva el del tipo de recurso sobre el que actúa; si es de otro (lanzar una máquina es `sobre: subred`, pero es de EC2), lo dice. `receta comprobar` da error con un servicio que no existe, con un tipo de recurso en dos servicios o con un servicio sin `titulo`, `grupo` o `que_es`, y avisa de la receta o la pieza a la que no se le conoce ninguno y del tipo de recurso que ningún servicio lleva.
 
 `instalacion` dice cómo instala nubeiro el programa cuando falta (`nubeiro instalar`), por plataforma (`linux-amd64`, `darwin-arm64`), como usuario y sin sudo:

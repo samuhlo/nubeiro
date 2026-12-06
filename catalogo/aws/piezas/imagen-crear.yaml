@@ -1,5 +1,8 @@
 pieza: imagen-crear
 titulo: crear una ami de una máquina
+describe: >
+  Crea una AMI de una máquina: una copia de sus discos de la que se pueden
+  lanzar máquinas iguales.
 sobre: maquina
 grupo: cómputo
 valores:

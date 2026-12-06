@@ -386,26 +386,31 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
 
 ```
   nubeiro   explorar        academy · us-east-1 · 4712…8830 · 2 h 58 min
+  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
 
-  // 007  EXPLORAR
+  // 007  EXPLORAR · us-east-1
 
-    redes
-  ▸ vpc                  2     cloud-samu · default               [EC2]
-    subredes             8     2 mías · 6 por defecto             [EC2]
-    tablas de rutas      3     …                                  [EC2]
-    grupos de seguridad  3     SG-cloud-publica · …               [EC2]
-    cómputo
-    máquinas             2     2 en marcha                        [EC2]
-    volúmenes            2     2 en uso                           [EC2]
-    imágenes             0     ninguna                            [EC2]
-    balanceo
-    balanceadores        0     ninguno                            [ELB]
-    …
+    VPC                        │  GRUPOS DE SEGURIDAD                  VPC
+    vpc                    2   │  el cortafuegos de una máquina: qué puertos
+    subredes               8   │  deja entrar y desde dónde. recuerda las
+    tablas de rutas        3   │  conexiones, así que las respuestas pasan
+  ▸ grupos de seguridad    3   │  solas.
+    ELB                        │
+    balanceadores          0   │  hay        3
+    EC2                        │  SG-cloud-publica · Sg-cloud-privada · default
+    máquinas               2   │  origen     [EC2]
+    volúmenes              2   │
+    ↓ 24 más                   │  con uno se puede (enter, y luego a)
+                               │  abrir un puerto a mi ip
+                               │  añadir regla de entrada
 
   mías = creadas en una ejecución de nubeiro
-  enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · esc inicio · q salir
+  enter ver · f buscar · r refrescar · R región · m solo las mías
+  v ver órdenes · esc inicio · q salir
 ```
 
+- Los tipos van por servicio, en el orden del proveedor. La lista lleva el plural y cuántos hay; la ficha del tipo señalado dice qué es (`que_es`), cuántos hay y cuáles —enteros, sin cortar los nombres ni los ARN—, quién contestó (`[EC2]`) y qué acciones tiene.
+- Un tipo que no se puede mirar lleva `·` en amarillo en lugar del número, y su ficha dice por qué.
 - `R` cambia la región que se mira, sin cambiar de contexto: abre la lista de regiones del proveedor y recarga. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre.
 - `m` deja solo las mías en las listas (ids que guardó alguna ejecución que no se ha limpiado).
 - Desde la lista de un tipo, `enter` abre el recurso; en un recurso, el cursor recorre los campos que llevan a otro recurso y lo relacionado, y `enter` (o `→`) salta allí. `o` abre su página en la consola.

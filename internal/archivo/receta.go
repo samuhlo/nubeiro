@@ -431,6 +431,7 @@ type Recurso struct {
 	Nombre   string           `yaml:"recurso"`
 	Titulo   string           `yaml:"titulo"`
 	Plural   string           `yaml:"plural"`
+	QueEs    string           `yaml:"que_es"` // qué es, en una frase, para su ficha
 	Grupo    string           `yaml:"grupo"`
 	Orden    int              `yaml:"orden"` // posición en la lista del explorador
 	Servicio string           `yaml:"servicio"`

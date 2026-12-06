@@ -1,6 +1,9 @@
 # Tipo de recurso «entorno-batch» para el explorador. Formato en docs/design/recetas.md.
 recurso: entorno-batch
 titulo: entorno de cómputo
+que_es: >
+  De dónde saca Batch la cpu y la memoria para ejecutar los trabajos; aquí,
+  Fargate.
 plural: entornos de cómputo
 grupo: contenedores y lotes
 orden: 5

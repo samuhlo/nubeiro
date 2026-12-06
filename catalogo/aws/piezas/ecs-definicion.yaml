@@ -1,5 +1,9 @@
 pieza: ecs-definicion
 titulo: registrar una definición de tarea
+describe: >
+  Registra una definición de tarea de ECS para Fargate: qué imagen, cuánta
+  cpu y memoria, qué puerto y qué variables. Es la receta de la que salen
+  las tareas.
 servicios: [ecs]
 grupo: contenedores y lotes
 valores:

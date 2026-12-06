@@ -1,5 +1,8 @@
 pieza: batch-logs
 titulo: leer lo que dijo un trabajo de batch
+describe: >
+  Lee lo que escribió un trabajo de Batch por su salida, que se guarda en
+  CloudWatch Logs. Es la forma de saber por qué falló.
 servicios: [batch, cloudwatch]
 grupo: contenedores y lotes
 valores:

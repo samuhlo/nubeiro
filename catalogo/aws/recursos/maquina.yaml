@@ -1,6 +1,9 @@
 # Tipo de recurso «maquina» para el explorador. Formato en docs/design/recetas.md.
 recurso: maquina
 titulo: máquina
+que_es: >
+  Una máquina virtual de EC2 (una instancia), con su tipo, su imagen, sus
+  discos y sus grupos de seguridad.
 plural: máquinas
 grupo: cómputo
 orden: 1

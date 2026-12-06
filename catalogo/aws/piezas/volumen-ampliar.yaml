@@ -1,5 +1,8 @@
 pieza: volumen-ampliar
 titulo: ampliar un volumen
+describe: >
+  Amplía un volumen sin pararlo. El sistema de ficheros de dentro hay que
+  agrandarlo después desde la máquina.
 sobre: volumen
 grupo: cómputo
 valores:

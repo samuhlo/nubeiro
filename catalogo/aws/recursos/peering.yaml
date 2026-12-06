@@ -1,6 +1,8 @@
 # Tipo de recurso «peering» para el explorador. Formato en docs/design/recetas.md.
 recurso: peering
 titulo: peering
+que_es: >
+  Una conexión entre dos VPC para que sus máquinas se hablen por IP privada.
 plural: peerings
 grupo: redes
 orden: 10

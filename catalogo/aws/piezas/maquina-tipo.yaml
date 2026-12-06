@@ -1,5 +1,8 @@
 pieza: maquina-tipo
 titulo: cambiar el tipo de una máquina
+describe: >
+  Cambia el tipo de una máquina (más o menos cpu y memoria). Hay que
+  pararla: la pieza la para, la cambia y la vuelve a arrancar.
 sobre: maquina
 grupo: cómputo
 valores:

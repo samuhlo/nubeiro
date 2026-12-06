@@ -1,5 +1,8 @@
 pieza: volumen-crear
 titulo: crear un volumen
+describe: >
+  Crea un volumen (un disco) suelto en una zona. Para usarlo hay que
+  adjuntarlo a una máquina de esa misma zona.
 servicios: [ec2]
 grupo: cómputo
 valores:

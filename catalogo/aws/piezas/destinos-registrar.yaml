@@ -1,5 +1,8 @@
 pieza: destinos-registrar
 titulo: registrar una máquina en un grupo de destino
+describe: >
+  Registra una máquina en un grupo de destino para que el balanceador
+  empiece a mandarle peticiones.
 sobre: grupo-destino
 grupo: balanceo
 valores:

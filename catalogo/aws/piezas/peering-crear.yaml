@@ -1,5 +1,8 @@
 pieza: peering-crear
 titulo: conectar dos vpc
+describe: >
+  Pide y acepta una conexión entre dos VPC para que se hablen por IP
+  privada. Después hacen falta rutas en los dos sentidos.
 sobre: vpc
 grupo: redes
 valores:

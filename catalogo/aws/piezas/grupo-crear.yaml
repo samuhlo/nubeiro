@@ -1,5 +1,8 @@
 pieza: grupo-crear
 titulo: crear un grupo de seguridad
+describe: >
+  Crea un grupo de seguridad en una VPC: el cortafuegos de las máquinas.
+  Nace sin dejar entrar nada; después se le abren los puertos.
 sobre: vpc
 grupo: redes
 valores:

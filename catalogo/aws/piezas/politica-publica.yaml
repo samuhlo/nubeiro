@@ -1,5 +1,8 @@
 pieza: politica-publica
 titulo: dejar leer un bucket a cualquiera
+describe: >
+  Pone a un bucket una política que deja leer sus objetos a cualquiera. Es
+  lo que necesita una web estática.
 sobre: bucket
 grupo: almacenamiento
 resumen: política de lectura pública (s3:GetObject para todos)

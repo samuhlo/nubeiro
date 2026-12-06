@@ -84,6 +84,9 @@ func (n *Nube) ValidarPieza(nombre string, op OpcionesValidar) []Aviso {
 		}
 	}
 	v.servicios(e.Valor.Sobre)
+	if strings.TrimSpace(e.Valor.Describe) == "" && len(n.Proveedor.Servicios) > 0 {
+		v.aviso(1, "no tiene «describe»: qué hace y cuándo se usa, para su ficha")
+	}
 	v.cabecera()
 	return v.resultado()
 }
@@ -132,6 +135,9 @@ func (n *Nube) validarRecurso(e Entrada[Recurso]) []Aviso {
 	r := e.Valor
 	if r.Nombre != e.Nombre {
 		avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Linea: 1, Texto: fmt.Sprintf("el recurso se llama «%s» y su archivo «%s»", r.Nombre, e.Nombre)})
+	}
+	if strings.TrimSpace(r.QueEs) == "" && len(n.Proveedor.Servicios) > 0 {
+		avisos = append(avisos, Aviso{Nivel: NivelAviso, Ruta: e.Ruta, Linea: 1, Texto: "no tiene «que_es»: qué es este tipo de recurso, para su ficha"})
 	}
 	for _, d := range r.Detalle {
 		if _, ok := n.BuscarRecurso(d.Recurso); !ok {

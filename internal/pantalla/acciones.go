@@ -206,7 +206,7 @@ func (v *Acciones) fichaServicio(s Servicio, n int) []string {
 		}
 		out = append(out, "", gris(bloque.titulo))
 		for _, t := range bloque.ts {
-			out = append(out, texto(recortar(t, n)))
+			out = append(out, elemento(t, n)...)
 		}
 	}
 	return out

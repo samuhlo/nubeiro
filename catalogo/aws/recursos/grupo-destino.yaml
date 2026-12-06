@@ -1,6 +1,9 @@
 # Tipo de recurso «grupo-destino» para el explorador. Formato en docs/design/recetas.md.
 recurso: grupo-destino
 titulo: grupo de destino
+que_es: >
+  La lista de máquinas a las que un balanceador reparte, con su comprobación
+  de salud.
 plural: grupos de destino
 grupo: balanceo
 orden: 1

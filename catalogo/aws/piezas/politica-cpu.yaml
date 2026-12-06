@@ -1,5 +1,8 @@
 pieza: politica-cpu
 titulo: política de escalado por cpu
+describe: >
+  Pone a un grupo de auto scaling una política que añade o quita máquinas
+  para mantener la cpu media cerca de un objetivo.
 sobre: auto-scaling
 grupo: balanceo
 valores:

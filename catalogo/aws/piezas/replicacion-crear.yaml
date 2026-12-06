@@ -1,5 +1,8 @@
 pieza: replicacion-crear
 titulo: replicar un bucket en otro
+describe: >
+  Hace que lo que se sube a un bucket se copie solo a otro, normalmente de
+  otra región. Los dos necesitan versionado.
 sobre: bucket
 grupo: almacenamiento
 valores:

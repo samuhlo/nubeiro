@@ -1,5 +1,8 @@
 pieza: subred-crear
 titulo: crear una subred
+describe: >
+  Crea una subred dentro de una VPC, en una zona y con un rango de
+  direcciones que tiene que caber en el de la VPC sin pisar a otra subred.
 servicios: [vpc]
 grupo: redes
 resumen: subred dentro de una vpc, en una zona

@@ -1,5 +1,8 @@
 pieza: efs-access-point
 titulo: crear un access point de efs
+describe: >
+  Crea un access point de EFS: una entrada al sistema de ficheros por una
+  carpeta concreta y con un usuario fijo, que es lo que monta un contenedor.
 sobre: efs
 grupo: almacenamiento
 valores:
