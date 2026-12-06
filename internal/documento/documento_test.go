@@ -115,3 +115,13 @@ func TestLasOpcionesSeLeenConSuSiNo(t *testing.T) {
 		t.Errorf("falta %q en:\n%s", want, got)
 	}
 }
+
+func TestElEsquemaVaTrasLaDescripcion(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":          {Data: []byte("proveedor: aws\nprograma: aws\n")},
+		"aws/recetas/red/receta.yaml": {Data: []byte("receta: red\ntitulo: red\ndescribe: Una VPC.\nesquema: |2\n   internet ── igw\n      └ vpc\n")},
+	}}).Nubes["aws"]
+	if got, want := Texto(Receta(nube, nube.Recetas["red"])), "una vpc.\n\n internet ── igw\n    └ vpc\n"; !strings.HasPrefix(got, want) {
+		t.Errorf("documento:\n%s\nquiero que empiece por:\n%s", got, want)
+	}
+}

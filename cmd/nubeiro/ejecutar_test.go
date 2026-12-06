@@ -462,3 +462,23 @@ func TestRecetasPorModuloYPorServicio(t *testing.T) {
 		t.Errorf("--por color: código %d, %s", codigo, p.err)
 	}
 }
+
+// El informe de una receta que monta algo dice qué es y lleva su esquema.
+func TestInformeConElEsquema(t *testing.T) {
+	p := nuevaPrueba(t)
+	conReceta(t, p)
+	escribirPropia(t, p, "aws/recetas/red/receta.yaml", strings.Replace(recetaPrueba, "grupo: redes\n",
+		"grupo: redes\ndescribe: Una VPC y una máquina.\nesquema: |2\n   internet ── vpc\n              └ ec2\n", 1))
+	p.cuentaVacia("cloud-samu")
+	if codigo := p.correr("receta", "red", "--variante", "lab", "--si", "--informe"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	informe, err := os.ReadFile(filepath.Join(p.rutas.Ejecuciones, "0001", "informe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# red de prueba\n\nUna VPC y una máquina.\n\n```\n internet ── vpc\n            └ ec2\n```\n\nEjecución 0001: hecha.\n"
+	if string(informe) != want {
+		t.Errorf("informe:\n%s\nquiero:\n%s", informe, want)
+	}
+}

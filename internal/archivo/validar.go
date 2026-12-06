@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // =============================================================================
@@ -62,6 +63,7 @@ func (n *Nube) ValidarReceta(nombre string, op OpcionesValidar) []Aviso {
 		v.error(1, fmt.Sprintf("la receta se llama «%s» y su carpeta «%s»", e.Valor.Nombre, e.Nombre))
 	}
 	v.servicios("")
+	v.esquema()
 	v.cabecera()
 	return v.resultado()
 }
@@ -274,6 +276,40 @@ func (v *validador) servicios(sobre string) {
 	}
 	if len(v.n.ServiciosDe(v.cab, sobre)) == 0 {
 		v.aviso(1, "no dice qué servicios usa (servicios: ["+v.n.Proveedor.Servicios[0].Nombre+", …]): no saldrá en ninguno")
+	}
+}
+
+// Anchos de un esquema: hasta el primero cabe en la ficha de una terminal de
+// 80 columnas; más allá del segundo no cabe ni al leer la receta.
+const (
+	anchoEsquemaFicha = 44
+	anchoEsquemaMax   = 72
+)
+
+// esquema revisa el dibujo de una receta: que quepa, y que lo tenga si
+// monta algo. Una receta que solo calcula no tiene nada que dibujar.
+func (v *validador) esquema() {
+	monta := false
+	for _, p := range v.cab.Pasos {
+		monta = monta || p.Calcula == nil
+	}
+	if strings.TrimSpace(v.cab.Esquema) == "" {
+		// MOTIVO -> Lo didáctico (servicios, esquema, descripciones) solo se
+		// pide en un proveedor que lo cuida: el que declara sus servicios.
+		if monta && len(v.n.Proveedor.Servicios) > 0 {
+			v.aviso(1, "no tiene «esquema»: el dibujo de lo que monta, para su ficha")
+		}
+		return
+	}
+	mayor := 0
+	for _, l := range strings.Split(v.cab.Esquema, "\n") {
+		mayor = max(mayor, utf8.RuneCountInString(strings.TrimRight(l, " ")))
+	}
+	switch {
+	case mayor > anchoEsquemaMax:
+		v.error(1, fmt.Sprintf("el esquema tiene %d columnas y caben %d", mayor, anchoEsquemaMax))
+	case mayor > anchoEsquemaFicha:
+		v.aviso(1, fmt.Sprintf("el esquema tiene %d columnas: en la ficha de una terminal de 80 caben %d", mayor, anchoEsquemaFicha))
 	}
 }
 

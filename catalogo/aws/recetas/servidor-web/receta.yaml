@@ -11,6 +11,15 @@ describe: >
   Una máquina con Apache por user-data en la VPC por defecto, con su grupo
   de seguridad. Lo demás se elige: segundo disco montado, ampliar discos,
   cambiar el tipo, alarma de CPU, una AMI y una copia lanzada desde ella.
+esquema: |2
+   mi ip ── 22, 80 ──► ┌ grupo ─────────┐
+                       │ ec2 · apache   │
+                       │ disco raíz     │
+                       └────────────────┘
+   en la vpc por defecto
+   a elegir: segundo disco, ampliar,
+   cambiar el tipo, alarma de cpu, ami
+   y una copia lanzada desde ella
 
 valores:
   zona:            { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }

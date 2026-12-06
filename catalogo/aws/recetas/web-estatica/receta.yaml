@@ -14,6 +14,15 @@ describe: >
   Lo que nubeiro sube lo borra por su versión al limpiar; lo que subas
   después a mano (otra versión de index.html, sus réplicas) se borra con la
   acción «vaciar un bucket» antes de limpiar.
+esquema: |2
+   navegador ──► ┌ bucket público ──┐
+                 │ index.html       │
+                 │ versionado       │
+                 │ ciclo de vida    │
+                 └────────┬─────────┘
+                          │ replicación
+                          ▼
+                 bucket en otra región
 
 valores:
   region_web:    { titulo: región de la web, tipo: region, defecto: us-east-1, explica: "El Challenge Lab la pide en us-east-1." }

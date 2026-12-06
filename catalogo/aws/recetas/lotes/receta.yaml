@@ -11,6 +11,16 @@ describe: >
   AWS Batch con Fargate: un entorno de cómputo, una cola y una definición
   de trabajo, y un trabajo enviado y esperado hasta que acaba. Lo demás se
   elige: programarlo, un trabajo que falla con reintentos y leer los logs.
+esquema: |2
+   definición de trabajo
+            │
+         trabajo ──► cola ──► entorno de
+                              cómputo
+                              (fargate)
+                                 │
+                          logs del trabajo
+   a elegir: programarlo, y uno que falla
+   con reintentos
 
 valores:
   zona:              { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }

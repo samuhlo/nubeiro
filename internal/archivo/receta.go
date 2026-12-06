@@ -108,6 +108,10 @@ type Cabecera struct {
 	Programas []string `yaml:"programas"`
 	Describe  string   `yaml:"describe"`
 	Resumen   string   `yaml:"resumen"` // lo que lleva, en pocas palabras, para la lista
+	// Esquema es el dibujo, en texto, de lo que monta la receta: se enseña
+	// en su ficha, al leerla y en el informe. Hasta 44 columnas cabe en la
+	// ficha de una terminal de 80.
+	Esquema string `yaml:"esquema"`
 	// Servicios son los servicios de la nube que usa («vpc», «ec2»), de los
 	// que declara el proveedor. Una pieza con «sobre» que no los dice lleva
 	// el del tipo de recurso sobre el que actúa.

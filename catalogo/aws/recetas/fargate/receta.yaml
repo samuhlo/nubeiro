@@ -12,6 +12,15 @@ describe: >
   subida, un clúster de ECS y la tarea corriendo en Fargate con IP pública.
   Lo demás se elige: una revisión con otras variables, EFS para que los
   datos sobrevivan, y parar y relanzar para verlo.
+esquema: |2
+   docker build ──► ecr · la imagen
+                          │
+   mi ip ── 80 ──► ┌ clúster ecs ───────┐
+                   │ tarea en fargate   │
+                   │ con ip pública     │
+                   └─────────┬──────────┘
+                             │ a elegir
+                       efs · /datos
 
 valores:
   prefijo:        { titulo: prefijo de los nombres, defecto: "web-{perfil.alumno}", explica: "Minúsculas, cifras y guiones." }

@@ -10,6 +10,12 @@ programas: [aws]
 describe: >
   Un bucket privado con unos ficheros de prueba y, si se quiere,
   versionado. Al limpiar se borran los ficheros por su versión y el bucket.
+esquema: |2
+   ficheros de prueba ──► ┌ bucket ──────┐
+                          │ privado      │
+                          │ versionado,  │
+                          │ si se quiere │
+                          └──────────────┘
 
 valores:
   bucket_nombre: { titulo: bucket · nombre, defecto: "proba-{cuenta}-{region}", explica: "Único en todo S3: minúsculas, cifras, puntos y guiones." }

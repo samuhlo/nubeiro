@@ -89,7 +89,7 @@ func (v *Leer) Pintar(a *App) string {
 			b.WriteString(sangria + amarillo(l.Texto) + "\n")
 		case documento.Orden:
 			b.WriteString(sangria + texto(l.Texto) + "\n")
-		case documento.Nota, documento.Aparte:
+		case documento.Nota, documento.Aparte, documento.Dibujo:
 			b.WriteString(sangria + gris(l.Texto) + "\n")
 		default:
 			b.WriteString(sangria + texto(l.Texto) + "\n")

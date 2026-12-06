@@ -197,8 +197,9 @@ func (v *Recetas) visibles() []FilaReceta {
 	return out
 }
 
-// fichaReceta es la ficha de una receta: de dónde sale, qué monta, su
-// esquema y lo que trae.
+// fichaReceta es la ficha de una receta: de dónde sale, su esquema, qué
+// monta y lo que trae. El esquema va delante de la explicación: es lo que se
+// entiende de un vistazo, y en una terminal baja es lo que no se corta.
 func fichaReceta(f FilaReceta, n int) []string {
 	out := cabeceraFicha(f.Titulo, f.Servicios, n)
 	origen := f.OrigenEntero
@@ -208,17 +209,17 @@ func fichaReceta(f FilaReceta, n int) []string {
 	for _, l := range partir(origen, n) {
 		out = append(out, gris(l))
 	}
+	if e := strings.Trim(f.Esquema, "\n"); strings.TrimSpace(e) != "" {
+		out = append(out, "")
+		for _, l := range strings.Split(e, "\n") {
+			out = append(out, texto(recortar(strings.TrimRight(l, " "), n)))
+		}
+	}
 	if que := strings.TrimSpace(f.Describe); que != "" {
 		out = append(out, "")
 		out = append(out, parrafo(strings.ToLower(que), n)...)
 	} else if f.Resumen != "" {
 		out = append(out, "", texto(recortar(f.Resumen, n)))
-	}
-	if e := strings.TrimRight(f.Esquema, "\n "); e != "" {
-		out = append(out, "")
-		for _, l := range strings.Split(e, "\n") {
-			out = append(out, gris(recortar(strings.TrimRight(l, " "), n)))
-		}
 	}
 	out = append(out, "")
 	if f.Pasos > 0 {

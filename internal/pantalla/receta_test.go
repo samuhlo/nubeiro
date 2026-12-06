@@ -187,11 +187,11 @@ func TestRecetasUnaVez(t *testing.T) {
     redes                  │  RED PÚBLICA Y PRIVADA                              VPC · EC2
   ▸ red pública y privada  │  MP5163 · laboratorio VPC en 9 pasos
     peering entre dos vpc  │
-    cómputo                │  una vpc con una subred que sale a internet y otra que no, y
-    servidor web           │  una máquina en cada una.
+    cómputo                │  internet ── igw ── pública ── privada
+    servidor web           │                     ec2        ec2
     varios                 │
-    una mía                │  internet ── igw ── pública ── privada
-                           │                     ec2        ec2
+    una mía                │  una vpc con una subred que sale a internet y otra que no, y
+                           │  una máquina en cada una.
                            │
                            │  pasos      9
                            │  variantes  lab-9-pasos, practica-2-5

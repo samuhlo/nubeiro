@@ -12,6 +12,14 @@ describe: >
   replica de uno al otro y un punto de acceso multirregión con los dos. Para
   probarlo desde dentro, en cada región una VPC con una máquina que lo lee
   por SSM.
+esquema: |2
+   región a                      región b
+  ┌ bucket ───┐  replicación  ┌ bucket ───┐
+  │ versiones │ ────────────► │ versiones │
+  └─────┬─────┘               └─────┬─────┘
+        └── punto de acceso ────────┘
+            multirregión
+   en cada región, una ec2 lo lee por ssm
 
 valores:
   region_a:       { titulo: región a, tipo: region, defecto: "{perfil.region}" }

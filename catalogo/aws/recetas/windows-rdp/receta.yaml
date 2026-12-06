@@ -11,6 +11,13 @@ describe: >
   Una máquina Windows Server en la VPC por defecto, con escritorio remoto
   (RDP) abierto solo a tu IP, un par de claves propio y la contraseña de
   Administrator descifrada en un fichero que solo lees tú.
+esquema: |2
+   mi ip ── rdp 3389 ──► ┌ grupo ────────┐
+                         │ ec2 · windows │
+                         └───────────────┘
+   par de claves propio
+        └─► contraseña de administrator,
+            descifrada en un fichero tuyo
 
 valores:
   zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }

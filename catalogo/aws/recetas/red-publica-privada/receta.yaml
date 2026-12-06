@@ -11,6 +11,17 @@ describe: >
   Una VPC con una subred que sale a internet y otra que no, y una máquina
   en cada una. Lo demás se elige: NAT para que la privada salga, bastión,
   NACL propias, bucket con un fichero y endpoint de S3.
+esquema: |2
+   internet
+      │
+     igw            vpc 10.0.0.0/16
+  ┌───┴──────────┬──────────────┐
+  │ pública      │ privada      │
+  │ 10.0.1.0/24  │ 10.0.2.0/24  │
+  │ ec2 · web ───┼─► ec2        │
+  └──────────────┴──────────────┘
+   a elegir: nat, bastión, nacl,
+   bucket y endpoint de s3
 
 valores:
   vpc_nombre:       { titulo: vpc · nombre, defecto: "{patron:vpc}" }

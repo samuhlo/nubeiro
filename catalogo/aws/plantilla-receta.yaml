@@ -10,6 +10,11 @@ origen: ""
 resumen: ""
 describe: >
   Qué monta esta receta, en una o dos frases.
+# el dibujo de lo que monta, para su ficha: hasta 44 columnas
+esquema: |2
+   ┌ vpc ───────────┐
+   │ 10.0.0.0/16    │
+   └────────────────┘
 
 valores:
   vpc_nombre: { titulo: vpc · nombre, defecto: "{patron:vpc}" }

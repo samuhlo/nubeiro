@@ -444,7 +444,11 @@ func (a *app) correrEjecucionCon(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f 
 		}
 	}
 	if o.informe {
-		ruta, err := escribirInforme(ej)
+		var cab *archivo.Cabecera
+		if e, ok := m.Nube.Ejecutable(ej.Receta); ok {
+			cab = &e.Valor.Cabecera
+		}
+		ruta, err := escribirInforme(ej, cab)
 		if err != nil {
 			return a.fallo(1, "INFORME_FALLA", "reason", err.Error())
 		}
@@ -454,8 +458,9 @@ func (a *app) correrEjecucionCon(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f 
 }
 
 // escribirInforme deja informe.md en la carpeta de la ejecución: las tablas
-// de sus cálculos, o su estado si no calcula.
-func escribirInforme(ej *ejecucion.Ejecucion) (string, error) {
+// de sus cálculos o, si no calcula, qué monta la receta, su esquema y cómo
+// quedó. cab es la receta; nil si ya no está en el catálogo.
+func escribirInforme(ej *ejecucion.Ejecucion, cab *archivo.Cabecera) (string, error) {
 	var md strings.Builder
 	for _, p := range ej.Pasos {
 		for _, tr := range p.Tramos {
@@ -466,7 +471,16 @@ func escribirInforme(ej *ejecucion.Ejecucion) (string, error) {
 	}
 	texto := md.String()
 	if texto == "" {
-		texto = "# " + ej.Titulo + "\n\nEjecución " + ej.Numero + ": " + string(ej.Estado) + ".\n"
+		texto = "# " + ej.Titulo + "\n\n"
+		if cab != nil {
+			if d := strings.Join(strings.Fields(cab.Describe), " "); d != "" {
+				texto += d + "\n\n"
+			}
+			if e := strings.Trim(cab.Esquema, "\n"); strings.TrimSpace(e) != "" {
+				texto += "```\n" + e + "\n```\n\n"
+			}
+		}
+		texto += "Ejecución " + ej.Numero + ": " + string(ej.Estado) + ".\n"
 	}
 	ruta := filepath.Join(ej.Dir(), "informe.md")
 	return ruta, os.WriteFile(ruta, []byte(texto), 0o600)

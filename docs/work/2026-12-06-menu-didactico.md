@@ -3,7 +3,7 @@
 Estado: activo · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
 Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: T4.
+Siguiente: T5.
 
 ## Pedidos
 
@@ -101,7 +101,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 - [x] T1 · Servicios en el catálogo — 15 servicios con su «qué es» en `proveedor.yaml`; `nubeiro recetas` dice `VPC · EC2` en «red pública y privada» y `nubeiro piezas` va por servicio («lanzar una máquina» en EC2 aunque sea `sobre subred`); catálogo de serie sin errores ni avisos; `check.sh`.
 - [x] T2 · Ficha y Acciones por servicio — a 80×24 con la cuenta real: 15 servicios por apartado sin un `…` en la lista, la ficha dice qué es VPC y sus acciones; «lanzar una máquina» sale en EC2; a 44 columnas la ficha va debajo; pruebas de `pantalla`.
 - [x] T3 · Recetas con ficha y agrupación — la ficha dice servicios, práctica, qué monta, pasos y variantes; `m` recorre tema, módulo y servicio con el cursor en la misma receta («servidor web» bajo MP5161); `nubeiro recetas --por modulo`; pruebas de `pantalla`, `hogar` y `cmd`.
-- [ ] T4 · Esquemas — clave `esquema` en la receta, los 14 dibujos, en la ficha, en `receta leer` y en el informe. Blocked by: T3.
+- [x] T4 · Esquemas — 13 dibujos de hasta 44 columnas (todas las recetas que montan algo); a 80×24 la ficha de «red pública y privada» enseña la VPC con sus dos subredes; salen en `receta leer` y en `informe.md`; `receta comprobar` avisa de la que no lo tiene.
 - [ ] T5 · Textos del catálogo — `describe` en las 88 piezas, `que_es` en los 34 tipos de recurso; avisos en `receta comprobar`; ficha en el explorador (tipos y recurso). Blocked by: T2.
 - [ ] T6 · Calculadora — carpeta `calculos`, vista propia, `nubeiro coste`, sin ejecuciones, compatibilidad de `nubeiro receta coste-s3`. Blocked by: none.
 - [ ] T7 · Inicio y «qué hice» — inicio con ficha y lo último hecho; ficha en Ejecuciones con receta, valores cambiados y lo creado. Blocked by: T2.

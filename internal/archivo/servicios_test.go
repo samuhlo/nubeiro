@@ -105,3 +105,39 @@ func TestValidarLosServiciosDelProveedor(t *testing.T) {
 		}
 	}
 }
+
+func TestValidarElEsquema(t *testing.T) {
+	n := nubeConServicios()
+	leer := func(texto string) []Aviso {
+		t.Helper()
+		r, err := LeerReceta([]byte(texto))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.Recetas = map[string]Entrada[Receta]{"r": {Nombre: "r", Ruta: "r.yaml", Valor: r}}
+		return n.ValidarReceta("r", OpcionesValidar{})
+	}
+	paso := "pasos:\n  - id: vpc\n    orden: aws ec2 create-vpc\n    deshace: \"no\"\n"
+	base := "receta: r\ntitulo: r\nservicios: [vpc]\n"
+	if as := leer(base + "esquema: |2\n   internet ── igw\n" + paso); len(as) != 0 {
+		t.Errorf("con esquema: %v", as)
+	}
+	// Una receta que monta algo y no lo dibuja: aviso.
+	as := leer(base + paso)
+	if len(as) != 1 || as[0].Nivel != NivelAviso || !strings.Contains(as[0].Texto, "no tiene «esquema»") {
+		t.Errorf("sin esquema: %v", as)
+	}
+	// Una que solo calcula no tiene nada que dibujar.
+	if as := leer(base); len(as) != 0 {
+		t.Errorf("sin pasos: %v", as)
+	}
+	// Más ancho que la ficha: aviso; más de 72 columnas: error.
+	as = leer(base + "esquema: |\n  " + strings.Repeat("─", 50) + "\n" + paso)
+	if len(as) != 1 || as[0].Nivel != NivelAviso || !strings.Contains(as[0].Texto, "50 columnas") {
+		t.Errorf("esquema ancho: %v", as)
+	}
+	as = leer(base + "esquema: |\n  " + strings.Repeat("─", 73) + "\n" + paso)
+	if len(as) != 1 || as[0].Nivel != NivelError {
+		t.Errorf("esquema demasiado ancho: %v", as)
+	}
+}

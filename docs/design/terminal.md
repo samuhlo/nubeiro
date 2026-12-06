@@ -180,7 +180,7 @@ Con `v` en «identidad»:
   q salir
 ```
 
-- La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, qué monta (`describe`), su esquema, cuántos pasos tiene, sus variantes y cómo lanzarla sin pantalla.
+- La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, su esquema, qué monta (`describe`), cuántos pasos tiene, sus variantes y cómo lanzarla sin pantalla. El esquema va delante de la explicación: en una terminal de 24 filas es lo que no se corta; lo demás se lee con `l`.
 - `m` cambia cómo se agrupan: **por tema** (redes, cómputo…), **por módulo** (MP5160… AWS Academy; al final, «sin módulo») y **por servicio** (una receta sale en cada servicio que usa). El cursor sigue en la misma receta. La manera elegida vale mientras dure la sesión; la de partida se fija en preferencias (`recetas_por: tema|módulo|servicio`).
 - `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor (`$VISUAL`, `$EDITOR` o `nvim`); si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
 - `n` pide el nombre (minúsculas, cifras y guiones) y crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`.
@@ -346,7 +346,7 @@ En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la se
 - `↗` abre la página de ese recurso en la consola de AWS.
 - `x` salta al explorador sobre ese recurso, para cambiarle algo.
 - `o` abre `ordenes.sh` de la ejecución: todo lo que se lanzó, en orden.
-- `m` escribe un informe en Markdown con nombres, ids, comprobaciones y hora.
+- `m` escribe un informe en Markdown: qué monta la receta, su esquema y cómo quedó la ejecución.
 
 ### Una receta que solo calcula
 
@@ -496,6 +496,7 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
   j/k mover · e editar · s exportar guion · x ejecutar · esc volver
 ```
 
+- Debajo de la descripción va el esquema de la receta, tal cual está dibujado en su archivo.
 - Aquí las órdenes van con los valores sin sustituir, para ver la forma general.
 - Cada paso dice, si los tiene, cuándo se hace (`solo si «nat gateway» está a sí`), cuántas veces (`una vez por cada uno de «puertos»`), en qué región y qué pieza usa; debajo, su `existe` (`mira si ya existe; si existe, se reutiliza`), su orden, su espera y `para borrarlo: …`. De una pieza se ven sus órdenes. Al final, las comprobaciones.
 - `j/k` recorren, `espacio` avanza una página, `x` pasa a los valores para ejecutarla.

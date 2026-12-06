@@ -11,6 +11,16 @@ describe: >
   Un balanceador de aplicación en dos zonas que reparte entre servidores
   web lanzados desde una plantilla: dos máquinas fijas o un grupo de auto
   scaling. Los servidores solo reciben el 80 desde el grupo del balanceador.
+esquema: |2
+   internet ── 80 ──► balanceador (alb)
+                    ┌───────┴───────┐
+                 zona a          zona b
+                 ┌─────┐         ┌─────┐
+                 │ ec2 │         │ ec2 │
+                 └─────┘         └─────┘
+   las máquinas salen de una plantilla:
+   dos fijas o un grupo de auto scaling.
+   solo oyen al balanceador
 
 valores:
   vpc_nueva:        { titulo: "vpc nueva (si no, la de por defecto)", tipo: si_no, defecto: no }

@@ -45,7 +45,7 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
 				Resumen: resumenReceta(r), Origen: moduloDe(r.Origen), Variantes: len(r.Variantes.Claves),
 				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")),
-				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves})
+				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema})
 		}
 	}
 	posicion := func(g string) int {
@@ -167,7 +167,7 @@ func (r *recetaAbierta) Linea() (string, bool)     { return r.t.linea(), bool(r.
 func (r *recetaAbierta) SoloCalcula() bool         { return r.t.calculo }
 
 func (r *recetaAbierta) Informe(ej *ejecucion.Ejecucion) (string, error) {
-	ruta, err := escribirInforme(ej)
+	ruta, err := escribirInforme(ej, &r.entrada.Valor.Cabecera)
 	return r.a.conTilde(ruta), err
 }
 

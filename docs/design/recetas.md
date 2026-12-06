@@ -53,6 +53,11 @@ Las llaves son de nubeiro. Cuando una orden necesita JSON o la forma abreviada d
 receta: red-publica-privada
 titulo: red pública y privada
 servicios: [vpc, ec2]         # los que usa, de proveedor.yaml; el principal primero
+esquema: |2                   # el dibujo de lo que monta; «|2» deja empezar una línea con espacios
+   internet ── igw ──┐
+              ┌──────┴───────┬──────────────┐
+              │ pública      │ privada      │
+              └──────────────┴──────────────┘
 proveedor: aws
 origen: MP5163 · laboratorio VPC en 9 pasos
 programas: [aws, curl]
@@ -115,6 +120,14 @@ comprobaciones:
 ```
 
 Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas palabras: «vpc, subredes, igw, máquinas», para la lista), `grupo` (el apartado en la lista de recetas: redes, cómputo…), `orden` (su sitio dentro del grupo: el número del catálogo; sin él, detrás y por nombre), `patrones` propios que se suman a los del perfil y `etiquetas` propias.
+
+### El esquema
+
+`esquema` es el dibujo, en texto, de lo que monta la receta: las cajas, quién habla con quién y qué es opcional. Se enseña en la ficha de la receta, al leerla (`receta leer`) y en el informe. Se dibuja a mano: uno generado desde los pasos no explicaría la arquitectura.
+
+- Hasta 44 columnas cabe entero en la ficha de una terminal de 80; `receta comprobar` avisa si pasa de ahí y da error por encima de 72.
+- Una receta que monta algo y no tiene esquema es un aviso. Una que solo calcula no lo necesita.
+- Se escribe con `|2` para que una línea pueda empezar con espacios.
 
 ### Claves de un valor
 
