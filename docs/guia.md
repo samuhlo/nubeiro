@@ -163,6 +163,8 @@ nubeiro entrar ec2-web --pieza disco-montar --valor punto=/mnt/disco_aux        
 nubeiro entrar ec2-web --guion mi-guion.sh                                           # un guion tuyo, como root
 ```
 
+Para contar un escalado, `nubeiro pieza auto-scaling-cronologia --valor asg_nombre=ASG-A2-Web` enseña en orden las actividades del grupo y los cambios de estado de las alarmas de su política, con sus horas en UTC.
+
 La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
 
 ## ¿Por qué no llego?

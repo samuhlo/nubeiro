@@ -150,7 +150,7 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 |---|---|
 | red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl (y de ping) · asociar nacl · endpoint (de gateway o de interfaz) · peering (crear, aceptar) |
 | cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla · máquina desde plantilla · máquina windows |
-| balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado |
+| balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado · la cronología de un auto scaling (sus actividades y los cambios de sus alarmas, en orden) |
 | almacenamiento | bucket · subir fichero · subir una carpeta · web estática · lectura pública · ciclo de vida de las versiones viejas · aviso de cambios a sns · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
