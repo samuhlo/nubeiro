@@ -16,6 +16,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`.
 - **patrón** — plantilla de nombre por tipo de recurso, por ejemplo `VPC-{alumno}`.
 - **variante** — juego de valores con nombre dentro de una receta; normalmente los de una práctica concreta.
+- **hoja de valores** — los valores de una receta en un fichero suelto, para rellenarlos de una vez con lo que pide un enunciado. Como una variante sin nombre y sin guardar; lo que cambia queda con origen `[tú]`.
 - **tipo de recurso** — archivo que dice cómo listar, ver y manejar una clase de recurso en el explorador.
 - **acción** — lo que hace una pieza cuando se lanza: una sola operación, sin receta. En la pantalla las piezas se llaman así: en el menú «Acciones», agrupadas por el tipo de recurso del que parten, y en el explorador, sobre el recurso elegido. «Pieza» queda para el archivo y para el modo plano (`nubeiro pieza`).
 - **ejecución** — una pasada de una receta, con número. Guarda valores, ids creados y órdenes lanzadas.

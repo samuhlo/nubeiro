@@ -33,6 +33,7 @@ import (
 // opcionesEjecutar son las opciones comunes de receta y seguir.
 type opcionesEjecutar struct {
 	variante, contexto, region, confirmar string
+	hoja                                  string // fichero con valores, antes de los --valor
 	valores                               []string
 	si, ordenes, explica, enSeco, json    bool
 	informe                               bool
@@ -43,6 +44,7 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 	fs.StringVar(&o.contexto, "contexto", "", "contexto")
 	fs.StringVar(&o.region, "region", "", "región")
 	fs.StringVar(&o.confirmar, "confirmar", "", "confirmación escrita")
+	fs.StringVar(&o.hoja, "hoja", "", "hoja de valores")
 	fs.Func("valor", "clave=dato", func(s string) error { o.valores = append(o.valores, s); return nil })
 	fs.BoolVar(&o.si, "si", false, "sin preguntar")
 	fs.BoolVar(&o.ordenes, "ordenes", false, "enseña las órdenes")
@@ -308,12 +310,10 @@ func (a *app) recetaEjecutar(args []string) int {
 		return a.fallo(1, "RECETA_ROTA", "receta", nombre, "reason", err.Error())
 	}
 	f.PonerContexto(t.s.Cuenta, t.c.Region)
-	if o.variante != "" {
-		if err := f.ElegirVariante(o.variante); err != nil {
-			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
-		}
+	if codigo := a.elegirVariante(f, o.variante); codigo != 0 {
+		return codigo
 	}
-	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}
 	if !o.si && !o.enSeco && !o.json {
@@ -361,9 +361,26 @@ func (a *app) recetaEjecutar(args []string) int {
 	return a.correrEjecucionCon(m, ej, f, t, im, o)
 }
 
-// ponerValores aplica los --valor clave=dato.
-func (a *app) ponerValores(f *valores.Formulario, pares []string) int {
-	for _, par := range pares {
+// elegirVariante pone los valores de una variante, si se pide alguna.
+func (a *app) elegirVariante(f *valores.Formulario, variante string) int {
+	if variante == "" {
+		return 0
+	}
+	if err := f.ElegirVariante(variante); err != nil {
+		return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", variante, "reason", err.Error())
+	}
+	return 0
+}
+
+// ponerValores aplica la hoja (--hoja) y después los --valor clave=dato, que
+// ganan.
+func (a *app) ponerValores(f *valores.Formulario, o opcionesEjecutar) int {
+	if o.hoja != "" {
+		if codigo := a.ponerHoja(f, o.hoja); codigo != 0 {
+			return codigo
+		}
+	}
+	for _, par := range o.valores {
 		k, v, ok := strings.Cut(par, "=")
 		if !ok {
 			return a.fallo(2, "OPCION_NO_VALE", "opción", "--valor "+par, "reason", "se escribe clave=dato")
@@ -634,7 +651,7 @@ func (a *app) seguir(args []string) int {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}
 	f.PonerContexto(t.s.Cuenta, t.c.Region)
-	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}
 	ej.ApuntarValores(f)

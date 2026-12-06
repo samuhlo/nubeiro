@@ -770,7 +770,7 @@ Con `--ordenes`:
 ```
 
 - Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes (`vpc · cidr [10.0.0.0/16]: `); enter lo deja. Los avanzados y los que un sí/no deja fuera no se preguntan. Un valor que no vale sale como `[ERR] :: VALOR_NO_VALE :: …` y se vuelve a preguntar. Después enseña lo que va a crear y pide `¿crear? [s/N]`.
-- `--valor clave=dato` cambia un valor (se puede repetir). `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
+- `--valor clave=dato` cambia un valor (se puede repetir). `--hoja <fichero>` pone los de una hoja de valores (`nubeiro receta hoja <nombre> [-o fichero]` la escribe); va después de la variante y antes de los `--valor`. Una hoja con un valor que la receta no tiene, o con un dato que no vale, sale como `[ERR] :: HOJA_NO_VALE :: hoja: … · línea: … · reason: …` y no se lanza nada. `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
 - `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
 - En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
 - Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
@@ -807,6 +807,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
+| `nubeiro receta hoja <nombre>` | escribe la hoja de valores de una receta o pieza, con `--variante` y `--valor` ya puestos; `-o fichero` |
 | `nubeiro piezas` | lista las piezas por servicio, cada una una vez, bajo el primero de los suyos: nombre, título, servicios, `sobre <tipo>` y `[serie]` o `[propia]` |
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
@@ -824,4 +825,4 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro volver` | pone en uso la versión anterior |
 | `nubeiro desinstalar [--todo]` | quita el programa, con el AWS CLI que instaló nubeiro; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
 
-Opciones comunes: `--si`, `--valor k=v`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.
+Opciones comunes: `--si`, `--valor k=v`, `--hoja f`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

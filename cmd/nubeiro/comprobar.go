@@ -143,10 +143,8 @@ func (a *app) prepararComprobar(h *hogar.Hogar, que string, o opcionesEjecutar) 
 			return nil, &errorOrden{2, "VARIANTE_NO_EXISTE", []string{"variante", o.variante, "reason", err.Error()}}
 		}
 	}
-	for _, par := range o.valores {
-		if codigo := a.ponerValores(f, []string{par}); codigo != 0 {
-			return nil, &errorOrden{codigo, "VALOR_NO_VALE", []string{"valor", par, "reason", "mira el [ERR] de arriba"}}
-		}
+	if codigo := a.ponerValores(f, o); codigo != 0 {
+		return nil, &errorOrden{codigo, "VALOR_NO_VALE", []string{"reason", "mira el [ERR] de arriba"}}
 	}
 	q.form = f
 	if err := q.deReceta(); err != nil {

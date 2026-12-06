@@ -38,6 +38,8 @@ func (a *app) receta(args []string) int {
 		return a.recetaLeer(args[1:])
 	case "guion":
 		return a.recetaGuion(args[1:])
+	case "hoja":
+		return a.recetaHoja(args[1:])
 	case "editar":
 		return a.recetaEditar(args[1:])
 	case "nueva":
@@ -266,12 +268,10 @@ func (a *app) recetaGuion(args []string) int {
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}
-	if o.variante != "" {
-		if err := f.ElegirVariante(o.variante); err != nil {
-			return a.fallo(2, "VARIANTE_NO_EXISTE", "variante", o.variante, "reason", err.Error())
-		}
+	if codigo := a.elegirVariante(f, o.variante); codigo != 0 {
+		return codigo
 	}
-	if codigo := a.ponerValores(f, o.valores); codigo != 0 {
+	if codigo := a.ponerValores(f, o); codigo != 0 {
 		return codigo
 	}
 	g, err := guion.Escribir(nube, e, f, guion.Opciones{Perfil: t.c.Perfil, Region: t.c.Region, Version: version, Fecha: a.ahora().Format("2006-01-02")})

@@ -101,7 +101,8 @@ nubeiro                          # pantalla completa
 nubeiro doctor                   # AWS CLI, reloj y carpetas
 nubeiro conectar <contexto>      # pega credenciales y comprueba quién eres
 nubeiro recetas                  # las recetas, por grupo
-nubeiro receta <nombre>          # montar; --variante, --valor, --si, --en-seco, --ordenes, --explica, --json
+nubeiro receta <nombre>          # montar; --variante, --valor, --hoja, --si, --en-seco, --ordenes, --explica, --json
+nubeiro receta hoja <nombre>     # sus valores en un fichero, para rellenarlos de una vez
 nubeiro receta leer <nombre>     # la receta como documento
 nubeiro receta guion <nombre>    # la receta como guion de bash
 nubeiro ejecuciones              # lo que se ha ejecutado

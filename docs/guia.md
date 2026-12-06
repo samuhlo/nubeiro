@@ -51,6 +51,7 @@ nubeiro receta peering --en-seco                  # lo que haría, con sus órde
 | :--- | :--- |
 | `--variante <v>` | Los valores de una práctica guardada. |
 | `--valor clave=dato` | Cambia un valor; se puede repetir. |
+| `--hoja <fichero>` | Los valores de una hoja de valores. Los `--valor` ganan. |
 | `--si` | No pregunta. |
 | `--en-seco` | Enseña lo que haría y no lanza nada. |
 | `--ordenes` · `--explica` | Las órdenes de AWS CLI lanzadas · el porqué de cada paso. |
@@ -59,6 +60,15 @@ nubeiro receta peering --en-seco                  # lo que haría, con sus órde
 | `--confirmar <contexto>` | La confirmación que pide un contexto real, sin teclado. |
 
 Por defecto nubeiro no enseña órdenes: hace el trabajo y termina con nombres, ids y enlaces a la consola. Antes de crear, cada paso mira si ya existe un recurso con ese nombre y, si existe, lo reutiliza y lo dice.
+
+Cuando un enunciado trae muchos nombres propios, la **hoja de valores** los pasa de una vez:
+
+```bash
+nubeiro receta hoja servidor-web --variante a1 -o a1.yaml   # todos sus valores, uno por línea, con qué es cada uno
+nubeiro receta servidor-web --hoja a1.yaml --en-seco         # lo que haría con la hoja ya cambiada
+```
+
+Solo cuenta lo que cambias: una línea que dejas como salió se sigue calculando (si cambias el nombre de la máquina, lo que se llama como ella la sigue). La hoja puede traer solo unas pocas líneas.
 
 Para estudiar o cambiar una receta:
 

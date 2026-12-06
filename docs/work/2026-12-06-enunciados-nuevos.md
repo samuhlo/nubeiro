@@ -1,9 +1,9 @@
 # nubeiro · resolver enunciados nuevos, con agentes y con IA dentro
 
 Estado: activo · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
-Autorización: plan y diseño (Samu, 2026-12-06: «Quiero que me hagas un plan», «me parecen bien tus recomendaciones»). La implementación empieza cuando Samu diga por dónde.
+Autorización: implementación del plan entero (Samu, 2026-12-06: «Dale con todo»). Fusionar en `main`, tags y publicar siguen esperando a que Samu lo pida.
 Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
-Siguiente: que Samu diga si se empieza y confirme el orden; lo primero propuesto es T1 (la skill para n_ein) con T4 y T10.
+Siguiente: T2 (lectura en JSON) y T10 (A1 fiel a su enunciado); después T1, la skill, que ya puede contar con la hoja.
 
 Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
 
@@ -56,7 +56,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 - [ ] T3 · Ensayo con enunciados reales — A1, UD4 y A2 pegados en n_ein contra el lab; cada tropiezo queda como línea de la skill o como tarea nueva, y aquí se decide el MCP. Pedidos: P2. Blocked by: T1 — espera: lab de Samu.
 
 ### B2 · un enunciado nuevo, a mano
-- [ ] T4 · Hoja de valores — los valores de una receta salen a un archivo, se rellenan de una vez y la receta se lanza con él. Pedidos: P1, P2. Blocked by: none.
+- [x] T4 · Hoja de valores — `go test ./cmd/nubeiro -run 'Hoja|ValorGana'` en verde: `receta hoja` escribe todos los valores con qué es cada uno; `--hoja` los aplica en receta, pieza, seguir, comprobar y guion; lo que la hoja no cambia se sigue calculando; clave o dato que no vale da `HOJA_NO_VALE` con su línea; ida y vuelta con `servidor-web --variante a1` deja el mismo plan; `limpiar` la sigue rechazando.
 - [ ] T5 · Receta por tramos — una receta para en el paso que se diga y `seguir` la continúa; un paso puede ser «a mano» en mitad de la receta. Pedidos: P1. Blocked by: none.
 - [ ] T6 · Encargo en modo plano — abrir un encargo, lanzar dentro recetas y piezas, verlo, y limpiar, comprobar y exportar el guion de todo junto. Pedidos: P1. Blocked by: none.
 - [ ] T7 · Lo recién creado se propone — dentro de un encargo, la acción siguiente trae puesto lo que el encargo ya creó (su VPC, su máquina), con su origen a la vista. Pedidos: P1, P4. Blocked by: T6.
@@ -91,4 +91,5 @@ T1, T4 y T10 primero: son lo que más acerca a «pegar un enunciado y que lo hag
 
 - 2026-12-06 · Petición: «Quiero que mires las practicas que hice para el master en el secondbrain. De ellas salen las recetas. Pero me gustaria que me hicieras una valoracion, de que tan bueno va ser la herramienta para poder hacer ejercicios del estilo, sin instrucciones cuando me lo pidan en la practica. Quiero que me hagas un plan de que pondrias para ayudar a montar y resolver estos ejercicios ( esto tambien valdra para casos reales ) y en general, para facilitar la vida de uso.»
 - 2026-12-06 · Corrección: «Si, vamos suponer que se puede usar, es en parte porque lo estoy montando. Los ejercicios luego siempre piden comprobacion en consola, pero de eso ya me encargo yo. Por otro la me parecen bien tus recomendaciones. Del 11 me parece muy importante ir haciendo una integracion entre nein y nubeiro, un mcp o una skill y que sepa como usarlo nein perfectamente, para desde nein pegarle un enunciado y que me sepa hacerlo. Y por cierto, podemos integrar la IA dentro de nubeiro, para ayudarme a montar recetas y resolver cosas. En ningun momento pone que no pueda usar la IA en ningun lado por lo que restringirla dentro de una herramienta que podria beneficiarse muchisimo de ella, es tonteria». Cambia: la IA dentro pasa de «Nunca» a pedido; la integración con n_ein sube al principio; las evidencias de consola salen del plan y queda solo la cronología (T21).
+- 2026-12-06 · «Dale con todo»: autoriza la implementación del plan entero.
 - 2026-12-06 · Valoración de partida, leyendo enunciados y memorias del vault (`07_Clases/02_Master_Nube`): nubeiro repite bien una práctica hecha y resuelve mal un enunciado nuevo. La receta es una secuencia fija (la variante `a1` amplía y cambia el tipo en la base, no en `ec2-web`, y monta en `/datos` en vez de `/mnt/disco_aux`: leído, no ejecutado); tres de los nueve requisitos de A1 se hacen dentro de la máquina; y la teoría nombra IAM, Lambda, CloudFront, DynamoDB, Route 53 y RDS, de los que el catálogo no tiene nada.

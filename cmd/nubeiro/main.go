@@ -166,6 +166,7 @@ func (a *app) ayuda() int {
   nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace
       --variante <v>          los valores de una práctica guardada
       --valor clave=dato      cambia un valor (se puede repetir)
+      --hoja <fichero>        los valores de una hoja; los --valor ganan
       --si                    no pregunta: valores por defecto y sin confirmar
       --ordenes · --explica   enseña las órdenes lanzadas · el porqué de cada paso
       --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada
@@ -173,6 +174,7 @@ func (a *app) ayuda() int {
       --contexto c · --region r · --confirmar <contexto real>
   nubeiro receta leer <nombre>       la receta como documento, para estudiarla
   nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
+  nubeiro receta hoja <nombre>       sus valores en un fichero, para rellenarlos de una vez (-o fichero)
   nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
   nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube

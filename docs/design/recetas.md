@@ -224,6 +224,23 @@ Un juego de valores con nombre. Sirve para guardar «lo que me pidieron en la pr
 
 Las variantes guardadas desde nubeiro van aparte, en `~/.config/nubeiro/aws/variantes/<receta>.yaml`, con la misma forma (`nombre: { describe, valor: dato… }`). Así no se toca el archivo de la receta, que puede ser de serie. Se juntan con las de la receta al cargar; una guardada con el mismo nombre gana. Se guardan los valores de la variante elegida y los que has escrito tú.
 
+### Hoja de valores
+
+Los valores de una receta en un fichero suelto, para rellenarlos de una vez con lo que pide un enunciado. Tiene la forma de una variante sin nombre: `valor: dato` por línea, con una lista entre corchetes.
+
+```yaml
+# hoja de valores · servidor web · variante a1
+maquina_nombre: ec2-base # máquina · nombre [variante]
+segundo_disco: sí # segundo disco [variante]
+puertos_copia: [22, 80, 443] # puertos de la copia [variante] · solo si copia
+```
+
+`nubeiro receta hoja <nombre>` la escribe con todos los valores, también los avanzados y los que un sí/no deja fuera; el comentario dice qué es cada uno, de dónde sale y cuándo cuenta. `--hoja <fichero>` la aplica después de la variante y antes de los `--valor`.
+
+- Solo se fija lo que la hoja cambia respecto a lo que había antes de leerla: esas líneas pasan a `[tú]`. Una línea igual a lo que ya había, o borrada, se sigue calculando, así que lo que sale de otro valor (`cpu-alta-{maquina_nombre}`) lo sigue.
+- Una hoja puede traer solo algunas líneas. Es lo que escribe un agente a partir de un enunciado.
+- Un valor que la receta no tiene, o un dato que no vale para su tipo, es un error con su línea y no se lanza nada.
+
 ### Tipos de valor
 
 | Tipo | Qué vale |
