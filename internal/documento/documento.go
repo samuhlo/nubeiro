@@ -127,6 +127,9 @@ func Receta(n *archivo.Nube, e archivo.Entrada[archivo.Receta]) []Linea {
 			}
 			ordenes(&ls, sp, deLaPieza)
 		}
+		if p.Manual != "" {
+			parrafo(4, "a mano: "+p.Manual)
+		}
 		if p.Calcula != nil {
 			add(Nota, 4, "calcula con la tarifa «"+p.Calcula.Tarifa+"»: una columna por cada uno de "+p.Calcula.Escenarios)
 		}

@@ -39,6 +39,9 @@ const (
 	Reutilizado EstadoPaso = "reutilizado"
 	Saltado     EstadoPaso = "saltado"
 	Fallado     EstadoPaso = "fallado"
+	// AMano es un paso que hace una persona, ya dicho y a la espera de que
+	// lo haga: al seguir se da por hecho.
+	AMano EstadoPaso = "a mano"
 )
 
 // Terminado dice si el paso o tramo no hay que volver a hacerlo.

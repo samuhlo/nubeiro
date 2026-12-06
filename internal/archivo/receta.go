@@ -198,6 +198,10 @@ type Paso struct {
 	Existe         string           `yaml:"existe"`
 	GuardaSiExiste Ordenado[string] `yaml:"guarda_si_existe"`
 	Orden          string           `yaml:"orden"`
+	// Manual es lo que hace una persona en vez de una orden (entrar en la
+	// máquina y montar un disco): la ejecución para aquí, lo dice y, al
+	// seguir, lo da por hecho.
+	Manual string `yaml:"manual"`
 	// Opciones se añaden a Orden según un sí/no: «ip_fija: --private-ip-address
 	// {ip_privada}» (o «no ip_fija: …»).
 	Opciones Ordenado[string] `yaml:"opciones"`

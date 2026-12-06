@@ -57,7 +57,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 
 ### B2 · un enunciado nuevo, a mano
 - [x] T4 · Hoja de valores — `go test ./cmd/nubeiro -run 'Hoja|ValorGana'` en verde: `receta hoja` escribe todos los valores con qué es cada uno; `--hoja` los aplica en receta, pieza, seguir, comprobar y guion; lo que la hoja no cambia se sigue calculando; clave o dato que no vale da `HOJA_NO_VALE` con su línea; ida y vuelta con `servidor-web --variante a1` deja el mismo plan; `limpiar` la sigue rechazando.
-- [ ] T5 · Receta por tramos — una receta para en el paso que se diga y `seguir` la continúa; un paso puede ser «a mano» en mitad de la receta. Pedidos: P1. Blocked by: none.
+- [x] T5 · Receta por tramos — `go test ./cmd/nubeiro -run 'Hasta|AMano'` y `./internal/pantalla -run AMano` en verde: `--hasta <paso>` para tras ese paso con salida 0 y `seguir` termina sin repetir nada; un paso `manual` para, dice su texto con los datos puestos y al seguir queda hecho; sale en seco, en `--json` (`parada`), al leer, en el guion (pasa `bash -n`), en `comprobar` y en la pantalla 005, sin contar como fallo; un `--hasta` que no existe no crea ejecución.
 - [ ] T6 · Encargo en modo plano — abrir un encargo, lanzar dentro recetas y piezas, verlo, y limpiar, comprobar y exportar el guion de todo junto. Pedidos: P1. Blocked by: none.
 - [ ] T7 · Lo recién creado se propone — dentro de un encargo, la acción siguiente trae puesto lo que el encargo ya creó (su VPC, su máquina), con su origen a la vista. Pedidos: P1, P4. Blocked by: T6.
 - [ ] T8 · Encargo en pantalla — el encargo abierto en la línea de contexto, su ficha y su entrada en ejecuciones. Pedidos: P1. Blocked by: T6.

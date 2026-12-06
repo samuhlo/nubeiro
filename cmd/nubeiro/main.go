@@ -170,6 +170,7 @@ func (a *app) ayuda() int {
       --variante <v>          los valores de una práctica guardada
       --valor clave=dato      cambia un valor (se puede repetir)
       --hoja <fichero>        los valores de una hoja; los --valor ganan
+      --hasta <paso>          para tras ese paso; nubeiro seguir <n> continúa
       --si                    no pregunta: valores por defecto y sin confirmar
       --ordenes · --explica   enseña las órdenes lanzadas · el porqué de cada paso
       --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada

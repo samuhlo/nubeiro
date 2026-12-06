@@ -151,7 +151,7 @@ func TestReglasDelValidador(t *testing.T) {
 		{"nombre distinto de la carpeta", "receta: red\n", "receta: roja\n",
 			"la receta se llama «roja» y su carpeta «red»", false},
 		{"paso sin nada que hacer", "    orden: aws ec2 describe-vpcs\n    deshace: \"no\"\n  - id: nat", "    deshace: \"no\"\n  - id: nat",
-			"paso «oregon»: no tiene orden, ni usa, ni calcula, ni espera", false},
+			"paso «oregon»: no tiene orden, ni usa, ni calcula, ni manual, ni espera", false},
 		{"ids repetidos", "- id: oregon", "- id: vpc",
 			"paso «vpc»: hay otro paso con ese id", false},
 		{"patrón desconocido", "{patron:vpc}", "{patron:vcp}",

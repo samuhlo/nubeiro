@@ -309,6 +309,21 @@ Con las órdenes a la vista (`V`), cada paso enseña lo que se lanzó de verdad:
 
 Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa: nunca corta una orden a mitad (el recurso quedaría creado sin apuntar), se para al terminar lo que está haciendo o en la espera; al seguir (`x`), se retoma la espera sin repetir la orden.
 
+Un paso a mano también para, sin ser un fallo: su línea dice `a mano`, debajo sale lo que hay que hacer y `x` lo da por hecho y sigue.
+
+```
+  ✓ máquina          i-0ab1cd2ef   38 s
+  · montar el disco  a mano
+
+  a mano · montar el disco
+    entra en la máquina (ssh ec2-user@54.91.155.98) y monta el disco en
+    /mnt/disco_aux
+
+  ejecución 0007 guardada · x hecho, sigue · d deshacer · q salir
+```
+
+En «lo que va a pasar» (004) un paso a mano enseña siempre su texto, para saberlo antes de crear.
+
 En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la sesión ha caducado»: se conecta en la vista de contexto y `r` reintenta. (En modo plano, nubeiro reconecta solo.)
 
 ### Cuando falla un paso
@@ -771,6 +786,7 @@ Con `--ordenes`:
 
 - Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes (`vpc · cidr [10.0.0.0/16]: `); enter lo deja. Los avanzados y los que un sí/no deja fuera no se preguntan. Un valor que no vale sale como `[ERR] :: VALOR_NO_VALE :: …` y se vuelve a preguntar. Después enseña lo que va a crear y pide `¿crear? [s/N]`.
 - `--valor clave=dato` cambia un valor (se puede repetir). `--hoja <fichero>` pone los de una hoja de valores (`nubeiro receta hoja <nombre> [-o fichero]` la escribe); va después de la variante y antes de los `--valor`. Una hoja con un valor que la receta no tiene, o con un dato que no vale, sale como `[ERR] :: HOJA_NO_VALE :: hoja: … · línea: … · reason: …` y no se lanza nada. `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
+- `--hasta <paso>` para tras ese paso (su `id`, que sale en `--en-seco --json`): `parada tras «ami» · 15 de 25 · sigue con: nubeiro seguir 0007`, con salida 0. Un paso a mano para igual: `[--]   montar el disco   a mano: …` y `parada en «montar el disco» · hazlo y sigue con: nubeiro seguir 0007`; al seguir sale `[ok]   montar el disco   hecho a mano`. Un `--hasta` que no es de la receta es `[ERR] :: PASO_NO_EXISTE` y no crea ejecución.
 - `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
 - En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
 - Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
@@ -800,8 +816,8 @@ Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` 
 |---|---|
 | `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}` |
 | `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
-| `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
-| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"}}`; `paso` y `arreglo` solo si falló |
+| `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso (`"manual"` en vez de `ordenes` si es a mano) y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
+| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"},"parada":{"paso","manual","sigue"}}`; `paso` y `arreglo` solo si falló; `parada`, si paró tras `--hasta` o en un paso a mano (no es un fallo: sin `error`, salida 0) |
 | `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio"}` |
 | `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
 | `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |
@@ -844,4 +860,4 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro volver` | pone en uso la versión anterior |
 | `nubeiro desinstalar [--todo]` | quita el programa, con el AWS CLI que instaló nubeiro; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
 
-Opciones comunes: `--si`, `--valor k=v`, `--hoja f`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.
+Opciones comunes: `--si`, `--valor k=v`, `--hoja f`, `--hasta paso`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

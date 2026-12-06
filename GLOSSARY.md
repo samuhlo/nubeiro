@@ -11,7 +11,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`.
 - **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o dentro de una receta; en la pantalla se ve como **acción**.
 - **receta** — archivo que describe una práctica entera como secuencia de pasos.
-- **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`.
+- **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`. Un paso **a mano** es algo que haces tú: la ejecución para ahí, lo dice y sigue cuando se lo pides.
 - **valor** — un dato que la receta necesita. Siempre tiene valor por defecto y origen.
 - **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`.
 - **patrón** — plantilla de nombre por tipo de recurso, por ejemplo `VPC-{alumno}`.

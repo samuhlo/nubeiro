@@ -111,6 +111,9 @@ func (im *impresora) evento(e ejecucion.Evento) {
 	case ejecucion.Salta:
 		im.linea("[--]", im.titulo(e), "no se hace")
 		im.debajo(e.Paso, clave)
+	case ejecucion.AManoTipo:
+		im.linea("[--]", im.titulo(e), "a mano: "+e.Texto)
+		im.debajo(e.Paso, clave)
 	}
 }
 

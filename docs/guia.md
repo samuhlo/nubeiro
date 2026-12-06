@@ -52,6 +52,7 @@ nubeiro receta peering --en-seco                  # lo que haría, con sus órde
 | `--variante <v>` | Los valores de una práctica guardada. |
 | `--valor clave=dato` | Cambia un valor; se puede repetir. |
 | `--hoja <fichero>` | Los valores de una hoja de valores. Los `--valor` ganan. |
+| `--hasta <paso>` | Para tras ese paso, para hacer algo a mano; `nubeiro seguir <n>` continúa. |
 | `--si` | No pregunta. |
 | `--en-seco` | Enseña lo que haría y no lanza nada. |
 | `--ordenes` · `--explica` | Las órdenes de AWS CLI lanzadas · el porqué de cada paso. |

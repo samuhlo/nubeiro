@@ -35,6 +35,7 @@ import (
 type opcionesEjecutar struct {
 	variante, contexto, region, confirmar string
 	hoja                                  string // fichero con valores, antes de los --valor
+	hasta                                 string // id del paso tras el que para
 	valores                               []string
 	si, ordenes, explica, enSeco, json    bool
 	informe                               bool
@@ -46,6 +47,7 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 	fs.StringVar(&o.region, "region", "", "región")
 	fs.StringVar(&o.confirmar, "confirmar", "", "confirmación escrita")
 	fs.StringVar(&o.hoja, "hoja", "", "hoja de valores")
+	fs.StringVar(&o.hasta, "hasta", "", "para tras ese paso")
 	fs.Func("valor", "clave=dato", func(s string) error { o.valores = append(o.valores, s); return nil })
 	fs.BoolVar(&o.si, "si", false, "sin preguntar")
 	fs.BoolVar(&o.ordenes, "ordenes", false, "enseña las órdenes")
@@ -358,7 +360,11 @@ func (a *app) recetaEjecutar(args []string) int {
 		return 2
 	}
 
+	if codigo := a.mirarHasta(entrada.Valor.Pasos, o.hasta); codigo != 0 {
+		return codigo
+	}
 	m := a.motor(nube, t, nil)
+	m.Hasta = o.hasta
 	plan, err := m.Plan(nombre, f)
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
@@ -369,7 +375,10 @@ func (a *app) recetaEjecutar(args []string) int {
 			if e := strings.Join(strings.Fields(p.Explica), " "); e != "" {
 				l["explica"] = e
 			}
-			if p.Hace {
+			switch {
+			case p.Manual != "":
+				l["manual"] = p.Manual
+			case p.Hace:
 				l["ordenes"] = p.Ordenes
 			}
 			a.escribirJSON(l)
@@ -405,6 +414,22 @@ func (a *app) recetaEjecutar(args []string) int {
 		return a.fallo(1, "EJECUCION_ROTA", "reason", err.Error())
 	}
 	return a.correrEjecucionCon(m, ej, f, t, im, o)
+}
+
+// mirarHasta comprueba que el paso de --hasta es de la receta, antes de crear
+// una ejecución que no iba a saber dónde parar.
+func (a *app) mirarHasta(pasos []archivo.Paso, hasta string) int {
+	if hasta == "" {
+		return 0
+	}
+	var ids []string
+	for _, p := range pasos {
+		if p.ID == hasta {
+			return 0
+		}
+		ids = append(ids, p.ID)
+	}
+	return a.fallo(2, "PASO_NO_EXISTE", "paso", hasta, "reason", "la receta no tiene ningún paso «"+hasta+"»; tiene: "+strings.Join(ids, ", "))
 }
 
 // elegirVariante pone los valores de una variante, si se pide alguna.
@@ -476,6 +501,9 @@ func (a *app) pintarPlan(plan []ejecucion.PasoPlan, conOrdenes, conExplica bool)
 			for _, l := range partirTexto(strings.ToLower(strings.TrimSpace(p.Explica)), 70) {
 				fmt.Fprintln(a.sal, "       "+l)
 			}
+		}
+		if p.Manual != "" && p.Hace {
+			fmt.Fprintln(a.sal, "       a mano: "+p.Manual)
 		}
 		if conOrdenes && p.Hace {
 			for _, o := range p.Ordenes {
@@ -587,8 +615,20 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 			hechos++
 		}
 	}
+	// Parar donde se pidió, o en un paso a mano, no es un fallo.
+	var parada *ejecucion.Parada
+	if errors.As(err, &parada) {
+		err = nil
+	}
 	if im.json {
 		fin := map[string]any{"tipo": "fin", "ejecucion": ej.Numero, "estado": ej.Estado, "hechos": hechos, "pasos": len(ej.Pasos)}
+		if parada != nil {
+			p := map[string]string{"paso": parada.Paso, "sigue": "nubeiro seguir " + ej.Numero}
+			if parada.Manual != "" {
+				p["manual"] = parada.Manual
+			}
+			fin["parada"] = p
+		}
 		if err != nil {
 			fin["error"] = err.Error()
 			// El paso que falló y, si la receta trae uno, su arreglo: lo que
@@ -608,7 +648,14 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		}
 		return 0
 	}
-	if err == nil {
+	switch {
+	case parada != nil && parada.Manual != "":
+		fmt.Fprintf(a.sal, "parada en «%s» · hazlo y sigue con: nubeiro seguir %s\n", parada.Titulo, ej.Numero)
+		return 0
+	case parada != nil:
+		fmt.Fprintf(a.sal, "parada tras «%s» · %d de %d · sigue con: nubeiro seguir %s\n", parada.Titulo, hechos, len(ej.Pasos), ej.Numero)
+		return 0
+	case err == nil:
 		if !t.calculo {
 			fmt.Fprintf(a.sal, "hecha · %d de %d · ejecución %s\n", hechos, len(ej.Pasos), ej.Numero)
 		}
@@ -712,8 +759,12 @@ func (a *app) seguir(args []string) int {
 	}
 	ej.ApuntarValores(f)
 	entrada, _ := nube.Ejecutable(ej.Receta)
+	if codigo := a.mirarHasta(entrada.Valor.Pasos, o.hasta); codigo != 0 {
+		return codigo
+	}
 	im := nuevaImpresora(a.sal, entrada.Valor.Pasos, o.ordenes, o.explica, o.json)
 	m := a.motor(nube, t, im.evento)
+	m.Hasta = o.hasta
 	return a.correrEjecucionCon(m, ej, f, t, im, o)
 }
 

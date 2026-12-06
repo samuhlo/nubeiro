@@ -47,6 +47,7 @@ const (
 	Reutiliza TipoEvento = "reutilizado"
 	Salta     TipoEvento = "saltado"
 	FallaTipo TipoEvento = "fallado"
+	AManoTipo TipoEvento = "a mano" // Texto es lo que tiene que hacer la persona
 )
 
 // Evento es algo que pasa en una ejecución, para pintarlo.
@@ -75,12 +76,30 @@ type Motor struct {
 	// se para y queda a medias. Nunca corta una orden a mitad.
 	Pausa func() bool
 	MiIP  func() (string, error)
+	// Hasta es el id del paso tras el que la ejecución para aunque queden
+	// más (para hacer algo a mano y seguir). Vacío: hasta el final.
+	Hasta string
 }
 
 // ErrPausa es una ejecución parada a petición; sigue con «seguir».
 var ErrPausa = errors.New("pausada")
 
 func (m *Motor) pausada() bool { return m.Pausa != nil && m.Pausa() }
+
+// Parada es una ejecución que para donde tenía que parar: tras el paso de
+// «Hasta» o en un paso a mano. No es un fallo; sigue con «seguir».
+type Parada struct {
+	Paso   string
+	Titulo string
+	Manual string // lo que hay que hacer, si paró en un paso a mano
+}
+
+func (e *Parada) Error() string {
+	if e.Manual != "" {
+		return "parada en «" + e.Titulo + "»: " + e.Manual
+	}
+	return "parada tras «" + e.Titulo + "»"
+}
 
 // ErrorPaso es un paso que falló; la ejecución queda a medias.
 type ErrorPaso struct {
@@ -242,13 +261,19 @@ func (m *Motor) Ejecutar(ctx context.Context, ej *Ejecucion, f *valores.Formular
 			pe = &Paso{ID: p.ID, Titulo: titulo(*p), Estado: Pendiente}
 			ej.Pasos = append(ej.Pasos, pe)
 		}
-		if pe.Estado.Terminado() {
-			continue
+		if !pe.Estado.Terminado() {
+			if err := r.paso(ctx, p, pe); err != nil {
+				ej.Estado = AMedias
+				ej.Guardar()
+				return err
+			}
 		}
-		if err := r.paso(ctx, p, pe); err != nil {
+		if m.Hasta == p.ID && i < len(cab.Pasos)-1 {
 			ej.Estado = AMedias
-			ej.Guardar()
-			return err
+			if err := ej.Guardar(); err != nil {
+				return err
+			}
+			return &Parada{Paso: p.ID, Titulo: pe.Titulo}
 		}
 	}
 	ej.Estado, ej.Fin = Hecha, m.ahora()
@@ -285,6 +310,9 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 	}
 
 	base := r.entorno(r.ej.Guardados, r.m.Contexto.Region)
+	if p.Manual != "" {
+		return r.aMano(p, pe, base)
+	}
 	region := r.m.Contexto.Region
 	if p.Region != "" {
 		reg, err := base.Texto(p.Region)
@@ -374,6 +402,26 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 		pe.Estado = Reutilizado
 	}
 	return r.ej.Guardar()
+}
+
+// aMano es un paso que hace una persona. La primera vez lo dice y para; al
+// seguir, la persona ya lo ha hecho y el paso queda hecho.
+func (r *corrida) aMano(p *archivo.Paso, pe *Paso, ent *valores.Entorno) error {
+	if pe.Estado == AMano {
+		pe.Estado, pe.Fin = Hecho, r.m.ahora()
+		r.evento(Evento{Tipo: HechoTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: "hecho a mano"})
+		return r.ej.Guardar()
+	}
+	texto, err := ent.Texto(strings.Join(strings.Fields(p.Manual), " "))
+	if err != nil {
+		return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+	}
+	pe.Estado = AMano
+	r.evento(Evento{Tipo: AManoTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: texto})
+	if err := r.ej.Guardar(); err != nil {
+		return err
+	}
+	return &Parada{Paso: p.ID, Titulo: pe.Titulo, Manual: texto}
 }
 
 func claveTramo(p *archivo.Paso, i int, sub string) string {
@@ -943,6 +991,7 @@ type PasoPlan struct {
 	Region  string
 	Hace    bool     // false si «cuando» lo deja fuera
 	Ordenes []string // las órdenes que lanzaría, con lo que aún no se sabe como «<nombre>»
+	Manual  string   // si es un paso a mano: lo que hay que hacer
 }
 
 // Plan dice qué haría la receta con estos valores y qué órdenes lanzaría.
@@ -967,6 +1016,15 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 		}
 		if p.Repite != "" {
 			ent.Elemento, ent.HayElemento = "<"+p.Repite+">", true
+		}
+		if p.Manual != "" {
+			texto, err := ent.Texto(strings.Join(strings.Fields(p.Manual), " "))
+			if err != nil {
+				return nil, fmt.Errorf("paso %s: %w", p.ID, err)
+			}
+			pp.Manual = texto
+			plan = append(plan, pp)
+			continue
 		}
 		subpasos, form, leer := []archivo.Paso{p}, f, entrada.Fichero
 		if p.Usa != "" {

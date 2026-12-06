@@ -439,16 +439,18 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	}
 
 	hace := 0
-	for _, s := range []bool{p.Orden != "", p.Usa != "", p.Calcula != nil} {
+	for _, s := range []bool{p.Orden != "", p.Usa != "", p.Calcula != nil, p.Manual != ""} {
 		if s {
 			hace++
 		}
 	}
 	switch {
 	case hace == 0 && p.Espera == nil:
-		v.error(p.Linea, donde+": no tiene orden, ni usa, ni calcula, ni espera")
+		v.error(p.Linea, donde+": no tiene orden, ni usa, ni calcula, ni manual, ni espera")
 	case hace > 1:
-		v.error(p.Linea, donde+": tiene más de una de orden, usa y calcula; es una sola")
+		v.error(p.Linea, donde+": tiene más de una de orden, usa, calcula y manual; es una sola")
+	case p.Manual != "" && (p.Repite != "" || p.Espera != nil || p.Existe != ""):
+		v.error(p.Linea, donde+": un paso a mano solo lleva su texto, su «cuando» y su «explica»")
 	}
 	v.cuando(donde, p.Linea, p.Cuando)
 	v.region(donde, p.Linea, p.Region)
@@ -474,6 +476,9 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	if p.Orden != "" {
 		v.textos(donde, p.Linea, antes, p.Orden)
 		v.programa(donde, p.Linea, p.Orden)
+	}
+	if p.Manual != "" {
+		v.textos(donde, p.Linea, antes, p.Manual)
 	}
 	for _, c := range p.Opciones.Claves {
 		for _, x := range CuandoDeOpcion(c) {

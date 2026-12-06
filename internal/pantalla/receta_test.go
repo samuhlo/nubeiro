@@ -47,6 +47,7 @@ type recetaFalsa struct {
 	variants   archivo.Ordenado[archivo.Variante]
 	real       bool
 	falla      bool // la primera vez, la máquina falla con un arreglo
+	aMano      bool // la primera vez, la máquina es un paso a mano
 	vueltas    int
 	guardada   string
 	comprobada *ejecucion.Ejecucion
@@ -94,6 +95,11 @@ func (r *recetaFalsa) Ejecutar(_ context.Context, ej *ejecucion.Ejecucion, avisa
 		}
 		avisar(ejecucion.Evento{Tipo: ejecucion.Empieza, Paso: p.ID, Titulo: p.Titulo})
 		avisar(ejecucion.Evento{Tipo: ejecucion.OrdenTipo, Paso: p.ID, Orden: "aws ec2 " + p.ID})
+		if p.ID == "maquina" && r.aMano && r.vueltas == 1 {
+			p.Estado = ejecucion.AMano
+			avisar(ejecucion.Evento{Tipo: ejecucion.AManoTipo, Paso: p.ID, Texto: "entra en la máquina y monta el disco en /datos"})
+			return &ejecucion.Parada{Paso: p.ID, Titulo: p.Titulo, Manual: "entra en la máquina y monta el disco en /datos"}
+		}
 		if p.ID == "maquina" && r.falla && r.vueltas == 1 {
 			e := &ejecucion.ErrorTramo{Codigo: "UnauthorizedOperation", Claro: "este lab no deja usar t3.large", Orden: "aws ec2 run-instances --instance-type t3.large",
 				Arreglo: &archivo.Arreglo{Cambia: "tipo", Dice: "este lab no deja usar ese tipo"}}
@@ -387,6 +393,33 @@ func TestUnFalloProponeElArregloYSigue(t *testing.T) {
 	}
 	if r.form.Texto("tipo") != "t3.small" || !strings.Contains(pantalla(a), "// 006  HECHO · 2 de 2") {
 		t.Errorf("tipo %q\n%s", r.form.Texto("tipo"), pantalla(a))
+	}
+}
+
+func TestUnPasoAManoParaLoDiceYSigue(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	r.aMano = true
+	a := abrir(t, &conReceta{r: r}, "recetas")
+	teclaTodo(a, "enter")
+	teclaTodo(a, "x")
+	teclaTodo(a, "x")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		"  ✓ vpc       vpc-0a1b2c3d",
+		"  · máquina   a mano",
+		"  a mano · máquina\n    entra en la máquina y monta el disco en /datos",
+		"ejecución 0007 guardada · x hecho, sigue · d deshacer · q salir",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	if strings.Contains(p, "✗") {
+		t.Errorf("un paso a mano no es un fallo:\n%s", p)
+	}
+	teclaTodo(a, "x")
+	if !strings.Contains(pantalla(a), "// 006  HECHO · 2 de 2") {
+		t.Errorf("tras seguir:\n%s", pantalla(a))
 	}
 }
 
