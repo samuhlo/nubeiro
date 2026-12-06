@@ -1,0 +1,184 @@
+receta: web-estatica
+titulo: web estática en s3
+grupo: almacenamiento
+orden: 14
+proveedor: aws
+origen: AWS Academy · Challenge Lab (web estática del café)
+resumen: s3 web, versionado, ciclo de vida, replicación
+programas: [aws, curl]
+describe: >
+  Una web estática servida desde un bucket público en us-east-1, con
+  versionado para no perder nada al pisarlo, dos reglas de ciclo de vida
+  para las versiones viejas y una copia en otra región por replicación.
+  Lo que nubeiro sube lo borra por su versión al limpiar; lo que subas
+  después a mano (otra versión de index.html, sus réplicas) se borra con la
+  acción «vaciar un bucket» antes de limpiar.
+
+valores:
+  region_web:    { titulo: región de la web, tipo: region, defecto: us-east-1, explica: "El Challenge Lab la pide en us-east-1." }
+  bucket_nombre: { titulo: bucket · nombre, defecto: "cafe-web-{cuenta}", explica: "Único en todo S3: minúsculas, cifras, puntos y guiones." }
+  carpeta:
+    titulo: carpeta de la web
+    tipo: carpeta
+    defecto: "~/Descargas/static-website"
+    explica: >
+      La del .zip del ejercicio, ya descomprimida: la que tiene index.html y
+      las carpetas css e images. Se sube su contenido a la raíz del bucket.
+  indice:        { titulo: documento índice, defecto: index.html }
+  acls:          { titulo: activar las acls, tipo: si_no, defecto: sí, avanzado: sí }
+  publica:
+    titulo: política de lectura pública
+    tipo: si_no
+    defecto: sí
+    explica: >
+      Sin ella la web da 403 (la pregunta 1 del lab). Se puede crear la
+      receta sin ella, mirar la web, y luego lanzar la pieza «dejar leer un
+      bucket a cualquiera».
+  web_url:       { titulo: dirección de la web, defecto: "http://{bucket_nombre}.s3-website-{region_web}.amazonaws.com", avanzado: sí }
+  versionado:    { titulo: versionado, tipo: si_no, defecto: sí }
+  ciclo:         { titulo: ciclo de vida de las versiones viejas, tipo: si_no, cuando: versionado, defecto: sí }
+  dias_ia:       { titulo: días hasta standard-ia, tipo: numero, cuando: ciclo, defecto: 30 }
+  dias_borrar:   { titulo: días hasta borrarlas, tipo: numero, cuando: ciclo, defecto: 365 }
+  replicacion:   { titulo: copia en otra región, tipo: si_no, cuando: versionado, defecto: sí }
+  region_copia:  { titulo: región de la copia, tipo: region, cuando: replicacion, defecto: us-west-2 }
+  copia_nombre:  { titulo: bucket de la copia · nombre, cuando: replicacion, defecto: "cafe-web-copia-{cuenta}" }
+  rol_nombre:
+    titulo: rol de la replicación
+    cuando: replicacion
+    defecto: CafeRole
+    explica: "El lab trae CafeRole, con permiso para leer del origen y replicar; en Learner Lab sería LabRole."
+
+pasos:
+  - id: bucket
+    titulo: bucket de la web
+    region: "{region_web}"
+    usa: bucket-crear
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: web
+    titulo: alojamiento de web
+    region: "{region_web}"
+    usa: bucket-web
+    con: { bucket_nombre: "{bucket_nombre}", indice: "{indice}", acls: "{acls}" }
+  - id: politica
+    titulo: lectura pública
+    cuando: publica
+    region: "{region_web}"
+    usa: politica-publica
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: subir
+    titulo: subir la web
+    region: "{region_web}"
+    usa: carpeta-subir
+    con: { bucket_nombre: "{bucket_nombre}", carpeta: "{carpeta}", prefijo: "" }
+  - id: subidas
+    titulo: versiones subidas
+    region: "{region_web}"
+    explica: >
+      Solo se lee: la versión de cada fichero recién subido. Con versionado,
+      borrar un fichero solo le pone un marcador; para que el bucket quede
+      vacío al limpiar, cada versión se borra por su id.
+    orden: aws s3api list-object-versions --bucket {bucket_nombre}
+    guarda: { subidas: "Versions[].{Key: Key, VersionId: VersionId}" }
+    deshace: "no"
+  - id: apuntar
+    titulo: cada versión, para limpiar
+    region: "{region_web}"
+    repite: subidas
+    explica: >
+      Solo se lee cada versión (head-object); lo que cuenta es su forma de
+      borrarla, que queda apuntada con su id para «limpiar».
+    orden: aws s3api head-object --bucket {bucket_nombre} --key {elemento.Key} --version-id {elemento.VersionId}
+    deshace: aws s3api delete-object --bucket {bucket_nombre} --key {elemento.Key} --version-id {elemento.VersionId}
+  - id: versionado
+    titulo: versionado
+    cuando: versionado
+    region: "{region_web}"
+    usa: bucket-versionado
+    con: { bucket_nombre: "{bucket_nombre}" }
+  - id: ciclo
+    titulo: ciclo de vida
+    cuando: ciclo
+    region: "{region_web}"
+    usa: ciclo-vida
+    con: { bucket_nombre: "{bucket_nombre}", dias_ia: "{dias_ia}", dias_borrar: "{dias_borrar}" }
+  - id: copia
+    titulo: bucket de la copia
+    cuando: replicacion
+    region: "{region_copia}"
+    usa: bucket-crear
+    con: { bucket_nombre: "{copia_nombre}" }
+  - id: copia_versionado
+    titulo: versionado en la copia
+    cuando: replicacion
+    region: "{region_copia}"
+    usa: bucket-versionado
+    con: { bucket_nombre: "{copia_nombre}" }
+  - id: replicacion
+    titulo: replicación a la copia
+    cuando: replicacion
+    region: "{region_web}"
+    explica: >
+      Se replica todo el bucket desde ahora, sin lo que ya había (en la
+      consola, «Replicate existing objects? No»), con el rol del lab. Borrar
+      una versión en el origen no la borra en la copia.
+    usa: replicacion-crear
+    con: { bucket_nombre: "{bucket_nombre}", destino: "{copia_nombre}", prefijo: "", rol_arn: "arn:aws:iam::{cuenta}:role/{rol_nombre}" }
+
+comprobaciones:
+  - titulo: el bucket sirve la web
+    region: "{region_web}"
+    orden: aws s3api get-bucket-website --bucket {bucket_nombre}
+    extrae: IndexDocument.Suffix
+    es: "{indice}"
+  - titulo: las acls están activas
+    cuando: acls
+    region: "{region_web}"
+    orden: aws s3api get-bucket-ownership-controls --bucket {bucket_nombre}
+    extrae: "OwnershipControls.Rules[0].ObjectOwnership"
+    es: BucketOwnerPreferred
+  - titulo: el bucket es público por su política
+    cuando: publica
+    region: "{region_web}"
+    orden: aws s3api get-bucket-policy-status --bucket {bucket_nombre}
+    extrae: PolicyStatus.IsPublic
+    es: true
+  - titulo: la web responde
+    cuando: publica
+    orden: curl -sI {web_url}
+    contiene: "200 OK"
+  - titulo: el versionado está activo
+    cuando: versionado
+    region: "{region_web}"
+    orden: aws s3api get-bucket-versioning --bucket {bucket_nombre}
+    extrae: Status
+    es: Enabled
+  - titulo: dos reglas, standard-ia y borrar
+    cuando: ciclo
+    region: "{region_web}"
+    orden: aws s3api get-bucket-lifecycle-configuration --bucket {bucket_nombre}
+    extrae: "join(' ', [to_string(length(Rules)), to_string(Rules[?NoncurrentVersionTransitions].NoncurrentVersionTransitions[0].NoncurrentDays | [0]), to_string(Rules[?NoncurrentVersionExpiration].NoncurrentVersionExpiration.NoncurrentDays | [0])])"
+    es: "2 {dias_ia} {dias_borrar}"
+  - titulo: la copia tiene versionado
+    cuando: replicacion
+    region: "{region_copia}"
+    orden: aws s3api get-bucket-versioning --bucket {copia_nombre}
+    extrae: Status
+    es: Enabled
+  - titulo: replica todo el bucket con el rol del lab
+    cuando: replicacion
+    region: "{region_web}"
+    orden: aws s3api get-bucket-replication --bucket {bucket_nombre}
+    extrae: "join(' ', [ReplicationConfiguration.Role, ReplicationConfiguration.Rules[0].Destination.Bucket])"
+    es: "arn:aws:iam::{cuenta}:role/{rol_nombre} arn:aws:s3:::{copia_nombre}"
+  - titulo: una versión nueva de index.html (tarea 5)
+    cuando: versionado
+    manual: >
+      cambia en index.html aquamarine por gainsboro (dos veces) y orange
+      por cornsilk, y súbelo (pieza «subir una carpeta» o la consola); la
+      web ({web_url}) cambia de color y «Show versions» enseña dos
+  - titulo: la copia recibe lo nuevo y no los borrados (tarea 7)
+    cuando: replicacion
+    manual: >
+      lo de antes de la regla no está en {copia_nombre}; sube otro cambio de
+      index.html (tres versiones), mira que llega a la copia y borra la
+      última versión en el origen: en la copia sigue

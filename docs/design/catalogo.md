@@ -21,6 +21,8 @@ Todo lo de AWS hecho en el máster, convertido en recetas, variantes y piezas. S
 | MP5164 | Windows Server desde Marketplace | 5 windows con rdp | `acmecorp` |
 | MP5164 | U02 T01–T03 Batch | 7 trabajos por lotes | `t01`, `t02`, `t03` |
 | MP5164 | Presupuesto de 1 USD | 9 presupuesto | `acmecorp` |
+| AWS Academy | Module 8 Activity 8: Work with Amazon S3 | 13 bucket compartido con aviso | — |
+| AWS Academy | Challenge Lab: web estática del café | 14 web estática en s3 | — |
 
 Redundancias juntadas: la red de cada región de la receta 11 es la mitad pública de la receta 1; la 2.5 también; las prácticas 03, 05 y A2 son la misma arquitectura con o sin auto scaling; la 02 y la A1 son el mismo ciclo de vida con distintos nombres.
 
@@ -130,6 +132,14 @@ Lo que hay que saber:
 - No cuenta peticiones, impuestos, mínimos de Standard-IA (128 KB y 30 días) ni replicación. La pantalla lo dice.
 - `nubeiro tarifa actualizar s3` pide los precios con `aws pricing get-products`, que solo responde en unas pocas regiones (us-east-1 entre ellas) y devuelve cada producto como un texto con JSON dentro. Learner Lab no la deja usar (AccessDenied, 2026-12-05); la cuenta del instituto sí. Sin permiso, se queda el archivo con su fecha.
 
+### 13 · bucket compartido con aviso
+Bucket `mompopcafe-<cuenta>` (la política de mediacouser solo deja tocar `mompopcafe-*`), las imágenes de una carpeta tuya en `images/`, el tema `s3NotificationTopic` con la política que deja publicar a S3 desde ese bucket, la suscripción de un correo y el aviso de `s3:ObjectCreated:*` y `s3:ObjectRemoved:*` bajo `images/`.
+Lo de IAM y la consola (revisar mompopuser, el grupo mediaco y mediacouser; entrar como mediacouser) y las pruebas como mediacouser van como comprobaciones a mano. Las imágenes del ejercicio están en el CLI Host: se traen con `scp`.
+
+### 14 · web estática en s3
+Bucket en us-east-1 sin el bloqueo de acceso público, con ACLs (BucketOwnerPreferred), alojamiento de web con `index.html` y política de lectura pública; la web de una carpeta tuya; versionado; dos reglas de ciclo de vida separadas para las versiones anteriores (Standard-IA a los 30 días, borrar a los 365); un segundo bucket con versionado en otra región y replicación de todo el bucket con `CafeRole`, sin lo que ya había.
+Al limpiar, lo que subió nubeiro se borra por su versión; lo que se suba después a mano (y sus réplicas) se borra antes con la acción «vaciar un bucket».
+
 ## Piezas
 
 Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece como acción en el explorador sobre su tipo de recurso.
@@ -139,14 +149,14 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 | red | vpc · subred · ip pública automática · internet gateway · nat gateway · ip elástica · tabla de rutas · ruta · asociar tabla · grupo de seguridad · regla (añadir, quitar) · nacl · regla de nacl (y de ping) · asociar nacl · endpoint (de gateway o de interfaz) · peering (crear, aceptar) |
 | cómputo | máquina · parar, arrancar, reiniciar · cambiar tipo · par de claves · contraseña de windows · volumen · adjuntar, soltar · ampliar volumen · imagen · plantilla de lanzamiento · nueva versión de plantilla · máquina desde plantilla · máquina windows |
 | balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado |
-| almacenamiento | bucket · subir fichero · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
+| almacenamiento | bucket · subir fichero · subir una carpeta · web estática · lectura pública · ciclo de vida de las versiones viejas · aviso de cambios a sns · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
-| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto |
+| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · tema de sns · correo al tema |
 
 ## Tipos de recurso del explorador
 
-vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto
+vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns
 
 ## Valores que cambian entre enunciados
 
