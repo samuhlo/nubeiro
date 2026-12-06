@@ -1,0 +1,21 @@
+pieza: iam-politica-a-grupo
+titulo: dar una política a un grupo de iam
+describe: >
+  Adjunta a un grupo de IAM una política ya hecha, por su ARN (las de AWS
+  empiezan por arn:aws:iam::aws:policy/).
+servicios: [iam]
+sobre: grupo-iam
+grupo: varios
+resumen: una política gestionada, por su arn
+valores:
+  grupo_iam:    { titulo: grupo, tipo: recurso, de: grupo-iam }
+  politica_arn: { titulo: política · arn, defecto: "arn:aws:iam::aws:policy/ReadOnlyAccess" }
+pasos:
+  - id: adjuntar
+    titulo: política del grupo
+    explica: >
+      Una política dice qué acciones se permiten sobre qué recursos. Las
+      gestionadas por AWS cubren los casos comunes; adjuntarla a un grupo se
+      la da a todos sus usuarios.
+    orden: aws iam attach-group-policy --group-name {grupo_iam} --policy-arn {politica_arn}
+    deshace: aws iam detach-group-policy --group-name {grupo_iam} --policy-arn {politica_arn}

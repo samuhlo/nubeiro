@@ -153,6 +153,8 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 | balanceo | grupo de destino · registrar una máquina · balanceador · listener · auto scaling · capacidad · política de escalado · la cronología de un auto scaling (sus actividades y los cambios de sus alarmas, en orden) |
 | almacenamiento | bucket · subir fichero · subir una carpeta · web estática · lectura pública · ciclo de vida de las versiones viejas · aviso de cambios a sns · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
+| bases de datos | grupo de subredes de rds · base de datos en rds (mariadb, mysql o postgresql; la contraseña la gestiona rds en secrets manager) · tabla de dynamodb (con o sin clave de ordenación) · poner un elemento. **Sin pasar por un lab** |
+| identidad | usuario de iam · grupo de iam · meter un usuario en un grupo · dar una política a un grupo. En Learner Lab IAM está cerrado: valen en la cuenta del instituto. **Sin pasar por un lab** |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
 | dentro de la máquina | formatear y montar un disco (fstab por UUID) · agrandar el sistema de archivos tras ampliar un disco · ver la máquina por dentro (cpu, memoria, discos, servicios) · cargar la cpu un rato. Van por Systems Manager; el mismo guion entra por ssh con `nubeiro entrar --pieza` |
 | por qué no llego | a una máquina (encendida y sana, ip pública, ruta a internet, grupo de seguridad, nacl) · a un balanceador (activo, de cara a internet, listener, grupo de seguridad, destinos sanos). Solo miran; son lo que pasa `nubeiro llega` |
@@ -160,7 +162,7 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 
 ## Tipos de recurso del explorador
 
-vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns
+vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · base de datos · tabla de dynamodb · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns · usuario de iam · grupo de iam · rol de iam
 
 ## Simulacros
 
@@ -206,4 +208,4 @@ Son los que el formulario pone delante. El resto va en «avanzado».
 
 ## Lo que falta de MP5162
 
-- El módulo se llama de bases de datos, pero lo guardado hasta ahora es almacenamiento (S3). Si llega una práctica de RDS o DynamoDB, entra aquí como receta nueva.
+- El módulo se llama de bases de datos, pero lo guardado hasta ahora es almacenamiento (S3). Para cuando llegue una práctica de RDS o DynamoDB ya hay piezas y tipos de recurso (2026-12-06), escritos contra los modelos de AWS CLI y sin pasar por un lab: la primera práctica dirá qué les falta, y de ella saldrá la receta.

@@ -385,7 +385,7 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 - En las órdenes de un tipo valen `{id}`, `{nombre}`, `{region}`, `{cuenta}`, y en etiquetar `{clave}` y `{valor}`.
 - Ojo con `--filters` en la orden de lista: las relaciones añaden el suyo y AWS CLI se queda con el último; un filtro propio del tipo va en `elementos` (`Reservations[].Instances[?State.Name != 'terminated'][]`).
 
-El catálogo trae los 34 tipos de `catalogo.md`; una prueba compila todas sus expresiones.
+El catálogo trae los tipos de `catalogo.md`; una prueba compila todas sus expresiones.
 
 Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
 

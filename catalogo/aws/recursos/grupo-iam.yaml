@@ -1,0 +1,27 @@
+# Tipo de recurso «grupo-iam» para el explorador. Formato en docs/design/recetas.md.
+recurso: grupo-iam
+titulo: grupo de iam
+que_es: >
+  Un conjunto de usuarios que comparten permisos: lo que se le permite al
+  grupo se le permite a cada uno de los que están dentro.
+plural: grupos de iam
+grupo: varios
+orden: 5
+servicio: IAM
+global: sí
+lista:
+  orden: aws iam list-groups
+  elementos: "Groups[]"
+  id: GroupName
+  nombre: GroupName
+  columnas:
+    creado: CreateDate
+ver:
+  orden: aws iam get-group --group-name {id}
+  campos:
+    - { titulo: arn, valor: Group.Arn }
+    - { titulo: creado, valor: Group.CreateDate }
+  listas:
+    - { titulo: usuarios, elementos: "Users[]", texto: UserName }
+consola: "iam/home#/groups/details/{id}"
+borrar: aws iam delete-group --group-name {id}
