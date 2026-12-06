@@ -181,7 +181,8 @@ func (a *app) ayuda() int {
       --canal preview|estable · --version <v> · --en-seco
   nubeiro volver              vuelve a la versión anterior
   nubeiro instalar            lo mismo que actualizar, también si aún no está instalado
-  nubeiro desinstalar         quita el programa; --todo quita además configuración y ejecuciones
+  nubeiro desinstalar         quita el programa y deja tu configuración y tus ejecuciones
+      --todo                  las quita también, tras escribir nubeiro (--confirmar nubeiro)
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto
 `)

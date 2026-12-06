@@ -15,7 +15,7 @@ Cómo se numera, se instala, se comprueba y se publica nubeiro. La decisión de 
 
 SemVer con tres números; los tags llevan `v`. `VERSION` nombra la próxima entrega y el binario la recibe al construir. Un tag y sus adjuntos no se cambian después de publicados: un arreglo es la versión siguiente.
 
-Quien sigue **preview** recibe también las estables; quien sigue **estable**, solo esas. Elegir por canal nunca baja de versión; `--version` sí puede.
+Quien sigue **preview** recibe también las estables; quien sigue **estable**, solo esas. Elegir por canal nunca baja de versión; `--version` sí puede, y no se combina con `--canal`. Bajar a una versión concreta no saca de preview: el siguiente `nubeiro actualizar` vuelve a la más nueva. Instalar una alpha por su número pasa la instalación a preview.
 
 ## Instalación
 
@@ -46,7 +46,7 @@ Sin canal ni versión se instala la estable. Si la consulta contesta bien y aún
 | Versión en uso, canal y anterior | `~/.local/share/nubeiro/instalacion.json` |
 | El enlace | `~/.local/bin/nubeiro` |
 
-Se guardan la versión en uso y la anterior; `nubeiro volver` las cambia. No se usa sudo, no se tocan `~/.config/nubeiro`, `~/.local/state/nubeiro` ni `~/.aws`, y tampoco los archivos de arranque de la shell: si `~/.local/bin` no está en el PATH, se dice. Un `nubeiro` que ya estuviera en `~/.local/bin` sin haberlo puesto el instalador no se pisa.
+Se guardan la versión en uso y la anterior; `nubeiro volver` las cambia. `nubeiro desinstalar` quita el programa y deja lo del usuario; con `--todo` lo quita también, tras escribir `nubeiro`. No se usa sudo, no se tocan `~/.config/nubeiro`, `~/.local/state/nubeiro` ni `~/.aws`, y tampoco los archivos de arranque de la shell: si `~/.local/bin` no está en el PATH, se dice. Un `nubeiro` que ya estuviera en `~/.local/bin` sin haberlo puesto el instalador no se pisa.
 
 Plataformas: `linux-amd64` y `darwin-arm64`. Requisitos del instalador: Bash, curl, certificados y `sha256sum` o `shasum`. AWS CLI es un requisito de uso y no se instala: `doctor` dice si falta.
 

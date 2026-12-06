@@ -1,7 +1,7 @@
 name: Comprobaciones
 on:
   push:
-    branches: [main, distribucion]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:

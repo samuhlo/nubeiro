@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/samuhlo/nubeiro/internal/entrega"
@@ -30,7 +31,17 @@ func instaladorDelSistema(r hogar.Rutas) *entrega.Instalador {
 		api = "https://api.github.com"
 	}
 	return &entrega.Instalador{
-		Cliente:    &http.Client{Timeout: 5 * time.Minute},
+		Cliente: &http.Client{
+			Timeout: 5 * time.Minute,
+			// GUARD -> GitHub redirige las descargas a otro servidor: tampoco
+			// ahí se sale de HTTPS.
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 10 {
+					return errors.New("demasiadas redirecciones")
+				}
+				return entrega.URLSegura(req.URL.String())
+			},
+		},
 		API:        api,
 		Repo:       repositorio,
 		Plataforma: runtime.GOOS + "-" + runtime.GOARCH,
@@ -64,6 +75,9 @@ func (a *app) instalar(orden string, args []string) int {
 	sueltos, err := leerOpciones(fs, args)
 	if err != nil || len(sueltos) != 0 {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", uso)
+	}
+	if *canal != "" && *pedida != "" {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "--canal y --version no van juntos: una versión concreta no se elige por canal")
 	}
 	p := entrega.Peticion{Version: *pedida}
 	if *canal != "" {
@@ -157,9 +171,23 @@ func (a *app) desinstalar(args []string) int {
 	fs := flag.NewFlagSet("desinstalar", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	todo := fs.Bool("todo", false, "quita también configuración y ejecuciones")
+	confirmar := fs.String("confirmar", "", "la palabra nubeiro")
 	sueltos, err := leerOpciones(fs, args)
 	if err != nil || len(sueltos) != 0 {
-		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro desinstalar [--todo]")
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro desinstalar [--todo [--confirmar nubeiro]]")
+	}
+	// GUARD -> Lo del usuario solo se borra tras escribirlo, como en borrar y
+	// limpiar; sin confirmar no se quita nada, tampoco el programa.
+	if *todo {
+		conf := *confirmar
+		if conf == "" {
+			fmt.Fprint(a.sal, "escribe nubeiro para borrar también tu configuración y tus ejecuciones: ")
+			conf, _ = a.leerLinea()
+			fmt.Fprintln(a.sal)
+		}
+		if strings.TrimSpace(conf) != "nubeiro" {
+			return a.fallo(1, "SIN_CONFIRMAR", "reason", "no se ha escrito nubeiro; no se quita nada")
+		}
 	}
 	quitado, err := a.entrega.Desinstalar()
 	var filas []plano.Fila

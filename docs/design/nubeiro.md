@@ -74,6 +74,7 @@ internal/explorar      listar, detalle, relaciones, acciones
 internal/comprobar     comprobaciones e informe
 internal/pantalla      vistas de pantalla completa
 internal/plano         salida línea a línea y JSON
+internal/entrega       versiones, canales, instalar, actualizar y volver (ADR 0006)
 catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 
@@ -91,6 +92,10 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
     ordenes.sh           las órdenes lanzadas, en orden, repetibles
     ficheros/            user-data y JSON con sus sustituciones hechas
     informe.md           si se pidió
+~/.local/share/nubeiro/
+  versiones/<versión>/   el programa instalado: la versión en uso y la anterior
+  instalacion.json       versión en uso, canal y anterior
+~/.local/bin/nubeiro     enlace a la versión en uso
 ~/.aws/                  las credenciales, donde las pone AWS CLI
 ```
 

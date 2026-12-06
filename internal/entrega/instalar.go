@@ -138,6 +138,11 @@ func (i *Instalador) Planear(ctx context.Context, p Peticion) (Plan, error) {
 			return Plan{}, fallo("SIN_VERSION", "no hay una versión %s publicada para %s", v, i.Plataforma)
 		}
 		plan.Entrega, plan.Canal = e, v.Canal()
+		// MOTIVO -> Bajar a una versión concreta no saca del canal preview:
+		// el siguiente «actualizar» vuelve a la más nueva.
+		if instalado && estado.Canal == Preview {
+			plan.Canal = Preview
+		}
 		plan.Destino = i.binario(v.String())
 		return plan, nil
 	}
@@ -218,6 +223,12 @@ func (i *Instalador) Aplicar(ctx context.Context, plan Plan) error {
 	version := plan.Entrega.Version.String()
 	if err := os.MkdirAll(i.Raiz, 0o755); err != nil {
 		return err
+	}
+	// Lo que dejó a medias una instalación que se cortó.
+	if restos, err := filepath.Glob(filepath.Join(i.Raiz, "descarga-*")); err == nil {
+		for _, resto := range restos {
+			os.RemoveAll(resto)
+		}
 	}
 	// MOTIVO -> Se baja dentro de la raíz para que ponerlo en su sitio sea un
 	// cambio de nombre en el mismo disco.
@@ -360,8 +371,9 @@ func (i *Instalador) Desinstalar() ([]string, error) {
 // maxBinario corta una descarga que no puede ser nubeiro.
 const maxBinario = 200 << 20
 
-// urlSegura deja pasar HTTPS y, para las pruebas, este mismo equipo.
-func urlSegura(direccion string) error {
+// URLSegura deja pasar HTTPS y, para las pruebas, este mismo equipo. Vale
+// también para las redirecciones de una descarga.
+func URLSegura(direccion string) error {
 	u, err := url.Parse(direccion)
 	if err == nil {
 		equipo := u.Hostname()
@@ -373,7 +385,7 @@ func urlSegura(direccion string) error {
 }
 
 func (i *Instalador) pedir(ctx context.Context, direccion string) (*http.Response, error) {
-	if err := urlSegura(direccion); err != nil {
+	if err := URLSegura(direccion); err != nil {
 		return nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, direccion, nil)

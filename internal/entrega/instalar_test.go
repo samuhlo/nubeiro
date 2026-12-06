@@ -157,8 +157,49 @@ func TestElCanalNoBajaDeVersion(t *testing.T) {
 	if instalar(t, i, Peticion{Version: "0.1.0"}); enUso(t, i) != "0.1.0" {
 		t.Errorf("en uso %s", enUso(t, i))
 	}
-	if e, _, _ := i.Estado(); e.Canal != Estable || e.Anterior != "0.2.0-alpha.1" {
+	// MOTIVO -> Bajar a una versión concreta no saca del canal: quien sigue
+	// preview vuelve a la más nueva con el siguiente «actualizar».
+	if e, _, _ := i.Estado(); e.Canal != Preview || e.Anterior != "0.2.0-alpha.1" {
 		t.Errorf("estado %+v", e)
+	}
+	if plan := instalar(t, i, Peticion{}); plan.Entrega.Version.String() != "0.2.0-alpha.1" {
+		t.Errorf("tras bajar, actualizar elige %s", plan.Entrega.Version)
+	}
+}
+
+func TestElCanalDeUnaVersionPedida(t *testing.T) {
+	// Sin instalación, el canal es el de la versión.
+	_, i := nuevoPublicado(t, "0.1.0", "0.2.0-alpha.1")
+	instalar(t, i, Peticion{Version: "0.1.0"})
+	if e, _, _ := i.Estado(); e.Canal != Estable {
+		t.Errorf("estable pedida por número: %+v", e)
+	}
+	// Una alpha pasa la instalación a preview: en estable no podría seguir.
+	instalar(t, i, Peticion{Version: "0.2.0-alpha.1"})
+	if e, _, _ := i.Estado(); e.Canal != Preview {
+		t.Errorf("alpha pedida por número: %+v", e)
+	}
+}
+
+func TestAplicarQuitaDescargasQueQuedaronAMedias(t *testing.T) {
+	_, i := nuevoPublicado(t, "0.1.0")
+	resto := filepath.Join(i.Raiz, "descarga-vieja")
+	os.MkdirAll(resto, 0o755)
+	os.WriteFile(filepath.Join(resto, "nubeiro"), []byte("a medias"), 0o600)
+	instalar(t, i, Peticion{})
+	if restos, _ := filepath.Glob(filepath.Join(i.Raiz, "descarga-*")); len(restos) != 0 {
+		t.Errorf("quedan descargas: %v", restos)
+	}
+}
+
+func TestUnaRedireccionNoSaleDeHTTPS(t *testing.T) {
+	if err := URLSegura("https://objects.githubusercontent.com/x"); err != nil {
+		t.Errorf("https: %v", err)
+	}
+	for _, mala := range []string{"http://objects.githubusercontent.com/x", "ftp://ejemplo.test/x", "http://127.0.0.1.ejemplo.test/x", "://"} {
+		if codigoDe(URLSegura(mala)) != "URL_INSEGURA" {
+			t.Errorf("%s se da por buena", mala)
+		}
 	}
 }
 

@@ -108,8 +108,8 @@ salida="$(nubeiro actualizar)"
 tiene "$salida" 'al día' || falla 'la segunda vez no dice que está al día' "$salida"
 nubeiro doctor > "$area/doctor.txt" || falla 'doctor falla tras actualizar' "$(cat "$area/doctor.txt")"
 
-paso '006 repetir la instalación no rompe nada'
-salida="$(instalar)"
+paso '006 repetir la instalación, con el canal dicho, no rompe nada'
+salida="$(instalar --canal preview)"
 [[ "$(en_uso)" == "nubeiro $version" ]] || falla "en uso: $(en_uso)" "$salida"
 
 paso '007 una versión cuyo binario no es el de su suma no se instala'
@@ -133,6 +133,11 @@ foto > "$area/despues.txt"
 cmp -s "$area/antes.txt" "$area/despues.txt" || falla 'cambió algo de ~/.config/nubeiro o ~/.local/state/nubeiro' "$(cat "$area/antes.txt" "$area/despues.txt")"
 
 paso '010 desinstalar quita el programa y deja lo del usuario'
+set +e
+salida="$(nubeiro desinstalar --todo < /dev/null 2>&1)"
+codigo=$?
+set -e
+[[ "$codigo" == 1 && -f "$HOME/.config/nubeiro/perfil.yaml" && -L "$HOME/.local/bin/nubeiro" ]] || falla 'desinstalar --todo sin confirmar ha quitado algo' "$salida"
 nubeiro desinstalar > /dev/null
 [[ ! -e "$HOME/.local/bin/nubeiro" && ! -L "$HOME/.local/bin/nubeiro" ]] || falla 'el enlace sigue'
 [[ ! -e "$HOME/.local/share/nubeiro" ]] || falla 'las versiones siguen'
