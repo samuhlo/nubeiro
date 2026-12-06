@@ -9,6 +9,7 @@ import (
 
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
@@ -31,26 +32,11 @@ func (a *app) identidadDeLaOrden(args []string) ([]string, int) {
 	if len(args) > 0 && (args[0] == "encargo" || args[0] == "identidad") {
 		return args, 0
 	}
-	var resto []string
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		nombre, pegado := strings.CutPrefix(strings.TrimPrefix(arg, "-"), "-identidad=")
-		switch {
-		case arg == "--":
-			resto = append(resto, args[i:]...)
-			i = len(args)
-		case arg == "--identidad" || arg == "-identidad":
-			if i+1 >= len(args) {
-				return nil, a.fallo(2, "OPCION_NO_VALE", "reason", "di cuál: --identidad <nombre>")
-			}
-			i++
-			a.identidad = args[i]
-		case pegado:
-			a.identidad = nombre
-		default:
-			resto = append(resto, arg)
-		}
+	resto, pedida, falta := sacarOpcion(args, "identidad")
+	if falta {
+		return nil, a.fallo(2, "OPCION_NO_VALE", "reason", "di cuál: --identidad <nombre>")
 	}
+	a.identidad = pedida
 	if a.identidad != "" {
 		if _, err := a.hogar(); err != nil {
 			pedida := a.identidad
@@ -64,6 +50,56 @@ func (a *app) identidadDeLaOrden(args []string) ([]string, int) {
 		}
 	}
 	return resto, 0
+}
+
+// sacarOpcion quita «--nombre dato» (o «--nombre=dato») de los argumentos de
+// una orden y devuelve el dato; lo de detrás de «--» no se mira. falta dice
+// que la opción vino sin su dato.
+func sacarOpcion(args []string, nombre string) (resto []string, dato string, falta bool) {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		pegado, esPegado := strings.CutPrefix(strings.TrimPrefix(arg, "-"), "-"+nombre+"=")
+		switch {
+		case arg == "--":
+			return append(resto, args[i:]...), dato, false
+		case arg == "--"+nombre || arg == "-"+nombre:
+			if i+1 >= len(args) {
+				return nil, "", true
+			}
+			i++
+			dato = args[i]
+		case esPegado:
+			dato = pegado
+		default:
+			resto = append(resto, arg)
+		}
+	}
+	return resto, dato, false
+}
+
+// iaDeLaOrden saca «--modelo» y «--esfuerzo» de las órdenes que preguntan a
+// la ia: valen para esa sola vez y no se guardan.
+// MOTIVO -> Se sacan antes de repartir porque «pregunta» toma todos sus
+// argumentos como texto: las opciones no pueden acabar dentro de la petición.
+func (a *app) iaDeLaOrden(args []string) ([]string, int) {
+	a.eleccion = ia.Eleccion{}
+	if len(args) == 0 {
+		return args, 0
+	}
+	switch {
+	case args[0] == "pregunta", args[0] == "arreglo", args[0] == "enunciado":
+	case args[0] == "receta" && len(args) > 1 && args[1] == "nueva":
+	default:
+		return args, 0
+	}
+	var falta bool
+	if args, a.eleccion.Modelo, falta = sacarOpcion(args, "modelo"); falta {
+		return nil, a.fallo(2, "OPCION_NO_VALE", "reason", "di cuál: --modelo <modelo>")
+	}
+	if args, a.eleccion.Esfuerzo, falta = sacarOpcion(args, "esfuerzo"); falta {
+		return nil, a.fallo(2, "OPCION_NO_VALE", "reason", "di cuál: --esfuerzo <nivel>")
+	}
+	return args, 0
 }
 
 // perfilDe es el perfil con la identidad con la que se lanzó una ejecución:

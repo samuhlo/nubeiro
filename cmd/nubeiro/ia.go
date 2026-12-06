@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,18 +53,206 @@ func motorDesconocido(ms ia.Motores, nombre string) error {
 	return &errorOrden{2, "MOTOR_DESCONOCIDO", []string{"motor", nombre, "reason", "no hay ningún motor con ese nombre; están " + strings.Join(ms.Nombres, ", ")}}
 }
 
-// validarIA mira un dato de ia contra los motores antes de guardarlo.
-func (a *app) validarIA(clave, dato string) error {
+// prepararIA mira un dato de ia contra los motores antes de guardarlo y lo
+// devuelve como se guarda: de un modelo, su nombre entero.
+func (a *app) prepararIA(clave, dato string) (string, error) {
 	ms, err := a.motoresIA()
 	if err != nil {
-		return err
+		return "", err
 	}
-	if clave == "ia.motor" && dato != "" {
+	switch {
+	case dato == "":
+	case clave == "ia.motor":
 		if _, ok := ms.Motor(dato); !ok {
-			return motorDesconocido(ms, dato)
+			return "", motorDesconocido(ms, dato)
 		}
+	case clave == "ia.modelo":
+		m, _, err := a.motorElegido()
+		if err != nil {
+			return "", err
+		}
+		dato, _, err = a.resolverModelo(m, dato)
+		return dato, err
+	case clave == "ia.esfuerzo":
+		m, _, err := a.motorElegido()
+		if err != nil {
+			return "", err
+		}
+		return dato, esfuerzoVale(m, dato)
+	}
+	return dato, nil
+}
+
+// motorElegido es el motor de las preferencias, o el fallo que dice cómo
+// elegir uno.
+func (a *app) motorElegido() (ia.Motor, hogar.Preferencias, error) {
+	h, err := a.hogar()
+	if err != nil {
+		return ia.Motor{}, hogar.Preferencias{}, &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
+	}
+	ms, err := a.motoresIA()
+	if err != nil {
+		return ia.Motor{}, h.Preferencias, err
+	}
+	nombre := h.Preferencias.IA.Motor
+	if nombre == "" {
+		return ia.Motor{}, h.Preferencias, &errorOrden{1, "SIN_AGENTE", []string{"reason", "no hay ninguna ia elegida" + comoEntrar(ms, a.tiene)}}
+	}
+	m, ok := ms.Motor(nombre)
+	if !ok {
+		return ia.Motor{}, h.Preferencias, motorDesconocido(ms, nombre)
+	}
+	return m, h.Preferencias, nil
+}
+
+func esfuerzoVale(m ia.Motor, esfuerzo string) error {
+	switch {
+	case m.ConEsfuerzo == "":
+		return &errorOrden{2, "ESFUERZO_NO_VALE", []string{"motor", m.Nombre, "esfuerzo", esfuerzo, "reason", m.Nombre + " no tiene esfuerzo que elegir"}}
+	case len(m.Esfuerzos) > 0 && !slices.Contains(m.Esfuerzos, esfuerzo):
+		return &errorOrden{2, "ESFUERZO_NO_VALE", []string{"motor", m.Nombre, "esfuerzo", esfuerzo, "reason", m.Nombre + " admite " + strings.Join(m.Esfuerzos, ", ")}}
 	}
 	return nil
+}
+
+// modelosDe son los modelos de un motor. Si no puede listarlos y es porque
+// no hay sesión, lo dice así.
+func (a *app) modelosDe(m ia.Motor) (modelos []string, fija bool, err error) {
+	s := a.sitioIA()
+	if !a.tiene(m.Programa) && len(m.Modelos.Lista) == 0 {
+		return nil, false, &errorOrden{1, "FALTA_PROGRAMA", []string{"motor", m.Nombre, "programa", m.Programa, "reason", "no está instalado"}}
+	}
+	modelos, fija, err = s.Modelos(context.Background(), m)
+	switch {
+	case err == nil || errors.Is(err, ia.ErrSinLista):
+		return modelos, fija, err
+	case !s.Mirar(context.Background(), m).Sesion:
+		return nil, false, &errorOrden{1, "SIN_SESION", []string{"motor", m.Nombre, "reason", "sin sesión no se pueden ver sus modelos; entra con «nubeiro ia entrar " + m.Nombre + "»"}}
+	}
+	return nil, false, &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", err.Error()}}
+}
+
+// resolverModelo da el nombre entero de un modelo a partir de lo escrito: el
+// nombre tal cual o un trozo que solo tenga uno. Con una lista fija (alias),
+// un nombre que no está en ella vale tal cual y se avisa.
+func (a *app) resolverModelo(m ia.Motor, escrito string) (nombre, aviso string, err error) {
+	modelos, fija, err := a.modelosDe(m)
+	if errors.Is(err, ia.ErrSinLista) {
+		return escrito, "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if slices.Contains(modelos, escrito) {
+		return escrito, "", nil
+	}
+	if fija {
+		return escrito, "no está entre los de " + m.Nombre + " (" + strings.Join(modelos, ", ") + "): se usará tal cual", nil
+	}
+	var asi []string
+	for _, modelo := range modelos {
+		if strings.Contains(strings.ToLower(modelo), strings.ToLower(escrito)) {
+			asi = append(asi, modelo)
+		}
+	}
+	switch len(asi) {
+	case 1:
+		return asi[0], "", nil
+	case 0:
+		return "", "", &errorOrden{2, "MODELO_DESCONOCIDO", []string{"motor", m.Nombre, "modelo", escrito, "reason", m.Nombre + " no tiene ninguno así; mira «nubeiro ia modelo»"}}
+	}
+	return "", "", &errorOrden{2, "MODELO_AMBIGUO", []string{"motor", m.Nombre, "modelo", escrito, "reason", "hay varios así: " + strings.Join(asi, ", ")}}
+}
+
+// iaModelo lista los modelos del motor elegido o guarda uno.
+//
+//	nubeiro ia modelo [<modelo>]
+func (a *app) iaModelo(args []string, comoJSON bool) int {
+	if len(args) > 1 {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", usoIA)
+	}
+	m, pr, err := a.motorElegido()
+	if err != nil {
+		return a.informar(err)
+	}
+	if len(args) == 0 {
+		modelos, _, err := a.modelosDe(m)
+		if errors.Is(err, ia.ErrSinLista) {
+			plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Nada, Clave: m.Nombre, Valor: "no dice cuáles son sus modelos · pon uno con: nubeiro ia modelo <modelo>"}})
+			return 0
+		}
+		if err != nil {
+			return a.informar(err)
+		}
+		return a.listaDeIA("modelo", "modelos", "modelo", m, modelos, pr.IA.Modelo, comoJSON)
+	}
+	nombre, aviso, err := a.resolverModelo(m, args[0])
+	if err != nil {
+		return a.informar(err)
+	}
+	o, err := hogar.CambiarOpcion(a.rutas, "ia.modelo", nombre)
+	if err != nil {
+		return a.opcionNoVale(err)
+	}
+	if comoJSON {
+		a.escribirJSON(o)
+		return 0
+	}
+	filas := []plano.Fila{filaOpcion(o)}
+	if aviso != "" {
+		filas = append(filas, plano.Fila{Marca: plano.Nada, Clave: "aviso", Valor: aviso})
+	}
+	plano.Escribir(a.sal, filas)
+	return 0
+}
+
+// iaEsfuerzo lista los niveles del motor elegido o guarda uno.
+//
+//	nubeiro ia esfuerzo [<nivel>]
+func (a *app) iaEsfuerzo(args []string, comoJSON bool) int {
+	if len(args) > 1 {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", usoIA)
+	}
+	m, pr, err := a.motorElegido()
+	if err != nil {
+		return a.informar(err)
+	}
+	if len(args) == 0 {
+		return a.listaDeIA("esfuerzo", "esfuerzos", "nivel", m, m.Esfuerzos, pr.IA.Esfuerzo, comoJSON)
+	}
+	o, err := a.cambiarOpcion("ia.esfuerzo", args[0])
+	if err != nil {
+		return a.opcionNoVale(err)
+	}
+	return a.enseñarOpcion(o, comoJSON)
+}
+
+// listaDeIA enseña los modelos o los esfuerzos de un motor, con ▸ en el elegido.
+func (a *app) listaDeIA(que, plural, dato string, m ia.Motor, lista []string, elegido string, comoJSON bool) int {
+	if comoJSON {
+		for _, x := range lista {
+			linea := map[string]any{que: x}
+			if x == elegido {
+				linea["en_uso"] = true
+			}
+			a.escribirJSON(linea)
+		}
+		return 0
+	}
+	fmt.Fprintln(a.sal, "nubeiro · ia · "+plural+" de "+m.Nombre)
+	var filas [][]string
+	for _, x := range lista {
+		marca := ""
+		if x == elegido {
+			marca = "▸"
+		}
+		filas = append(filas, []string{marca, x})
+	}
+	plano.Tabla(a.sal, filas)
+	if elegido == "" {
+		fmt.Fprintln(a.sal, "elige uno: nubeiro ia "+que+" <"+dato+"> · sin elegir, el que "+m.Nombre+" use de serie")
+	}
+	return 0
 }
 
 // estadoMotor es un motor mirado, como se enseña en una línea.
@@ -153,6 +342,10 @@ func (a *app) ia(args []string) int {
 			return a.opcionNoVale(err)
 		}
 		return a.enseñarOpcion(o, comoJSON)
+	case "modelo":
+		return a.iaModelo(sueltos[1:], comoJSON)
+	case "esfuerzo":
+		return a.iaEsfuerzo(sueltos[1:], comoJSON)
 	case "entrar":
 		return a.iaEntrar(sueltos[1:])
 	case "salir":

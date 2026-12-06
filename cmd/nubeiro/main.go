@@ -24,6 +24,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
@@ -52,6 +53,9 @@ type app struct {
 	// identidad es la identidad pedida para esta sola orden (--identidad);
 	// vacía, vale la del encargo abierto o la que está en uso.
 	identidad string
+	// eleccion son el modelo y el esfuerzo pedidos para esta sola orden
+	// (--modelo, --esfuerzo); vacíos, valen los guardados.
+	eleccion ia.Eleccion
 
 	// piezaSuelta es una pieza montada al vuelo (una orden libre): se suma al
 	// catálogo mientras dura la orden.
@@ -106,6 +110,9 @@ func main() {
 func (a *app) ejecutar(args []string) int {
 	args, codigo := a.identidadDeLaOrden(args)
 	if codigo != 0 {
+		return codigo
+	}
+	if args, codigo = a.iaDeLaOrden(args); codigo != 0 {
 		return codigo
 	}
 	if len(args) == 0 || args[0] == "-once" || args[0] == "--once" || args[0] == "-vista" || args[0] == "--vista" {
@@ -244,6 +251,11 @@ func (a *app) ayuda() int {
                               programa del motor (abre el navegador) y comprueba la sesión
   nubeiro ia salir [motor]    cierra su sesión
   nubeiro ia motor <nombre>   elige con cuál se pregunta: claude, openai o uno tuyo
+  nubeiro ia modelo [<modelo>]   lista los modelos del motor elegido, o guarda uno (vale un trozo
+                              del nombre si solo hay uno así)
+  nubeiro ia esfuerzo [<nivel>]  lista los niveles de esfuerzo del motor, o guarda uno
+      --modelo <m> · --esfuerzo <nivel>  en pregunta, arreglo, enunciado y receta nueva --desde:
+                              otro modelo u otro esfuerzo solo para esa orden
   nubeiro enunciado <fichero> de un enunciado (texto o pdf) saca qué receta lo cubre, qué queda
                               fuera y una hoja de valores con sus nombres (--receta r · -o hoja)
   nubeiro pregunta <texto>    pregunta cómo hacer algo con nubeiro

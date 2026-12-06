@@ -219,7 +219,38 @@ Después, en n_ein, basta con pegar el enunciado. El agente trabaja con la líne
 
 ## Con IA
 
-nubeiro puede pedir ayuda a una IA: un programa al que le entra una petición de texto y contesta texto. Se dice cuál en `~/.config/nubeiro/preferencias.yaml`:
+nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia sesión por su cuenta ni guarda claves: lanza el programa que ya sabe entrar con cada una. A eso lo llama **motor**: `claude` (tu suscripción de Claude, por Claude Code) y `openai` (tu plan de ChatGPT, por Pi).
+
+```bash
+nubeiro ia                      # los motores: si su programa está, si su sesión vale y cuál se usa
+nubeiro ia entrar claude        # suelta la terminal al inicio de sesión (abre el navegador) y comprueba
+nubeiro ia entrar openai        # lo mismo con tu plan de ChatGPT
+nubeiro ia motor openai         # con cuál se pregunta; el primero con el que entras queda elegido
+nubeiro ia modelo               # los modelos del motor elegido
+nubeiro ia modelo opus          # guarda uno; vale un trozo del nombre si solo hay uno así
+nubeiro ia esfuerzo high        # cuánto piensa antes de contestar; sin nivel, lista los que hay
+nubeiro ia salir                # cierra la sesión del motor elegido
+```
+
+Motor, modelo y esfuerzo quedan en `preferencias.yaml` (`ia:`) y también se cambian desde opciones (`ia.motor`, `ia.modelo`, `ia.esfuerzo`). Sin modelo o sin esfuerzo elegidos, vale el que el motor use de serie. Para una sola orden, `--modelo <m>` y `--esfuerzo <nivel>`:
+
+```bash
+nubeiro pregunta --modelo haiku --esfuerzo low cómo listo mis buckets
+```
+
+Los modelos de `openai` salen de lo que tu plan ofrece; los de `claude` son sus alias (`fable`, `opus`, `sonnet`, `haiku`), y también vale un nombre entero. La sesión de Pi para nubeiro va en su propia carpeta (`~/.config/nubeiro/ia/openai`), aparte de la de n_ein o la de un Pi suelto; la de Claude Code es la del propio `claude`. Si una orden con IA falla porque no has entrado o la sesión se acabó, lo dice y da la orden para entrar.
+
+Cada motor es un dato: su programa y sus órdenes están en un archivo. Para añadir otro (uno local, otro cliente) o cambiar uno, escribe el tuyo en `~/.config/nubeiro/ia.yaml` con la forma del de serie:
+
+```yaml
+motores:
+  local:
+    titulo: llama en casa
+    programa: ollama
+    pregunta: ollama run llama3      # recibe la petición por la entrada y contesta por la salida
+```
+
+Y si prefieres escribir tú la orden entera, sigue valiendo la línea `agente` de `preferencias.yaml`, que gana al motor:
 
 ```yaml
 agente: claude -p --tools ""
@@ -236,7 +267,7 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 `receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como receta propia y la pasa por el mismo validador que `receta comprobar`; si sale con errores, se los devuelve una vez. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
 
-La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
+La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin motor elegido ni `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 
 ## Opciones: personalizar sin abrir archivos
 
@@ -280,7 +311,7 @@ Manda, por este orden: la `--identidad` de la orden, la del encargo abierto si f
 
 | Carpeta | Qué hay |
 | :--- | :--- |
-| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml` y tus archivos propios. |
+| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml`, tus archivos propios, y en `ia/` la sesión de los motores de IA que la guardan ahí. |
 | `~/.local/state/nubeiro/` | Las ejecuciones, cada una con sus órdenes. |
 | `~/.local/share/nubeiro/` | El programa: la versión en uso y la anterior. |
 | `~/.aws/` | Las credenciales, donde las pone AWS CLI. |

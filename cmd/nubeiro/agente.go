@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -65,7 +66,11 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 // lineaDeLaIA es la orden con la que se pregunta: la de «agente:» si está
 // escrita (motor nil) o la del motor elegido.
 func (a *app) lineaDeLaIA(pr hogar.Preferencias) ([]string, *ia.Motor, error) {
+	deEstaVez := a.eleccion != ia.Eleccion{}
 	if linea := strings.TrimSpace(pr.Agente); linea != "" {
+		if deEstaVez {
+			return nil, nil, &errorOrden{2, "OPCION_NO_VALE", []string{"reason", "con «agente:» escrito a mano, el modelo y el esfuerzo van en esa línea; quítala para usar el motor (nubeiro opciones agente --quitar)"}}
+		}
 		args, err := orden.Partir(linea)
 		if err != nil || len(args) == 0 {
 			return nil, nil, &errorOrden{1, "SIN_AGENTE", []string{"reason", "«agente: " + linea + "» no se entiende como una orden"}}
@@ -83,7 +88,14 @@ func (a *app) lineaDeLaIA(pr hogar.Preferencias) ([]string, *ia.Motor, error) {
 	if !ok {
 		return nil, nil, motorDesconocido(ms, pr.IA.Motor)
 	}
-	return a.sitioIA().LineaPregunta(m, ia.Eleccion{Modelo: pr.IA.Modelo, Esfuerzo: pr.IA.Esfuerzo}), &m, nil
+	// Lo pedido para esta orden gana a lo guardado.
+	e := ia.Eleccion{Modelo: cmp.Or(a.eleccion.Modelo, pr.IA.Modelo), Esfuerzo: cmp.Or(a.eleccion.Esfuerzo, pr.IA.Esfuerzo)}
+	if a.eleccion.Esfuerzo != "" {
+		if err := esfuerzoVale(m, e.Esfuerzo); err != nil {
+			return nil, nil, err
+		}
+	}
+	return a.sitioIA().LineaPregunta(m, e), &m, nil
 }
 
 // comoEntrar dice con qué motores se puede entrar: los que tienen su

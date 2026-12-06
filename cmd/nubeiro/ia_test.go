@@ -281,3 +281,216 @@ func TestSinSesionLasOrdenesConIADicenComoEntrar(t *testing.T) {
 		t.Errorf("código %d, %s", codigo, p.err)
 	}
 }
+
+func listaDePi(p *prueba) string {
+	return "pi --agent-dir " + filepath.Join(p.rutas.Config, "ia", "openai") + " --list-models"
+}
+
+const modelosDePi = "" +
+	"provider  model          context  max-out  thinking  images\n" +
+	"openai    gpt-5.5        272K     128K     yes       yes   \n" +
+	"openai    gpt-5.5-pro    1.1M     128K     yes       yes   \n" +
+	"openai    gpt-5.3-codex  400K     128K     yes       yes   \n"
+
+func TestIAModeloYEsfuerzoSeEligenYSeUsan(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMotores(p)
+	p.correr("ia", "motor", "claude")
+	if codigo := p.correr("ia", "modelo"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	want := "nubeiro · ia · modelos de claude\n" +
+		"  fable\n  opus\n  sonnet\n  haiku\n" +
+		"elige uno: nubeiro ia modelo <modelo> · sin elegir, el que claude use de serie\n"
+	if p.sal.String() != want {
+		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
+	}
+	if codigo := p.correr("ia", "modelo", "opus"); codigo != 0 || p.sal.String() != "[ok]   ia.modelo   opus   [preferencias]\n" {
+		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	p.correr("ia", "modelo")
+	if !strings.Contains(p.sal.String(), "  fable\n▸ opus\n  sonnet\n") || strings.Contains(p.sal.String(), "elige uno") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	p.correr("ia", "modelo", "--json")
+	if p.sal.String() != `{"modelo":"fable"}`+"\n"+`{"en_uso":true,"modelo":"opus"}`+"\n"+`{"modelo":"sonnet"}`+"\n"+`{"modelo":"haiku"}`+"\n" {
+		t.Errorf("json:\n%s", p.sal)
+	}
+
+	p.correr("ia", "esfuerzo")
+	if want := "nubeiro · ia · esfuerzos de claude\n  low\n  medium\n  high\n  xhigh\n  max\n" +
+		"elige uno: nubeiro ia esfuerzo <nivel> · sin elegir, el que claude use de serie\n"; p.sal.String() != want {
+		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
+	}
+	if codigo := p.correr("ia", "esfuerzo", "high"); codigo != 0 || p.sal.String() != "[ok]   ia.esfuerzo   high   [preferencias]\n" {
+		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if !strings.HasSuffix(p.leer(t, "preferencias.yaml"), "\nia:\n  motor: claude\n  modelo: opus\n  esfuerzo: high\n") {
+		t.Errorf("preferencias.yaml:\n%s", p.leer(t, "preferencias.yaml"))
+	}
+	p.correr("ia")
+	if !strings.Contains(p.sal.String(), "[ok]   claude   en uso · sesión abierta · pro · modelo opus · esfuerzo high") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+
+	// Y la pregunta va con ese modelo y ese esfuerzo.
+	conElegidos := claudePregunta + " --model opus --effort high"
+	p.responde(conElegidos, "hola, soy opus\n")
+	if codigo := p.correr("pregunta", "hola"); codigo != 0 || p.sal.String() != "hola, soy opus\n" {
+		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"esfuerzo", "enorme"}, "[ERR] :: ESFUERZO_NO_VALE :: motor: claude · esfuerzo: enorme · reason: claude admite low, medium, high, xhigh, max\n"},
+		{[]string{"modelo", "a", "b"}, "[ERR] :: OPCION_NO_VALE :: reason: " + usoIA + "\n"},
+	} {
+		if codigo := p.correr(append([]string{"ia"}, c.args...)...); codigo != 2 || p.err.String() != c.want {
+			t.Errorf("%v: código %d\nerrores: %squiero:  %s", c.args, codigo, p.err, c.want)
+		}
+	}
+	if codigo := p.correr("opciones", "ia.esfuerzo", "enorme"); codigo != 2 || !strings.Contains(p.err.String(), "ESFUERZO_NO_VALE") {
+		t.Errorf("por opciones: código %d, %s", codigo, p.err)
+	}
+	// Un nombre entero que no está entre los alias de claude vale tal cual, y se dice.
+	if codigo := p.correr("ia", "modelo", "claude-opus-5-5"); codigo != 0 ||
+		p.sal.String() != "[ok]   ia.modelo   claude-opus-5-5   [preferencias]\n[--]   aviso       no está entre los de claude (fable, opus, sonnet, haiku): se usará tal cual\n" {
+		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+}
+
+func TestIAModelosDeUnMotorQueLosLista(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMotores(p)
+	p.correr("ia", "motor", "openai")
+	// Sin sesión no hay lista: se dice cómo entrar.
+	p.falla(listaDePi(p), 1, "No models available.\n")
+	if codigo := p.correr("ia", "modelo"); codigo != 1 ||
+		p.err.String() != "[ERR] :: SIN_SESION :: motor: openai · reason: sin sesión no se pueden ver sus modelos; entra con «nubeiro ia entrar openai»\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+	p.responde(piSesion(p), `{"status":"ready","provider":"openai","authType":"oauth"}`)
+	p.responde(listaDePi(p), modelosDePi)
+	if codigo := p.correr("ia", "modelo"); codigo != 0 || !strings.HasPrefix(p.sal.String(), "nubeiro · ia · modelos de openai\n  gpt-5.5\n  gpt-5.5-pro\n  gpt-5.3-codex\n") {
+		t.Errorf("código %d, salida:\n%s%s", codigo, p.sal, p.err)
+	}
+	// Vale un trozo del nombre si solo hay uno así; el nombre entero gana a los que lo contienen.
+	if codigo := p.correr("ia", "modelo", "codex"); codigo != 0 || p.sal.String() != "[ok]   ia.modelo   gpt-5.3-codex   [preferencias]\n" {
+		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if codigo := p.correr("ia", "modelo", "gpt-5.5"); codigo != 0 || p.sal.String() != "[ok]   ia.modelo   gpt-5.5   [preferencias]\n" {
+		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	for _, c := range []struct{ modelo, want string }{
+		{"gpt", "[ERR] :: MODELO_AMBIGUO :: motor: openai · modelo: gpt · reason: hay varios así: gpt-5.5, gpt-5.5-pro, gpt-5.3-codex\n"},
+		{"llama", "[ERR] :: MODELO_DESCONOCIDO :: motor: openai · modelo: llama · reason: openai no tiene ninguno así; mira «nubeiro ia modelo»\n"},
+	} {
+		if codigo := p.correr("ia", "modelo", c.modelo); codigo != 2 || p.err.String() != c.want {
+			t.Errorf("%s: código %d\nerrores: %squiero:  %s", c.modelo, codigo, p.err, c.want)
+		}
+		if codigo := p.correr("opciones", "ia.modelo", c.modelo); codigo != 2 || p.err.String() != c.want {
+			t.Errorf("%s por opciones: código %d\nerrores: %s", c.modelo, codigo, p.err)
+		}
+	}
+	p.correr("ia", "esfuerzo", "minimal")
+	pregunta := "pi --agent-dir " + filepath.Join(p.rutas.Config, "ia", "openai") + " -p --no-tools --no-session --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp --model openai/gpt-5.5 --thinking minimal"
+	p.responde(pregunta, "hola desde openai\n")
+	if codigo := p.correr("pregunta", "hola"); codigo != 0 || p.sal.String() != "hola desde openai\n" {
+		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+
+	// Al cambiar de motor, el modelo del otro no vale: se quita. El esfuerzo
+	// se queda solo si el motor nuevo lo admite.
+	p.correr("ia", "motor", "claude")
+	p.correr("ia")
+	if !strings.Contains(p.sal.String(), "[ok]   claude   en uso · sesión abierta · pro   ") {
+		t.Errorf("claude tras venir de openai con gpt-5.5 y minimal:\n%s", p.sal)
+	}
+	p.correr("ia", "esfuerzo", "xhigh")
+	p.correr("ia", "modelo", "opus")
+	p.correr("ia", "motor", "openai")
+	p.correr("ia")
+	if !strings.Contains(p.sal.String(), "[ok]   openai   en uso · sesión abierta · esfuerzo xhigh   ") {
+		t.Errorf("openai tras venir de claude con opus y xhigh:\n%s", p.sal)
+	}
+	// Elegir el mismo motor otra vez no borra nada.
+	p.correr("ia", "modelo", "codex")
+	p.correr("ia", "motor", "openai")
+	p.correr("opciones", "ia.modelo")
+	if p.sal.String() != "[ok]   ia.modelo   gpt-5.3-codex   [preferencias]\n" {
+		t.Errorf("salida %q", p.sal)
+	}
+}
+
+func TestSinMotorNoHayModelosNiEsfuerzos(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMotores(p)
+	want := "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; entra con «nubeiro ia entrar claude» o «nubeiro ia entrar openai»\n"
+	for _, args := range [][]string{{"modelo"}, {"modelo", "opus"}, {"esfuerzo"}, {"esfuerzo", "high"}} {
+		if codigo := p.correr(append([]string{"ia"}, args...)...); codigo != 1 || p.err.String() != want {
+			t.Errorf("%v: código %d, %s", args, codigo, p.err)
+		}
+	}
+}
+
+// --modelo y --esfuerzo valen para una sola orden, en las cuatro órdenes con ia.
+func TestModeloYEsfuerzoParaUnaSolaOrden(t *testing.T) {
+	p := nuevaPrueba(t)
+	conReceta(t, p)
+	conMotores(p)
+	p.correr("ia", "motor", "claude")
+	p.correr("ia", "modelo", "opus")
+	p.correr("ia", "esfuerzo", "high")
+	// Una ejecución fallada, para arreglo, y un enunciado en un fichero.
+	p.cuentaVacia("cloud-samu")
+	p.falla("aws ec2 run-instances --instance-type t9.enorme --subnet vpc-0a1b2c3d"+awsAcademy, 254, "An error occurred (InvalidParameterValue) when calling the RunInstances operation: no")
+	p.correr("receta", "red", "--variante", "lab", "--valor", "tipo=t9.enorme", "--si")
+	enunciado := filepath.Join(t.TempDir(), "enunciado.txt")
+	if err := os.WriteFile(enunciado, []byte("monta una vpc\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	deEstaVez := claudePregunta + " --model sonnet --effort low"
+	for _, args := range [][]string{
+		{"pregunta", "--modelo", "sonnet", "cómo", "va", "--esfuerzo", "low"},
+		{"arreglo", "1", "--modelo=sonnet", "--esfuerzo=low"},
+		{"enunciado", enunciado, "--modelo", "sonnet", "--esfuerzo", "low"},
+		{"receta", "nueva", "mi-red", "--esfuerzo", "low", "--modelo", "sonnet", "--desde", "una", "vpc"},
+	} {
+		antes := cuantasPedidas(p.doble, deEstaVez)
+		p.correr(args...)
+		if cuantasPedidas(p.doble, deEstaVez) != antes+1 {
+			t.Errorf("%v: no se preguntó con el modelo y el esfuerzo de esta vez:\n%s\n%s", args, strings.Join(p.doble.Pedidas[len(p.doble.Pedidas)-3:], "\n"), p.err)
+		}
+	}
+	// A la pregunta no le llegan las opciones como texto.
+	if strings.Contains(p.doble.Entradas[deEstaVez], "--modelo") {
+		t.Errorf("las opciones se colaron en la petición")
+	}
+	// Lo guardado no cambia, y la siguiente orden vuelve a ello.
+	p.correr("pregunta", "hola")
+	if cuantasPedidas(p.doble, claudePregunta+" --model opus --effort high") != 1 {
+		t.Errorf("la siguiente no usó lo guardado: %v", p.doble.Pedidas[len(p.doble.Pedidas)-2:])
+	}
+	for _, c := range []struct {
+		args   []string
+		codigo int
+		want   string
+	}{
+		{[]string{"pregunta", "hola", "--esfuerzo", "enorme"}, 2, "[ERR] :: ESFUERZO_NO_VALE :: motor: claude · esfuerzo: enorme · reason: claude admite low, medium, high, xhigh, max\n"},
+		{[]string{"pregunta", "hola", "--modelo"}, 2, "[ERR] :: OPCION_NO_VALE :: reason: di cuál: --modelo <modelo>\n"},
+		// En las demás órdenes no es una opción suya.
+		{[]string{"recetas", "--modelo", "opus"}, 2, "[ERR] :: OPCION_NO_VALE :: reason: nubeiro recetas [--por tema|modulo|servicio] [--json]\n"},
+	} {
+		if codigo := p.correr(c.args...); codigo != c.codigo || p.err.String() != c.want {
+			t.Errorf("%v: código %d\nerrores: %squiero:  %s", c.args, codigo, p.err, c.want)
+		}
+	}
+	// Con el agente escrito a mano, el modelo va en su línea: aquí no vale.
+	conAgente(t, p)
+	if codigo := p.correr("pregunta", "hola", "--modelo", "sonnet"); codigo != 2 ||
+		p.err.String() != "[ERR] :: OPCION_NO_VALE :: reason: con «agente:» escrito a mano, el modelo y el esfuerzo van en esa línea; quítala para usar el motor (nubeiro opciones agente --quitar)\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+}

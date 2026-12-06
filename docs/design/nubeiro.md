@@ -34,6 +34,8 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 11 | nubeiro también estima costes, con tarifas en archivo | Samu | catálogo · receta 12 |
 | 12 | La IA puede ir dentro de nubeiro, y n_ein lo maneja con una skill | Samu, 2026-12-06 | ADR 0007 · `docs/work/2026-12-06-enunciados-nuevos.md` |
 | 13 | Dentro de las máquinas: entrar, copiar y piezas cortas; nada más | Samu, 2026-12-06 | «Lo que queda fuera» |
+| 14 | Un apartado de opciones: identidades, nombres, etiquetas y valores por defecto, sin abrir archivos | Samu, 2026-12-06 | `docs/work/2026-12-06-opciones-e-ia.md` |
+| 15 | La IA se elige desde opciones: entrar con la suscripción de Claude y de OpenAI, modelo y esfuerzo | Samu, 2026-12-06 | ADR 0007 |
 
 Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
 
@@ -66,7 +68,7 @@ contexto → receta → variante y valores → lo que va a pasar → ejecutar �
 
 ```
 cmd/nubeiro            entrada y subórdenes
-internal/hogar         carpetas, perfil, preferencias
+internal/hogar         carpetas, perfil, preferencias, identidades y opciones
 internal/contexto      perfiles de AWS CLI, pegar credenciales, sso, identidad, caducidad
 internal/orden         lanzar un programa, recoger JSON, traducir errores, apuntar lo lanzado
 internal/archivo       leer y validar recetas, piezas, recursos, proveedores
@@ -75,11 +77,13 @@ internal/ejecucion     motor: pasos, existe, guarda, espera, seguir, limpiar
 internal/explorar      listar, detalle, relaciones, acciones
 internal/comprobar     comprobaciones e informe
 internal/encargo       los encargos: qué ejecuciones van juntas y cuál está abierto
+internal/ia            los motores de ia: lanzar sus órdenes de entrar, sesión, modelos y preguntar
 skills/                la skill que enseña a un agente a manejar nubeiro, dentro del ejecutable
 internal/pantalla      vistas de pantalla completa
 internal/plano         salida línea a línea y JSON
 internal/entrega       versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)
 catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
+catalogo/ia.yaml       los motores de ia de serie
 ```
 
 ### Datos
@@ -87,7 +91,9 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
-  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; agente: la orden del programa de ia, o nada)
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; ia: motor, modelo y esfuerzo; agente: una orden de ia escrita a mano, o nada)
+  ia.yaml                motores de ia propios, si los hay
+  ia/<motor>/            la sesión del programa de un motor que la guarda aparte (pi)
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/

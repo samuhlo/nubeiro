@@ -84,12 +84,36 @@ func (a *app) opciones(args []string) int {
 // pantalla). Las de ia se miran antes contra los motores, que el hogar no
 // conoce.
 func (a *app) cambiarOpcion(clave, dato string) (hogar.Opcion, error) {
-	if strings.HasPrefix(clave, "ia.") {
-		if err := a.validarIA(clave, dato); err != nil {
+	if !strings.HasPrefix(clave, "ia.") {
+		return hogar.CambiarOpcion(a.rutas, clave, dato)
+	}
+	dato, err := a.prepararIA(clave, dato)
+	if err != nil {
+		return hogar.Opcion{}, err
+	}
+	antes := hogar.Preferencias{}
+	if clave == "ia.motor" {
+		if antes, err = hogar.LeerPreferencias(a.rutas); err != nil {
 			return hogar.Opcion{}, err
 		}
 	}
-	return hogar.CambiarOpcion(a.rutas, clave, dato)
+	o, err := hogar.CambiarOpcion(a.rutas, clave, dato)
+	if err != nil || clave != "ia.motor" || antes.IA.Motor == dato {
+		return o, err
+	}
+	// MOTIVO -> El modelo es de su motor: al cambiar de motor se quita, y el
+	// esfuerzo se queda solo si el nuevo lo admite.
+	if err := hogar.QuitarOpcion(a.rutas, "ia.modelo"); err != nil {
+		return o, err
+	}
+	if ms, err := a.motoresIA(); err == nil && antes.IA.Esfuerzo != "" {
+		if m, ok := ms.Motor(dato); !ok || esfuerzoVale(m, antes.IA.Esfuerzo) != nil {
+			if err := hogar.QuitarOpcion(a.rutas, "ia.esfuerzo"); err != nil {
+				return o, err
+			}
+		}
+	}
+	return o, nil
 }
 
 func filaOpcion(o hogar.Opcion) plano.Fila {
