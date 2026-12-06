@@ -26,6 +26,9 @@ pasos:
     consola: maquina
   - id: ip_publica
     titulo: ip pública
+    explica: >
+      Solo se lee: la IP pública con la que se le llega desde internet (ssh,
+      la web). Cambia si la máquina se para y arranca.
     existe: aws ec2 describe-instances --instance-ids {maquina_id}
     guarda_si_existe: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
     orden: aws ec2 describe-instances --instance-ids {maquina_id}

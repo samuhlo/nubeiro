@@ -20,6 +20,9 @@ pasos:
     deshace: "no"
   - id: salida
     titulo: lo que dijo
+    explica: >
+      Solo se lee: lo que la orden escribió por pantalla dentro de la máquina
+      y cómo acabó.
     orden: aws ssm get-command-invocation --command-id {comando_id} --instance-id {maquina_id}
     guarda: { salida: StandardOutputContent, estado: Status }
     deshace: "no"

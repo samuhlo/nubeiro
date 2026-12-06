@@ -14,6 +14,9 @@ pasos:
     deshace: "no"
   - id: tipo
     titulo: cambiar el tipo
+    explica: >
+      Con la máquina parada se cambia su tipo: más o menos CPU y memoria. Los
+      discos y la IP privada siguen igual.
     orden: aws ec2 modify-instance-attribute --instance-id {maquina_id} --instance-type Value={tipo}
     deshace: "no"
     si_falla:

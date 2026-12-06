@@ -260,8 +260,8 @@ func TestLoQueGuardaUnaPiezaNoSeLlamaComoUnValorDeLaReceta(t *testing.T) {
 	}
 }
 
-// Con «?» o --explica, cada paso de una receta dice por qué se hace: lo dice
-// el paso o, si usa una pieza, alguno de los pasos de la pieza.
+// Con «?» o --explica, cada paso dice por qué se hace: el de una receta lo
+// dice él o, si usa una pieza, alguno de los pasos de la pieza.
 func TestCadaPasoDeUnaRecetaSeExplica(t *testing.T) {
 	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
 	for nombre, e := range nube.Recetas {
@@ -277,6 +277,14 @@ func TestCadaPasoDeUnaRecetaSeExplica(t *testing.T) {
 			}
 			if !explicado {
 				t.Errorf("%s · %s: el paso no se explica", nombre, p.ID)
+			}
+		}
+	}
+	// Una pieza se lanza también sola: cada paso suyo dice su porqué.
+	for nombre, e := range nube.Piezas {
+		for _, p := range e.Valor.Pasos {
+			if p.Explica == "" {
+				t.Errorf("pieza %s · %s: el paso no se explica", nombre, p.ID)
 			}
 		}
 	}

@@ -27,6 +27,9 @@ pasos:
     consola: tarea
   - id: eni
     titulo: tarjeta de red de la tarea
+    explica: >
+      Solo se lee: el id de la tarjeta de red que Fargate le puso a la tarea,
+      que es donde está su IP.
     existe: aws ecs describe-tasks --cluster {cluster_nombre} --tasks {tarea_arn}
     guarda_si_existe: { tarea_eni: "tasks[0].attachments[0].details[?name=='networkInterfaceId'].value | [0]" }
     orden: aws ecs describe-tasks --cluster {cluster_nombre} --tasks {tarea_arn}
@@ -34,6 +37,9 @@ pasos:
     deshace: "no"
   - id: ip
     titulo: ip pública de la tarea
+    explica: >
+      Solo se lee: la IP pública de esa tarjeta. Con ella se abre la
+      aplicación en el navegador.
     existe: aws ec2 describe-network-interfaces --network-interface-ids {tarea_eni}
     guarda_si_existe: { tarea_ip: "NetworkInterfaces[0].Association.PublicIp" }
     orden: aws ec2 describe-network-interfaces --network-interface-ids {tarea_eni}

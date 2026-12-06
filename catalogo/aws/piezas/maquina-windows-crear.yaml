@@ -41,6 +41,9 @@ pasos:
       InvalidKeyPair.NotFound: { cambia: clave, dice: esa clave no existe en esta región }
   - id: ip_publica
     titulo: ip pública
+    explica: >
+      Solo se lee: la IP pública a la que se conecta el escritorio remoto
+      (RDP). Cambia si la máquina se para y arranca.
     existe: aws ec2 describe-instances --instance-ids {maquina_id}
     guarda_si_existe: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
     orden: aws ec2 describe-instances --instance-ids {maquina_id}

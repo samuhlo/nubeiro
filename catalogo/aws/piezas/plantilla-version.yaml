@@ -13,6 +13,9 @@ valores:
 pasos:
   - id: antes
     titulo: versión por defecto de ahora
+    explica: >
+      Solo se lee: cuál es la versión por defecto ahora, para volver a ella al
+      deshacer.
     orden: aws ec2 describe-launch-templates --launch-template-ids {plantilla_id}
     guarda: { version_antes: "LaunchTemplates[0].DefaultVersionNumber" }
     deshace: "no"

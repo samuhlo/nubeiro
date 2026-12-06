@@ -23,6 +23,9 @@ pasos:
   # hacerla, las copias necesitan ese tamaño.
   - id: tamaño
     titulo: tamaño del disco de la ami
+    explica: >
+      Solo se lee: el tamaño del disco de la AMI. Una máquina lanzada desde
+      ella no puede tener un disco más pequeño.
     existe: aws ec2 describe-images --image-ids {imagen_id}
     guarda_si_existe: { imagen_gib: "Images[0].BlockDeviceMappings[0].Ebs.VolumeSize" }
     orden: aws ec2 describe-images --image-ids {imagen_id}

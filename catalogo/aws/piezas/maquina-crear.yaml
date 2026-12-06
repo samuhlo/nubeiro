@@ -50,6 +50,9 @@ pasos:
   # de una máquina que ya estaba, y una sin ip pública no cuenta como fallo.
   - id: ip_privada
     titulo: ip privada
+    explica: >
+      Solo se lee: la IP privada que AWS le dio dentro de la subred. Con ella
+      se le llega desde otras máquinas de la VPC.
     existe: aws ec2 describe-instances --instance-ids {maquina_id}
     guarda_si_existe: { ip_privada: "Reservations[0].Instances[0].PrivateIpAddress" }
     orden: aws ec2 describe-instances --instance-ids {maquina_id}
@@ -57,6 +60,9 @@ pasos:
     deshace: "no"
   - id: ip_publica
     titulo: ip pública
+    explica: >
+      Solo se lee: la IP pública con la que se le llega desde internet (ssh,
+      la web). Cambia si la máquina se para y arranca.
     existe: aws ec2 describe-instances --instance-ids {maquina_id}
     guarda_si_existe: { ip_publica: "Reservations[0].Instances[0].PublicIpAddress" }
     orden: aws ec2 describe-instances --instance-ids {maquina_id}

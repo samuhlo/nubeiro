@@ -14,6 +14,8 @@ pasos:
     deshace: "no"
   - id: ver
     titulo: cuántas quedan con esa clave
+    explica: >
+      Solo se lee: si no queda ninguna con esa clave, se quitó bien.
     orden: aws ec2 describe-tags --filters Name=resource-id,Values={recurso_id} Name=key,Values={clave}
     guarda: { quedan: "length(Tags)" }
     deshace: "no"

@@ -10,6 +10,10 @@ valores:
 pasos:
   - id: eip
     titulo: ip elástica del nat
+    explica: >
+      Un NAT gateway público necesita una IP elástica: es la dirección con la
+      que sale a internet todo lo de la subred privada. Mientras existe, se
+      paga.
     existe: aws ec2 describe-addresses --filters Name=tag:Name,Values={eip_nombre}
     guarda_si_existe: { eip_id: "Addresses[0].AllocationId" }
     orden: aws ec2 allocate-address --domain vpc {etiquetas:elastic-ip:eip_nombre}

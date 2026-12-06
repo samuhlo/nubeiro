@@ -17,6 +17,9 @@ pasos:
     deshace: "no"
   - id: borrar
     titulo: borrar una versión
+    explica: >
+      Se borra una versión o un marcador por su id. Así sí desaparece del
+      todo; sin el id solo se añadiría otro marcador.
     repite: versiones
     orden: aws s3api delete-object --bucket {bucket_nombre} --key {elemento.Key} --version-id {elemento.VersionId}
     deshace: "no"

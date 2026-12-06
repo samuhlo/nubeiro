@@ -12,6 +12,10 @@ pasos:
   # ninguna (visto en el lab: TargetCount 0).
   - id: en_ssm
     titulo: las máquinas del grupo están en ssm
+    explica: >
+      Se espera a que las máquinas del grupo aparezcan en Systems Manager (su
+      agente tarda en registrarse al arrancar). Hasta entonces, la orden no
+      les llegaría.
     orden: aws ssm describe-instance-information --filters Key=tag:aws:autoscaling:groupName,Values={asg_nombre}
     espera:
       orden: aws ssm describe-instance-information --filters Key=tag:aws:autoscaling:groupName,Values={asg_nombre}

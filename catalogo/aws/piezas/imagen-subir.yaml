@@ -34,6 +34,9 @@ pasos:
     deshace: "no"
   - id: subir
     titulo: subir la imagen
+    explica: >
+      La imagen sube al repositorio de ECR con su etiqueta. Desde ahí la bajan
+      ECS o Batch para correrla.
     existe: aws ecr describe-images --repository-name {repo_nombre} --image-ids imageTag={etiqueta}
     guarda_si_existe: { imagen_digest: "imageDetails[0].imageDigest" }
     orden: docker push {repo_uri}:{etiqueta}

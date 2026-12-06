@@ -20,6 +20,9 @@ pasos:
     consola: internet-gateway
   - id: adjuntar
     titulo: adjuntar a la vpc
+    explica: >
+      Un internet gateway nuevo no está en ninguna VPC: hay que adjuntarlo.
+      Cada VPC tiene uno como mucho. Para borrarlo, primero se suelta.
     existe: aws ec2 describe-internet-gateways --internet-gateway-ids {igw_id} --filters Name=attachment.vpc-id,Values={vpc_id}
     guarda_si_existe: { igw_vpc: "InternetGateways[0].Attachments[0].VpcId" }
     orden: aws ec2 attach-internet-gateway --internet-gateway-id {igw_id} --vpc-id {vpc_id}

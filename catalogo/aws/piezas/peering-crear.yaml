@@ -22,6 +22,9 @@ pasos:
     consola: peering
   - id: aceptar
     titulo: aceptar el peering
+    explica: >
+      La conexión nace pendiente: la otra VPC tiene que aceptarla. Aquí las
+      dos son de la misma cuenta, así que se acepta en el acto.
     orden: aws ec2 accept-vpc-peering-connection --vpc-peering-connection-id {peering_id}
     espera:
       orden: aws ec2 describe-vpc-peering-connections --vpc-peering-connection-ids {peering_id}

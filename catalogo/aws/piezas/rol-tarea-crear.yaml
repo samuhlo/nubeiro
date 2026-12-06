@@ -18,5 +18,8 @@ pasos:
     deshace: aws iam delete-role --role-name {rol_nombre}
   - id: permisos
     titulo: permisos de ejecución de tareas
+    explica: >
+      Se le pega al rol la política de AWS para ejecutar tareas: bajar
+      imágenes de ECR y escribir en CloudWatch Logs.
     orden: aws iam attach-role-policy --role-name {rol_nombre} --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
     deshace: aws iam detach-role-policy --role-name {rol_nombre} --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
