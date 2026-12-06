@@ -63,17 +63,44 @@ type Fuente interface {
 	Explorador(region string) (x *explorar.Explorador, linea string, real bool, err error)
 	// Regiones son las que se pueden mirar.
 	Regiones() []string
-	// Piezas son las piezas; con tipo, solo las que actúan sobre ese tipo.
+	// Piezas son las piezas, que la pantalla enseña como acciones; con
+	// tipo, solo las que actúan sobre ese tipo de recurso.
 	Piezas(tipo string) ([]FilaReceta, error)
+	// Sistema mira el equipo: nubeiro instalado, el programa de la nube,
+	// reloj y carpetas. No llama a la nube.
+	Sistema() DatosSistema
+	// OrdenSistema es la orden que arregla algo del equipo en la terminal:
+	// «instalar» el programa que falta o «actualizar» nubeiro.
+	OrdenSistema(que string) (*exec.Cmd, error)
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.
 	RecetaDe(ej *ejecucion.Ejecucion) (Receta, error)
 }
 
-// DatosInicio son los textos de la derecha del menú de inicio.
+// DatosInicio es el estado de cada entrada del menú de inicio.
 type DatosInicio struct {
-	Contexto, Recetas, Piezas, Explorar, Comprobar, Ejecuciones string
+	Recetas, Acciones, Explorar, Comprobar, Ejecuciones, Contexto, Sistema string
+	// Aviso es lo que pide atención antes de trabajar («falta aws cli»).
+	Aviso string
+}
+
+// DatosSistema es lo que enseña la vista 012.
+type DatosSistema struct {
+	Filas []FilaSistema
+	// Falta es el programa de la nube que no está instalado; vacío si está.
+	Falta string
+	// Instalado dice si este nubeiro viene del instalador (se puede actualizar).
+	Instalado bool
+}
+
+// FilaSistema es una cosa mirada del equipo.
+type FilaSistema struct {
+	Marca  string // «✓», «✗», «·»
+	Clave  string
+	Valor  string
+	Origen string
+	Razon  string // qué pasa y cómo se arregla, si está mal
 }
 
 // FilaContexto es un contexto en la vista 001.
@@ -105,6 +132,9 @@ type App struct {
 	Ancho int
 	Alto  int
 	Aviso string // una línea que sale sobre el pie hasta la siguiente tecla
+	// recorta corta las líneas al ancho de la terminal; sin terminal no se
+	// corta nada: lo que se pinta una vez es también para leerlo entero.
+	recorta bool
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
@@ -118,8 +148,8 @@ func Nueva(f Fuente, vista string) (*App, error) {
 	return a, nil
 }
 
-// vistas de arriba, en el orden de tab.
-var vistas = []string{"inicio", "contexto", "recetas", "piezas", "explorar", "comprobar", "ejecuciones"}
+// vistas de arriba, en el orden del menú de inicio, que es también el de tab.
+var vistas = []string{"inicio", "recetas", "acciones", "explorar", "comprobar", "ejecuciones", "contexto", "sistema"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -135,10 +165,14 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Recetas{comprobar: true}, nil
 	case "explorar":
 		return &ExplorarTipos{}, nil
-	case "piezas":
-		return &Recetas{piezas: true}, nil
+	case "acciones", "piezas": // «piezas» es el nombre que tuvo esta vista
+		return &Acciones{}, nil
+	case "sistema":
+		return &Sistema{}, nil
+	case "ayuda":
+		return &Ayuda{}, nil
 	}
-	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s", nombre, strings.Join(vistas, ", "))
+	return nil, fmt.Errorf("no hay ninguna vista «%s»; hay %s, ayuda", nombre, strings.Join(vistas, ", "))
 }
 
 func (a *App) arriba() Vista { return a.pila[len(a.pila)-1] }
@@ -186,15 +220,30 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if p, ok := a.arriba().(pausable); !ok || !p.pausa() {
 				return a, tea.Quit
 			}
-		case "tab":
-			if e, ok := a.arriba().(escritura); !ok || !e.escribiendo() {
+		case "tab", "shift+tab":
+			// GUARD -> Solo en las vistas de arriba, donde se ven las
+			// pestañas: dentro de una receta o de una ejecución en marcha,
+			// tab no se lleva la vista por delante.
+			if e, ok := a.arriba().(escritura); len(a.pila) == 1 && (!ok || !e.escribiendo()) {
+				paso := 1
+				if m.String() == "shift+tab" {
+					paso = len(vistas) - 1
+				}
 				actual := a.pila[0].Nombre()
 				for i, n := range vistas {
 					if n == actual {
-						return a, a.Cambiar(vistas[(i+1)%len(vistas)])
+						return a, a.Cambiar(vistas[(i+paso)%len(vistas)])
 					}
 				}
 				return a, a.Cambiar(vistas[0])
+			}
+		case "?":
+			// En las vistas de arriba «?» es la ayuda; más adentro es el
+			// porqué de un paso y lo atiende cada vista.
+			if e, ok := a.arriba().(escritura); len(a.pila) == 1 && (!ok || !e.escribiendo()) {
+				if _, yaEsta := a.arriba().(*Ayuda); !yaEsta {
+					return a, a.Abrir(&Ayuda{})
+				}
 			}
 		}
 	}
@@ -216,13 +265,75 @@ func (a *App) View() tea.View {
 	return v
 }
 
-// Pintar es el contenido de la vista de arriba, con el aviso si lo hay.
+// Pintar es el contenido de la vista de arriba, con las pestañas si es una
+// vista de arriba y el aviso si lo hay.
 func (a *App) Pintar() string {
 	s := a.arriba().Pintar(a)
+	if len(a.pila) == 1 {
+		s = conPestanas(s, a.pila[0].Nombre())
+	}
 	if a.Aviso != "" {
 		s = strings.TrimRight(s, "\n") + "\n\n  " + amarillo(a.Aviso) + "\n"
 	}
+	if a.recorta && a.Ancho > 0 {
+		lineas := strings.Split(s, "\n")
+		for i, l := range lineas {
+			lineas[i] = recortar(l, a.Ancho)
+		}
+		s = strings.Join(lineas, "\n")
+	}
 	return s
+}
+
+// conPestanas pone debajo de la cabecera las vistas de arriba, con la actual
+// en claro: es por donde pasa tab. El inicio y la ayuda no llevan.
+func conPestanas(s, actual string) string {
+	if actual == "inicio" || actual == "ayuda" {
+		return s
+	}
+	var ps []string
+	for _, n := range vistas[1:] {
+		if n == actual {
+			ps = append(ps, texto(n))
+		} else {
+			ps = append(ps, gris(n))
+		}
+	}
+	cabecera, resto, _ := strings.Cut(s, "\n")
+	return cabecera + "\n  " + strings.Join(ps, gris(" · ")) + "\n" + resto
+}
+
+// ventana deja de una lista las líneas que caben en la terminal, con la del
+// cursor (foco) a la vista; fijas son las líneas de la vista que no son de
+// la lista. Lo que queda fuera se dice: «↑ 12 más», «↓ 30 más». Sin alto
+// (pintando una vez) sale la lista entera.
+func (a *App) ventana(lineas []string, foco, fijas int) []string {
+	if a.Alto <= 0 {
+		return lineas
+	}
+	if a.Aviso != "" {
+		fijas += 2
+	}
+	alto := max(a.Alto-fijas, 6)
+	if len(lineas) <= alto {
+		return lineas
+	}
+	mas := func(flecha string, n int) string {
+		return "    " + gris(fmt.Sprintf("%s %d más", flecha, n))
+	}
+	// Arriba y abajo del todo solo hace falta un aviso: cabe una línea más.
+	cabe := alto - 2
+	desde := min(max(foco-cabe/2, 0), len(lineas)-cabe)
+	switch {
+	case desde == 0:
+		cabe = alto - 1
+		return append(append([]string{}, lineas[:cabe]...), mas("↓", len(lineas)-cabe))
+	case desde+cabe == len(lineas):
+		desde = len(lineas) - (alto - 1)
+		return append([]string{mas("↑", desde)}, lineas[desde:]...)
+	}
+	out := append([]string{mas("↑", desde)}, lineas[desde:desde+cabe]...)
+	return append(out, mas("↓", len(lineas)-desde-cabe))
 }
 
 // UnaVez pinta la vista una vez, con sus datos, y la escribe. Los colores se
@@ -235,6 +346,8 @@ func UnaVez(w io.Writer, f Fuente, vista string, ancho int, tty bool) error {
 	if ancho > 0 {
 		a.Ancho = ancho
 	}
+	// Pintando una vez no hay ventana: las listas salen enteras.
+	a.Alto = 0
 	v := a.arriba()
 	v.Actualizar(a, v.Cargar(a))
 	s := a.Pintar()
@@ -251,6 +364,7 @@ func Ejecutar(f Fuente, vista string) error {
 	if err != nil {
 		return err
 	}
+	a.recorta = true
 	_, err = tea.NewProgram(a).Run()
 	return err
 }

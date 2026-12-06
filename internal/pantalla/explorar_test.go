@@ -108,7 +108,7 @@ func TestExplorarTiposListaYRecurso(t *testing.T) {
 		"// 007  EXPLORAR · us-east-1",
 		"    redes\n  ▸ vpc        2   1 mía · cloud-samu · vpc-d   [EC2]\n    subredes   1   cloud-publica                [EC2]\n",
 		"mías = creadas en una ejecución de nubeiro",
-		"enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · q salir",
+		"enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · esc inicio · q salir",
 	} {
 		if !strings.Contains(p, trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p)

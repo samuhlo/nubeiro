@@ -175,6 +175,7 @@ func TestRecetasUnaVez(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `  nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 12 min
+  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
 
   // 002  RECETAS
 
@@ -184,7 +185,7 @@ func TestRecetasUnaVez(t *testing.T) {
     cómputo
     servidor web            ec2, disco, ami, copia         MP5161
 
-  enter abrir · l leer · e editar · n nueva · f buscar · q salir
+  enter abrir · l leer · e editar · n nueva · f buscar · esc inicio · q salir
 
 [terminal] vista única · sin TTY
 `
@@ -446,7 +447,7 @@ func TestEjecucionesUnaVez(t *testing.T) {
 		"  ▸ 0007   red pública y privada   " + hoy,
 		"hecha · 2 de 2      academy\n",
 		"    0006   servidor web            " + otro + "   a medias · 1 de 2   academy\n",
-		"enter ver · s seguir · b comprobar · o órdenes · L limpiar · q salir",
+		"enter ver · s seguir · b comprobar · o órdenes · L limpiar · esc inicio · q salir",
 	} {
 		if !strings.Contains(b.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, b.String())

@@ -89,7 +89,7 @@ func (v *Comprobando) Pintar(a *App) string {
 	if v.ej != nil {
 		detalle = v.r.Titulo() + " · ejecución " + v.ej.Numero
 	}
-	b.WriteString(cabecera("comprobar", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("comprobar", linea, real) + "\n\n")
 	b.WriteString(titulo("009", "comprobar", detalle) + "\n\n")
 	switch {
 	case !v.listo:
@@ -116,7 +116,7 @@ func (v *Comprobando) Pintar(a *App) string {
 	if v.listo && v.err == nil {
 		b.WriteString("\n  " + texto(comprobar.Resumen(v.ls)) + "\n")
 	}
-	b.WriteString("\n" + pie("enter ver el recurso", "v ver órdenes", "r repetir", "m informe", "esc volver") + "\n")
+	b.WriteString("\n" + a.pie("enter ver el recurso", "v ver órdenes", "r repetir", "m informe", "esc volver") + "\n")
 	return b.String()
 }
 

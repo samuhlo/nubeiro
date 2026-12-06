@@ -134,3 +134,86 @@ func TestAbridorDeEnlaces(t *testing.T) {
 		}
 	}
 }
+
+// El inicio y la vista de sistema dicen si falta el programa de la nube y
+// dan la orden que lo instala.
+func TestSistemaEnPantalla(t *testing.T) {
+	p, _ := pruebaEntrega(t)
+	p.falla("aws configure list-profiles", 255, "")
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.0\n")
+	f := &fuente{a: p.app}
+
+	if d := f.Inicio(); d.Sistema != "listo" || d.Aviso != "" || !strings.Contains(d.Acciones, " grupos") {
+		t.Errorf("inicio con todo: %+v", d)
+	}
+	d := f.Sistema()
+	if d.Falta != "" || d.Instalado || len(d.Filas) < 3 {
+		t.Fatalf("sistema: %+v", d)
+	}
+	if n := d.Filas[0]; n.Clave != "nubeiro" || n.Origen != "sin instalador" {
+		t.Errorf("fila de nubeiro: %+v", n)
+	}
+	if a := d.Filas[1]; a.Marca != "✓" || a.Clave != "aws" || a.Valor != "2.37.9 · mínima 2.15" {
+		t.Errorf("fila de aws: %+v", a)
+	}
+	if _, err := f.OrdenSistema("instalar"); err == nil {
+		t.Error("da una orden de instalar sin faltar nada")
+	}
+
+	p.hay = func(string) bool { return false }
+	delete(p.doble.Respuestas, "aws --version")
+	if d := f.Inicio(); d.Sistema != "falta aws cli" || d.Aviso != "falta aws cli · s para instalarlo" {
+		t.Errorf("inicio sin aws: %+v", d)
+	}
+	d = f.Sistema()
+	if a := d.Filas[1]; d.Falta != "aws" || a.Marca != "✗" || a.Valor != "no instalado" || !strings.Contains(a.Razon, "nubeiro instalar aws") {
+		t.Errorf("sistema sin aws: %+v", d)
+	}
+	cmd, err := f.OrdenSistema("instalar")
+	if err != nil || !strings.HasSuffix(strings.Join(cmd.Args, " "), " instalar aws") {
+		t.Errorf("orden de instalar: %v, %v", cmd, err)
+	}
+	if cmd, err := f.OrdenSistema("actualizar"); err != nil || !strings.HasSuffix(strings.Join(cmd.Args, " "), " actualizar") {
+		t.Errorf("orden de actualizar: %v, %v", cmd, err)
+	}
+
+	// Instalado por el instalador: se puede actualizar desde la vista.
+	p2, _ := pruebaEntrega(t, "0.1.0-alpha.1")
+	p2.responde("aws --version", "aws-cli/2.37.9\n")
+	if codigo := p2.correr("instalar"); codigo != 0 {
+		t.Fatal(p2.err)
+	}
+	if d := (&fuente{a: p2.app}).Sistema(); !d.Instalado || !strings.Contains(d.Filas[0].Valor, "canal preview") {
+		t.Errorf("sistema instalado: %+v", d)
+	}
+}
+
+// Las acciones llegan agrupadas: delante las que no parten de un recurso y
+// después por tipo, con su plural de grupo.
+func TestAccionesAgrupadas(t *testing.T) {
+	p := nuevaPrueba(t)
+	fs, err := (&fuente{a: p.app}).Piezas("")
+	if err != nil || len(fs) < 50 {
+		t.Fatalf("%d acciones, %v", len(fs), err)
+	}
+	visto := false
+	for _, f := range fs {
+		if f.Sobre == "" && visto {
+			t.Fatalf("«%s» no parte de un recurso y va detrás de las que sí", f.Nombre)
+		}
+		visto = visto || f.Sobre != ""
+		if f.Nombre == "maquina-parar" && (f.Sobre != "maquina" || f.Grupo != "máquinas") {
+			t.Errorf("maquina-parar: %+v", f)
+		}
+	}
+	// Con tipo, solo las de ese tipo: son las acciones del explorador.
+	fs, _ = (&fuente{a: p.app}).Piezas("maquina")
+	for _, f := range fs {
+		if f.Sobre != "maquina" {
+			t.Errorf("«%s» no es de máquina", f.Nombre)
+		}
+	}
+	if len(fs) == 0 {
+		t.Error("sin acciones de máquina")
+	}
+}

@@ -8,7 +8,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **real** — marca de un contexto que cuesta dinero o es de trabajo. Avisa en amarillo y pide confirmación también al crear.
 - **perfil** — `perfil.yaml`: quién eres, patrones de nombres, etiquetas y valores por defecto. No confundir con el perfil de AWS CLI, que aquí se llama siempre «perfil de AWS CLI».
 - **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`.
-- **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o como acción del explorador.
+- **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o dentro de una receta; en la pantalla se ve como **acción**.
 - **receta** — archivo que describe una práctica entera como secuencia de pasos.
 - **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`.
 - **valor** — un dato que la receta necesita. Siempre tiene valor por defecto y origen.
@@ -16,7 +16,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **patrón** — plantilla de nombre por tipo de recurso, por ejemplo `VPC-{alumno}`.
 - **variante** — juego de valores con nombre dentro de una receta; normalmente los de una práctica concreta.
 - **tipo de recurso** — archivo que dice cómo listar, ver y manejar una clase de recurso en el explorador.
-- **acción** — una pieza aplicada a un recurso desde el explorador.
+- **acción** — lo que hace una pieza cuando se lanza: una sola operación, sin receta. En la pantalla las piezas se llaman así: en el menú «Acciones», agrupadas por el tipo de recurso del que parten, y en el explorador, sobre el recurso elegido. «Pieza» queda para el archivo y para el modo plano (`nubeiro pieza`).
 - **ejecución** — una pasada de una receta, con número. Guarda valores, ids creados y órdenes lanzadas.
 - **seguir** — retomar una ejecución desde el paso que falló.
 - **limpiar** — borrar, en orden inverso, lo que creó una ejecución y nada más.

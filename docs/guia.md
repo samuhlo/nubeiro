@@ -91,7 +91,7 @@ nubeiro ver                       # los tipos de recurso
 nubeiro ver vpc                   # las VPC de la cuenta
 nubeiro ver vpc vpc-0a1b2c3d      # una, con lo que tiene relacionado
 nubeiro ver maquina --mias        # solo lo que creó nubeiro
-nubeiro piezas                    # operaciones sueltas y acciones
+nubeiro piezas                    # las acciones sueltas, una por pieza
 nubeiro pieza nat-crear           # una sola operación, con las mismas opciones que una receta
 nubeiro etiquetar vpc vpc-0a1b2c3d Proyecto=web -Borrador   # pone y quita etiquetas
 nubeiro borrar vpc vpc-0a1b2c3d   # tras escribir su nombre (--confirmar <nombre>)
@@ -115,7 +115,7 @@ nubeiro tarifa actualizar s3                          # pide los precios a la nu
 
 ## Pantalla completa
 
-`nubeiro` sin argumentos abre la pantalla completa: contexto, recetas, piezas, explorar, comprobar y ejecuciones. `tab` cambia de vista, `j`/`k` mueven, `enter` abre y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
+`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas y acciones sueltas), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Cada entrada dice cómo está ahora y su atajo. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `?` enseña la ayuda y `q` sale. Las listas largas se ven por tramos (`↓ 30 más`) y `f` busca. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
 
 ## Dónde guarda cada cosa
 

@@ -416,6 +416,9 @@ func (f *fuente) Regiones() []string {
 	return nil
 }
 
+// Piezas da las piezas como acciones: cada una con el tipo de recurso del
+// que parte y, de grupo, el plural de ese tipo («máquinas»). Van primero las
+// que no parten de ninguno y después por grupo y título.
 func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 	cat := f.a.catalogo()
 	var fs []pantalla.FilaReceta
@@ -425,14 +428,20 @@ func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 			if tipo != "" && p.Valor.Sobre != tipo {
 				continue
 			}
-			grupo := "sueltas"
-			if p.Valor.Sobre != "" {
-				grupo = "sobre " + p.Valor.Sobre
+			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Resumen: p.Valor.Resumen, Sobre: p.Valor.Sobre}
+			if fila.Sobre != "" {
+				fila.Grupo = fila.Sobre
+				if e, ok := n.BuscarRecurso(fila.Sobre); ok && e.Valor.Plural != "" {
+					fila.Grupo = e.Valor.Plural
+				}
 			}
-			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Grupo: grupo, Resumen: p.Valor.Resumen})
+			fs = append(fs, fila)
 		}
 	}
 	sort.Slice(fs, func(i, j int) bool {
+		if (fs[i].Sobre == "") != (fs[j].Sobre == "") {
+			return fs[i].Sobre == ""
+		}
 		if fs[i].Grupo != fs[j].Grupo {
 			return fs[i].Grupo < fs[j].Grupo
 		}

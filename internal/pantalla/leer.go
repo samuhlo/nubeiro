@@ -77,7 +77,7 @@ func (v *Leer) Pintar(a *App) string {
 	if v.origen != "" {
 		detalle += " · " + v.origen
 	}
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("008", "receta", detalle) + "\n\n")
 	hasta := min(v.desde+v.alto(a), len(v.ls))
 	for _, l := range v.ls[min(v.desde, hasta):hasta] {
@@ -98,6 +98,6 @@ func (v *Leer) Pintar(a *App) string {
 	if hasta < len(v.ls) {
 		b.WriteString("  " + gris("…") + "\n")
 	}
-	b.WriteString("\n" + pie("j/k mover", "e editar", "s exportar guion", "x ejecutar", "esc volver") + "\n")
+	b.WriteString("\n" + a.pie("j/k mover", "e editar", "s exportar guion", "x ejecutar", "esc volver") + "\n")
 	return b.String()
 }

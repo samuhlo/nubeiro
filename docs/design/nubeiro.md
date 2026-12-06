@@ -49,7 +49,7 @@ Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
 ### Las cinco cosas que hace
 
 1. **Contextos.** Elegir dónde se trabaja: Learner Lab (pegando el bloque de credenciales), la cuenta del instituto por SSO, una cuenta propia, el emulador. Comprobar quién soy y cuánto queda de sesión.
-2. **Recetas y piezas.** Montar una práctica entera o una sola cosa. Valores por defecto, patrones de nombres, variantes guardadas, validación, ejecución con reanudación.
+2. **Recetas y piezas.** Montar una práctica entera o una sola cosa (en la pantalla, «Recetas» y «Acciones»). Valores por defecto, patrones de nombres, variantes guardadas, validación, ejecución con reanudación.
 3. **Explorar.** Ver lo que hay en la cuenta por tipo de recurso, entrar en uno, ver con qué está relacionado, y actuar sobre él: cambiarlo, etiquetarlo, pararlo, borrarlo, abrirlo en la consola.
 4. **Comprobar.** Pasar las comprobaciones de una ejecución o de una receta contra lo que hay en la cuenta, aunque se haya montado a mano. Dice qué está bien, qué falta y qué no puede mirar. Exporta un informe.
 5. **Enseñar.** Ver las órdenes de cualquier paso o acción, leer la explicación, ver una receta entera como documento, exportarla como guion de bash, editarla o crear una nueva.

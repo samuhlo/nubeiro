@@ -165,7 +165,7 @@ func (v *ExplorarTipos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 
 func (v *ExplorarTipos) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("explorar", v.linea, v.real) + "\n\n")
+	b.WriteString(a.cabecera("explorar", v.linea, v.real) + "\n\n")
 	detalle := ""
 	if v.region != "" {
 		detalle = v.region
@@ -185,21 +185,42 @@ func (v *ExplorarTipos) Pintar(a *App) string {
 	for _, t := range ts {
 		aP, aC, aR = max(aP, ancho(t.Plural)), max(aC, ancho(fmt.Sprint(t.Cuenta))), max(aR, ancho(t.Resumen))
 	}
+	// GUARD -> El resumen (nombres y arn, a veces larguísimos) se corta para
+	// que el servicio de la derecha quepa en la terminal.
+	aS := 0
+	for _, t := range ts {
+		aS = max(aS, ancho(t.Servicio)+2)
+	}
+	if cabe := a.Ancho - (4 + aP + 3 + aC + 3 + 3 + aS); a.recorta && aR > cabe {
+		aR = max(cabe, 12)
+	}
+	var lineas []string
+	foco := 0
 	grupo := "\x00"
 	for i, t := range ts {
 		if t.Grupo != grupo {
 			grupo = t.Grupo
-			b.WriteString("    " + gris(grupo) + "\n")
+			lineas = append(lineas, "    "+gris(grupo))
 		}
 		marca := "  "
 		if i == v.cursor {
-			marca = amarillo("▸") + " "
+			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
 		cuenta, resumen := fmt.Sprint(t.Cuenta), t.Resumen
 		if t.Err != "" {
 			cuenta, resumen = "·", "no se puede mirar"
 		}
-		b.WriteString("  " + marca + rellenar(texto(t.Plural), aP+3) + rellenar(texto(cuenta), aC+3) + rellenar(gris(resumen), aR+3) + gris("["+t.Servicio+"]") + "\n")
+		lineas = append(lineas, "  "+marca+rellenar(texto(t.Plural), aP+3)+rellenar(texto(cuenta), aC+3)+rellenar(gris(recortar(resumen, aR)), aR+3)+gris("["+t.Servicio+"]"))
+	}
+	fijas := 9
+	if v.buscando || v.buscar != "" {
+		fijas += 2
+	}
+	if v.regiones != nil {
+		fijas += len(v.regiones.opciones) + 2
+	}
+	for _, l := range a.ventana(lineas, foco, fijas) {
+		b.WriteString(l + "\n")
 	}
 	if v.regiones != nil {
 		b.WriteString("\n  " + texto("región que se mira") + "\n")
@@ -215,7 +236,7 @@ func (v *ExplorarTipos) Pintar(a *App) string {
 		b.WriteString("\n  " + amarillo("f") + " " + texto(v.buscar) + "\n")
 	}
 	b.WriteString("\n  " + gris("mías = creadas en una ejecución de nubeiro") + "\n")
-	b.WriteString(pie("enter ver", "f buscar", "r refrescar", "R región", "m solo las mías", "v ver órdenes", "q salir") + "\n")
+	b.WriteString(a.pie("enter ver", "f buscar", "r refrescar", "R región", "m solo las mías", "v ver órdenes", "esc inicio", "q salir") + "\n")
 	return b.String()
 }
 
@@ -304,7 +325,7 @@ func (v *ExplorarLista) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 
 func (v *ExplorarLista) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("explorar", v.linea, v.real) + "\n\n")
+	b.WriteString(a.cabecera("explorar", v.linea, v.real) + "\n\n")
 	b.WriteString(titulo("007", "explorar", v.titulo) + "\n\n")
 	switch {
 	case !v.cargado:
@@ -336,6 +357,7 @@ func (v *ExplorarLista) Pintar(a *App) string {
 		}
 		b.WriteString(strings.TrimRight(cab, " ") + "\n")
 	}
+	var lineas []string
 	for i, e := range es {
 		marca := "  "
 		if i == v.cursor {
@@ -348,9 +370,12 @@ func (v *ExplorarLista) Pintar(a *App) string {
 		if e.Mia != "" {
 			l += gris("mía · " + e.Mia)
 		}
-		b.WriteString(strings.TrimRight(l, " ") + "\n")
+		lineas = append(lineas, strings.TrimRight(l, " "))
 	}
-	b.WriteString("\n" + pie("enter ver", "r refrescar", "m solo las mías", "v ver órdenes", "esc volver") + "\n")
+	for _, l := range a.ventana(lineas, v.cursor, 8) {
+		b.WriteString(l + "\n")
+	}
+	b.WriteString("\n" + a.pie("enter ver", "r refrescar", "m solo las mías", "v ver órdenes", "esc volver") + "\n")
 	return b.String()
 }
 
@@ -578,7 +603,7 @@ func (v *ExplorarRecurso) teclaModo(a *App, m tea.KeyPressMsg) tea.Cmd {
 
 func (v *ExplorarRecurso) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("explorar", v.linea, v.real) + "\n\n")
+	b.WriteString(a.cabecera("explorar", v.linea, v.real) + "\n\n")
 	nombre := v.d.Nombre
 	if nombre == "" {
 		nombre = v.id
@@ -589,7 +614,7 @@ func (v *ExplorarRecurso) Pintar(a *App) string {
 		b.WriteString("  " + gris("mirando…") + "\n")
 		return b.String()
 	case v.err != nil:
-		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n\n" + pie("esc volver") + "\n")
+		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n\n" + a.pie("esc volver") + "\n")
 		return b.String()
 	}
 	k := 0 // índice de salto
@@ -672,7 +697,7 @@ func (v *ExplorarRecurso) Pintar(a *App) string {
 		}
 		b.WriteString("\n  " + amarillo("escribe "+nombre+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n")
 	}
-	b.WriteString("\n" + pie("a acciones", "t etiquetas", "→ ir", "o ↗ consola", "v ver órdenes") + "\n")
-	b.WriteString(pie("B borrar", "esc volver") + "\n")
+	b.WriteString("\n" + a.pie("a acciones", "t etiquetas", "→ ir", "o ↗ consola", "v ver órdenes") + "\n")
+	b.WriteString(a.pie("B borrar", "esc volver") + "\n")
 	return b.String()
 }

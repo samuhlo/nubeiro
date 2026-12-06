@@ -33,6 +33,9 @@ type FilaReceta struct {
 	Resumen   string // qué lleva: «vpc, subredes, igw, máquinas»
 	Origen    string // la práctica: «MP5163»
 	Variantes int
+	// Sobre es, en una pieza, el tipo de recurso del que parte; vacío si
+	// no parte de ninguno. Su Grupo es entonces el plural de ese tipo.
+	Sobre string
 }
 
 // Destino es dónde va a caer una receta.
@@ -89,7 +92,6 @@ type Receta interface {
 // Recetas es la vista 002.
 type Recetas struct {
 	comprobar bool // la lista de 009: abrir una receta es para comprobarla
-	piezas    bool // la lista de piezas sueltas
 	nueva     bool // escribiendo el nombre de una receta nueva
 	entrada   string
 	cursor    int
@@ -110,20 +112,14 @@ type recetasCargadas struct {
 }
 
 func (v *Recetas) Nombre() string {
-	switch {
-	case v.comprobar:
+	if v.comprobar {
 		return "comprobar"
-	case v.piezas:
-		return "piezas"
 	}
 	return "recetas"
 }
 
 func (v *Recetas) Cargar(a *App) tea.Msg {
 	fs, err := a.F.Recetas()
-	if v.piezas {
-		fs, err = a.F.Piezas("")
-	}
 	linea, real := a.F.Linea()
 	return recetasCargadas{fs, err, linea, real}
 }
@@ -237,13 +233,10 @@ func (v *Recetas) escribiendo() bool { return v.buscando || v.nueva }
 func (v *Recetas) Pintar(a *App) string {
 	var b strings.Builder
 	if v.comprobar {
-		b.WriteString(cabecera("comprobar", v.linea, v.real) + "\n\n")
+		b.WriteString(a.cabecera("comprobar", v.linea, v.real) + "\n\n")
 		b.WriteString(titulo("009", "comprobar", "elige la receta") + "\n\n")
-	} else if v.piezas {
-		b.WriteString(cabecera("piezas", v.linea, v.real) + "\n\n")
-		b.WriteString(titulo("002", "piezas", "una sola cosa") + "\n\n")
 	} else {
-		b.WriteString(cabecera("recetas", v.linea, v.real) + "\n\n")
+		b.WriteString(a.cabecera("recetas", v.linea, v.real) + "\n\n")
 		b.WriteString(titulo("002", "recetas", "") + "\n\n")
 	}
 	fs := v.visibles()
@@ -259,17 +252,26 @@ func (v *Recetas) Pintar(a *App) string {
 	for _, f := range fs {
 		aT, aR = max(aT, ancho(f.Titulo)), max(aR, ancho(f.Resumen))
 	}
+	var lineas []string
+	foco := 0
 	grupo := "\x00"
 	for i, f := range fs {
 		if f.Grupo != grupo {
 			grupo = f.Grupo
-			b.WriteString("    " + gris(grupo) + "\n")
+			lineas = append(lineas, "    "+gris(grupo))
 		}
 		marca := "  "
 		if i == v.cursor {
-			marca = amarillo("▸") + " "
+			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
-		b.WriteString("  " + marca + rellenar(texto(f.Titulo), aT+3) + rellenar(gris(f.Resumen), aR+3) + gris(f.Origen) + "\n")
+		lineas = append(lineas, strings.TrimRight("  "+marca+rellenar(texto(f.Titulo), aT+3)+rellenar(gris(f.Resumen), aR+3)+gris(f.Origen), " "))
+	}
+	fijas := 8
+	if v.nueva || v.buscando || v.buscar != "" {
+		fijas += 2
+	}
+	for _, l := range a.ventana(lineas, foco, fijas) {
+		b.WriteString(l + "\n")
 	}
 	if v.nueva {
 		b.WriteString("\n  " + texto("nombre de la receta nueva: "+v.entrada) + amarillo("▏") + "\n")
@@ -281,7 +283,11 @@ func (v *Recetas) Pintar(a *App) string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("\n" + pie("enter abrir", "l leer", "e editar", "n nueva", "f buscar", "q salir") + "\n")
+	if v.comprobar {
+		b.WriteString("\n" + a.pie("enter elegir", "l leer", "f buscar", "esc inicio", "q salir") + "\n")
+	} else {
+		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "n nueva", "f buscar", "esc inicio", "q salir") + "\n")
+	}
 	return b.String()
 }
 
@@ -448,7 +454,7 @@ func (v *Valores) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
 	f := v.r.Form()
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("003", "receta", v.r.Titulo()) + "\n\n")
 	var fs []Fila
 	for i, fv := range v.filasValor() {
@@ -497,7 +503,7 @@ func (v *Valores) Pintar(a *App) string {
 	}
 	total := len(f.Valores())
 	b.WriteString("\n  " + gris(fmt.Sprintf("%s · %d cambiados", contarTexto(total, "valor", "valores"), f.CuantosCambiados())) + "\n")
-	b.WriteString(pie("enter cambiar", "a avanzado", "g guardar variante", "? explica", "x seguir", "esc volver") + "\n")
+	b.WriteString(a.pie("enter cambiar", "a avanzado", "g guardar variante", "? explica", "x seguir", "esc volver") + "\n")
 	return b.String()
 }
 
@@ -613,7 +619,7 @@ func (v *Plan) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
 	d := v.r.Destino()
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	donde := "en " + d.Contexto
 	if len(d.Regiones) > 1 {
 		donde += " · " + strings.Join(d.Regiones[:len(d.Regiones)-1], ", ") + " y " + d.Regiones[len(d.Regiones)-1]
@@ -663,7 +669,7 @@ func (v *Plan) Pintar(a *App) string {
 	if v.confirmar {
 		b.WriteString("\n  " + amarillo(d.Contexto+" es una cuenta real · escribe "+d.Contexto+" para crear: ") + texto(v.entrada) + amarillo("▏") + "\n")
 	}
-	b.WriteString(pie("x crear", "v ver órdenes", "? explica", "s exportar guion", "esc cambiar valores") + "\n")
+	b.WriteString(a.pie("x crear", "v ver órdenes", "? explica", "s exportar guion", "esc cambiar valores") + "\n")
 	return b.String()
 }
 
@@ -932,7 +938,7 @@ func (v *Ejecutando) tecla(a *App, m tea.KeyPressMsg) tea.Cmd {
 func (v *Ejecutando) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("005", "ejecutando", v.r.Titulo()+" · ejecución "+v.ej.Numero) + "\n\n")
 	b.WriteString(pintarPasos(v.plan, v.pasos, v.todas, v.explica, v.vuelta))
 	hechos := 0
@@ -969,7 +975,7 @@ func (v *Ejecutando) Pintar(a *App) string {
 	case v.err != nil:
 		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
 	default:
-		b.WriteString(pie(fmt.Sprintf("%d de %d", hechos, len(v.plan)), "si algo falla no se borra nada", "v ver órdenes", "? explica", "ctrl+c pausa") + "\n")
+		b.WriteString(a.pie(fmt.Sprintf("%d de %d", hechos, len(v.plan)), "si algo falla no se borra nada", "v ver órdenes", "? explica", "ctrl+c pausa") + "\n")
 	}
 	if v.borrar {
 		b.WriteString("\n  " + amarillo("escribe "+v.ej.Numero+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n")
@@ -1107,10 +1113,10 @@ func (v *Corregir) Pintar(a *App) string {
 	if x := v.r.Form().Valor(v.valor); x != nil {
 		titulo_ = x.Titulo()
 	}
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("005", "ejecutando", "cambiar "+titulo_) + "\n\n")
 	b.WriteString("  " + amarillo("▸") + " " + rellenar(texto(titulo_), 18) + texto(v.entrada) + amarillo("▏") + "\n\n")
-	b.WriteString(pie("enter cambiar y seguir", "esc volver") + "\n")
+	b.WriteString(a.pie("enter cambiar y seguir", "esc volver") + "\n")
 	return b.String()
 }
 
@@ -1213,7 +1219,7 @@ func (v *Hecho) Pintar(a *App) string {
 			hechos++
 		}
 	}
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("006", "hecho", fmt.Sprintf("%d de %d · %s", hechos, len(v.ej.Pasos), duracionCorta(v.dura))) + "\n\n")
 	b.WriteString("  " + gris("para las capturas") + "\n")
 	if !v.visto {
@@ -1238,7 +1244,7 @@ func (v *Hecho) Pintar(a *App) string {
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + pie("enter abrir en la consola", "v ver órdenes", "x explorar", "c copiar ids", "m informe", "o órdenes", "esc inicio") + "\n")
+	b.WriteString("\n" + a.pie("enter abrir en la consola", "v ver órdenes", "x explorar", "c copiar ids", "m informe", "o órdenes", "esc inicio") + "\n")
 	return b.String()
 }
 
@@ -1296,7 +1302,7 @@ func (v *Limpiando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Limpiando) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(cabecera("receta", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("receta", linea, real) + "\n\n")
 	b.WriteString(titulo("010", "limpiar", "ejecución "+v.ej.Numero+" · "+v.r.Titulo()) + "\n\n")
 	for _, l := range v.lineas {
 		b.WriteString("  " + l + "\n")
@@ -1309,7 +1315,7 @@ func (v *Limpiando) Pintar(a *App) string {
 	default:
 		b.WriteString("\n  " + gris("borrando…") + "\n")
 	}
-	b.WriteString("\n" + pie("esc inicio", "q salir") + "\n")
+	b.WriteString("\n" + a.pie("esc inicio", "q salir") + "\n")
 	return b.String()
 }
 

@@ -2,6 +2,7 @@ package pantalla
 
 import (
 	"errors"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -20,6 +21,9 @@ type falsa struct {
 	usados  []string
 	pegados []string
 	pasos   []contexto.Paso
+	piezas  []FilaReceta
+	falta   string   // el programa de la nube que falta
+	sistema []string // lo pedido a OrdenSistema
 }
 
 func (f *falsa) Version() string { return "0.1.0" }
@@ -27,8 +31,26 @@ func (f *falsa) Linea() (string, bool) {
 	return "academy · us-east-1 · 4712…8830 · 3 h 12 min", false
 }
 func (f *falsa) Inicio() DatosInicio {
-	return DatosInicio{Contexto: "academy · conectado", Recetas: "12 · 17 variantes", Piezas: "una sola cosa",
-		Explorar: "lo que hay", Comprobar: "¿está bien?", Ejecuciones: "1 a medias"}
+	d := DatosInicio{Recetas: "12 · 17 variantes", Acciones: "88 · 22 grupos", Explorar: "us-east-1",
+		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Sistema: "listo"}
+	if f.falta != "" {
+		d.Sistema, d.Aviso = "falta aws cli", "falta aws cli · s para instalarlo"
+	}
+	return d
+}
+func (f *falsa) Sistema() DatosSistema {
+	d := DatosSistema{Falta: f.falta, Filas: []FilaSistema{
+		{Marca: "·", Clave: "nubeiro", Valor: "0.1.0", Origen: "sin instalador"},
+		{Marca: "✓", Clave: "aws", Valor: "2.37.9 · mínima 2.15", Origen: "aws --version"},
+	}}
+	if f.falta != "" {
+		d.Filas[1] = FilaSistema{Marca: "✗", Clave: "aws", Valor: "no instalado", Origen: "aws --version", Razon: "aws no está instalado o no está en PATH"}
+	}
+	return d
+}
+func (f *falsa) OrdenSistema(que string) (*exec.Cmd, error) {
+	f.sistema = append(f.sistema, que)
+	return exec.Command("true"), nil
 }
 func (f *falsa) Contextos() ([]FilaContexto, error) {
 	return []FilaContexto{
@@ -80,14 +102,18 @@ func TestInicioUnaVez(t *testing.T) {
                              el que lleva las nubes
                   academy · us-east-1 · 4712…8830 · 3 h 12 min
 
-                ▸ Contexto            academy · conectado     c
-                  Recetas             12 · 17 variantes       r
-                  Piezas              una sola cosa           p
-                  Explorar            lo que hay              x
-                  Comprobar           ¿está bien?             b
-                  Ejecuciones         1 a medias              e
+   montar
+ ▸ Recetas       una práctica entera, paso a paso      12 · 17 variantes     r
+   Acciones      una sola operación, sin receta        88 · 22 grupos        a
+   revisar
+   Explorar      lo que hay en la cuenta, y cambiarlo  us-east-1             x
+   Comprobar     una receta contra lo que hay          12 recetas            b
+   Ejecuciones   lo hecho: ver, seguir y limpiar       1 a medias            e
+   ajustes
+   Contexto      la cuenta y la región de trabajo      academy · conectado   c
+   Sistema       aws cli, versión y actualizar         listo                 s
 
-                 tab vistas · j/k mover · enter abrir · q salir
+            j/k mover · enter abrir · tab vistas · ? ayuda · q salir
                                  nubeiro 0.1.0
 
 [terminal] vista única · sin TTY
@@ -100,6 +126,7 @@ func TestInicioUnaVez(t *testing.T) {
 func TestContextoUnaVez(t *testing.T) {
 	got := unaVez(t, "contexto")
 	want := `  nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
+  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
 
   // 001  CONTEXTO
 
@@ -107,7 +134,7 @@ func TestContextoUnaVez(t *testing.T) {
     instituto   sso · eu-north-1            sesión caducada          [~/.aws]
     personal    perfil · eu-west-1 · real   sin conectar             [~/.aws]
 
-  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · q salir
+  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
 
 [terminal] vista única · sin TTY
 `
@@ -119,7 +146,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, piezas, explorar, comprobar, ejecuciones" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, explorar, comprobar, ejecuciones, contexto, sistema, ayuda" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -159,6 +186,8 @@ func tecla(a *App, t string) {
 		k = tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "tab":
 		k = tea.KeyPressMsg{Code: tea.KeyTab}
+	case "shift+tab":
+		k = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
 	case "backspace":
 		k = tea.KeyPressMsg{Code: tea.KeyBackspace}
 	default:
@@ -173,20 +202,197 @@ func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
 
 func TestTabYAtajos(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
-	for _, titulo := range []string{"// 001  CONTEXTO", "// 002  RECETAS", "// 002  PIEZAS", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "el que lleva las nubes"} {
+	// tab recorre las vistas de arriba en el orden del menú y vuelve al inicio.
+	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 012  SISTEMA", "el que lleva las nubes"}
+	for _, titulo := range orden {
 		tecla(a, "tab")
 		if !strings.Contains(pantalla(a), titulo) {
 			t.Errorf("tab no llega a %q:\n%s", titulo, pantalla(a))
 		}
 	}
-	for atajo, titulo := range map[string]string{"c": "// 001  CONTEXTO", "r": "// 002  RECETAS", "p": "// 002  PIEZAS", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES"} {
+	tecla(a, "shift+tab")
+	if !strings.Contains(pantalla(a), "// 012  SISTEMA") {
+		t.Errorf("shift+tab no vuelve a la anterior:\n%s", pantalla(a))
+	}
+	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "s": "// 012  SISTEMA"} {
 		tecla(a, "esc")
 		if !strings.Contains(pantalla(a), "el que lleva las nubes") {
-			tecla(a, "esc")
+			t.Fatalf("esc no vuelve al inicio desde una vista de arriba:\n%s", pantalla(a))
 		}
 		tecla(a, atajo)
 		if !strings.Contains(pantalla(a), titulo) {
 			t.Errorf("%s no abre %q:\n%s", atajo, titulo, pantalla(a))
+		}
+	}
+}
+
+func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
+	a := abrir(t, &falsa{}, "recetas")
+	if !strings.Contains(pantalla(a), "\n  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema\n") {
+		t.Errorf("sin pestañas:\n%s", pantalla(a))
+	}
+	// «piezas», el nombre de antes, abre las acciones.
+	if b := abrir(t, &falsa{}, "piezas"); !strings.Contains(pantalla(b), "// 011  ACCIONES") {
+		t.Errorf("-vista piezas:\n%s", pantalla(b))
+	}
+	// Dentro de una vista (aquí, pegar credenciales) no hay pestañas y tab no
+	// cambia de vista.
+	a = abrir(t, &falsa{}, "contexto")
+	tecla(a, "p")
+	if strings.Contains(pantalla(a), "recetas · acciones") {
+		t.Errorf("pestañas dentro de una vista:\n%s", pantalla(a))
+	}
+	tecla(a, "esc")
+	tecla(a, "enter")
+}
+
+func accionesDePrueba() []FilaReceta {
+	fs := []FilaReceta{
+		{Nombre: "vpc-crear", Titulo: "crear una vpc"},
+		{Nombre: "bucket-crear", Titulo: "crear un bucket"},
+		{Nombre: "maquina-parar", Titulo: "parar la máquina", Grupo: "máquinas", Sobre: "maquina"},
+		{Nombre: "maquina-arrancar", Titulo: "arrancar la máquina", Grupo: "máquinas", Sobre: "maquina"},
+		{Nombre: "bucket-vaciar", Titulo: "vaciar un bucket", Resumen: "con todas sus versiones", Grupo: "buckets", Sobre: "bucket"},
+	}
+	return fs
+}
+
+func TestAccionesEnDosNiveles(t *testing.T) {
+	a := abrir(t, &falsa{piezas: accionesDePrueba()}, "acciones")
+	contiene(t, pantalla(a),
+		"// 011  ACCIONES · una sola operación, sin receta",
+		"    sin recurso de partida\n  ▸ crear y consultar   2   crear una vpc · crear un bucket",
+		"    sobre un recurso que ya existe\n    máquinas            2   parar la máquina · arrancar la máquina",
+		"    buckets             1   vaciar un bucket",
+		"enter abrir · f buscar en todas · esc inicio · q salir",
+	)
+	// El primer nivel no enseña las acciones una a una.
+	if strings.Contains(pantalla(a), "\n    parar la máquina") {
+		t.Errorf("las acciones salen de golpe:\n%s", pantalla(a))
+	}
+	tecla(a, "j")
+	tecla(a, "enter")
+	contiene(t, pantalla(a),
+		"// 011  ACCIONES · máquinas",
+		"  ▸ parar la máquina\n    arrancar la máquina\n",
+		"también salen en explorar, sobre el recurso, con a",
+		"enter abrir · l leer · e editar · f buscar · esc volver",
+	)
+	if strings.Contains(pantalla(a), "vaciar un bucket") || strings.Contains(pantalla(a), "recetas · acciones") {
+		t.Errorf("el grupo enseña lo que no es suyo:\n%s", pantalla(a))
+	}
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "  ▸ máquinas ")
+
+	// Buscar en el primer nivel mira en todas y dice de qué grupo es cada una.
+	tecla(a, "f")
+	for _, r := range "buck" {
+		tecla(a, string(r))
+	}
+	tecla(a, "enter")
+	contiene(t, pantalla(a),
+		"  ▸ crear un bucket    crear y consultar\n    vaciar un bucket   buckets\n",
+		"esc quitar el filtro",
+	)
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "sin recurso de partida", "// 011  ACCIONES · una sola operación")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "el que lleva las nubes")
+}
+
+func contiene(t *testing.T, texto string, trozos ...string) {
+	t.Helper()
+	for _, trozo := range trozos {
+		if !strings.Contains(texto, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, texto)
+		}
+	}
+}
+
+func TestLasListasLargasVanEnVentana(t *testing.T) {
+	var fs []FilaReceta
+	for i := 0; i < 40; i++ {
+		fs = append(fs, FilaReceta{Nombre: fmt.Sprintf("p%02d", i), Titulo: fmt.Sprintf("acción %02d", i), Grupo: "máquinas", Sobre: "maquina"})
+	}
+	a := abrir(t, &falsa{piezas: fs}, "acciones")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	tecla(a, "enter")
+	p := pantalla(a)
+	if n := strings.Count(p, "\n"); n > 24 {
+		t.Errorf("la vista ocupa %d líneas en una terminal de 24:\n%s", n, p)
+	}
+	contiene(t, p, "  ▸ acción 00", "↓ ")
+	if strings.Contains(p, "acción 39") || strings.Contains(p, "↑") {
+		t.Errorf("la ventana no empieza arriba:\n%s", p)
+	}
+	tecla(a, "G")
+	p = pantalla(a)
+	contiene(t, p, "  ▸ acción 39", "↑ ", "esc volver")
+	if strings.Contains(p, "acción 00") || strings.Count(p, "\n") > 24 {
+		t.Errorf("la ventana no sigue al cursor:\n%s", p)
+	}
+	// Pintando una vez sale la lista entera.
+	var b strings.Builder
+	if err := UnaVez(&b, &falsa{piezas: fs[:1]}, "acciones", 80, false); err != nil || strings.Contains(b.String(), " más") {
+		t.Errorf("una vez: %v\n%s", err, b.String())
+	}
+}
+
+func TestSistema(t *testing.T) {
+	f := &falsa{}
+	a := abrir(t, f, "sistema")
+	contiene(t, pantalla(a),
+		"// 012  SISTEMA",
+		"  · nubeiro   0.1.0                  [sin instalador]",
+		"  ✓ aws       2.37.9 · mínima 2.15   [aws --version]",
+		"todo listo",
+		"  r repetir · esc inicio · q salir",
+	)
+	tecla(a, "i")
+	if len(f.sistema) != 0 || !strings.Contains(pantalla(a), "no falta nada por instalar") {
+		t.Errorf("i sin nada que instalar: %v\n%s", f.sistema, pantalla(a))
+	}
+
+	f = &falsa{falta: "aws"}
+	a = abrir(t, f, "inicio")
+	contiene(t, pantalla(a), "falta aws cli · s para instalarlo", "falta aws cli         s")
+	tecla(a, "s")
+	contiene(t, pantalla(a),
+		"  ✗ aws       no instalado",
+		"      aws no está instalado o no está en PATH",
+		"1 cosa pide arreglo",
+		"  i instalar aws · r repetir · esc inicio · q salir",
+	)
+	_, cmd := a.Update(tea.KeyPressMsg{Code: 'i', Text: "i"})
+	if cmd == nil || len(f.sistema) != 1 || f.sistema[0] != "instalar" {
+		t.Errorf("i no lanza la instalación: %v", f.sistema)
+	}
+}
+
+func TestAyuda(t *testing.T) {
+	a := abrir(t, &falsa{}, "inicio")
+	tecla(a, "?")
+	contiene(t, pantalla(a), "// 013  AYUDA", "tab · shift+tab", "j/k mover · espacio página")
+	tecla(a, "G")
+	contiene(t, pantalla(a), "nubeiro ayuda")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "el que lleva las nubes")
+	tecla(a, "r")
+	tecla(a, "?")
+	contiene(t, pantalla(a), "// 013  AYUDA")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "// 002  RECETAS")
+}
+
+func TestLaVersionDeCasaSaleCorta(t *testing.T) {
+	for version, quiero := range map[string]string{
+		"0.1.0-alpha.2": "0.1.0-alpha.2",
+		"0.1.0-alpha.1.0.20261206110927-cbf9793d6ae5":       "0.1.0-alpha.1 · en desarrollo",
+		"0.1.0-alpha.1.0.20261206110927-cbf9793d6ae5+dirty": "0.1.0-alpha.1 · en desarrollo",
+		"0.1.0-alpha.2+local.abc1234":                       "0.1.0-alpha.2+local.abc1234",
+	} {
+		if got := VersionCorta(version); got != quiero {
+			t.Errorf("%s: %q", version, got)
 		}
 	}
 }
@@ -299,4 +505,34 @@ func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 	return nil, "academy", false, errors.New("no")
 }
 func (f *falsa) Regiones() []string                  { return nil }
-func (f *falsa) Piezas(string) ([]FilaReceta, error) { return nil, nil }
+func (f *falsa) Piezas(string) ([]FilaReceta, error) { return f.piezas, nil }
+
+// largo es una Fuente con un contexto de nombre largo, como los de sso.
+type largo struct{ falsa }
+
+func (f *largo) Linea() (string, bool) {
+	return "Permisos-Alumnado-966674798967 · eu-south-2 · 9666…8967 · 3 h 12 min", false
+}
+
+func TestEnLaTerminalNadaSeSaleDelAncho(t *testing.T) {
+	a := abrir(t, &largo{}, "contexto")
+	a.recorta = true
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p := pantalla(a)
+	for _, l := range strings.Split(p, "\n") {
+		if ancho(l) > 80 {
+			t.Errorf("línea de %d columnas: %q", ancho(l), l)
+		}
+	}
+	// La cabecera acorta el nombre del contexto y deja región, cuenta y tiempo.
+	contiene(t, p, "  nubeiro   contexto        Permisos-Alum… · eu-south-2 · 9666…8967 · 3 h 12 min\n")
+	// El pie que no cabe sigue en otra línea, entero.
+	contiene(t, p, "  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes\n  esc inicio · q salir\n")
+
+	// Pintando una vez no se corta nada.
+	var b strings.Builder
+	if err := UnaVez(&b, &largo{}, "contexto", 80, false); err != nil {
+		t.Fatal(err)
+	}
+	contiene(t, b.String(), "Permisos-Alumnado-966674798967 · eu-south-2", "v ver órdenes · esc inicio · q salir")
+}

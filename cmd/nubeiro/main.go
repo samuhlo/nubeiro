@@ -147,18 +147,18 @@ func (a *app) ejecutar(args []string) int {
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
 
+// ayuda escribe las órdenes del modo plano, en las mismas secciones que el
+// menú de la pantalla: montar, revisar y ajustes.
 func (a *app) ayuda() int {
 	fmt.Fprint(a.sal, `nubeiro `+version+` · el que lleva las nubes
 
-  nubeiro                     abre la pantalla completa (sin terminal, la pinta una vez)
+// pantalla completa
+  nubeiro                     abre el menú (sin terminal, lo pinta una vez)
+      -vista <vista>          empieza en inicio, recetas, acciones, explorar, comprobar,
+                              ejecuciones, contexto, sistema o ayuda
       -once                   pinta una vez y sale
-      -vista inicio|contexto  la vista con la que empieza
-  nubeiro contexto [nombre]   lista los contextos o cambia al que digas
-      --real sí|no            marca el contexto como real (avisa y pide confirmación)
-      --region <región>       fija la región del contexto
-  nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
-      --region <región>       la región del contexto
-      --ordenes               enseña las órdenes lanzadas (sin secretos)
+
+// montar
   nubeiro recetas             lista las recetas
   nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace
       --variante <v>          los valores de una práctica guardada
@@ -173,30 +173,43 @@ func (a *app) ayuda() int {
   nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
   nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
-  nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
-      --variante · --valor · --ordenes · --informe
-  nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno
-      --region r · --mias · --ordenes
-  nubeiro piezas              lista las piezas (operaciones sueltas y acciones)
-  nubeiro pieza <nombre>      una sola operación, con las mismas opciones que receta
-  nubeiro etiquetar <tipo> <id> clave=valor|-clave
-  nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
+  nubeiro piezas              lista las piezas: las acciones sueltas del menú «acciones»
+  nubeiro pieza <nombre>      una sola acción, con las mismas opciones que receta
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
+
+// revisar
+  nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno
+      --region r · --mias · --ordenes
+  nubeiro etiquetar <tipo> <id> clave=valor|-clave
+  nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
+  nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
+      --variante · --valor · --ordenes · --informe
   nubeiro ejecuciones         lista las ejecuciones
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
+
+// ajustes
+  nubeiro contexto [nombre]   lista los contextos o cambia al que digas
+      --real sí|no            marca el contexto como real (avisa y pide confirmación)
+      --region <región>       fija la región del contexto
+  nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
+      --region <región>       la región del contexto
+      --ordenes               enseña las órdenes lanzadas (sin secretos)
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
+  nubeiro instalar aws        instala aws cli para tu usuario, si falta
   nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
       --canal preview|estable · --version <v> · --en-seco
   nubeiro volver              vuelve a la versión anterior
   nubeiro instalar            lo mismo que actualizar, también si aún no está instalado;
-                              si falta aws cli, lo instala para tu usuario (--solo-nubeiro: no)
-  nubeiro instalar aws        instala solo aws cli, si falta
+                              si falta aws cli, lo instala (--solo-nubeiro: no)
   nubeiro desinstalar         quita el programa y deja tu configuración y tus ejecuciones
       --todo                  las quita también, tras escribir nubeiro (--confirmar nubeiro)
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto
+
+salida: [ok] hecho o bien · [..] en marcha · [--] no se hace o no se sabe · [ERR] en stderr
+códigos: 0 bien · 1 algo de lo mirado o hecho está mal · 2 la orden no se entiende
 `)
 	return 0
 }

@@ -126,7 +126,7 @@ func estadoEjecucion(e *ejecucion.Ejecucion) string {
 
 func (v *Ejecuciones) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("ejecuciones", v.linea, v.real) + "\n\n")
+	b.WriteString(a.cabecera("ejecuciones", v.linea, v.real) + "\n\n")
 	b.WriteString(titulo("010", "ejecuciones", "") + "\n\n")
 	switch {
 	case !v.cargado:
@@ -143,10 +143,10 @@ func (v *Ejecuciones) Pintar(a *App) string {
 		f.Aviso = e.Estado == ejecucion.AMedias
 		fs = append(fs, f)
 	}
-	for _, l := range filas(fs, v.cursor) {
+	for _, l := range a.ventana(filas(fs, v.cursor), v.cursor, 8) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + pie("enter ver", "s seguir", "b comprobar", "o órdenes", "L limpiar", "q salir") + "\n")
+	b.WriteString("\n" + a.pie("enter ver", "s seguir", "b comprobar", "o órdenes", "L limpiar", "esc inicio", "q salir") + "\n")
 	return b.String()
 }
 
@@ -202,7 +202,7 @@ func (v *Detalle) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Detalle) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(cabecera("ejecuciones", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("ejecuciones", linea, real) + "\n\n")
 	b.WriteString(titulo("010", "ejecución "+v.ej.Numero, v.r.Titulo()+" · "+estadoEjecucion(v.ej)) + "\n\n")
 	plan := planDe(v.r)
 	pasos := map[string]*estadoPaso{}
@@ -228,7 +228,7 @@ func (v *Detalle) Pintar(a *App) string {
 		pasos[p.ID] = e
 	}
 	b.WriteString(pintarPasos(plan, pasos, v.todas, false, 0))
-	b.WriteString("\n" + pie("s seguir", "v ver órdenes", "o órdenes", "L limpiar", "esc volver") + "\n")
+	b.WriteString("\n" + a.pie("s seguir", "v ver órdenes", "o órdenes", "L limpiar", "esc volver") + "\n")
 	return b.String()
 }
 
@@ -280,7 +280,7 @@ func (v *Limpiar) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Limpiar) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(cabecera("ejecuciones", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("ejecuciones", linea, real) + "\n\n")
 	b.WriteString(titulo("010", "limpiar", "ejecución "+v.ej.Numero+" · "+v.r.Titulo()) + "\n\n")
 	var pend []ejecucion.Deshacer
 	for _, d := range v.ej.Deshacer() {
@@ -313,7 +313,7 @@ func (v *Limpiar) Pintar(a *App) string {
 		b.WriteString("\n  " + gris("no se toca: nada que esta ejecución no haya creado") + "\n\n")
 	}
 	b.WriteString("  " + amarillo("escribe "+v.ej.Numero+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n\n")
-	b.WriteString(pie("V ver órdenes", "esc volver") + "\n")
+	b.WriteString(a.pie("V ver órdenes", "esc volver") + "\n")
 	return b.String()
 }
 

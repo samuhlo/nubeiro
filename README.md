@@ -20,7 +20,7 @@
   <code style="color:#737373;">// el que lleva las nubes //</code>
 
   <br /><br />
-  <img src="docs/assets/portada.svg" alt="Portada de nubeiro: contexto academy conectado, 14 recetas con 19 variantes, piezas, explorar, comprobar y ejecuciones" width="560" />
+  <img src="docs/assets/portada.svg" alt="Inicio de nubeiro: el menú en tres secciones (montar, revisar, ajustes) con recetas, acciones, explorar, comprobar, ejecuciones, contexto y sistema, y el estado de cada una" width="560" />
 
   <br />
 </div>
