@@ -81,6 +81,26 @@ type Motor struct {
 	Hasta string
 	// Encargo es el encargo abierto: las ejecuciones nuevas quedan dentro.
 	Encargo string
+	// NoLanza son los programas que no se lanzan en este contexto, con su
+	// porqué: en un emulador, lo que saldría hacia una dirección inventada.
+	NoLanza map[string]string
+}
+
+// CodigoNoSeLanza es el código del fallo de una orden que no se lanza aquí.
+const CodigoNoSeLanza = "NO_SE_LANZA"
+
+// NoSeLanza dice si esa orden es de un programa que no se lanza en este
+// contexto, y por qué.
+func (m *Motor) NoSeLanza(linea string) (string, bool) {
+	campos := strings.Fields(linea)
+	if len(campos) == 0 {
+		return "", false
+	}
+	porque, ok := m.NoLanza[campos[0]]
+	if !ok {
+		return "", false
+	}
+	return "aquí no se lanza «" + campos[0] + "»: " + porque, true
 }
 
 // ErrPausa es una ejecución parada a petición; sigue con «seguir».
@@ -162,7 +182,7 @@ func (m *Motor) Nueva(receta string, f *valores.Formulario) (*Ejecucion, error) 
 	ej := &Ejecucion{
 		Receta: receta, Titulo: e.Valor.Titulo, Proveedor: m.Nube.Proveedor.Proveedor,
 		Contexto: m.Contexto.Nombre, Perfil: m.Contexto.Perfil, Region: m.Contexto.Region, Cuenta: m.Contexto.Cuenta,
-		Variante: f.Variante, Encargo: m.Encargo, Estado: SinEmpezar, Inicio: m.ahora(), Guardados: map[string]any{},
+		Variante: f.Variante, Encargo: m.Encargo, Identidad: f.Perfil().EnUso(), Estado: SinEmpezar, Inicio: m.ahora(), Guardados: map[string]any{},
 	}
 	for _, v := range f.Valores() {
 		ej.Valores = append(ej.Valores, ValorGuardado{Nombre: v.Nombre, Dato: v.Dato, Origen: string(v.Origen)})
@@ -649,6 +669,9 @@ func (r *corrida) lanzarCon(ctx context.Context, paso string, t *Tramo, ent *val
 	}
 	if campos := strings.Fields(linea); len(campos) > 0 && !contiene(r.programas, campos[0]) {
 		return orden.Resultado{}, &ErrorTramo{Codigo: "PROGRAMA", Claro: "la receta no declara «" + campos[0] + "» en «programas»"}
+	}
+	if claro, no := r.m.NoSeLanza(linea); no {
+		return orden.Resultado{}, &ErrorTramo{Codigo: CodigoNoSeLanza, Claro: claro, Orden: linea}
 	}
 	e := r.ejecutor(region, registrar)
 	o := orden.Orden{Titulo: t.Titulo, Linea: linea, Entrada: entrada}

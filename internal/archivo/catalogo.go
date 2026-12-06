@@ -76,7 +76,9 @@ type Nube struct {
 	Tarifas   map[string]Entrada[Tarifa]
 	// Simulacros son los enunciados para practicar.
 	Simulacros map[string]Entrada[Simulacro]
-	Errores    []ErrorArchivo
+	// Emulador es cómo corre el emulador de esta nube, si lo tiene.
+	Emulador *Entrada[Emulador]
+	Errores  []ErrorArchivo
 }
 
 // Catalogo son las nubes por nombre de proveedor.
@@ -133,6 +135,7 @@ func Cargar(fuentes ...Fuente) *Catalogo {
 			leerSueltos(n.Listas, n, f, nombre, "listas", LeerLista)
 			leerSueltos(n.Tarifas, n, f, nombre, "tarifas", LeerTarifa)
 			leerSueltos(n.Simulacros, n, f, nombre, "simulacros", LeerSimulacro)
+			leerEmulador(n, f, nombre)
 		}
 		// GUARD -> Las variantes, cuando ya están todas las recetas: una
 		// guardada vale también para la receta de serie.
@@ -195,6 +198,26 @@ func leerRecetas(n *Nube, f Fuente, prov string) {
 		}
 		n.Recetas[d.Name()] = e
 	}
+}
+
+// leerEmulador lee <proveedor>/emulador.yaml; el de una fuente posterior
+// sustituye entero al anterior.
+func leerEmulador(n *Nube, f Fuente, prov string) {
+	camino := path.Join(prov, "emulador.yaml")
+	datos, err := fs.ReadFile(f.FS, camino)
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	e := Entrada[Emulador]{Nombre: "emulador", Ruta: ruta(f, camino), Fuente: f.Nombre, fsys: f.FS, dir: prov, camino: camino}
+	if err == nil {
+		e.Valor, err = LeerEmulador(datos)
+	}
+	if err != nil {
+		n.Emulador = nil
+		n.Errores = append(n.Errores, ErrorArchivo{Ruta: e.Ruta, Err: err})
+		return
+	}
+	n.Emulador = &e
 }
 
 // leerSueltos lee <proveedor>/<carpeta>/<nombre>.yaml.

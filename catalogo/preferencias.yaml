@@ -7,8 +7,21 @@ ver_ordenes: a petición
 # en la pantalla, m cambia de una a otra.
 recetas_por: tema
 
-# el programa de ia que nubeiro lanza cuando le pides ayuda (nubeiro pregunta,
-# arreglo, enunciado…): recibe la petición por la entrada y contesta por la
-# salida, sin herramientas. vacío: nubeiro no llama a ninguno.
+# al abrir la pantalla, nubeiro mira si hay una versión más nueva en tu canal
+# y lo dice (una petición a github, como mucho cada seis horas). «no»: no mira.
+mirar_versiones: sí
+
+# la ia que nubeiro usa cuando le pides ayuda (nubeiro pregunta, arreglo,
+# enunciado…) se elige con «nubeiro ia» o desde opciones, y queda apuntada
+# aquí debajo: el motor y, si no quieres los suyos de serie (opus o
+# gpt-6.2-sol, a esfuerzo medium), su modelo y cuánto esfuerzo pone.
+#   ia:
+#     motor: claude
+#     modelo: opus
+#     esfuerzo: high
+#
+# si prefieres escribir tú la orden, ponla en «agente»: un programa que recibe
+# la petición por la entrada y contesta por la salida, sin herramientas. si
+# está puesta, gana al motor. sin motor ni agente, nubeiro no llama a nadie.
 #   agente: claude -p --tools ""
 agente: ""

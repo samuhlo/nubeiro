@@ -17,3 +17,10 @@ var (
 	//go:embed preferencias.yaml
 	PlantillaPreferencias []byte
 )
+
+// MotoresIA son los motores de ia de serie: los programas con los que
+// nubeiro pregunta y las órdenes de cada uno. Uno propio con el mismo nombre
+// en ~/.config/nubeiro/ia.yaml gana.
+//
+//go:embed ia.yaml
+var MotoresIA []byte

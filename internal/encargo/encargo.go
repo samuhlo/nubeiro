@@ -31,6 +31,9 @@ type Encargo struct {
 	Nombre    string     `json:"nombre"`
 	Creado    time.Time  `json:"creado"`
 	Etiquetas []Etiqueta `json:"etiquetas,omitempty"`
+	// Identidad, si no está vacía, es la identidad que usa lo que se lance
+	// con el encargo abierto, sea cual sea la que esté en uso.
+	Identidad string `json:"identidad,omitempty"`
 }
 
 // Almacen son los encargos de una carpeta de estado.

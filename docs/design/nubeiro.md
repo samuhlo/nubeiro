@@ -34,6 +34,8 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 11 | nubeiro también estima costes, con tarifas en archivo | Samu | catálogo · receta 12 |
 | 12 | La IA puede ir dentro de nubeiro, y n_ein lo maneja con una skill | Samu, 2026-12-06 | ADR 0007 · `docs/work/2026-12-06-enunciados-nuevos.md` |
 | 13 | Dentro de las máquinas: entrar, copiar y piezas cortas; nada más | Samu, 2026-12-06 | «Lo que queda fuera» |
+| 14 | Un apartado de opciones: identidades, nombres, etiquetas y valores por defecto, sin abrir archivos | Samu, 2026-12-06 | `docs/work/2026-12-06-opciones-e-ia.md` |
+| 15 | La IA se elige desde opciones: entrar con la suscripción de Claude y de OpenAI, modelo y esfuerzo | Samu, 2026-12-06 | ADR 0007 |
 
 Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
 
@@ -66,7 +68,7 @@ contexto → receta → variante y valores → lo que va a pasar → ejecutar �
 
 ```
 cmd/nubeiro            entrada y subórdenes
-internal/hogar         carpetas, perfil, preferencias
+internal/hogar         carpetas, perfil, preferencias, identidades y opciones
 internal/contexto      perfiles de AWS CLI, pegar credenciales, sso, identidad, caducidad
 internal/orden         lanzar un programa, recoger JSON, traducir errores, apuntar lo lanzado
 internal/archivo       leer y validar recetas, piezas, recursos, proveedores
@@ -75,11 +77,13 @@ internal/ejecucion     motor: pasos, existe, guarda, espera, seguir, limpiar
 internal/explorar      listar, detalle, relaciones, acciones
 internal/comprobar     comprobaciones e informe
 internal/encargo       los encargos: qué ejecuciones van juntas y cuál está abierto
+internal/ia            los motores de ia: lanzar sus órdenes de entrar, sesión, modelos y preguntar
 skills/                la skill que enseña a un agente a manejar nubeiro, dentro del ejecutable
 internal/pantalla      vistas de pantalla completa
 internal/plano         salida línea a línea y JSON
 internal/entrega       versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)
 catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
+catalogo/ia.yaml       los motores de ia de serie
 ```
 
 ### Datos
@@ -87,10 +91,13 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
-  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; agente: la orden del programa de ia, o nada)
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; mirar_versiones: sí | no; ia: motor, modelo y esfuerzo; agente: una orden de ia escrita a mano, o nada)
+  ia.yaml                motores de ia propios, si los hay
+  ia/<motor>/            la carpeta de cada motor de ia: el sitio neutro desde el que se lanza y, en openai-pi, su sesión
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/
+  novedad.json           lo último que se supo de las versiones publicadas en el canal
   encargos/              un encargo por archivo, y cuál está abierto
   ejecuciones/0007/
     ejecucion.json       receta, valores, pasos con estado e ids, horas
@@ -125,13 +132,15 @@ defecto:
   disco: { gib: 8, tipo: gp3 }
 ```
 
-La primera vez que se usa, nubeiro crea las carpetas y escribe `perfil.yaml` y `preferencias.yaml` desde las plantillas del catálogo (`catalogo/perfil.yaml`, con `alumno` = el usuario del sistema). Después no los vuelve a escribir.
+La primera vez que se usa, nubeiro crea las carpetas y escribe `perfil.yaml` y `preferencias.yaml` desde las plantillas del catálogo (`catalogo/perfil.yaml`, con `alumno` = el usuario del sistema). Después solo los escribe cuando cambias una opción (`nubeiro opciones`, o la vista de opciones): toca la línea de esa clave y conserva el resto, comentarios incluidos.
+
+El perfil puede guardar además varias identidades (`identidades:`, cada una con su `alumno`, su `nombre_completo` y sus `etiquetas`) y decir cuál está en uso (`identidad:`); lo que una no dice se queda como arriba.
 
 Los patrones se pueden cambiar por receta y por ejecución: los módulos usan estilos distintos (`VPC-A2`, `cloud-publica`, `ec2-web-base`).
 
 ### Dependencias
 
-Go; Bubble Tea y Lip Gloss en la versión que usa n_ein; un lector de YAML; un evaluador de JMESPath. Fuera del programa: `aws` siempre, `docker` y `curl` solo para las recetas que los declaran.
+Go; Bubble Tea y Lip Gloss en la versión que usa n_ein; un lector de YAML; un evaluador de JMESPath. Fuera del programa: `aws` siempre; `docker` y `curl` para las recetas que los declaran; y para el emulador, `ssh` y `curl` aquí y `docker` en el equipo del homelab donde corre (ADR 0008).
 
 ## Horizonte
 
@@ -143,7 +152,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 
 ### Después
 
-- **Emulador:** contexto con endpoint local, arrancarlo y pararlo, y usarlo para probar recetas sin gastar lab.
+- **Emulador:** contexto con endpoint local, arrancarlo y pararlo, y usarlo para probar recetas sin gastar lab. Ya no es «después»: es el trabajo de `docs/work/2026-12-06-emulador.md`. Hecho con AWS Emulator, el oficial, corriendo en el Mac mini del homelab (`nubeiro emulador arrancar`, ADR 0008; qué recetas pasan, en `docs/emulador.md`).
 - **n_ein e IA dentro:** una skill que enseñe al agente a usar nubeiro, `--json` también al leer, y nubeiro llamando a un agente para montar recetas y resolver fallos. Ya no es «después»: es el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md`.
 - **Second brain:** informes y notas de práctica hacia el vault.
 - **Otras nubes:** Google Cloud cuando el máster llegue ahí; luego las que hagan falta.

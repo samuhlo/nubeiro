@@ -24,7 +24,7 @@ Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mir
 
 ## Estructura
 
-El programa tiene ocho vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
+El programa tiene nueve vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
 
 | Sección | Vista | Para qué | Atajo |
 |---|---|---|---|
@@ -35,11 +35,12 @@ El programa tiene ocho vistas de arriba, en tres secciones, y el inicio las ense
 | revisar | comprobar | una receta contra lo que hay | `b` |
 | revisar | ejecuciones | lo hecho: ver, seguir y limpiar | `e` |
 | ajustes | contexto | la cuenta y la región de trabajo | `c` |
-| ajustes | sistema | aws cli, versión y actualizar | `s` |
+| ajustes | opciones | tu perfil y tus preferencias, sin abrir archivos | `o` |
+| ajustes | sistema | aws cli, versión, actualizar y volver | `s` |
 
 Reglas de todas las vistas:
 
-- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las ocho vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · sistema`; si no caben con el punto, van separadas por un espacio. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
+- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las nueve vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · opciones · sistema`; si no caben con el punto, van separadas por un espacio, y si así tampoco caben en la terminal (80 columnas), se ven la actual y las vecinas que quepan, con `…` por donde sigue. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
 - **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
 - **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
 - **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
@@ -66,7 +67,7 @@ Va en la cabecera de todas las vistas. Dice dónde va a caer lo que hagas.
 academy · us-east-1 · 4712…8830 · 3 h 12 min
 ```
 
-Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. En un contexto marcado como real, toda la línea va en amarillo.
+Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de sesión que queda. Sin sesión: `sin conectar`. Un emulador en marcha enseña su cuenta, `0000…0000`; si no, `parado`. En un contexto marcado como real, toda la línea va en amarillo.
 
 ## 000 · inicio
 
@@ -85,15 +86,15 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
     e  Ejecuciones   1 a medias            │  lo último  red pública y privada ·
   ajustes                                  │             ayer 12:49
     c  Contexto      academy · conectado   │             servidor web · ayer 11:01
-    s  Sistema       listo                 │  módulos    AWS Academy 2 · MP5160 1
-                                           │             · MP5161 3 · MP5162 2 · …
+    o  Opciones      samuh · claude        │  módulos    AWS Academy 2 · MP5160 1
+    s  Sistema       listo                 │             · MP5161 3 · MP5162 2 · …
                                            │  servicios  VPC 3 · ELB 1 · EC2 5 · …
 
   j/k mover · enter abrir · tab vistas · ? ayuda · q salir
   nubeiro 0.1.0 · el que lleva las nubes
 ```
 
-- Cada entrada lleva su atajo delante, su nombre y cómo está ahora: cuántas recetas y variantes, cuántas acciones y en cuántos servicios, los cálculos que hay, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, y si el equipo está listo.
+- Cada entrada lleva su atajo delante, su nombre y cómo está ahora: cuántas recetas y variantes, cuántas acciones y en cuántos servicios, los cálculos que hay, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, la identidad en uso con la ia elegida, y si el equipo está listo.
 - La ficha sigue al cursor. Dice qué es esa parte de nubeiro y lo que hay ahora, sin llamar a la nube:
 
   | Entrada | Lo que dice su ficha |
@@ -105,11 +106,13 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
   | Comprobar | cuántas recetas se pueden comprobar |
   | Ejecuciones | las que están a medias, con sus pasos hechos, y las tres últimas con su estado |
   | Contexto | el contexto actual, de qué clase es, su sesión y la cuenta |
+  | Opciones | la identidad en uso con su sufijo y sus etiquetas, cómo se llama una vpc, y la ia con su modelo y su esfuerzo |
   | Sistema | si está AWS CLI y la versión de nubeiro |
 
 - «Lo último» va delante en la ficha: es lo que ayuda a acordarse, y lo que no debe quedar fuera si la ficha no cabe.
 - Con 30 filas o más, arriba van el logo, el lema y la línea de contexto centrados, como en n_ein; con menos, la cabecera de una línea de las demás vistas y el lema en el pie, para que quepan el menú y su ficha. Pintando una vez (`-once`) va siempre con logo.
 - Si falta el programa de la nube, debajo de la línea de contexto sale en amarillo `falta aws cli · s para instalarlo`, y el estado de Sistema dice `falta aws cli`.
+- Si no falta nada y hay una versión más nueva en el canal, en ese mismo sitio sale `nubeiro 0.1.1 disponible · s para actualizar`, y el estado de Sistema dice `hay 0.1.1`. El inicio pregunta por ella aparte y solo si lo que sabía tiene más de seis horas: nunca espera a la red, y sin red no dice nada.
 - Mientras mira la sesión, la línea de contexto dice `mirando el contexto…`. La pantalla no llama a la nube al pintar: la sesión se mira al cargar cada vista y al conectar.
 - El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas. El lema es una propuesta.
 - Una versión construida en casa sin número propio sale como `0.1.0-alpha.1 · en desarrollo`, sin la fecha ni el commit.
@@ -118,17 +121,31 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
 
 ```
   nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 001  CONTEXTO
 
   ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
     instituto     sso · eu-north-1              sesión caducada          [~/.aws]
     personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
-    emulador      local · us-east-1             parado                   [contextos]
+    emulador      emulador · us-east-1          parado                   [~/.aws]
 
   enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
 ```
+
+### El emulador
+
+El emulador sale siempre en la lista, aunque no se haya arrancado nunca: entonces dice `sin arrancar · en macmini` y su origen es `[catálogo]`. Después es un contexto más y dice `en marcha` o `parado`. Con el cursor en él, el pie cambia:
+
+```
+    emulador      emulador · us-east-1          parado                   [~/.aws]
+
+  enter usar · a arrancar · x parar · n nuevo · v ver órdenes · esc inicio · q salir
+```
+
+- `a` lo arranca y `x` lo para, en el Mac mini del homelab: no hay otro sitio. Al pulsar `a` la vista dice `arrancando… la primera vez construye la imagen y tarda un minuto` y va sumando cada paso en cuanto termina (`✓ imagen`, `✓ emulador`, `✓ túnel`…), con lo que está haciendo en ese momento debajo (`· salud   esperando a que conteste`). Son las mismas filas que `nubeiro emulador arrancar`, con `v` para ver las órdenes (las claves, ocultas).
+- No se conecta: `p` y `s` en él contestan `«emulador» no se conecta: a lo arranca y x lo para`. `a` y `x` en una cuenta contestan que es una cuenta, no un emulador.
+- Arrancarlo no lo elige: se trabaja en él con `enter`, como en cualquier otro.
 
 ### Pegar las credenciales del lab
 
@@ -169,7 +186,7 @@ Con `v` en «identidad»:
 
 ```
   nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 002  RECETAS · por tema
 
@@ -415,7 +432,7 @@ Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nad
 
 ```
   nubeiro   explorar        academy · us-east-1 · 4712…8830 · 2 h 58 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 007  EXPLORAR · us-east-1
 
@@ -687,28 +704,33 @@ Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
 
 ```
   nubeiro   sistema         academy · us-east-1 · 4712…8830 · 2 h 30 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 012  SISTEMA
 
-  ✓ nubeiro         0.1.0 · canal estable · anterior 0.1.0-rc.1   [~/.local/share/nubeiro]
-  ✗ aws             no instalado                                  [aws --version]
+  ✓ nubeiro           0.1.0 · canal estable · anterior 0.1.0-rc.1   [~/.local/share/nubeiro]
+  · actualizaciones   0.1.1 disponible · u para actualizar          [canal estable]
+  ✗ aws               no instalado                                  [aws --version]
       aws no está instalado o no está en PATH; instálalo con: nubeiro instalar aws
-  ✓ reloj           sincronizado · 18:00                          [timedatectl]
-  ✓ configuración   ~/.config/nubeiro                             [hogar]
-  ✓ estado          ~/.local/state/nubeiro                        [hogar]
-  ✓ perfil          alumno samuel_l · región us-east-1            [perfil]
-  ✓ preferencias    ver órdenes a petición                        [hogar]
+  ✓ reloj             sincronizado · 18:00                          [timedatectl]
+  ✓ configuración     ~/.config/nubeiro                             [hogar]
+  ✓ estado            ~/.local/state/nubeiro                        [hogar]
+  ✓ perfil            alumno samuel_l · región us-east-1            [perfil]
+  ✓ preferencias      ver órdenes a petición                        [hogar]
+  ✓ ia                claude · sesión abierta · pro · modelo opus
 
   1 cosa pide arreglo
 
-  i instalar aws · r repetir · u actualizar nubeiro · esc inicio · q salir
+  i instalar aws · r repetir · u actualizar a 0.1.1 · a volver a 0.1.0-rc.1 · esc inicio · q salir
 ```
 
 - La primera fila es la instalación de nubeiro: versión, canal y la anterior guardada; si no viene del instalador, `· nubeiro   0.1.0-alpha.2 · en desarrollo   [sin instalador]`.
 - Debajo de lo que está mal sale qué pasa y cómo se arregla. Sin nada mal, `todo listo`.
 - `i` solo sale si falta el programa de la nube: suelta la terminal, lanza `nubeiro instalar aws` y, al volver con enter, mira otra vez.
-- `u` solo sale si nubeiro viene del instalador: suelta la terminal y lanza `nubeiro actualizar`.
+- La segunda fila, `actualizaciones`, solo sale si nubeiro viene del instalador. Dice si hay una versión más nueva en el canal: `0.1.1 disponible · u para actualizar` en amarillo, `al día · mirado hoy 10:42`, `no se pudo mirar · sin red`, `no se mira: mirar_versiones está en «no»`, o `mirando si hay versión nueva…` mientras pregunta. Preguntar va aparte: la vista se pinta con lo que se sabía y la fila cambia cuando llega la respuesta. Lo sabido vale seis horas; `r` pregunta siempre (`docs/distribucion.md`, «Actualizar desde la pantalla»).
+- `u` solo sale si nubeiro viene del instalador: suelta la terminal y lanza `nubeiro actualizar`; con una versión nueva, el pie dice a cuál. `a` solo sale si hay una versión anterior guardada: lanza `nubeiro volver`.
+- Si al volver de `u` o de `a` la versión en uso es otra, nubeiro sale y se abre la nueva en esta misma vista: no hace falta cerrar y volver a entrar.
+- La última fila es la ia elegida: el motor con su sesión, su modelo y su esfuerzo; sin sesión o sin motor va con `·` y dice cómo entrar, que no es un fallo del equipo.
 - Esta vista no llama a la nube.
 
 ## 013 · ayuda
@@ -741,7 +763,7 @@ Los costes son una herramienta propia, no una receta: cuánto cuesta algo al mes
 
 ```
   nubeiro   calculadora     academy · us-east-1 · 4712…8830 · 2 h 30 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 014  CALCULADORA · cuánto cuesta, con precios de lista
 
@@ -765,6 +787,71 @@ Los costes son una herramienta propia, no una receta: cuánto cuesta algo al mes
 - Un cálculo no es una ejecución: no sale en Ejecuciones, no se sigue ni se limpia. Solo queda el informe, si se pide con `m`.
 - En el catálogo, un cálculo es un archivo de receta cuyos pasos son todos `calcula`: tiene valores y variantes, se lee con `l` y se edita con `e` igual. Lo que lo saca de Recetas y lo trae aquí es eso, no su carpeta. Cada servicio nuevo que se quiera estimar es un archivo así con su tarifa.
 - En modo plano: `nubeiro coste` lista los cálculos y `nubeiro coste s3 [--variante v] [--valor k=v] [--si] [--ordenes] [--informe]` calcula; el nombre se escribe sin el `coste-` de su archivo. `nubeiro receta coste-s3`, la orden de la 0.1.0-alpha.1, sigue valiendo una versión más y avisa por la salida de errores de cuál es la nueva.
+
+## 015 · opciones
+
+Tu perfil y tus preferencias, sin abrir archivos. Lo mismo que `nubeiro opciones`, con la forma de las demás listas.
+
+```
+  nubeiro   opciones        academy · us-east-1 · 4712…8830 · 2 h 30 min
+  … calculadora explorar comprobar ejecuciones contexto opciones sistema
+
+  // 015  OPCIONES
+
+  identidad                                 │  ALUMNO
+    identidad         samuh                 │  el sufijo de tus nombres: es el
+  ▸ alumno            samuh                 │  {alumno} de los patrones y de las
+    nombre_completo   —                     │  etiquetas. cambiarlo cambia cómo se
+  etiquetas                                 │  llama todo lo que se cree después.
+    Owner             {alumno}              │
+  nombres                                   │  ahora   samuh
+    grupo-seguridad   SG-{papel}-{alumno}   │  origen  perfil · perfil.yaml
+    instancia         EC2-{papel}-{alumno}  │
+    subred            Subred-{papel}-{alu…  │
+    vpc               VPC-{alumno}          │
+  por defecto                               │
+    region            us-east-1             │
+    ↓ 12 más                                │
+
+  j/k mover · enter cambiar · esc inicio · q salir
+```
+
+- **Apartados**, en este orden: identidad, etiquetas, nombres (los patrones), por defecto, comportamiento e ia. Dentro de su apartado, una etiqueta, un patrón o un valor por defecto se llama por lo suyo (`Owner`, `vpc`, `disco.gib`), sin el grupo delante.
+- **La lista** lleva la opción y su dato, cortado a veinte columnas; un dato sin poner sale como `—`. **La ficha** dice qué es y dónde se usa, el dato entero (`ahora`), lo que puede valer si son pocas cosas (`vale`) y de dónde sale (`origen`: el archivo donde está escrito, la identidad en uso, o `de serie` si no está escrito). El origen va en la ficha y no en una tercera columna porque la lista no tiene ancho para las dos cosas.
+- **`enter` cambia en su sitio.** El dato se edita en su misma línea, con el cursor al final; `enter` lo guarda y `esc` lo deja como estaba. Si la opción solo admite unas pocas cosas (la identidad, `ver_ordenes`, `recetas_por`), `enter` abre debajo la lista para elegir. Un dato que no vale se dice en amarillo y se sigue escribiendo: lo tecleado no se pierde.
+- **`n` añade** en el apartado del cursor: una etiqueta (`clave=valor`), un patrón (`tipo=patrón`) o un valor por defecto (`clave=dato`). **`r` renombra** una etiqueta o un patrón. **`d` quita** una etiqueta, un patrón o un valor por defecto: la primera vez avisa (`d otra vez para quitar etiquetas.proyecto`) y la segunda lo quita y dice lo que quitó con el dato que tenía, para poder volver a ponerlo; cualquier otra tecla en medio lo deja. El pie enseña solo las teclas que valen en la línea del cursor.
+- Cada cambio se guarda al momento, tocando solo la línea de esa clave en su archivo, y la lista se vuelve a leer con el cursor en la opción cambiada.
+- Mientras se escribe, `q`, `tab` y `?` son letras.
+- Esta vista no llama a la nube.
+
+### La ia
+
+El apartado `ia` hace lo mismo que `nubeiro ia`: con qué motor se pregunta, con qué modelo y con cuánto esfuerzo, y entrar con la cuenta.
+
+```
+  ia                                        │  IA.MOTOR
+  ▸ motor             claude                │  con qué programa de ia pregunta nubeiro
+    modelo            opus                  │  (nubeiro ia). vacío: no llama a ninguno.
+    esfuerzo          high                  │
+    agente            —                     │  ahora   claude
+                                            │  origen  preferencias · preferencias.yaml
+                                            │
+                                            │  claude       en uso · sesión abierta · pro
+                                            │  openai       sesión abierta
+                                            │  claude-code  sin sesión
+                                            │  openai-pi    sin sesión
+
+  j/k mover · enter cambiar · e entrar · s salir · esc inicio · q salir
+```
+
+- **La ficha de las cuatro líneas** termina con cómo está cada motor: `sesión abierta` con lo que el motor diga de ella (el plan), `sin sesión` (y dónde se abre, si no es desde aquí) o `falta el programa nein`, y `en uso` en el elegido. `claude` y `openai` usan la sesión de n_ein: con n_ein abierto alguna vez, salen listos sin hacer nada. Se mira al abrir la vista y después de tocar algo de la ia, sin parar la pantalla; mientras, dice `mirando la sesión de los motores…`.
+- **`enter` en `motor`** abre la lista de motores, cada uno con su estado, y `ninguno` al final. Elegir uno sin sesión lo deja elegido y dice `claude-code no tiene sesión: pulsa e para entrar`. Al cambiar de motor se quita el modelo, que era del otro.
+- **`e` abre la sesión de un motor que no la tiene.** Suelta la terminal al inicio de sesión de su programa (se abre el navegador o se enseña un código) y, al volver, mira la sesión y dice cómo quedó: `claude-code · en uso · sesión abierta · pro`, o que el inicio no terminó. Con la sesión ya abierta no lanza nada y lo dice (`claude ya tiene la sesión abierta`); con un motor que no se abre desde aquí, dice dónde (`openai no se abre desde aquí: abre n_ein, entra en Pi y escribe /login`). Sobre una línea de `ia` va con el motor elegido; con la lista de motores abierta, con el señalado. El primero con el que se entra queda elegido. **`s` cierra** la sesión del elegido, si es de un programa suelto: la de n_ein no se cierra desde nubeiro.
+- **`enter` en `modelo`** pide los modelos al motor (`pidiendo los modelos…`) y abre su lista, con el cursor en el de ahora. `f` busca mientras escribes, como en las demás listas: deja solo los que casan; `enter` deja el filtro y `esc` lo quita. Arriba va `el de serie`, que quita el modelo elegido; si los modelos del motor son alias (claude), al final va `otro…`, que abre la línea para escribir un nombre entero. Si la lista no llega porque no hay sesión, se dice y no se abre nada.
+- **`enter` en `esfuerzo`** abre los niveles del motor, con `el de serie` arriba.
+- **Sin elegir, se ve lo de serie.** Un `modelo` o un `esfuerzo` sin poner sale en gris con el de serie del motor (`opus`, `medium`), la ficha dice `sin elegir · de serie, opus`, y en las listas la línea `el de serie` lleva al lado cuál es.
+- Sin motor elegido, `modelo`, `esfuerzo`, `e` y `s` dicen `elige antes un motor: enter en «motor»`.
+- `agente` se edita como cualquier dato: una orden escrita a mano que, si está puesta, gana al motor.
 
 ## Modo plano
 
@@ -841,7 +928,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 
 | Orden | Qué hace |
 |---|---|
-| `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
+| `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `opciones`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro buscar <texto…> [--json]` | busca a la vez en recetas (también en lo que hacen sus pasos), acciones y tipos de recurso, sin mirar tildes ni mayúsculas y con las palabras de la consola del proveedor (`palabras` en `proveedor.yaml`: «target group» encuentra «grupo de destino»). Cada línea dice cómo lanzarlo. Sin nada, lo dice y sale con 0. En la pantalla, `f` busca igual |
@@ -862,7 +949,10 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
 | `nubeiro enunciado <fichero\|-> [--receta r] [--variante v] [-o hoja]` | con el agente, pasa un enunciado (texto, pdf con `pdftotext`, o la entrada) a las palabras de nubeiro: una petición elige la receta y dice cómo se hace cada requisito; otra rellena su hoja de valores. Cada línea propuesta pasa por lo mismo que un `--valor`; lo que no vale se le devuelve una vez para que lo corrija y, si sigue sin valer, se queda fuera y se dice. Escribe la hoja y la orden para verla en seco. No lanza nada |
 | `nubeiro receta nueva <nombre> --desde <descripción o fichero>` | el agente escribe la receta: recibe el nombre, la descripción, las piezas (con lo que piden y lo que guardan), la plantilla, una receta de ejemplo y el formato. Lo que devuelve se guarda como receta propia con ese nombre y pasa por el validador; con errores, se le devuelven una vez. Sale con 1 si quedan errores. No pisa una receta que ya existe ni lanza nada |
-| `nubeiro pregunta <texto…>` | pregunta al agente cómo hacer algo con nubeiro; le manda la pregunta, cómo se usa nubeiro y el resumen del catálogo, y enseña lo que contesta. Sin `agente` en las preferencias: `[ERR] :: SIN_AGENTE` con la línea que hay que poner |
+| `nubeiro pregunta <texto…>` | pregunta al agente cómo hacer algo con nubeiro; le manda la pregunta, cómo se usa nubeiro y el resumen del catálogo, y enseña lo que contesta. Sin motor elegido ni `agente` en las preferencias: `[ERR] :: SIN_AGENTE` con la orden para entrar; con motor y sin sesión, `[ERR] :: SIN_SESION` |
+| `nubeiro ia [--json]` | los motores de IA: una fila por motor con si su programa está, si su sesión vale, y en el elegido «en uso» con su modelo y su esfuerzo (`de serie: opus · medium` si no se ha elegido ninguno; si se ha elegido uno, el otro lleva `(de serie)`); `[ok]` si está para preguntar, `[--]` si no |
+| `nubeiro ia entrar <motor>` · `salir [motor]` | entrar deja el motor con sesión: si ya la tiene (la de n_ein), solo lo comprueba; si no, suelta la terminal al inicio de sesión de su programa, enseña la orden y, al volver, comprueba. Un motor que no se abre desde nubeiro dice dónde (`SIN_SESION`). El primero con el que se entra queda elegido. Salir cierra la sesión del que se diga o del elegido, si es de un programa suelto |
+| `nubeiro ia motor <nombre>` · `modelo [<modelo>]` · `esfuerzo [<nivel>]` | elige con qué motor se pregunta; lista los modelos o los niveles del elegido (`▸` el guardado) o guarda uno. Un modelo se dice entero o con un trozo que solo tenga uno. En `pregunta`, `arreglo`, `enunciado` y `receta nueva --desde`, `--modelo` y `--esfuerzo` valen para esa sola orden |
 | `nubeiro arreglo <n>` | pregunta al agente por qué falló la ejecución y cómo seguir: `causa`, `arreglo` y, si propone un valor, una fila que dice si vale para la receta y la orden `nubeiro seguir <n> --valor …`. No sigue por su cuenta |
 | `nubeiro simulacros` | lista los simulacros: nombre, título, tiempo, a qué práctica se parece |
 | `nubeiro simulacro <nombre> [--corregir\|--solucion]` | el enunciado, sin su solución; con `--corregir`, las comprobaciones de su receta con los valores del simulacro sobre lo que haya en la cuenta (como `comprobar`: `--json`, `--ordenes`, sale con 1 si algo no cumple); con `--solucion`, la receta en seco y la orden para que la monte nubeiro |
@@ -874,7 +964,10 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro encargo comprobar\|guion\|limpiar [nombre]` | sobre todas sus ejecuciones: pasa sus comprobaciones; junta sus órdenes lanzadas en un guion (`-o fichero`); o las limpia de la última a la primera, tras escribir el nombre del encargo (`--confirmar <nombre>`). Sin nombre, el abierto |
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
-| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
+| `nubeiro opciones [<clave> [<dato>\|--quitar\|--renombrar <nombre>]] [--json]` | sin nada, todas las opciones por apartados (`// identidad`, `// etiquetas`…) con su origen; con una clave, esa; con dato, la cambia tras validarlo, tocando solo su línea del archivo. `--quitar` borra una etiqueta, un patrón o un valor por defecto; `--renombrar`, el nombre de una etiqueta o de un patrón |
+| `nubeiro identidad [<nombre>\|guardar <nombre> …\|quitar <nombre>] [--json]` | lista las identidades (`▸` la que está en uso), pone una en uso, guarda una (`--alumno`, `--nombre-completo`, `--etiqueta k=v`) o la quita. `--identidad <nombre>` en cualquier orden la usa solo esa vez, y en `encargo abrir` la fija para el encargo |
+| `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas y la ia elegida; y, solo si hay un contexto de emulador, que se llega a su equipo, docker allí y la versión del emulador de la imagen |
+| `nubeiro emulador [estado\|arrancar\|parar\|vaciar]` | el emulador de AWS, que corre en el Mac mini del homelab y en ningún otro sitio: `arrancar` lo arranca allí por ssh, abre el túnel y deja su perfil y su contexto al día, sacando cada paso según termina (`--reconstruir` rehace la imagen); `parar` lo para y cierra el túnel; `vaciar` lo para y lo arranca vacío; sin nada, su estado. `--ordenes`, `--en-seco` |
 | `nubeiro skill [--en <carpeta>]` | escribe la skill que enseña a un agente a manejar nubeiro, o la deja en `<carpeta>/nubeiro/SKILL.md`. Va dentro del ejecutable: es siempre la de esa versión |
 | `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
 | `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |

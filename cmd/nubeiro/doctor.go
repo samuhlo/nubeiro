@@ -21,6 +21,11 @@ func (a *app) doctor() int {
 		Home:        a.home,
 		Ahora:       a.ahora(),
 	})
+	if fila, hay := a.doctorEmulador(context.Background()); hay {
+		filas = append(filas, fila)
+	}
+
+	filas = append(filas, a.doctorIA()...)
 
 	fmt.Fprintln(a.sal, "nubeiro · doctor · "+version)
 	salida := make([]plano.Fila, len(filas))

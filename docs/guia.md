@@ -12,7 +12,7 @@ Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AW
 
 | Orden | Qué hace |
 | :--- | :--- |
-| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas. No crea nada. |
+| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas; si usas el emulador, también que se llega a su equipo, docker allí y su versión. No crea nada. |
 | `nubeiro instalar aws` | Instala AWS CLI si falta, en `~/.local/share/nubeiro/programas/aws` con su enlace en `~/.local/bin`. Si ya está, dice su versión. |
 | `nubeiro actualizar` | Baja la versión más nueva de tu canal y la pone en uso. |
 | `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |
@@ -21,6 +21,8 @@ Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AW
 | `nubeiro volver` | Vuelve a la versión anterior. |
 | `nubeiro desinstalar` | Quita el programa, y el AWS CLI si lo instaló nubeiro, y deja tu configuración y tus ejecuciones. |
 | `nubeiro desinstalar --todo` | Las quita también, tras escribir `nubeiro` (`--confirmar nubeiro` sin teclado). |
+
+Desde la pantalla no hace falta escribir nada de esto: al abrirla, nubeiro mira si hay una versión más nueva en tu canal y, si la hay, lo dice en el inicio (`nubeiro 0.1.0 disponible · s para actualizar`). En la vista de sistema, `u` la baja y la pone en uso, y nubeiro se vuelve a abrir ya en la versión nueva; `a` vuelve a la anterior. Mira como mucho cada seis horas, sin parar la pantalla, y sin red no dice nada. Si prefieres que no mire, `nubeiro opciones mirar_versiones no`.
 
 El detalle de versiones, canales y comprobaciones está en [distribucion.md](distribucion.md).
 
@@ -36,6 +38,30 @@ nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y 
 ```
 
 `--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
+
+### El emulador: ensayar sin gastar lab
+
+`emulador` es un contexto que no es una cuenta: es [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html), el emulador oficial de AWS, en un contenedor. No corre en el equipo donde usas nubeiro, que puede no aguantarlo, sino en el Mac mini del homelab, y en ningún otro sitio. Hace falta entrar en él por ssh sin contraseña (`ssh macmini`); allí no hay que instalar nada de nubeiro.
+
+```bash
+nubeiro emulador arrancar         # unos cinco segundos; la primera vez construye allí la imagen (un minuto)
+nubeiro emulador                  # su estado: en marcha o parado, el túnel, la salud y el contexto
+nubeiro receta bucket --contexto emulador     # una orden suelta ahí…
+nubeiro contexto emulador         # …o todo lo que lances a partir de ahora
+nubeiro emulador vaciar           # lo deja como recién arrancado
+nubeiro emulador parar            # lo creado se pierde: vive en memoria
+```
+
+- Mientras arranca se ve por dónde va: cada paso sale en cuanto termina (`[ok]`), y lo que va para largo se avisa antes (`[..] imagen construyendo…`). En la pantalla, `a` sobre el emulador hace lo mismo, paso a paso.
+- Su estado está en `nubeiro emulador`, en `nubeiro contexto` («en marcha» o «parado»), en la lista de contextos de la pantalla y, si trabajas en él, en la línea de arriba de todas las vistas.
+- El equipo lo dice el catálogo (`equipo: macmini` en `emulador.yaml`); no hay opción para llevarlo a otro.
+- nubeiro lanza docker allí por ssh, se trae las claves y el certificado de ese arranque y abre un túnel: el emulador solo escucha en el `127.0.0.1` de su equipo, y aquí lo tienes en tu `127.0.0.1:9297`. `parar` cierra el túnel.
+- Las órdenes son las mismas que en el lab; lo único que cambia es a dónde apunta el perfil `emulador` de AWS CLI, que nubeiro escribe en cada arranque. Si ese perfil no apunta a tu equipo, nubeiro no lanza nada.
+- Arranca con lo que el Learner Lab trae puesto: `LabRole`, `LabInstanceProfile` y `vockey`.
+- Se para solo tras una hora sin usarlo, y allí usa como mucho 1 GiB. Parado, las órdenes fallan con `EMULADOR_PARADO` y dicen cómo arrancarlo.
+- No hay máquinas de verdad: las IP que da son inventadas y en internet son de otro. Por eso `entrar`, `copiar` y las comprobaciones que piden una web no se lanzan ahí: quedan «a mano».
+- No niega nada por permisos ni separa regiones. Que algo pase en el emulador no prueba que el lab lo permita.
+- Qué recetas pasan ahí enteras y por qué no las demás está en [`docs/emulador.md`](emulador.md). Para practicar sin lab, un simulacro también vale: `nubeiro simulacro red-con-bastion`, lo montas en el emulador y `--corregir` lo corrige ahí.
 
 ## Buscar
 
@@ -118,6 +144,8 @@ nubeiro encargo guion -o a1.sh     # todas las órdenes lanzadas, en orden
 nubeiro encargo limpiar            # borra lo de todas, de la última a la primera, tras escribir «a1»
 nubeiro encargo cerrar             # lo siguiente ya no es suyo
 ```
+
+Un encargo puede fijar su identidad: `nubeiro encargo abrir examen-redes --identidad examen` hace que todo lo que se lance dentro use ese sufijo y esas etiquetas, sea cual sea la identidad en uso, para que un examen no dependa de acordarse de cambiarla. La recuerda al reabrirlo, y `--identidad` en una orden suelta la gana.
 
 Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola. Con un encargo abierto, una acción que pide un recurso (una máquina, una VPC) trae puesto el último de ese tipo que el encargo creó, con origen `[encargo]`: no hay que copiar el id, y `--valor` lo cambia.
 
@@ -217,7 +245,45 @@ Después, en n_ein, basta con pegar el enunciado. El agente trabaja con la líne
 
 ## Con IA
 
-nubeiro puede pedir ayuda a una IA: un programa al que le entra una petición de texto y contesta texto. Se dice cuál en `~/.config/nubeiro/preferencias.yaml`:
+nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia sesión por su cuenta ni guarda claves: lanza un programa que ya ha entrado. A eso lo llama **motor**, y de serie hay cuatro:
+
+| Motor | Con qué sesión |
+| :--- | :--- |
+| `claude` | Claude, con la sesión de n_ein · de serie, `opus` a `medium` |
+| `openai` | OpenAI (tu plan de ChatGPT), con la sesión de n_ein · de serie, `gpt-6.2-sol` a `medium` |
+| `claude-code` | Claude, con un Claude Code suelto y su sesión |
+| `openai-pi` | OpenAI, con un Pi suelto y una sesión propia de nubeiro |
+
+Si trabajas con n_ein no hay que entrar en ningún sitio: los dos primeros usan la sesión que ya tiene abierta, por `nein -runtime`, sin tocar tus sesiones ni tu proyecto. Basta con elegir uno:
+
+```bash
+nubeiro ia                      # los motores: si su programa está, si su sesión vale y cuál se usa
+nubeiro ia entrar claude        # comprueba la sesión y lo deja elegido; solo si falta lanza el inicio de sesión
+nubeiro ia motor openai         # con cuál se pregunta
+nubeiro ia modelo               # los modelos del motor elegido
+nubeiro ia modelo opus          # guarda uno; vale un trozo del nombre si solo hay uno así
+nubeiro ia esfuerzo high        # cuánto piensa antes de contestar; sin nivel, lista los que hay
+```
+
+Motor, modelo y esfuerzo quedan en `preferencias.yaml` (`ia:`) y también se cambian desde opciones (`ia.motor`, `ia.modelo`, `ia.esfuerzo`). Sin elegir, cada motor pregunta con los suyos de serie: `claude` con `opus` (Opus 5.5) y `openai` con `gpt-6.2-sol`, los dos a esfuerzo `medium`. Lo que nubeiro pregunta son decisiones de arquitectura y cosas que se montan en la nube: de serie va un modelo capaz, no el más rápido. `nubeiro ia` dice cuáles son de serie y cuáles has elegido tú, y `nubeiro ia esfuerzo high` lo sube. Para una sola orden, `--modelo <m>` y `--esfuerzo <nivel>`:
+
+```bash
+nubeiro pregunta --modelo haiku --esfuerzo low cómo listo mis buckets
+```
+
+Los modelos de `openai` son los que lista Pi, y no todos entran en un plan de ChatGPT: si uno no vale, el fallo lo dice. Los de `claude` son sus alias (`fable`, `opus`, `sonnet`, `haiku`), y también vale un nombre entero. Si una orden con IA falla porque no hay sesión, lo dice y dice dónde se abre: la de `claude` con `nubeiro ia entrar claude`; la de `openai` por n_ein, dentro de n_ein (Pi, `/login`). La sesión de n_ein no se cierra desde nubeiro; `nubeiro ia salir` vale para los motores sueltos, y la de `openai-pi` vive en `~/.config/nubeiro/ia/openai-pi`.
+
+Cada motor es un dato: su programa y sus órdenes están en un archivo. Para añadir otro (uno local, otro cliente) o cambiar uno, escribe el tuyo en `~/.config/nubeiro/ia.yaml` con la forma del de serie:
+
+```yaml
+motores:
+  local:
+    titulo: llama en casa
+    programa: ollama
+    pregunta: ollama run llama3      # recibe la petición por la entrada y contesta por la salida
+```
+
+Y si prefieres escribir tú la orden entera, sigue valiendo la línea `agente` de `preferencias.yaml`, que gana al motor:
 
 ```yaml
 agente: claude -p --tools ""
@@ -234,22 +300,56 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 `receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como receta propia y la pasa por el mismo validador que `receta comprobar`; si sale con errores, se los devuelve una vez. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
 
-La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
+La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin motor elegido ni `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
+
+## Opciones: personalizar sin abrir archivos
+
+`perfil.yaml` (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y `preferencias.yaml` (cómo se comporta nubeiro) se pueden editar a mano, y también desde nubeiro:
+
+```bash
+nubeiro opciones                          # todas, por apartados, con su origen
+nubeiro opciones alumno                   # una sola
+nubeiro opciones alumno samuel_lopez      # la cambia: los nombres nuevos acaban en samuel_lopez
+nubeiro opciones defecto.disco.gib 20
+nubeiro opciones ver_ordenes siempre
+nubeiro opciones etiquetas.proyecto examen          # una etiqueta más en todo lo que se cree
+nubeiro opciones etiquetas.Owner --renombrar Propietario
+nubeiro opciones etiquetas.proyecto --quitar
+nubeiro opciones patrones.vpc "red-{alumno}"        # cómo se llaman las VPC
+nubeiro opciones patrones.bucket "cubo-{alumno}"    # un patrón para un tipo que no lo tenía
+```
+
+Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. `--quitar` borra una etiqueta, un patrón o un valor por defecto (o deja una preferencia como viene de serie) y `--renombrar` cambia el nombre de una etiqueta o de un patrón. Un dato que no vale no se guarda y se dice por qué; uno que empieza por guion va detrás de `--` (`nubeiro opciones etiquetas.x -- -dato`). Si el archivo es un enlace a otro sitio (unos dotfiles), se cambia el de verdad y el enlace se queda. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
+
+### Identidades: el sufijo de casa y el del examen
+
+Una identidad es un juego con nombre: el sufijo de los nombres (`alumno`), el nombre completo y unas etiquetas. Lo escrito arriba en `perfil.yaml` es la de base y se llama como su `alumno`; las demás se guardan con nombre y una está en uso.
+
+```bash
+nubeiro identidad                                   # las que hay; ▸ la que está en uso
+nubeiro identidad guardar examen --alumno samuel_lopez --nombre-completo Samuel-Lopez-Lopez --etiqueta proyecto=examen
+nubeiro identidad examen                            # desde ahora, VPC-samuel_lopez y proyecto=examen
+nubeiro identidad samuh                             # de vuelta a la de antes
+nubeiro receta red-publica-privada --identidad examen   # solo para esta orden
+nubeiro identidad quitar examen
+```
+
+Manda, por este orden: la `--identidad` de la orden, la del encargo abierto si fijó una (`encargo abrir <nombre> --identidad <identidad>`) y la que está en uso. Lo que una identidad guardada no dice se queda como en la de base, y sus etiquetas se suman a las del perfil. Con una guardada en uso, `nubeiro opciones alumno <sufijo>` cambia el suyo, no el de base. Una ejecución recuerda con qué identidad se lanzó: `nubeiro seguir` la usa aunque después hayas puesto otra.
 
 ## Pantalla completa
 
-`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
+`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto, opciones y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de opciones (`o`) hace lo mismo que `nubeiro opciones`, `nubeiro identidad` y `nubeiro ia`: `enter` cambia un dato en su sitio o abre su lista, `n` añade una etiqueta o un patrón, y en el apartado de IA `enter` elige motor, modelo (con `f` para buscar) y esfuerzo, y `e` abre la sesión de un motor que no la tenga. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
 
 ## Dónde guarda cada cosa
 
 | Carpeta | Qué hay |
 | :--- | :--- |
-| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml` y tus archivos propios. |
+| `~/.config/nubeiro/` | `perfil.yaml` (quién eres, patrones de nombres, valores por defecto), `preferencias.yaml`, `contextos.yaml`, tus archivos propios, y en `ia/` una carpeta por motor de IA: el sitio desde el que trabaja y, en `openai-pi`, su sesión. |
 | `~/.local/state/nubeiro/` | Las ejecuciones, cada una con sus órdenes. |
 | `~/.local/share/nubeiro/` | El programa: la versión en uso y la anterior. |
 | `~/.aws/` | Las credenciales, donde las pone AWS CLI. |
 
-La primera vez nubeiro escribe `perfil.yaml` y `preferencias.yaml`; después no los toca, tampoco al actualizar.
+La primera vez nubeiro escribe `perfil.yaml` y `preferencias.yaml`; después solo cambia la línea de la opción que tú cambies (`nubeiro opciones`), y al actualizar no los toca.
 
 ## Códigos de salida
 

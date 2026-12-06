@@ -14,6 +14,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 )
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
@@ -27,6 +28,121 @@ type falsa struct {
 	por       string   // preferencia de cómo agrupar las recetas
 	falta     string   // el programa de la nube que falta
 	sistema   []string // lo pedido a OrdenSistema
+
+	opciones    []hogar.Opcion
+	cambios     [][2]string // lo pedido a CambiarOpcion: clave y dato
+	quitadas    []string
+	renombradas [][2]string
+	noVale      error // lo que contesta CambiarOpcion, si algo
+
+	instalado bool // este nubeiro viene del instalador
+	anterior  string
+	novedad   Novedad
+	miradas   []Mirar // cómo se pidió cada Novedad
+	reabrir   bool
+
+	motoresIA    []MotorIA
+	modelosIA    []string
+	libreIA      bool
+	modelosErr   string
+	esfuerzosIA  []string
+	entradosIA   []string // motores con los que se pidió entrar
+	trasEntrarIA []string
+	salidosIA    []string
+
+	emulador string   // si no está vacío, hay un emulador en ese estado
+	emulados []string // lo pedido a Emulador
+}
+
+func (f *falsa) MotoresIA() ([]MotorIA, error) {
+	motor := ""
+	for _, o := range f.opciones {
+		if o.Clave == "ia.motor" {
+			motor = o.Dato
+		}
+	}
+	ms := append([]MotorIA{}, f.motoresIA...)
+	for i := range ms {
+		ms[i].EnUso = ms[i].Nombre == motor
+	}
+	return ms, nil
+}
+func (f *falsa) ModelosIA() ([]string, bool, error) {
+	if f.modelosErr != "" {
+		return nil, false, errors.New(f.modelosErr)
+	}
+	return f.modelosIA, f.libreIA, nil
+}
+func (f *falsa) EsfuerzosIA() ([]string, error) { return f.esfuerzosIA, nil }
+func (f *falsa) EntrarIA(motor string) (*exec.Cmd, error) {
+	f.entradosIA = append(f.entradosIA, motor)
+	return exec.Command("true"), nil
+}
+func (f *falsa) TrasEntrarIA(motor string) (string, error) {
+	f.trasEntrarIA = append(f.trasEntrarIA, motor)
+	for _, m := range f.motoresIA {
+		if m.Nombre == motor {
+			return motor + " · " + m.Estado, nil
+		}
+	}
+	return "", errors.New("no")
+}
+func (f *falsa) SalirIA(motor string) error {
+	f.salidosIA = append(f.salidosIA, motor)
+	return nil
+}
+
+func (f *falsa) Opciones() ([]hogar.Opcion, error) { return f.opciones, nil }
+func (f *falsa) CambiarOpcion(clave, dato string) error {
+	if f.noVale != nil {
+		return f.noVale
+	}
+	f.cambios = append(f.cambios, [2]string{clave, dato})
+	for i, o := range f.opciones {
+		if o.Clave == clave {
+			f.opciones[i].Dato = dato
+			return nil
+		}
+	}
+	// Una clave nueva va al final de su apartado.
+	nueva := hogar.Opcion{Clave: clave, Dato: dato, Origen: "perfil", Apartado: map[string]string{"etiquetas": "etiquetas", "patrones": "nombres", "defecto": "por defecto"}[strings.SplitN(clave, ".", 2)[0]]}
+	for i := len(f.opciones) - 1; i >= 0; i-- {
+		if f.opciones[i].Apartado == nueva.Apartado {
+			f.opciones = append(f.opciones[:i+1], append([]hogar.Opcion{nueva}, f.opciones[i+1:]...)...)
+			break
+		}
+	}
+	return nil
+}
+func (f *falsa) QuitarOpcion(clave string) error {
+	f.quitadas = append(f.quitadas, clave)
+	for i, o := range f.opciones {
+		if o.Clave == clave {
+			f.opciones = append(f.opciones[:i], f.opciones[i+1:]...)
+			break
+		}
+	}
+	return nil
+}
+func (f *falsa) RenombrarOpcion(clave, nuevo string) error {
+	f.renombradas = append(f.renombradas, [2]string{clave, nuevo})
+	for i, o := range f.opciones {
+		if o.Clave == clave {
+			f.opciones[i].Clave = strings.SplitN(clave, ".", 2)[0] + "." + nuevo
+		}
+	}
+	return nil
+}
+
+func (f *falsa) Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error) {
+	f.emulados = append(f.emulados, nombre+" "+que)
+	if que == "arrancar" {
+		aviso(contexto.Paso{Clave: "imagen", Valor: "construyendo nubeiro-aws-emulator en macmini"}, true)
+		for _, p := range f.pasos {
+			aviso(p, false)
+		}
+	}
+	return f.pasos, nil
 }
 
 func (f *falsa) Version() string { return "0.1.0" }
@@ -35,7 +151,7 @@ func (f *falsa) Linea() (string, bool) {
 }
 func (f *falsa) Inicio() DatosInicio {
 	d := DatosInicio{Recetas: "12 · 17 variantes", Acciones: "88 · 15 servicios", Calculadora: "s3", Explorar: "us-east-1",
-		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Sistema: "listo"}
+		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Opciones: "samuh · claude", Sistema: "listo"}
 	if f.falta != "" {
 		d.Sistema, d.Aviso = "falta aws cli", "falta aws cli · s para instalarlo"
 	}
@@ -45,11 +161,23 @@ func (f *falsa) Inicio() DatosInicio {
 	}
 	return d
 }
+func (f *falsa) Novedad(m Mirar) Novedad {
+	f.miradas = append(f.miradas, m)
+	return f.novedad
+}
+func (f *falsa) Reabrir() bool { return f.reabrir }
 func (f *falsa) Sistema() DatosSistema {
 	d := DatosSistema{Falta: f.falta, Filas: []FilaSistema{
 		{Marca: "·", Clave: "nubeiro", Valor: "0.1.0", Origen: "sin instalador"},
 		{Marca: "✓", Clave: "aws", Valor: "2.37.9 · mínima 2.15", Origen: "aws --version"},
 	}}
+	if f.instalado {
+		d.Instalado, d.Anterior = true, f.anterior
+		d.Filas[0] = FilaSistema{Marca: "✓", Clave: "nubeiro", Valor: "0.1.0-alpha.3 · canal preview", Origen: "~/.local/share/nubeiro"}
+		if f.anterior != "" {
+			d.Filas[0].Valor += " · anterior " + f.anterior
+		}
+	}
 	if f.falta != "" {
 		d.Filas[1] = FilaSistema{Marca: "✗", Clave: "aws", Valor: "no instalado", Origen: "aws --version", Razon: "aws no está instalado o no está en PATH"}
 	}
@@ -60,12 +188,16 @@ func (f *falsa) OrdenSistema(que string) (*exec.Cmd, error) {
 	return exec.Command("true"), nil
 }
 func (f *falsa) Contextos() ([]FilaContexto, error) {
-	return []FilaContexto{
+	cs := []FilaContexto{
 		{Nombre: "academy", Resumen: "learner lab · us-east-1", Estado: "conectado · 3 h 12 min", Origen: "~/.aws", Actual: true,
 			Orden: "aws sts get-caller-identity --profile academy --region us-east-1 --output json --no-cli-pager"},
 		{Nombre: "instituto", Resumen: "sso · eu-north-1", Estado: "sesión caducada", Origen: "~/.aws", SSO: true},
 		{Nombre: "personal", Resumen: "perfil · eu-west-1 · real", Estado: "sin conectar", Origen: "~/.aws", Real: true},
-	}, nil
+	}
+	if f.emulador != "" {
+		cs = append(cs, FilaContexto{Nombre: "emulador", Resumen: "emulador · us-east-1", Estado: f.emulador, Origen: "~/.aws", Emulador: true})
+	}
+	return cs, nil
 }
 func (f *falsa) Usar(n string) error { f.usados = append(f.usados, n); return nil }
 func (f *falsa) Pegado(string) ([]archivo.ClaveCredencial, string, error) {
@@ -127,6 +259,7 @@ func TestInicioUnaVez(t *testing.T) {
     e  Ejecuciones   1 a medias           │  lo último  red pública y privada ·
   ajustes                                 │             ayer 12:49
     c  Contexto      academy · conectado  │  módulos    MP5161 3 · MP5163 2
+    o  Opciones      samuh · claude       │
     s  Sistema       listo                │
 
             j/k mover · enter abrir · tab vistas · ? ayuda · q salir
@@ -142,7 +275,7 @@ func TestInicioUnaVez(t *testing.T) {
 func TestContextoUnaVez(t *testing.T) {
 	got := unaVez(t, "contexto")
 	want := `  nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema
 
   // 001  CONTEXTO
 
@@ -162,7 +295,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto, sistema, ayuda" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto, opciones, sistema, ayuda" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -194,6 +327,13 @@ func correr(a *App, cmd tea.Cmd) {
 }
 
 func tecla(a *App, t string) {
+	_, cmd := a.Update(teclaDe(t))
+	correr(a, cmd)
+}
+
+// teclaDe es la pulsación, sin mandarla: para mirar la pantalla antes de que
+// termine lo que arranca.
+func teclaDe(t string) tea.KeyPressMsg {
 	var k tea.KeyPressMsg
 	switch t {
 	case "enter":
@@ -210,8 +350,7 @@ func tecla(a *App, t string) {
 		r := []rune(t)[0]
 		k = tea.KeyPressMsg{Code: r, Text: t}
 	}
-	_, cmd := a.Update(k)
-	correr(a, cmd)
+	return k
 }
 
 func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
@@ -219,7 +358,7 @@ func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
 func TestTabYAtajos(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
 	// tab recorre las vistas de arriba en el orden del menú y vuelve al inicio.
-	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 014  CALCULADORA", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 012  SISTEMA", "el que lleva las nubes"}
+	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 014  CALCULADORA", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 015  OPCIONES", "// 012  SISTEMA", "el que lleva las nubes"}
 	for _, titulo := range orden {
 		tecla(a, "tab")
 		if !strings.Contains(pantalla(a), titulo) {
@@ -230,7 +369,7 @@ func TestTabYAtajos(t *testing.T) {
 	if !strings.Contains(pantalla(a), "// 012  SISTEMA") {
 		t.Errorf("shift+tab no vuelve a la anterior:\n%s", pantalla(a))
 	}
-	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "p": "// 014  CALCULADORA", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "s": "// 012  SISTEMA"} {
+	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "p": "// 014  CALCULADORA", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "o": "// 015  OPCIONES", "s": "// 012  SISTEMA"} {
 		tecla(a, "esc")
 		if !strings.Contains(pantalla(a), "el que lleva las nubes") {
 			t.Fatalf("esc no vuelve al inicio desde una vista de arriba:\n%s", pantalla(a))
@@ -244,7 +383,7 @@ func TestTabYAtajos(t *testing.T) {
 
 func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
 	a := abrir(t, &falsa{}, "recetas")
-	if !strings.Contains(pantalla(a), "\n  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema\n") {
+	if !strings.Contains(pantalla(a), "\n  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema\n") {
 		t.Errorf("sin pestañas:\n%s", pantalla(a))
 	}
 	// «piezas», el nombre de antes, abre las acciones.

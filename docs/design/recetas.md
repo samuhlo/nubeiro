@@ -5,6 +5,7 @@ Lo que nubeiro sabe hacer está en cinco tipos de archivo. Este documento fija s
 ```
 aws/
   proveedor.yaml               qué programa es, cómo saber quién soy, enlaces a la consola
+  emulador.yaml                cómo se construye, se arranca y se para su emulador, si lo tiene
   recursos/vpc.yaml            cómo listar, ver y qué se le puede hacer a un tipo de recurso
   listas/zonas.yaml            de dónde salen las opciones de un valor «eleccion»
   piezas/vpc-crear.yaml        una operación
@@ -576,6 +577,27 @@ contextos:
       - aws configure set region {region} --profile {perfil}
 ```
 
+Un emulador es otra clase de contexto (ADR 0008). No es una cuenta: es un programa que corre en el equipo del homelab y cuyo puerto llega a este por un túnel; a ese puerto, en el `127.0.0.1` de aquí, apunta el perfil. El proveedor dice cómo se pregunta a dónde apunta, qué dice el programa cuando no contesta nadie y qué programas no se lanzan ahí:
+
+```yaml
+contextos:
+  clases:
+    emulador:
+      emulador: sí
+      endpoint: aws configure get endpoint_url --profile {perfil}   # si no es este equipo, no se lanza nada
+      parado:                                                      # los textos de «no contesta nadie»
+        - Could not connect to the endpoint URL
+        - Connection was closed before we received a valid response    # por un túnel, sin nadie al otro lado
+      de_otro: ["SSL validation failed"]                           # contesta uno que no es el del perfil
+      no_lanza:                                                    # programa: por qué no
+        curl: la dirección que da el emulador es inventada y en internet es de otro
+```
+
+- La sesión de un contexto así dice `en marcha`, `parado`, `perfil de otro arranque` o `sin endpoint`, y no se conecta: `nubeiro conectar` contesta `NO_SE_CONECTA`.
+- Antes de cada orden del programa que nombre ese perfil, nubeiro pregunta el `endpoint`. Si no es `127.0.0.1`, `localhost` o `::1`, la orden no sale. Lo mirado vale diez segundos. Si `contextos.yaml` no se puede leer, no sale ninguna orden que nombre un perfil.
+- Sin sesión, el fallo es `EMULADOR_PARADO` (no contesta) o `EMULADOR_SIN_PERFIL` (las claves o el certificado son de otro arranque, o el perfil no tiene endpoint), y los dos dicen cómo arrancarlo.
+- Un paso cuya orden empieza por un programa de `no_lanza` falla con `NO_SE_LANZA` y su porqué. Una comprobación así no falla: queda «a mano». `nubeiro entrar` y `copiar` contestan `NO_SE_LANZA`.
+
 Las órdenes de `escribe` se lanzan tal cual (sin `anade`). Los valores pegados son secretos: en pantalla salen como `ASIA············` y en «ver órdenes» como `<oculto>`; no se apuntan en ningún registro. Si quién soy no contesta, se para ahí y el contexto no queda conectado. Si falta LabRole o vockey, queda conectado y lo dice.
 
 Una clase que inicia sesión con una orden propia lo dice con `inicia`; esa orden se lanza conectada a la terminal (abre el navegador, enseña un código) y después se comprueba igual:
@@ -632,6 +654,10 @@ palabras:
 ```
 
 Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la de la derecha, que es como lo dice el catálogo. Sin tildes ni mayúsculas.
+
+## Emulador
+
+El formato de `emulador.yaml` está en [`emulador.md`](emulador.md).
 
 ## Cómo se comprueba
 

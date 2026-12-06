@@ -11,7 +11,7 @@ Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered
 
 ## Steps
 
-1. **Situate.** Run `nubeiro contexto`. The line marked `▸` is where everything will land. If it is not `conectado`, stop and ask the user to run `nubeiro conectar <contexto>` themselves: it takes credentials, which you never read, paste or print. Note whether the context is marked real.
+1. **Situate.** Run `nubeiro contexto`. The line marked `▸` is where everything will land. If it is not `conectado`, stop and ask the user to run `nubeiro conectar <contexto>` themselves: it takes credentials, which you never read, paste or print. The `emulador` context is the exception: it reads `en marcha` or `parado`, holds no real credentials, and you start it yourself (see Rehearsal). Note whether the context is marked real.
 
 2. **Split the statement** into its requirements, quoting names, sizes, ports and tags exactly as written. Sort each into: infrastructure (nubeiro), inside a machine (see step 7), or evidence and explanation (the user's). Done when every sentence of the statement that asks for something sits in one of the three.
 
@@ -35,9 +35,13 @@ Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered
 
 **Proof of a scaling event.** `nubeiro pieza auto-scaling-cronologia --valor asg_nombre=<grupo> --si` prints the group's capacity, its activities and the state changes of its policy alarms, oldest first, in UTC.
 
+**Rehearsal.** `nubeiro emulador arrancar` starts AWS's official emulator on the user's homelab machine over ssh (the only place it runs; it prints each step as it finishes) and leaves a context named `emulador`; `nubeiro emulador` shows whether it is up; add `--contexto emulador` to a `receta`, `pieza`, `comprobar` or `ver` command to land there instead of in an account. Rehearse a hoja there before spending a lab session: same commands, no cost, and `LabRole`, `LabInstanceProfile` and `vockey` already exist. `nubeiro emulador vaciar` resets it between rehearsals; `nubeiro emulador parar` stops it and drops everything it held. `EMULADOR_PARADO` or `EMULADOR_SIN_PERFIL` means run `nubeiro emulador arrancar`. A pass there proves the steps and their order, never the account: the emulator denies nothing for permissions, keeps one region, and has no real machines, so `nubeiro entrar`, `nubeiro copiar` and steps that use `curl` or `docker` answer `NO_SE_LANZA`, web checks come back `a mano`, and `NotImplemented` marks an operation it lacks. Report a rehearsal as a rehearsal; the run that counts is the one in the account.
+
 **Output.** Rows are `[ok] clave valor [origen]`; `[..]` is in progress, `[--]` is skipped or unknown, and failures are `[ERR] :: CODIGO :: clave: valor · reason: …` on stderr. Exit 0 is fine, 1 means something checked or done is wrong, 2 means the command was not understood. With `--json` every line is one JSON object with a `tipo` and nothing else is printed; `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar`, `--en-seco` and runs accept it.
 
 **Values.** Order of precedence: defaults, then `--variante`, then `--hoja`, then `--valor clave=dato`. A hoja with a key the receta lacks, or a value of the wrong type, fails with `HOJA_NO_VALE` and its line before anything runs.
+
+**Names and identity.** Default names end in the user's suffix (`alumno`) and every resource carries the profile's tags. When the statement fixes that suffix or those tags (an exam that wants the student's full name), do not rewrite each name in the hoja: `nubeiro identidad --json` lists the saved identities, and `nubeiro encargo abrir <nombre> --identidad <identidad>` makes everything launched in that encargo use one; `--identidad <identidad>` on a single command does it for that command. If none fits, ask the user before saving one with `nubeiro identidad guardar <nombre> --alumno <sufijo>`: it writes their profile.
 
 **Reuse.** Before creating, each step looks for a resource with that name and reuses it; `limpiar` only deletes what its own ejecución created. Rerunning a receta with the same names is therefore safe, and two exercises sharing a name collide: give each its own names.
 

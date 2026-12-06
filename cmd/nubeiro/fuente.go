@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +18,8 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/pantalla"
 )
@@ -35,6 +38,9 @@ type fuente struct {
 	linea string
 	real  bool
 	hay   bool // ya se ha calculado la línea
+	// versionAlLanzar es la versión que estaba en uso al pedir actualizar o
+	// volver desde la vista de sistema.
+	versionAlLanzar string
 }
 
 func (f *fuente) Version() string { return version }
@@ -127,6 +133,7 @@ func (f *fuente) Inicio() pantalla.DatosInicio {
 		d.Ejecuciones = fmt.Sprintf("%d a medias", medias)
 	}
 	f.fichasDeLoHecho(&d, cat, ejs)
+	f.inicioDeOpciones(&d)
 	// MOTIVO -> Sin el programa de la nube no funciona nada de lo demás: es
 	// lo único del equipo que el inicio avisa. Solo mira si está; la versión
 	// la pregunta la vista de sistema.
@@ -262,7 +269,7 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 	var d pantalla.DatosSistema
 	instalacion := pantalla.FilaSistema{Marca: "·", Clave: "nubeiro", Valor: pantalla.VersionCorta(version), Origen: "sin instalador"}
 	if e, hay, err := f.a.entrega.Estado(); err == nil && hay {
-		d.Instalado = true
+		d.Instalado, d.Anterior = true, e.Anterior
 		instalacion = pantalla.FilaSistema{Marca: "✓", Clave: "nubeiro", Valor: version + " · canal " + string(e.Canal), Origen: f.a.conTilde(f.a.entrega.Raiz)}
 		if e.Anterior != "" {
 			instalacion.Valor += " · anterior " + e.Anterior
@@ -282,6 +289,10 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 	filas := doctor.Comprobar(context.Background(), doctor.Entorno{
 		Lanzador: f.a.lanzador, Proveedores: provs, Rutas: f.a.rutas, Home: f.a.home, Ahora: f.a.ahora(),
 	})
+	if fila, hay := f.a.doctorEmulador(context.Background()); hay {
+		filas = append(filas, fila)
+	}
+	filas = append(filas, f.a.doctorIA()...)
 	for _, fila := range filas {
 		fs := pantalla.FilaSistema{Marca: "✓", Clave: fila.Clave, Valor: fila.Valor, Origen: fila.Origen}
 		switch fila.Estado {
@@ -298,21 +309,93 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 	return d
 }
 
+// inicioDeOpciones pone en el inicio quién eres ahora y con qué ia se
+// pregunta. No lanza nada: la sesión de la ia se mira en su vista.
+func (f *fuente) inicioDeOpciones(d *pantalla.DatosInicio) {
+	h, err := f.a.hogar()
+	if err != nil {
+		d.Opciones = "no se leen"
+		return
+	}
+	p, pr := h.Perfil, h.Preferencias
+	con := "sin ia"
+	switch {
+	case strings.TrimSpace(pr.Agente) != "":
+		con = "agente a mano"
+	case pr.IA.Motor != "":
+		con = pr.IA.Motor
+	}
+	d.Opciones = p.EnUso() + " · " + con
+	ficha := []pantalla.Par{{Clave: "identidad", Valor: p.EnUso() + " · " + resumenIdentidad(p)}}
+	if vpc, ok := p.Patrones["vpc"]; ok {
+		ficha = append(ficha, pantalla.Par{Clave: "nombres", Valor: "una vpc se llama " + strings.ReplaceAll(vpc, "{alumno}", p.Alumno)})
+	}
+	ia := con
+	if pr.IA.Motor != "" && strings.TrimSpace(pr.Agente) == "" {
+		for _, x := range []string{pr.IA.Modelo, pr.IA.Esfuerzo} {
+			if x != "" {
+				ia += " · " + x
+			}
+		}
+	}
+	d.Fichas["opciones"] = append(ficha, pantalla.Par{Clave: "ia", Valor: ia})
+}
+
+// Opciones son las opciones del perfil y de las preferencias.
+func (f *fuente) Opciones() ([]hogar.Opcion, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	return h.Opciones(), nil
+}
+
+// CambiarOpcion, QuitarOpcion y RenombrarOpcion hacen lo mismo que la orden
+// «nubeiro opciones»; de un fallo, la pantalla enseña solo la razón.
+func (f *fuente) CambiarOpcion(clave, dato string) error {
+	_, err := f.a.cambiarOpcion(clave, dato)
+	return soloRazon(err)
+}
+
+func (f *fuente) QuitarOpcion(clave string) error {
+	return soloRazon(hogar.QuitarOpcion(f.a.rutas, clave))
+}
+
+func (f *fuente) RenombrarOpcion(clave, nuevo string) error {
+	_, err := hogar.RenombrarOpcion(f.a.rutas, clave, nuevo)
+	return soloRazon(err)
+}
+
+func soloRazon(err error) error {
+	if err == nil {
+		return nil
+	}
+	return errors.New(razonDe(err))
+}
+
 // OrdenSistema lanza este mismo nubeiro en la terminal para instalar el
-// programa de la nube que falta o para actualizarse, y espera a un enter
-// para volver a la pantalla.
+// programa de la nube que falta, para actualizarse o para volver a la
+// versión anterior, y espera a un enter para volver a la pantalla.
 func (f *fuente) OrdenSistema(que string) (*exec.Cmd, error) {
 	yo, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"actualizar"}
-	if que == "instalar" {
+	args := []string{que}
+	switch que {
+	case "instalar":
 		falta := f.Sistema().Falta
 		if falta == "" {
 			return nil, errors.New("no falta nada por instalar")
 		}
 		args = []string{"instalar", falta}
+	case "actualizar", "volver":
+		// Para saber, al volver, si la versión en uso ha cambiado.
+		if e, hay, err := f.a.entrega.Estado(); err == nil && hay {
+			f.versionAlLanzar = e.Version
+		}
+	default:
+		return nil, errors.New("no sé hacer «" + que + "» desde aquí")
 	}
 	guion := `"$0" "$@"; printf '\n  enter para volver '; read -r _`
 	return exec.Command("bash", append([]string{"-c", guion, yo}, args...)...), nil
@@ -345,6 +428,9 @@ func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
 	for i, c := range cs {
 		filas[i] = pantalla.FilaContexto{Nombre: c.Nombre, Resumen: resumen(c, false), Origen: c.Origen,
 			Actual: c.Nombre == e.c.Nombre, Real: bool(c.Real), SSO: c.Clase == contexto.ClaseSSO}
+		if p, err := proveedor(provs, c.Proveedor); err == nil {
+			filas[i].Emulador = bool(p.Contextos.Clases[c.Clase].Emulador)
+		}
 		if c.SinPerfil {
 			filas[i].Estado = "el perfil «" + c.Perfil + "» ya no existe"
 			continue
@@ -369,7 +455,41 @@ func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
 		}()
 	}
 	wg.Wait()
+	// MOTIVO -> El emulador se ofrece aunque no se haya arrancado nunca y aún
+	// no tenga contexto: si no, desde la pantalla no habría por dónde empezar.
+	if m, err := f.a.motorEmulador(); err == nil && !slices.ContainsFunc(filas, func(fc pantalla.FilaContexto) bool { return fc.Nombre == m.Def.Contexto }) {
+		filas = append(filas, pantalla.FilaContexto{Nombre: m.Def.Contexto, Resumen: m.Def.Clase + " · " + m.Def.Region,
+			Estado: "sin arrancar · en " + m.En(), Origen: "catálogo", Emulador: true})
+	}
 	return filas, nil
+}
+
+// Emulador arranca o para el emulador desde la pantalla.
+func (f *fuente) Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error) {
+	m, err := f.a.motorEmulador()
+	if err != nil {
+		return nil, err
+	}
+	if nombre != m.Def.Contexto {
+		return nil, errors.New("«" + nombre + "» no es el emulador")
+	}
+	ctx := context.Background()
+	var pasos []contexto.Paso
+	if que == "parar" {
+		pasos, err = m.Parar(ctx)
+	} else {
+		var g contexto.Guardado
+		m.Hecho = func(p contexto.Paso) { aviso(p, false) }
+		m.Progreso = func(clave, texto string) { aviso(contexto.Paso{Clave: clave, Valor: texto}, true) }
+		if pasos, g, err = m.Arrancar(ctx, false); err == nil {
+			err = f.a.guardarEmulador(m.Def.Contexto, g)
+		}
+	}
+	f.refrescar()
+	if eo, ok := falloEmulador(err); ok {
+		return pasos, eo
+	}
+	return pasos, err
 }
 
 func (f *fuente) Usar(nombre string) error {
@@ -467,8 +587,142 @@ func (a *app) pantallaCompleta(args []string) int {
 		}
 		return 0
 	}
-	if err := pantalla.Ejecutar(f, *vista); err != nil {
+	reabrir, err := pantalla.Ejecutar(f, *vista)
+	if err != nil {
 		return a.fallo(1, "PANTALLA_FALLA", "reason", err.Error())
 	}
+	if reabrir {
+		// Solo vuelve de aquí si no pudo lanzar la versión nueva.
+		if err := a.reabrirse(); err != nil {
+			return a.fallo(1, "NO_SE_REABRE", "reason", err.Error()+"; la versión nueva ya está en uso: vuelve a abrir nubeiro")
+		}
+	}
 	return 0
+}
+
+// -----------------------------------------------------------------------------
+// IA EN LA VISTA DE OPCIONES
+// -----------------------------------------------------------------------------
+
+// MotoresIA mira cada motor de ia como lo hace «nubeiro ia».
+func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	ms, err := f.a.motoresIA()
+	if err != nil {
+		return nil, soloRazon(err)
+	}
+	var out []pantalla.MotorIA
+	for _, nombre := range ms.Nombres {
+		m, _ := ms.Motor(nombre)
+		e := f.a.mirarMotor(m, h.Preferencias)
+		enUso := e.EnUso
+		// «en uso» lo pone la vista; aquí va solo cómo está el motor.
+		e.EnUso, e.Modelo, e.Esfuerzo = false, "", ""
+		texto, listo := e.texto(false)
+		// En la vista se entra con e: sobra decir la orden; lo que el motor
+		// diga de cómo se entra, sí.
+		texto = strings.Replace(texto, " · entra con: nubeiro ia entrar "+nombre, "", 1)
+		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Estado: texto, Listo: listo, EnUso: enUso,
+			ModeloDeSerie: m.DeSerie.Modelo, EsfuerzoDeSerie: m.DeSerie.Esfuerzo})
+	}
+	return out, nil
+}
+
+// ModelosIA son los modelos del motor elegido; libre dice que su lista son
+// alias y además vale un nombre entero.
+func (f *fuente) ModelosIA() ([]string, bool, error) {
+	m, _, err := f.a.motorElegido()
+	if err != nil {
+		return nil, false, soloRazon(err)
+	}
+	modelos, fija, err := f.a.modelosDe(m)
+	if errors.Is(err, ia.ErrSinLista) {
+		return nil, true, nil
+	}
+	return modelos, fija, soloRazon(err)
+}
+
+// EsfuerzosIA son los niveles de esfuerzo del motor elegido.
+func (f *fuente) EsfuerzosIA() ([]string, error) {
+	m, _, err := f.a.motorElegido()
+	if err != nil {
+		return nil, soloRazon(err)
+	}
+	if m.ConEsfuerzo == "" {
+		return nil, errors.New(m.Nombre + " no tiene esfuerzo que elegir")
+	}
+	return m.Esfuerzos, nil
+}
+
+func (f *fuente) motorIA(nombre string) (ia.Motor, error) {
+	ms, err := f.a.motoresIA()
+	if err != nil {
+		return ia.Motor{}, soloRazon(err)
+	}
+	m, ok := ms.Motor(nombre)
+	if !ok {
+		return ia.Motor{}, soloRazon(motorDesconocido(ms, nombre))
+	}
+	return m, nil
+}
+
+// EntrarIA da la orden de inicio de sesión del motor, para lanzarla en la
+// terminal.
+func (f *fuente) EntrarIA(motor string) (*exec.Cmd, error) {
+	m, err := f.motorIA(motor)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !f.a.tiene(m.Programa):
+		return nil, errors.New("falta el programa " + m.Programa + ": instálalo y vuelve a entrar")
+	case m.Sesion.Orden != "" && f.a.sitioIA().Mirar(context.Background(), m).Sesion:
+		return nil, errors.New(m.Nombre + " ya tiene la sesión abierta")
+	case m.Entrar == "":
+		return nil, errors.New(m.Nombre + " no se abre desde aquí: " + comoSeEntra(m))
+	}
+	args, err := f.a.ordenDeEntrar(m)
+	if err != nil {
+		return nil, soloRazon(err)
+	}
+	return exec.Command(args[0], args[1:]...), nil
+}
+
+// TrasEntrarIA mira la sesión del motor al volver de la terminal. Si vale y
+// no había ningún motor elegido, lo deja elegido.
+func (f *fuente) TrasEntrarIA(motor string) (string, error) {
+	m, err := f.motorIA(motor)
+	if err != nil {
+		return "", err
+	}
+	h, err := f.a.hogar()
+	if err != nil {
+		return "", err
+	}
+	mirado := f.a.sitioIA().Mirar(context.Background(), m)
+	if !mirado.Sesion {
+		return "", errors.New(m.Nombre + " · el inicio de sesión no terminó; repite con e")
+	}
+	pr := h.Preferencias
+	if elegido, err := f.a.elegirSiNoHay(m, pr); err != nil {
+		return "", soloRazon(err)
+	} else if elegido {
+		pr.IA.Motor = m.Nombre
+	}
+	e := estadoDe(m, mirado, pr)
+	e.Modelo, e.Esfuerzo = "", ""
+	texto, _ := e.texto(strings.TrimSpace(pr.Agente) != "")
+	return m.Nombre + " · " + texto, nil
+}
+
+// SalirIA cierra la sesión de un motor.
+func (f *fuente) SalirIA(motor string) error {
+	m, err := f.motorIA(motor)
+	if err != nil {
+		return err
+	}
+	return soloRazon(f.a.salirDeMotor(m))
 }

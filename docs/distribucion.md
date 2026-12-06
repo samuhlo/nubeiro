@@ -50,6 +50,17 @@ Sin canal ni versión se instala la estable. Si la consulta contesta bien y aún
 
 Se guardan la versión en uso y la anterior; `nubeiro volver` las cambia. `nubeiro desinstalar` quita el programa, con el AWS CLI que instaló nubeiro, y deja lo del usuario; con `--todo` lo quita también, tras escribir `nubeiro`. No se usa sudo, no se tocan `~/.config/nubeiro`, `~/.local/state/nubeiro` ni `~/.aws`, y tampoco los archivos de arranque de la shell: si `~/.local/bin` no está en el PATH, se dice. Un `nubeiro` que ya estuviera en `~/.local/bin` sin haberlo puesto el instalador no se pisa.
 
+### Actualizar desde la pantalla
+
+La pantalla dice si hay versión nueva y la pone en uso sin salir a escribir la orden, como el launcher de n_ein.
+
+- **Mirar.** Al abrir el inicio o la vista de sistema, nubeiro pregunta por la versión más nueva del canal de la instalación, con lo mismo que `nubeiro actualizar --en-seco` y cuatro segundos de espera como mucho. Va aparte de la pantalla, que se ve antes de que conteste. Lo que contesta queda en `~/.local/state/nubeiro/novedad.json` y vale seis horas (media hora si falló): mientras vale, no se sale a la red. `r` en la vista de sistema pregunta siempre.
+- **Lo apuntado es de una instalación.** Lleva la versión en uso y el canal de cuando se miró; tras actualizar, volver o cambiar de canal ya no vale y se mira de nuevo.
+- **Decir.** Con una más nueva, el inicio lo avisa bajo la línea de contexto y la vista de sistema lleva la fila `actualizaciones`. Al día, la fila dice cuándo se miró; sin red, que no se pudo mirar, y el inicio no dice nada.
+- **Hacer.** `u` suelta la terminal y lanza `nubeiro actualizar`; `a`, `nubeiro volver`. Si al volver la versión en uso es otra y este proceso es el nubeiro instalado, sale y se lanza en su lugar el enlace `~/.local/bin/nubeiro -vista sistema`: se sigue ya en la versión nueva. Un nubeiro lanzado desde otro sitio (el de desarrollo) no se cambia por el instalado.
+- **Apagarlo.** `mirar_versiones: no` en las preferencias (o `nubeiro opciones mirar_versiones no`): no se pregunta al abrir; `r`, `u` y las órdenes siguen valiendo.
+- Sin instalación del instalador no hay nada que mirar ni fila. Pintando una vez (`-once`, sin terminal) y en modo plano nunca se pregunta: sale solo lo apuntado.
+
 ### AWS CLI
 
 `nubeiro instalar` mira si `aws` está en el PATH o en `~/.local/bin`. Si falta, lo instala con el instalador oficial y las opciones de «instalar sin sudo» de su documentación; cómo, lo dice `catalogo/aws/proveedor.yaml` (`instalacion`), por plataforma:

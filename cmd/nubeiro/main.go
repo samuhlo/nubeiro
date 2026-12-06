@@ -22,8 +22,10 @@ import (
 
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
@@ -37,6 +39,7 @@ type app struct {
 	leerOculto func() (string, error)
 	tty        bool // la salida es una terminal: se puede abrir la pantalla completa
 	lanzador   orden.Lanzador
+	libre      orden.Lanzador // el lanzador sin el guardia de los emuladores; nil: no lo hay
 	rutas      hogar.Rutas
 	home       string
 	usuario    string
@@ -45,9 +48,23 @@ type app struct {
 	hay        func(programa string) bool                       // nil: lo busca en PATH
 	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
+	zocalos    string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
+
+	// ejecutable dice qué fichero es este proceso (nil: os.Executable) y
+	// reabrir lo cambia por otro nubeiro (nil: lo lanza en su lugar). Las
+	// pruebas los sustituyen.
+	ejecutable func() (string, error)
+	reabrir    func(args []string) error
+
+	// identidad es la identidad pedida para esta sola orden (--identidad);
+	// vacía, vale la del encargo abierto o la que está en uso.
+	identidad string
+	// eleccion son el modelo y el esfuerzo pedidos para esta sola orden
+	// (--modelo, --esfuerzo); vacíos, valen los guardados.
+	eleccion ia.Eleccion
 
 	// piezaSuelta es una pieza montada al vuelo (una orden libre): se suma al
 	// catálogo mientras dura la orden.
@@ -79,6 +96,7 @@ func main() {
 			}
 		}
 	}
+	a.lanzador = a.conGuardia(a.lanzador)
 	a.entrega = instaladorDelSistema(a.rutas)
 	a.baseProgramas = os.Getenv("NUBEIRO_PROGRAMAS_BASE_URL")
 	// MOTIVO -> El programa de la nube que instala nubeiro queda junto a su
@@ -100,6 +118,13 @@ func main() {
 // ejecutar reparte a la subórden y devuelve el código de salida:
 // 0 bien, 1 algo de lo mirado o hecho está mal, 2 la orden no se entiende.
 func (a *app) ejecutar(args []string) int {
+	args, codigo := a.identidadDeLaOrden(args)
+	if codigo != 0 {
+		return codigo
+	}
+	if args, codigo = a.iaDeLaOrden(args); codigo != 0 {
+		return codigo
+	}
 	if len(args) == 0 || args[0] == "-once" || args[0] == "--once" || args[0] == "-vista" || args[0] == "--vista" {
 		return a.pantallaCompleta(args)
 	}
@@ -115,6 +140,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.contexto(args[1:])
 	case "conectar":
 		return a.conectar(args[1:])
+	case "emulador":
+		return a.emulador(args[1:])
 	case "receta":
 		return a.receta(args[1:])
 	case "recetas":
@@ -168,6 +195,12 @@ func (a *app) ejecutar(args []string) int {
 		return a.entrar(args[1:])
 	case "copiar":
 		return a.copiar(args[1:])
+	case "opciones":
+		return a.opciones(args[1:])
+	case "identidad":
+		return a.identidades(args[1:])
+	case "ia":
+		return a.ia(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -186,7 +219,7 @@ func (a *app) ayuda() int {
 // pantalla completa
   nubeiro                     abre el menú (sin terminal, lo pinta una vez)
       -vista <vista>          empieza en inicio, recetas, acciones, explorar, comprobar,
-                              ejecuciones, contexto, sistema o ayuda
+                              ejecuciones, contexto, opciones, sistema o ayuda
       -once                   pinta una vez y sale
 
 // montar
@@ -223,7 +256,18 @@ func (a *app) ayuda() int {
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
 
-// con ia (el agente de preferencias.yaml; propone, no lanza nada)
+// con ia (propone, no lanza nada)
+  nubeiro ia                  los motores de ia: si su programa está, si su sesión vale y cuál
+                              se usa (--json)
+  nubeiro ia entrar <motor>   deja el motor con sesión y elegido: claude y openai usan la de
+                              n_ein; si falta, suelta la terminal al inicio de sesión
+  nubeiro ia salir [motor]    cierra la sesión de un motor suelto (claude-code, openai-pi)
+  nubeiro ia motor <nombre>   elige con cuál se pregunta: claude, openai o uno tuyo
+  nubeiro ia modelo [<modelo>]   lista los modelos del motor elegido, o guarda uno (vale un trozo
+                              del nombre si solo hay uno así)
+  nubeiro ia esfuerzo [<nivel>]  lista los niveles de esfuerzo del motor, o guarda uno
+      --modelo <m> · --esfuerzo <nivel>  en pregunta, arreglo, enunciado y receta nueva --desde:
+                              otro modelo u otro esfuerzo solo para esa orden
   nubeiro enunciado <fichero> de un enunciado (texto o pdf) saca qué receta lo cubre, qué queda
                               fuera y una hoja de valores con sus nombres (--receta r · -o hoja)
   nubeiro pregunta <texto>    pregunta cómo hacer algo con nubeiro
@@ -255,18 +299,37 @@ func (a *app) ayuda() int {
       --variante · --valor · --ordenes · --informe
   nubeiro ejecuciones         lista las ejecuciones
   nubeiro encargo abrir <n>   abre un encargo: lo que lances queda dentro (--etiqueta clave=valor)
+      --identidad <nombre>    lo de dentro usa esa identidad, sea cual sea la que esté en uso
   nubeiro encargo             lista los encargos · cerrar · ver [n] · comprobar [n] · guion [n]
   nubeiro encargo limpiar [n] borra lo de todas sus ejecuciones, tras escribir su nombre
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
 
 // ajustes
+  nubeiro opciones            lo que hay en tu perfil y tus preferencias, por apartados (--json)
+  nubeiro opciones <clave> [<dato>]  enseña una, o la cambia: solo se toca su línea del archivo
+      --quitar                borra una etiqueta, un patrón o un valor por defecto
+      --renombrar <nombre>    cambia el nombre de una etiqueta o de un patrón
+  nubeiro identidad           lista tus identidades: sufijo, nombre completo y etiquetas (--json)
+  nubeiro identidad <nombre>  pone en uso esa; la de base se llama como su alumno
+  nubeiro identidad guardar <nombre>  guarda otra, o cambia una guardada
+      --alumno <sufijo> · --nombre-completo <nombre> · --etiqueta clave=valor
+  nubeiro identidad quitar <nombre>
+      --identidad <nombre>    en cualquier orden: usa esa identidad solo esta vez
   nubeiro contexto [nombre]   lista los contextos o cambia al que digas
       --real sí|no            marca el contexto como real (avisa y pide confirmación)
       --region <región>       fija la región del contexto
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)
+  nubeiro emulador            el emulador de aws, que corre en el mac mini del homelab:
+                              en marcha o parado, el túnel y su contexto
+      arrancar                lo arranca allí por ssh, abre el túnel, escribe su perfil y
+                              deja el contexto «emulador» listo; cada paso sale según
+                              termina. La primera vez construye la imagen (un minuto)
+      --reconstruir           construye la imagen otra vez, con el paquete más nuevo
+      parar · vaciar          lo para (lo creado se pierde) · lo para y lo arranca vacío
+      --ordenes · --en-seco   enseña las órdenes lanzadas · las enseña y no lanza nada
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
   nubeiro instalar aws        instala aws cli para tu usuario, si falta
   nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
@@ -307,6 +370,9 @@ func (e *errorOrden) Error() string {
 // informar pinta un error como línea [ERR] y da su código de salida.
 func (a *app) informar(err error) int {
 	if eo, ok := err.(*errorOrden); ok {
+		return a.fallo(eo.codigo, eo.cod, eo.pares...)
+	}
+	if eo, ok := falloEmulador(err); ok {
 		return a.fallo(eo.codigo, eo.cod, eo.pares...)
 	}
 	return a.fallo(1, "ERROR", "reason", err.Error())
@@ -355,6 +421,22 @@ func (a *app) catalogo() *archivo.Catalogo {
 	return cat
 }
 
+// conGuardia pone delante del lanzador el guardia de los contextos de
+// emulador: por él sale todo, así que ningún camino se lo salta.
+func (a *app) conGuardia(l orden.Lanzador) orden.Lanzador {
+	provs, err := a.proveedores()
+	if err != nil {
+		return l
+	}
+	a.libre = l
+	return &contexto.Guardia{
+		Lanzador:    l,
+		Proveedores: provs,
+		Contextos:   func() (contexto.Archivo, error) { return contexto.LeerArchivo(a.rutas.ArchivoContextos()) },
+		Ahora:       a.ahora,
+	}
+}
+
 // proveedores son los proveedores del catálogo, en orden.
 func (a *app) proveedores() ([]archivo.Proveedor, error) {
 	cat := a.catalogo()
@@ -371,8 +453,9 @@ func (a *app) proveedores() ([]archivo.Proveedor, error) {
 	return provs, nil
 }
 
-// hogar abre el hogar, creándolo la primera vez. Con un encargo abierto, sus
-// etiquetas se suman a las del perfil: llegan a todo lo que se cree dentro.
+// hogar abre el hogar, creándolo la primera vez, con la identidad de esta
+// orden si se pidió una. Con un encargo abierto, sus etiquetas se suman a las
+// del perfil: llegan a todo lo que se cree dentro.
 func (a *app) hogar() (*hogar.Hogar, error) {
 	h, err := hogar.Abrir(a.rutas, hogar.Plantillas{
 		Perfil:       catalogo.PlantillaPerfil,
@@ -381,7 +464,22 @@ func (a *app) hogar() (*hogar.Hogar, error) {
 	if err != nil {
 		return h, err
 	}
-	if e, ok := a.encargoAbierto(); ok {
+	e, abierto := a.encargoAbierto()
+	// La identidad pedida para esta orden gana a la del encargo abierto, y
+	// esta a la que está en uso.
+	switch {
+	case a.identidad != "":
+		if h.Perfil, err = h.Perfil.Con(a.identidad); err != nil {
+			return h, err
+		}
+		h.Perfil.OrigenIdentidad = "orden"
+	case abierto && e.Identidad != "":
+		if h.Perfil, err = h.Perfil.Con(e.Identidad); err != nil {
+			return h, fmt.Errorf("el encargo abierto «%s» usa una identidad que ya no está: %w; guárdala o cierra el encargo (nubeiro encargo cerrar)", e.Nombre, err)
+		}
+		h.Perfil.OrigenIdentidad = "encargo"
+	}
+	if abierto {
 		for _, et := range e.Etiquetas {
 			h.Perfil.Etiquetas = append(h.Perfil.Etiquetas, hogar.Par{Clave: et.Clave, Valor: et.Valor})
 		}

@@ -147,6 +147,9 @@ func (a *app) encargoLista() int {
 		if len(suyas) > 0 && todasLimpiadas(suyas) {
 			estado = append(estado, "limpiado")
 		}
+		if e.Identidad != "" {
+			estado = append(estado, "identidad "+e.Identidad)
+		}
 		filas = append(filas, []string{marca, e.Nombre, contar(len(suyas), "ejecución", "ejecuciones"), strings.Join(estado, " · ")})
 	}
 	plano.Tabla(a.sal, filas)
@@ -165,7 +168,7 @@ func todasLimpiadas(ejs []*ejecucion.Ejecucion) bool {
 // encargoAbrir abre un encargo, creándolo si es nuevo: lo que se lance desde
 // ahora queda dentro y lleva sus etiquetas.
 //
-//	nubeiro encargo abrir <nombre> [--etiqueta clave=valor]…
+//	nubeiro encargo abrir <nombre> [--etiqueta clave=valor]… [--identidad <nombre>]
 func (a *app) encargoAbrir(args []string) int {
 	fs := flag.NewFlagSet("encargo abrir", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -180,6 +183,7 @@ func (a *app) encargoAbrir(args []string) int {
 		etiquetas = append(etiquetas, encargo.Etiqueta{Clave: strings.TrimSpace(k), Valor: v})
 		return nil
 	})
+	identidad := fs.String("identidad", "", "la identidad de lo que se lance dentro")
 	sueltos, err := leerOpciones(fs, args)
 	if err != nil || len(sueltos) != 1 {
 		return a.fallo(2, "FALTA_ENCARGO", "reason", "di cómo se llama: nubeiro encargo abrir <nombre> [--etiqueta clave=valor]")
@@ -191,6 +195,23 @@ func (a *app) encargoAbrir(args []string) int {
 	if mala != "" {
 		return a.fallo(2, "OPCION_NO_VALE", "opción", "--etiqueta "+mala, "reason", "se escribe clave=valor")
 	}
+	// GUARD -> La identidad se mira antes de abrir: un encargo con una que no
+	// existe dejaría sin poder lanzar nada dentro.
+	if *identidad != "" {
+		p, err := hogar.LeerPerfil(a.rutas)
+		if os.IsNotExist(err) {
+			var h *hogar.Hogar
+			if h, err = a.hogar(); err == nil {
+				p = h.Perfil
+			}
+		}
+		if err != nil {
+			return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+		}
+		if _, err := p.Con(*identidad); err != nil {
+			return a.fallo(2, "IDENTIDAD_DESCONOCIDA", "identidad", *identidad, "reason", err.Error())
+		}
+	}
 	al := a.encargos()
 	e, existe, err := al.Leer(nombre)
 	if err != nil {
@@ -198,6 +219,9 @@ func (a *app) encargoAbrir(args []string) int {
 	}
 	if !existe {
 		e = encargo.Encargo{Nombre: nombre, Creado: a.ahora()}
+	}
+	if *identidad != "" {
+		e.Identidad = *identidad
 	}
 	// Una etiqueta que ya tenía cambia de valor; las demás se quedan.
 	for _, nueva := range etiquetas {
@@ -218,6 +242,9 @@ func (a *app) encargoAbrir(args []string) int {
 		return a.fallo(1, "ENCARGOS_ROTOS", "reason", err.Error())
 	}
 	texto := nombre + " · abierto: lo que lances ahora queda dentro"
+	if e.Identidad != "" {
+		texto += " · identidad " + e.Identidad
+	}
 	if len(e.Etiquetas) > 0 {
 		var es []string
 		for _, et := range e.Etiquetas {

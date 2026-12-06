@@ -1,0 +1,95 @@
+# motores de ia: cada uno es un programa que ya sabe entrar con tu cuenta.
+# nubeiro lo lanza para entrar, para mirar la sesión, para listar sus modelos
+# y para preguntar; no inicia sesión por su cuenta ni guarda claves (ADR 0007).
+#
+# Los dos primeros van por n_ein y usan su sesión: si trabajas con n_ein no
+# hay que entrar en ningún sitio más. Los otros dos son los programas sueltos,
+# cada uno con la suya.
+#
+# Para añadir un motor o cambiar uno, escribe el tuyo con el mismo nombre en
+# ~/.config/nubeiro/ia.yaml: gana al de aquí.
+#
+# En las órdenes, {carpeta} es la carpeta del motor dentro de la configuración
+# de nubeiro, y {modelo} y {esfuerzo} los elegidos.
+#
+# de_serie es con qué se pregunta mientras no elijas otra cosa. Lo que nubeiro
+# pregunta son decisiones de arquitectura y cosas que se montan en la nube:
+# de serie va un modelo capaz y esfuerzo medio, no el más rápido.
+
+motores:
+  claude:
+    titulo: Claude, con la sesión de n_ein
+    programa: nein
+    # -project a una carpeta vacía: n_ein no mira ni indexa la carpeta desde
+    # la que se lanza nubeiro.
+    entrar: nein -project {carpeta} -runtime claude -- auth login
+    sesion:
+      orden: nein -project {carpeta} -runtime claude -- auth status --json
+      vale: loggedIn
+      dice: subscriptionType
+    # Claude Code no lista sus modelos: estos son sus alias, que apuntan
+    # siempre al último de cada familia. También vale un nombre entero.
+    modelos:
+      lista: [fable, opus, sonnet, haiku]
+    esfuerzos: [low, medium, high, xhigh, max]
+    # sin herramientas: propone texto y nada más
+    pregunta: nein -project {carpeta} -runtime claude -- -p --tools "" --no-session-persistence
+    con_modelo: --model {modelo}
+    con_esfuerzo: --effort {esfuerzo}
+    de_serie: { modelo: opus, esfuerzo: medium }
+
+  openai:
+    titulo: OpenAI, con la sesión de n_ein
+    programa: nein
+    # n_ein no deja lanzar el inicio de sesión de Pi desde fuera: se entra en él.
+    como_entrar: abre n_ein, entra en Pi y escribe /login
+    # hay sesión si entre los modelos que lista están los de openai
+    sesion:
+      orden: nein -project {carpeta} -runtime pi -- --list-models
+      contiene: '(?m)^openai\s'
+    # una línea por modelo, en columnas: proveedor y nombre
+    modelos:
+      orden: nein -project {carpeta} -runtime pi -- --list-models
+      solo: '^openai\s'
+      columna: 2
+    esfuerzos: [off, minimal, low, medium, high, xhigh, max]
+    pregunta: nein -project {carpeta} -runtime pi -- -p --no-tools --no-mcp --no-session --no-context-files --no-skills --no-prompt-templates
+    con_modelo: --model openai/{modelo}
+    con_esfuerzo: --thinking {esfuerzo}
+    de_serie: { modelo: gpt-6.2-sol, esfuerzo: medium }
+
+  claude-code:
+    titulo: Claude, con la sesión de Claude Code suelto
+    programa: claude
+    entrar: claude auth login
+    salir: claude auth logout
+    sesion:
+      orden: claude auth status --json
+      vale: loggedIn
+      dice: subscriptionType
+    modelos:
+      lista: [fable, opus, sonnet, haiku]
+    esfuerzos: [low, medium, high, xhigh, max]
+    pregunta: claude -p --tools "" --no-session-persistence
+    con_modelo: --model {modelo}
+    con_esfuerzo: --effort {esfuerzo}
+    de_serie: { modelo: opus, esfuerzo: medium }
+
+  openai-pi:
+    titulo: OpenAI, con un Pi suelto y su propia sesión
+    programa: pi
+    # su sesión va en la carpeta del motor, aparte de la de cualquier otro Pi
+    entrar: pi --agent-dir {carpeta} auth login openai
+    salir: pi --agent-dir {carpeta} auth logout openai
+    sesion:
+      orden: pi --agent-dir {carpeta} auth check --provider openai --json
+      vale: "status == 'ready'"
+    modelos:
+      orden: pi --agent-dir {carpeta} --list-models
+      solo: '^openai\s'
+      columna: 2
+    esfuerzos: [off, minimal, low, medium, high, xhigh, max]
+    pregunta: pi --agent-dir {carpeta} -p --no-tools --no-session --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp
+    con_modelo: --model openai/{modelo}
+    con_esfuerzo: --thinking {esfuerzo}
+    de_serie: { modelo: gpt-6.2-sol, esfuerzo: medium }

@@ -12,7 +12,8 @@ import (
 // =============================================================================
 // [UI] 001 · CONTEXTO
 // Los contextos con su sesión; elegir uno, pegar credenciales, iniciar sso o
-// crear uno nuevo. «v» enseña la orden de quién soy de cada uno.
+// crear uno nuevo. «v» enseña la orden de quién soy de cada uno. Un emulador
+// no se conecta: se arranca y se para.
 // =============================================================================
 
 // Contextos es la vista 001.
@@ -81,6 +82,17 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		f := v.filas[v.cursor]
+		switch {
+		case f.Emulador && (tecla == "p" || tecla == "s"):
+			a.Aviso = "«" + f.Nombre + "» no se conecta: a lo arranca y x lo para"
+			return nil
+		case tecla == "a" || tecla == "x":
+			if !f.Emulador {
+				a.Aviso = "«" + f.Nombre + "» es una cuenta, no un emulador"
+				return nil
+			}
+			return manejarEmulador(a, f.Nombre, map[string]string{"a": "arrancar", "x": "parar"}[tecla])
+		}
 		switch tecla {
 		case "enter":
 			if err := a.F.Usar(f.Nombre); err != nil {
@@ -121,8 +133,51 @@ func (v *Contextos) Pintar(a *App) string {
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	if v.cursor < len(v.filas) && v.filas[v.cursor].Emulador {
+		b.WriteString("\n" + a.pie("enter usar", "a arrancar", "x parar", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	} else {
+		b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	}
 	return b.String()
+}
+
+// pasoDelEmulador es un paso del emulador que acaba de terminar o, con
+// tarda, lo que está haciendo ahora.
+type pasoDelEmulador struct {
+	paso  contexto.Paso
+	tarda bool
+}
+
+// manejarEmulador arranca o para el emulador y enseña cómo va: cada paso
+// sale en cuanto termina, sin esperar al último.
+func manejarEmulador(a *App, nombre, que string) tea.Cmd {
+	r := &Resultado{nombre: nombre, que: que, espera: "esperando a que termine…"}
+	if que == "arrancar" {
+		r.espera = "arrancando… la primera vez construye la imagen y tarda un minuto"
+	}
+	a.pila = append(a.pila, r)
+	// MOTIVO -> El trabajo va aparte y manda sus avisos por un canal: la
+	// vista pide el siguiente cada vez que pinta uno.
+	avisos := make(chan tea.Msg, 64)
+	go func() {
+		pasos, err := a.F.Emulador(nombre, que, func(p contexto.Paso, tarda bool) {
+			avisos <- pasoDelEmulador{paso: p, tarda: tarda}
+		})
+		avisos <- conectado{pasos: pasos, err: err}
+		close(avisos)
+	}()
+	r.avisos = avisos
+	return r.siguiente()
+}
+
+// siguiente espera el próximo aviso del trabajo en marcha.
+func (v *Resultado) siguiente() tea.Cmd {
+	return func() tea.Msg {
+		if m, ok := <-v.avisos; ok {
+			return m
+		}
+		return nil
+	}
 }
 
 // -----------------------------------------------------------------------------
@@ -337,6 +392,11 @@ type Resultado struct {
 	err    error
 	listo  bool
 	ver    bool
+	espera string // lo que dice mientras no ha terminado
+	// avisos trae los pasos de un trabajo que sigue en marcha; ahora es lo
+	// que está haciendo en este momento.
+	avisos chan tea.Msg
+	ahora  *contexto.Paso
 }
 
 func (v *Resultado) Nombre() string        { return "contexto" }
@@ -344,8 +404,19 @@ func (v *Resultado) Cargar(a *App) tea.Msg { return nil }
 
 func (v *Resultado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
+	case pasoDelEmulador:
+		if m.tarda {
+			v.ahora = &m.paso
+		} else {
+			v.pasos, v.ahora = append(v.pasos, m.paso), nil
+		}
+		return v.siguiente()
 	case conectado:
-		v.pasos, v.err, v.listo, v.ver = m.pasos, m.err, true, a.F.VerSiempre()
+		// Si falló a medias, lo ya hecho se queda a la vista.
+		if m.pasos != nil || m.err == nil {
+			v.pasos = m.pasos
+		}
+		v.err, v.listo, v.ahora, v.ver = m.err, true, nil, a.F.VerSiempre()
 	case tea.KeyPressMsg:
 		switch m.String() {
 		case "enter", "esc":
@@ -364,13 +435,22 @@ func (v *Resultado) Pintar(a *App) string {
 	linea, real := a.F.Linea()
 	b.WriteString(a.cabecera("contexto", linea, real) + "\n\n")
 	b.WriteString(titulo("001", "contexto", v.nombre+" · "+v.que) + "\n\n")
-	if !v.listo {
-		b.WriteString("  " + gris("esperando a que termine…") + "\n")
+	if !v.listo && len(v.pasos) == 0 && v.ahora == nil {
+		espera := v.espera
+		if espera == "" {
+			espera = "esperando a que termine…"
+		}
+		b.WriteString("  " + gris(espera) + "\n")
 	}
 	if v.err != nil {
 		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
 	}
-	for _, l := range filas(filasDePasos(v.pasos, v.ver), -1) {
+	pasos := v.pasos
+	if v.ahora != nil {
+		// Lo que está haciendo ahora va el último, sin marca de hecho.
+		pasos = append(append([]contexto.Paso{}, pasos...), contexto.Paso{Estado: contexto.PasoNota, Clave: v.ahora.Clave, Valor: v.ahora.Valor})
+	}
+	for _, l := range filas(filasDePasos(pasos, v.ver), -1) {
 		b.WriteString(l + "\n")
 	}
 	b.WriteString("\n" + a.pie("enter seguir", "v ver órdenes", "q salir") + "\n")

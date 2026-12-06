@@ -38,11 +38,13 @@ var ayuda = []struct {
 		{"comprobar", "una receta contra lo que hay, aunque se montara a mano"},
 		{"ejecuciones", "lo hecho: ver, seguir una a medias, limpiar lo creado"},
 		{"contexto", "la cuenta y la región: usar, pegar credenciales, sso"},
-		{"sistema", "aws cli, reloj y carpetas; instalar lo que falta, actualizar"},
+		{"opciones", "tu perfil y tus preferencias: identidad, nombres, etiquetas, ia"},
+		{"sistema", "aws cli, reloj y carpetas; instalar lo que falta, actualizar, volver"},
 	}},
 	{"sin pantalla", [][2]string{
 		{"nubeiro ayuda", "todas las órdenes del modo plano, para guiones y agentes"},
 		{"nubeiro doctor", "lo mismo que la vista de sistema, línea a línea"},
+		{"nubeiro opciones", "lo mismo que la vista de opciones, línea a línea"},
 		{"nubeiro -vista <vista>", "abre la pantalla en esa vista"},
 	}},
 }

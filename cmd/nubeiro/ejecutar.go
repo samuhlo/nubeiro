@@ -261,9 +261,29 @@ func (a *app) buscarTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, region
 	}
 	s := contexto.MirarSesion(ctx, a.lanzador, p, c, a.ahora())
 	if s.Estado != contexto.Conectado && exigirSesion {
-		return t, &errorOrden{1, "SIN_SESION", []string{"contexto", c.Nombre, "reason", s.Texto() + " · conéctate con «nubeiro conectar " + c.Nombre + "»"}}
+		return t, sinSesion(c, s)
 	}
 	return trabajo{c: c, s: s, p: p}, nil
+}
+
+// sinSesion es el fallo de un contexto en el que no se puede trabajar. Un
+// emulador no se conecta: se arranca, y eso es lo que arregla sus tres casos.
+func sinSesion(c contexto.Contexto, s contexto.Sesion) *errorOrden {
+	const arrancar = "«nubeiro emulador arrancar»"
+	switch {
+	case s.Emulador && s.Estado == contexto.Parado:
+		return &errorOrden{1, "EMULADOR_PARADO", []string{"contexto", c.Nombre, "reason", s.Texto() + " · arráncalo con " + arrancar}}
+	case s.Emulador && s.Estado == contexto.SinConectar:
+		return &errorOrden{1, "EMULADOR_SIN_PERFIL", []string{"contexto", c.Nombre, "reason", s.Texto() + " · ponlo al día con " + arrancar}}
+	case s.Emulador && s.Estado == contexto.SinEndpoint:
+		return &errorOrden{1, "EMULADOR_SIN_PERFIL", []string{"contexto", c.Nombre, "reason", s.Motivo + " · rehazlo con " + arrancar}}
+	}
+	return &errorOrden{1, "SIN_SESION", []string{"contexto", c.Nombre, "reason", s.Texto() + " · conéctate con «nubeiro conectar " + c.Nombre + "»"}}
+}
+
+// noLanza son los programas que no se lanzan en el contexto del trabajo.
+func (t trabajo) noLanza() map[string]string {
+	return t.p.Contextos.Clases[t.c.Clase].NoLanza
 }
 
 // motor monta el motor de ejecución para un trabajo.
@@ -287,6 +307,7 @@ func (a *app) motor(n *archivo.Nube, t trabajo, avisar func(ejecucion.Evento)) *
 		Avisar:     avisar,
 		Encargo:    a.encargos().Abierto(),
 		Reconectar: reconectar,
+		NoLanza:    t.noLanza(),
 		MiIP: func() (string, error) {
 			args, err := orden.Partir(n.Proveedor.MiIP)
 			if err != nil {
@@ -761,7 +782,7 @@ func (a *app) seguir(args []string) int {
 	if codigo != 0 {
 		return codigo
 	}
-	f, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	f, err := ejecucion.Restaurar(ej, nube, a.perfilDe(h, ej))
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}

@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
+	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/plano"
 	"github.com/samuhlo/nubeiro/skills"
@@ -15,19 +18,16 @@ import (
 
 // =============================================================================
 // [FLOW] IA DENTRO DE NUBEIRO
-// nubeiro llama a un agente (el programa de «agente» en preferencias.yaml)
-// como llama a aws: un proceso al que le entra una petición de texto y del
-// que sale una respuesta de texto, sin herramientas. El agente propone;
-// nubeiro mira que lo propuesto valga y lo lanza quien confirma (ADR 0007).
+// nubeiro llama a una ia como llama a aws: un proceso al que le entra una
+// petición de texto y del que sale una respuesta de texto, sin herramientas.
+// Es el motor elegido (ia.go) o la orden de «agente» en preferencias.yaml.
+// La ia propone; nubeiro mira que lo propuesto valga y lo lanza quien
+// confirma (ADR 0007).
 // =============================================================================
 
-// agentesConocidos son los programas que se sabe cómo lanzar así, para decir
-// qué línea poner cuando no hay ninguno.
-var agentesConocidos = []struct{ programa, orden string }{
-	{"claude", `claude -p --tools ""`},
-}
-
-// preguntarAgente manda una petición al agente y devuelve lo que contesta.
+// preguntarAgente manda una petición a la ia y devuelve lo que contesta: al
+// agente escrito a mano si lo hay y, si no, al motor elegido con su modelo y
+// su esfuerzo.
 // BLINDAJE -> Lo que se manda lo arma nubeiro línea a línea con lo que cada
 // orden decide enseñar; nunca credenciales ni ficheros de ~/.aws.
 func (a *app) preguntarAgente(peticion string) (string, error) {
@@ -35,20 +35,9 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 	if err != nil {
 		return "", &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
 	}
-	linea := strings.TrimSpace(h.Preferencias.Agente)
-	if linea == "" {
-		pista := "pon en " + a.conTilde(a.rutas.ArchivoPreferencias()) + " la línea «agente: <programa que lee la petición por la entrada y contesta por la salida>»"
-		for _, c := range agentesConocidos {
-			if a.tiene(c.programa) {
-				pista = "tienes " + c.programa + ": añade a " + a.conTilde(a.rutas.ArchivoPreferencias()) + " la línea «agente: " + c.orden + "»"
-				break
-			}
-		}
-		return "", &errorOrden{1, "SIN_AGENTE", []string{"reason", "no hay ningún agente puesto; " + pista}}
-	}
-	args, err := orden.Partir(linea)
-	if err != nil || len(args) == 0 {
-		return "", &errorOrden{1, "SIN_AGENTE", []string{"reason", "«agente: " + linea + "» no se entiende como una orden"}}
+	args, motor, err := a.lineaDeLaIA(h.Preferencias)
+	if err != nil {
+		return "", err
 	}
 	if !a.tiene(args[0]) {
 		return "", &errorOrden{1, "SIN_AGENTE", []string{"agente", args[0], "reason", "no está instalado"}}
@@ -57,10 +46,89 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 	if err != nil {
 		return "", &errorOrden{1, "AGENTE_FALLA", []string{"agente", args[0], "reason", err.Error()}}
 	}
-	if r.Codigo != 0 {
-		return "", &errorOrden{1, "AGENTE_FALLA", []string{"agente", args[0], "reason", "terminó con salida " + strconv.Itoa(r.Codigo) + ": " + strings.TrimSpace(string(r.Error))}}
+	respuesta := strings.TrimSpace(string(r.Salida))
+	if r.Codigo == 0 && (respuesta != "" || motor == nil) {
+		return respuesta, nil
 	}
-	return strings.TrimSpace(string(r.Salida)), nil
+	// MOTIVO -> La sesión se mira solo cuando algo falla: preguntar bien no
+	// cuesta un proceso más, y un fallo por no haber entrado dice cómo entrar.
+	if motor != nil && !a.sitioIA().Mirar(context.Background(), *motor).Sesion {
+		return "", &errorOrden{1, "SIN_SESION", []string{"motor", motor.Nombre, "reason", "no has entrado o la sesión se acabó; " + comoSeEntra(*motor)}}
+	}
+	razon := "no contestó nada"
+	if r.Codigo != 0 {
+		// Hay programas que dicen el fallo por la salida y no por la de errores.
+		dijo := enUnaLinea(string(r.Error))
+		if dijo == "" {
+			dijo = enUnaLinea(respuesta)
+		}
+		razon = "terminó con salida " + strconv.Itoa(r.Codigo) + ": " + dijo
+	}
+	return "", &errorOrden{1, "AGENTE_FALLA", []string{"agente", args[0], "reason", razon}}
+}
+
+// lineaDeLaIA es la orden con la que se pregunta: la de «agente:» si está
+// escrita (motor nil) o la del motor elegido.
+func (a *app) lineaDeLaIA(pr hogar.Preferencias) ([]string, *ia.Motor, error) {
+	deEstaVez := a.eleccion != ia.Eleccion{}
+	if linea := strings.TrimSpace(pr.Agente); linea != "" {
+		if deEstaVez {
+			return nil, nil, &errorOrden{2, "OPCION_NO_VALE", []string{"reason", "con «agente:» escrito a mano, el modelo y el esfuerzo van en esa línea; quítala para usar el motor (nubeiro opciones agente --quitar)"}}
+		}
+		args, err := orden.Partir(linea)
+		if err != nil || len(args) == 0 {
+			return nil, nil, &errorOrden{1, "SIN_AGENTE", []string{"reason", "«agente: " + linea + "» no se entiende como una orden"}}
+		}
+		return args, nil, nil
+	}
+	ms, err := a.motoresIA()
+	if err != nil {
+		return nil, nil, err
+	}
+	if pr.IA.Motor == "" {
+		return nil, nil, &errorOrden{1, "SIN_AGENTE", []string{"reason", "no hay ninguna ia elegida" + comoEntrar(ms, a.tiene)}}
+	}
+	m, ok := ms.Motor(pr.IA.Motor)
+	if !ok {
+		return nil, nil, motorDesconocido(ms, pr.IA.Motor)
+	}
+	// Lo pedido para esta orden gana a lo guardado, y lo guardado a lo de
+	// serie del motor.
+	e := m.Con(a.eleccion, ia.Eleccion{Modelo: pr.IA.Modelo, Esfuerzo: pr.IA.Esfuerzo})
+	if a.eleccion.Esfuerzo != "" {
+		if err := esfuerzoVale(m, e.Esfuerzo); err != nil {
+			return nil, nil, err
+		}
+	}
+	return a.sitioIA().LineaPregunta(m, e), &m, nil
+}
+
+// comoEntrar dice por dónde empezar sin ia elegida: el primer motor que tiene
+// su programa instalado, y dónde ver los demás.
+func comoEntrar(ms ia.Motores, tiene func(string) bool) string {
+	var programas []string
+	for _, nombre := range ms.Nombres {
+		m, _ := ms.Motor(nombre)
+		if tiene(m.Programa) {
+			return "; elige una con «nubeiro ia entrar " + nombre + "», o mira las que hay con «nubeiro ia»"
+		}
+		if !slices.Contains(programas, m.Programa) {
+			programas = append(programas, m.Programa)
+		}
+	}
+	return " ni programa con el que entrar (" + strings.Join(programas, ", ") + "); mira «nubeiro ia»"
+}
+
+// enUnaLinea deja lo que dijo un programa en una línea, sin sus avisos: el
+// fallo va en una línea [ERR] y no puede partirla.
+func enUnaLinea(texto string) string {
+	var lineas []string
+	for _, l := range strings.Split(texto, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "[WARN]") {
+			lineas = append(lineas, l)
+		}
+	}
+	return strings.Join(lineas, " · ")
 }
 
 // catalogoParaAgente resume lo que hay: cada receta con sus variantes y qué
@@ -150,7 +218,7 @@ func (a *app) arreglo(args []string) int {
 	if nube == nil {
 		return a.fallo(1, "SIN_PROVEEDOR", "reason", "no hay proveedor «"+ej.Proveedor+"»")
 	}
-	f, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	f, err := ejecucion.Restaurar(ej, nube, a.perfilDe(h, ej))
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}

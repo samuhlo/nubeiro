@@ -21,6 +21,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/explorar"
+	"github.com/samuhlo/nubeiro/internal/hogar"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.
@@ -38,6 +39,10 @@ type Fuente interface {
 	// (sso); nil si se conecta pegando.
 	Sesion(nombre string) (*exec.Cmd, error)
 	TrasSesion(nombre string) ([]contexto.Paso, error)
+	// Emulador arranca o para («arrancar», «parar») el emulador de ese
+	// contexto. Por aviso llega cada paso según termina y, con tarda, lo que
+	// va para largo mientras pasa.
+	Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error)
 
 	// Recetas son las recetas que montan algo; Calculos, lo que solo calcula:
 	// la calculadora.
@@ -81,8 +86,36 @@ type Fuente interface {
 	// reloj y carpetas. No llama a la nube.
 	Sistema() DatosSistema
 	// OrdenSistema es la orden que arregla algo del equipo en la terminal:
-	// «instalar» el programa que falta o «actualizar» nubeiro.
+	// «instalar» el programa que falta, «actualizar» nubeiro o «volver» a la
+	// versión anterior.
 	OrdenSistema(que string) (*exec.Cmd, error)
+	// Novedad dice si hay una versión más nueva publicada en el canal. Mirar
+	// dice si puede preguntarlo fuera: lo que ya se sabe no llama a nadie.
+	Novedad(m Mirar) Novedad
+	// Reabrir dice si, tras actualizar o volver desde aquí, la versión en uso
+	// ya no es la de este proceso: toca salir y abrir la nueva.
+	Reabrir() bool
+	// Opciones son las claves del perfil y de las preferencias, por
+	// apartados, cada una con su dato y de dónde sale.
+	Opciones() ([]hogar.Opcion, error)
+	// CambiarOpcion guarda un dato tras validarlo (y crea la clave si es una
+	// etiqueta, un patrón o un valor por defecto nuevos); QuitarOpcion la
+	// borra y RenombrarOpcion le cambia el nombre. Solo tocan su línea.
+	CambiarOpcion(clave, dato string) error
+	QuitarOpcion(clave string) error
+	RenombrarOpcion(clave, nuevo string) error
+	// MotoresIA mira los motores de ia: si su programa está, si su sesión
+	// vale y cuál se usa. ModelosIA y EsfuerzosIA son los del motor elegido;
+	// libre dice que además vale un nombre escrito.
+	MotoresIA() ([]MotorIA, error)
+	ModelosIA() (modelos []string, libre bool, err error)
+	EsfuerzosIA() ([]string, error)
+	// EntrarIA da la orden que inicia la sesión de un motor en la terminal;
+	// TrasEntrarIA mira la sesión al volver, deja elegido el motor si no
+	// había ninguno y dice cómo quedó. SalirIA la cierra.
+	EntrarIA(motor string) (*exec.Cmd, error)
+	TrasEntrarIA(motor string) (string, error)
+	SalirIA(motor string) error
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.
@@ -91,12 +124,30 @@ type Fuente interface {
 
 // DatosInicio es el estado de cada entrada del menú de inicio.
 type DatosInicio struct {
-	Recetas, Acciones, Calculadora, Explorar, Comprobar, Ejecuciones, Contexto, Sistema string
+	Recetas, Acciones, Calculadora, Explorar, Comprobar, Ejecuciones, Contexto, Opciones, Sistema string
 	// Aviso es lo que pide atención antes de trabajar («falta aws cli»).
 	Aviso string
 	// Fichas son los datos de la ficha de cada entrada, por vista: lo que
 	// hay ahora mismo («por módulo», «lo último»). No llaman a la nube.
 	Fichas map[string][]Par
+}
+
+// Mirar es cuánto se molesta Novedad en saber si hay versión nueva.
+type Mirar int
+
+const (
+	LoSabido    Mirar = iota // solo lo que quedó apuntado: no llama a nadie
+	SiHaceFalta              // pregunta si lo apuntado es viejo
+	Ahora                    // pregunta siempre
+)
+
+// Novedad es lo que se sabe de las versiones publicadas en el canal.
+type Novedad struct {
+	Sabe    bool   // se ha mirado alguna vez con esta instalación
+	Hay     bool   // hay una más nueva que la que está en uso
+	Version string // la más nueva del canal
+	Canal   string
+	Texto   string // «0.1.0 disponible», «al día · mirado hoy 10:42», «no se pudo mirar · …»
 }
 
 // Par es una línea «clave   valor» de una ficha.
@@ -109,6 +160,8 @@ type DatosSistema struct {
 	Falta string
 	// Instalado dice si este nubeiro viene del instalador (se puede actualizar).
 	Instalado bool
+	// Anterior es la versión guardada a la que se puede volver; vacía si no hay.
+	Anterior string
 }
 
 // FilaSistema es una cosa mirada del equipo.
@@ -130,6 +183,8 @@ type FilaContexto struct {
 	Actual  bool
 	Real    bool
 	SSO     bool
+	// Emulador: no es una cuenta; se arranca y se para, no se conecta.
+	Emulador bool
 }
 
 // Vista es una pantalla de la pila.
@@ -155,6 +210,9 @@ type App struct {
 	// recorta corta las líneas al ancho de la terminal; sin terminal no se
 	// corta nada: lo que se pinta una vez es también para leerlo entero.
 	recorta bool
+	// Reabrir queda puesto al salir porque la versión en uso cambió desde la
+	// vista de sistema: quien abrió la pantalla lanza la nueva.
+	Reabrir bool
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
@@ -180,7 +238,7 @@ func Nueva(f Fuente, vista string) (*App, error) {
 }
 
 // vistas de arriba, en el orden del menú de inicio, que es también el de tab.
-var vistas = []string{"inicio", "recetas", "acciones", "calculadora", "explorar", "comprobar", "ejecuciones", "contexto", "sistema"}
+var vistas = []string{"inicio", "recetas", "acciones", "calculadora", "explorar", "comprobar", "ejecuciones", "contexto", "opciones", "sistema"}
 
 func (a *App) vista(nombre string) (Vista, error) {
 	switch nombre {
@@ -200,6 +258,8 @@ func (a *App) vista(nombre string) (Vista, error) {
 		return &Acciones{}, nil
 	case "calculadora":
 		return &Recetas{calculos: true}, nil
+	case "opciones":
+		return &Opciones{}, nil
 	case "sistema":
 		return &Sistema{}, nil
 	case "ayuda":
@@ -320,25 +380,72 @@ func (a *App) Pintar() string {
 
 // conPestanas pone debajo de la cabecera las vistas de arriba, con la actual
 // en claro: es por donde pasa tab. El inicio y la ayuda no llevan. Si no
-// caben con su separador, van más juntas.
+// caben con su separador, van más juntas; y si en la terminal tampoco caben
+// así, se ven la actual y las vecinas que quepan, con «…» por donde sigue.
 func (a *App) conPestanas(s, actual string) string {
 	if actual == "inicio" || actual == "ayuda" {
 		return s
 	}
+	nombres := vistas[1:]
 	separador := " · "
-	if largo := len(strings.Join(vistas[1:], separador)); a.Ancho > 0 && 2+largo > a.Ancho {
+	if largo := ancho(strings.Join(nombres, separador)); a.Ancho > 0 && 2+largo > a.Ancho {
 		separador = " "
 	}
+	desde, hasta := 0, len(nombres)
+	if a.recorta && a.Ancho > 0 && 2+ancho(strings.Join(nombres, separador)) > a.Ancho {
+		desde, hasta = ventanaDePestanas(nombres, actual, a.Ancho-2)
+	}
 	var ps []string
-	for _, n := range vistas[1:] {
+	if desde > 0 {
+		ps = append(ps, gris("…"))
+	}
+	for _, n := range nombres[desde:hasta] {
 		if n == actual {
 			ps = append(ps, texto(n))
 		} else {
 			ps = append(ps, gris(n))
 		}
 	}
+	if hasta < len(nombres) {
+		ps = append(ps, gris("…"))
+	}
 	cabecera, resto, _ := strings.Cut(s, "\n")
 	return cabecera + "\n  " + strings.Join(ps, gris(separador)) + "\n" + resto
+}
+
+// ventanaDePestanas da el tramo de pestañas que cabe en un ancho, separadas
+// por un espacio, con la actual dentro: crece hacia los dos lados mientras
+// quepa, contando el «…» de cada lado por el que quedan más.
+func ventanaDePestanas(nombres []string, actual string, cabe int) (desde, hasta int) {
+	en := 0
+	for i, n := range nombres {
+		if n == actual {
+			en = i
+		}
+	}
+	desde, hasta = en, en+1
+	mide := func(desde, hasta int) int {
+		total := ancho(strings.Join(nombres[desde:hasta], " "))
+		if desde > 0 {
+			total += 2
+		}
+		if hasta < len(nombres) {
+			total += 2
+		}
+		return total
+	}
+	for {
+		crece := false
+		if hasta < len(nombres) && mide(desde, hasta+1) <= cabe {
+			hasta, crece = hasta+1, true
+		}
+		if desde > 0 && mide(desde-1, hasta) <= cabe {
+			desde, crece = desde-1, true
+		}
+		if !crece {
+			return desde, hasta
+		}
+	}
 }
 
 // ventana deja de una lista las líneas que caben en la terminal, con la del
@@ -396,15 +503,16 @@ func UnaVez(w io.Writer, f Fuente, vista string, ancho int, tty bool) error {
 	return err
 }
 
-// Ejecutar abre la pantalla completa hasta que se sale.
-func Ejecutar(f Fuente, vista string) error {
+// Ejecutar abre la pantalla completa hasta que se sale. reabrir dice que se
+// salió para abrir otra versión de nubeiro, recién puesta en uso.
+func Ejecutar(f Fuente, vista string) (reabrir bool, err error) {
 	a, err := Nueva(f, vista)
 	if err != nil {
-		return err
+		return false, err
 	}
 	a.recorta = true
 	_, err = tea.NewProgram(a).Run()
-	return err
+	return a.Reabrir, err
 }
 
 // mover lleva un cursor con j/k, flechas y g/G; dice si la tecla era de mover.

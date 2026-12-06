@@ -35,13 +35,16 @@ type Fila struct {
 	Origen  string
 	Error   *Error
 	Ordenes []string // se escriben debajo como «       $ orden» (--ordenes)
+	// Apartado, si no está vacío, hace de la fila un título («// identidad»)
+	// que separa las que siguen sin romper su alineado.
+	Apartado string
 }
 
 // Escribir saca las filas alineando clave y valor entre todas las normales.
 func Escribir(w io.Writer, filas []Fila) {
 	anchoClave, anchoValor := 0, 0
 	for _, f := range filas {
-		if f.Error == nil {
+		if f.Error == nil && f.Apartado == "" {
 			anchoClave = max(anchoClave, ancho(f.Clave))
 			if f.Origen != "" {
 				anchoValor = max(anchoValor, ancho(f.Valor))
@@ -49,6 +52,10 @@ func Escribir(w io.Writer, filas []Fila) {
 		}
 	}
 	for _, f := range filas {
+		if f.Apartado != "" {
+			fmt.Fprintln(w, "// "+f.Apartado)
+			continue
+		}
 		if f.Error != nil {
 			fmt.Fprintln(w, LineaError(*f.Error))
 		} else {
