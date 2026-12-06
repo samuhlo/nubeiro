@@ -1,0 +1,76 @@
+# nubeiro · opciones, e IA con tu suscripción
+
+Estado: activo · Rama: opciones-e-ia (se crea desde `main` al empezar) · Tests: `scripts/check.sh`
+Autorización: plan ahora; implementación en la sesión siguiente (Samu, 2026-12-06: «Monta el plan, saca version, hago clear y montamos todo esto»). Fusionar, tags y publicar esperan a que Samu lo pida.
+Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
+Siguiente: T1 (opciones en modo plano) y T5 (los motores de IA como datos); después T6 y T7, que son lo que Samu llama lo más importante.
+
+Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: ADR 0007 · Trabajo anterior, en espera de lab: `docs/work/2026-12-06-enunciados-nuevos.md`.
+
+## Pedidos
+
+1. «un apartado de opciones nubeiro, para personalizar ciertas cosas, como comandos por defecto ( por ejemplo, el nombre de tags, o sufijos para las nomclaturas de tareas como samuh, o si me pide el examen, samuel_lopez ... esas cosas )» → `perfil.yaml`, `preferencias.yaml`, la pantalla de ajustes y una orden `nubeiro opciones` → cambiar el sufijo de `samuh` a `samuel_lopez` desde opciones hace que `nubeiro receta red-publica-privada --en-seco` nombre la VPC `VPC-samuel_lopez`, sin editar ningún archivo; añadir una etiqueta por defecto (`proyecto=examen`) la lleva a todo lo que se crea; volver a la identidad de antes es una orden.
+2. «la mas importante, una que me permita como Pi, hacer login a mi suscripcion de OpenAI y de Claude, seleccionar el modelo y el esfuerzo» → opciones · IA, `agente` en `preferencias.yaml`, `nubeiro pregunta|arreglo|enunciado|receta nueva --desde` → desde opciones se entra con la cuenta (se abre el navegador), se ve si la sesión vale, se elige modelo de una lista y esfuerzo; después `nubeiro pregunta hola` contesta con ese modelo. Sin haber entrado, las órdenes con IA dicen cómo entrar. Las de antes siguen valiendo con la línea `agente:` escrita a mano.
+3. «Luego montare un lab y podras hacer las pruebas pertinentes, para ver si funciona un flujo completo» → todo lo de este trabajo y lo del anterior que espera lab → un enunciado real, de principio a fin, en Learner Lab: conectar, `nubeiro enunciado`, hoja, en seco, encargo, receta, piezas de máquina, `comprobar`, `entrar`, `llega` y `encargo limpiar` sin restos; cada tropiezo, una tarea.
+
+Lo que ya existe y este trabajo toca, cada cosa con sus pruebas en verde: `perfil.yaml` y `preferencias.yaml` escritos a mano siguen leyéndose igual, con sus comentarios; los patrones de nombres y las etiquetas del perfil; las etiquetas de un encargo (ganan a las del perfil con la misma clave); la línea `agente:` de ADR 0007 y las cuatro órdenes con IA; la vista de sistema (012) y el menú de ajustes.
+
+Costuras de prueba:
+- El doble de «lanzar programa»: `claude`, `pi` y `codex` son procesos, como `aws`. Entrar, mirar la sesión, listar modelos y preguntar se prueban con respuestas grabadas.
+- Las opciones se prueban por la línea de órdenes sobre un hogar temporal: cambiar una opción y leer el efecto en `--en-seco`, y el archivo con sus comentarios intactos.
+- Las pantallas, pintadas una vez (`-once`).
+- Lo que solo confirma una cuenta de IA o de AWS de verdad va al ensayo con Samu (T9) y se apunta en su tarea.
+
+## Decisiones
+
+De Samu (2026-12-06):
+
+- Hay un apartado de opciones dentro de nubeiro.
+- Entre ellas, quién eres y cómo se nombra: varios sufijos guardados (`samuh` en casa, `samuel_lopez` si lo pide el examen) y los nombres de las etiquetas.
+- La IA se elige desde opciones: entrar con la suscripción de OpenAI y con la de Claude, modelo y esfuerzo. Como en Pi.
+- Después de construirlo, un lab para probar el flujo completo.
+
+Propuestas aquí, abiertas a cambio:
+
+- **nubeiro no inicia sesión por su cuenta: lanza el programa que ya sabe hacerlo.** Para Claude, Claude Code (`claude auth login`, `claude auth status`, `claude -p --tools "" --model … --effort …`). Para OpenAI, Pi (`pi auth login openai-codex`, `pi auth check --json`, `pi --list-models`, `pi -p --no-tools --model … --thinking …`). Mirado el 2026-12-06 en este equipo con `--help`: claude y pi 1.8.0. Razones: es la forma de ADR 0007 (un programa, sin SDK ni claves en nubeiro); los inicios de sesión de una suscripción son del cliente oficial de cada una y cambian sin avisar, así que rehacerlos dentro de nubeiro sería mantener dos flujos frágiles y guardar tokens con código propio; y la documentación del Pi instalado lista el plan de ChatGPT entre las suscripciones con las que se entra (`openai`, `openai-codex`) pero no la de Claude, que va por Claude Code.
+- **Cada motor de IA es un dato**, no código: un archivo del catálogo dice, por motor, su programa y sus órdenes para entrar, salir, ver la sesión, listar modelos y preguntar, y qué esfuerzos admite. Añadir otro (Codex CLI, uno local) es añadir una entrada. La línea `agente:` escrita a mano sigue valiendo como motor «a medida» y gana si está puesta.
+- **La sesión de Pi para nubeiro va en su propia carpeta** (`--agent-dir`, dentro de la configuración de nubeiro), para no mezclarla con la de n_ein ni con la de un Pi suelto. La de Claude Code es la del propio `claude`.
+- **Modelo y esfuerzo se guardan en `preferencias.yaml`** (`ia: { motor, modelo, esfuerzo }`) y se pueden cambiar para una sola orden (`--modelo`, `--esfuerzo`).
+- **Sigue sin herramientas.** Elegir motor, modelo y esfuerzo no cambia ADR 0007: la IA propone, nubeiro valida y lanza quien confirma.
+- **Opciones es un editor de los dos archivos que ya hay**, no un tercero. Cambia la regla «nubeiro no los vuelve a escribir»: los escribe solo cuando cambias una opción, tocando esa clave y conservando comentarios y orden.
+- **Una identidad es un juego con nombre**: sufijo (`alumno`), nombre completo y etiquetas. Se guardan varias y una está en uso. Un encargo puede fijar la suya (`encargo abrir examen --identidad examen`), para que un examen no dependa de acordarse de cambiarla.
+- **En la pantalla, opciones es una vista de ajustes** (015), con la forma de las demás: la lista a la izquierda y la ficha a la derecha.
+
+Fuera de este trabajo: iniciar sesión dentro de nubeiro sin pasar por un programa; guardar claves de API en archivos de nubeiro; herramientas para la IA; otras nubes.
+
+Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar IA es cosa de Samu; cómo se llama cada modelo en cada motor sale de su lista, no de una tabla fija; `codex` está instalado pero no se han mirado sus opciones.
+
+## Tareas
+
+### B1 · opciones
+- [ ] T1 · Opciones en modo plano — `nubeiro opciones` enseña lo que hay, por apartados, con su origen; `nubeiro opciones <clave> <dato>` cambia una y valida el dato; el archivo conserva sus comentarios. Pedidos: P1. Blocked by: none.
+- [ ] T2 · Identidades — guardar varias (`samuh`, `samuel_lopez`), ver cuál está en uso y cambiar con una orden; el sufijo nuevo llega a todos los nombres por patrón; `--identidad` para una sola orden. Pedidos: P1. Blocked by: T1.
+- [ ] T3 · Etiquetas, patrones y valores por defecto — poner y quitar una etiqueta por defecto, cambiar su nombre, cambiar el patrón de un tipo de recurso y los valores por defecto (tipo, clave, disco, región), todo desde opciones. Pedidos: P1. Blocked by: T1.
+- [ ] T4 · La identidad de un encargo — `encargo abrir <nombre> --identidad <identidad>` hace que lo que se lance dentro use ese sufijo y esas etiquetas, aunque la identidad en uso sea otra. Pedidos: P1. Blocked by: T2.
+
+### B2 · la IA, con tu suscripción
+- [ ] T5 · Los motores de IA como datos — el catálogo declara `claude` y `openai` (con Pi) con sus órdenes; `nubeiro ia` dice qué motores hay, cuál está elegido, si su programa está instalado y si la sesión vale; `doctor` lo incluye. La línea `agente:` sigue valiendo. Pedidos: P2. Blocked by: none.
+- [ ] T6 · Entrar y salir — `nubeiro ia entrar <claude|openai>` suelta la terminal al inicio de sesión del programa y al volver comprueba la sesión; `nubeiro ia salir`. Sin sesión, las órdenes con IA dicen cómo entrar. Pedidos: P2. Blocked by: T5.
+- [ ] T7 · Modelo y esfuerzo — `nubeiro ia modelo` lista los del motor elegido y guarda uno; `nubeiro ia esfuerzo <nivel>`; `--modelo` y `--esfuerzo` para una sola orden; las cuatro órdenes con IA usan lo elegido. Pedidos: P2. Blocked by: T5.
+
+### B3 · en la pantalla
+- [ ] T8 · Vista de opciones (015) — en ajustes: identidad, nombres, etiquetas, por defecto, comportamiento e IA; cada línea se cambia en su sitio y la ficha dice qué es y dónde se usa. Pedidos: P1. Blocked by: T1, T2, T3.
+- [ ] T9 · IA en la vista de opciones — entrar (suelta la terminal y vuelve), el estado de la sesión, modelo con búsqueda y esfuerzo. Pedidos: P2. Blocked by: T6, T7, T8.
+
+### B4 · cierre
+- [ ] T10 · Documentos — guía, terminal, brief, glosario («opciones», «identidad», «motor»), ADR 0007 con los motores, y la skill si cambia alguna orden que nombra. Va con cada tarea; aquí, el repaso final. Pedidos: P1, P2. Blocked by: T1–T9.
+- [ ] T11 · Ensayo en el lab, flujo completo — con la IA elegida y un lab abierto: un enunciado real de principio a fin, y lo que el trabajo anterior dejó esperando lab. Cada tropiezo, una tarea aquí. Pedidos: P3. Blocked by: T7 — espera: lab de Samu.
+
+## Orden sugerido
+
+T1 y T5 primero, que no dependen de nada. Después T6 y T7, lo que Samu pidió como más importante. Luego T2, T3, T4, y la pantalla (T8, T9) al final, cuando lo de debajo ya no cambia. T11 cuando haya lab.
+
+## Registro
+
+- 2026-12-06 · Petición: «Me gustaria que tuviera un apartado de opciones nubeiro, para personalizar ciertas cosas, como comandos por defecto ( por ejemplo, el nombre de tags, o sufijos para las nomclaturas de tareas como samuh, o si me pide el examen, samuel_lopez ... esas cosas ). Pero la mas importante, una que me permita como Pi, hacer login a mi suscripcion de OpenAI y de Claude, seleccionar el modelo y el esfuerzo. Monta el plan, saca version, hago clear y montamos todo esto. Luego montare un lab y podras hacer las pruebas pertinentes, para ver si funciona un flujo completo.»
+- 2026-12-06 · La versión que Samu pide sacar es la 0.1.0-alpha.3, con el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md`; este plan va dentro para que la sesión siguiente lo encuentre en `main`.
