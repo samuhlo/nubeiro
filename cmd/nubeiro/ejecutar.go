@@ -691,6 +691,9 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		}
 		fmt.Fprintf(a.sal, "arreglo: %s · cambia «%s»: nubeiro seguir %s --valor %s=…\n", dice, ar.Cambia, ej.Numero, ar.Cambia)
 	}
+	if ar := ep.Fallo.Arreglo; (ar == nil || ar.Cambia == "") && !ep.Fallo.Caducada && ej.Receta != ordenLibre {
+		fmt.Fprintln(a.sal, "la receta no trae arreglo para esto · pregunta: nubeiro arreglo "+ej.Numero)
+	}
 	fmt.Fprintln(a.sal, "lo creado se queda como está · sigue con: nubeiro seguir "+ej.Numero)
 	return 1
 }

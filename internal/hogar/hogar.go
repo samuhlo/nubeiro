@@ -197,6 +197,10 @@ type Preferencias struct {
 	// RecetasPor: cómo se agrupan las recetas al abrir su lista: «tema»,
 	// «módulo» o «servicio».
 	RecetasPor string `yaml:"recetas_por"`
+	// Agente es la orden del programa de IA que nubeiro lanza cuando se le
+	// pide ayuda: recibe la petición por la entrada y contesta por la salida
+	// («claude -p --tools ""»). Vacío: nubeiro no llama a ninguno.
+	Agente string `yaml:"agente"`
 }
 
 // RecetasPorValidos son las maneras de agrupar las recetas.

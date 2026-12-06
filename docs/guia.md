@@ -215,6 +215,21 @@ nubeiro skill --en ~/.n_ein/preview/claude/skills      # la deja donde n_ein lee
 
 Después, en n_ein, basta con pegar el enunciado. El agente trabaja con la línea de órdenes de esta guía y con `--json`; las credenciales las pegas tú (`nubeiro conectar`), y en un contexto real la confirmación también es tuya. La skill es la de la versión instalada: tras actualizar nubeiro, vuelve a sacarla.
 
+## Con IA
+
+nubeiro puede pedir ayuda a una IA: un programa al que le entra una petición de texto y contesta texto. Se dice cuál en `~/.config/nubeiro/preferencias.yaml`:
+
+```yaml
+agente: claude -p --tools ""
+```
+
+```bash
+nubeiro pregunta cómo monto un bucket con versiones   # contesta con las órdenes de nubeiro
+nubeiro arreglo 7                                      # por qué falló la ejecución 7 y cómo seguir
+```
+
+La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
+
 ## Pantalla completa
 
 `nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).

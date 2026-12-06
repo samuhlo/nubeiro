@@ -6,3 +6,9 @@ ver_ordenes: a petición
 # cómo se agrupan las recetas al abrir su lista: «tema», «módulo» o «servicio».
 # en la pantalla, m cambia de una a otra.
 recetas_por: tema
+
+# el programa de ia que nubeiro lanza cuando le pides ayuda (nubeiro pregunta,
+# arreglo, enunciado…): recibe la petición por la entrada y contesta por la
+# salida, sin herramientas. vacío: nubeiro no llama a ninguno.
+#   agente: claude -p --tools ""
+agente: ""

@@ -790,6 +790,7 @@ Con `--ordenes`:
 - `--hasta <paso>` para tras ese paso (su `id`, que sale en `--en-seco --json`): `parada tras «ami» · 15 de 25 · sigue con: nubeiro seguir 0007`, con salida 0. Un paso a mano para igual: `[--]   montar el disco   a mano: …` y `parada en «montar el disco» · hazlo y sigue con: nubeiro seguir 0007`; al seguir sale `[ok]   montar el disco   hecho a mano`. Un `--hasta` que no es de la receta es `[ERR] :: PASO_NO_EXISTE` y no crea ejecución.
 - `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
 - En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
+- Si un paso falla sin arreglo en la receta, debajo del `[ERR]` sale `la receta no trae arreglo para esto · pregunta: nubeiro arreglo 0007`.
 - Si un paso falla con un arreglo en `si_falla`, debajo del `[ERR]` sale `arreglo: este lab no deja usar ese tipo · cambia «tipo»: nubeiro seguir 0007 --valor tipo=…`.
 - Lo que un paso guarda con varias líneas (lo que dijo una orden lanzada dentro de una máquina) sale entero: la primera línea en la fila y el resto debajo, sangrado como las órdenes.
 - Lo que ya existía sale `[ok]   vpc   vpc-0a1b2c3d · ya existía, se reutiliza`; lo que un sí/no deja fuera, `[--]   nat gateway   no se hace`.
@@ -856,6 +857,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
 | `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
+| `nubeiro pregunta <texto…>` | pregunta al agente cómo hacer algo con nubeiro; le manda la pregunta, cómo se usa nubeiro y el resumen del catálogo, y enseña lo que contesta. Sin `agente` en las preferencias: `[ERR] :: SIN_AGENTE` con la línea que hay que poner |
+| `nubeiro arreglo <n>` | pregunta al agente por qué falló la ejecución y cómo seguir: `causa`, `arreglo` y, si propone un valor, una fila que dice si vale para la receta y la orden `nubeiro seguir <n> --valor …`. No sigue por su cuenta |
 | `nubeiro simulacros` | lista los simulacros: nombre, título, tiempo, a qué práctica se parece |
 | `nubeiro simulacro <nombre> [--corregir\|--solucion]` | el enunciado, sin su solución; con `--corregir`, las comprobaciones de su receta con los valores del simulacro sobre lo que haya en la cuenta (como `comprobar`: `--json`, `--ordenes`, sale con 1 si algo no cumple); con `--solucion`, la receta en seco y la orden para que la monte nubeiro |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |

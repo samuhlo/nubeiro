@@ -154,6 +154,10 @@ func (a *app) ejecutar(args []string) int {
 		return a.buscar(args[1:])
 	case "llega":
 		return a.llega(args[1:])
+	case "pregunta":
+		return a.pregunta(args[1:])
+	case "arreglo":
+		return a.arreglo(args[1:])
 	case "simulacros":
 		return a.simulacros(args[1:])
 	case "simulacro":
@@ -215,6 +219,10 @@ func (a *app) ayuda() int {
       --variante · --valor · --si · --ordenes (enseña las cuentas) · --informe
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
+
+// con ia (el agente de preferencias.yaml; propone, no lanza nada)
+  nubeiro pregunta <texto>    pregunta cómo hacer algo con nubeiro
+  nubeiro arreglo <n>         por qué falló una ejecución y cómo seguir
 
 // practicar
   nubeiro simulacros          lista los enunciados para practicar sin instrucciones
