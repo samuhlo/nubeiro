@@ -29,6 +29,21 @@ type Proveedor struct {
 	Anade         Anade             `yaml:"anade"`
 	Errores       Errores           `yaml:"errores"`
 	Contextos     Contextos         `yaml:"contextos"`
+	// Instalacion dice cómo instala nubeiro el programa cuando falta, por
+	// plataforma («linux-amd64», «darwin-arm64»).
+	Instalacion map[string]InstalacionPrograma `yaml:"instalacion"`
+}
+
+// InstalacionPrograma es la instalación del programa en una plataforma, como
+// usuario y sin sudo: qué se descarga (un zip se descomprime), qué fichero de
+// opciones se escribe y qué órdenes se lanzan. En Escribe y en Ordenes,
+// «{descarga}» es lo descargado (la carpeta, si era un zip), «{carpeta}»
+// donde queda instalado, «{enlaces}» donde van los enlaces y «{fichero}» el
+// fichero de Escribe.
+type InstalacionPrograma struct {
+	Descarga string   `yaml:"descarga"`
+	Escribe  string   `yaml:"escribe"`
+	Ordenes  []string `yaml:"ordenes"`
 }
 
 // Contextos dice cómo ve nubeiro los perfiles del programa. En cada orden,

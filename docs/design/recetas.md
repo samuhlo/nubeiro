@@ -488,6 +488,19 @@ Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `doc
 
 `nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
 
+`instalacion` dice cómo instala nubeiro el programa cuando falta (`nubeiro instalar`), por plataforma (`linux-amd64`, `darwin-arm64`), como usuario y sin sudo:
+
+```yaml
+instalacion:
+  linux-amd64:
+    descarga: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip   # solo HTTPS; un .zip se descomprime
+    escribe: …             # opcional: un fichero de opciones para el instalador
+    ordenes:               # se lanzan en orden, tal cual, sin lo de «anade»
+      - "{descarga}/aws/install --install-dir {carpeta} --bin-dir {enlaces}"
+```
+
+En `escribe` y en `ordenes`, `{descarga}` es lo descargado (la carpeta, si era un zip), `{carpeta}` donde queda instalado (`~/.local/share/nubeiro/programas/<programa>`), `{enlaces}` donde van los enlaces (`~/.local/bin`) y `{fichero}` el fichero de `escribe`. Al terminar tiene que haber en `{enlaces}` un enlace con el nombre del programa que apunte a `{carpeta}`; si no, la instalación cuenta como fallida y no deja nada.
+
 ## Cómo se comprueba
 
 «Comprobar» (de una ejecución o de una receta contra lo que hay, aunque se montara a mano):

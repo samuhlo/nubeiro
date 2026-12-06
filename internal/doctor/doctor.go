@@ -56,7 +56,7 @@ type Entorno struct {
 func Comprobar(ctx context.Context, e Entorno) []Fila {
 	var filas []Fila
 	for _, p := range e.Proveedores {
-		filas = append(filas, programa(ctx, e.Lanzador, p))
+		filas = append(filas, Programa(ctx, e.Lanzador, p))
 	}
 	filas = append(filas, reloj(ctx, e.Lanzador, e.Ahora))
 	filas = append(filas, carpeta("configuración", e.Rutas.Config, e.Home))
@@ -79,7 +79,8 @@ func HayFallos(filas []Fila) bool {
 // PROGRAMA DEL PROVEEDOR
 // -----------------------------------------------------------------------------
 
-func programa(ctx context.Context, l orden.Lanzador, p archivo.Proveedor) Fila {
+// Programa mira si el programa de un proveedor está y qué versión tiene.
+func Programa(ctx context.Context, l orden.Lanzador, p archivo.Proveedor) Fila {
 	f := Fila{Clave: p.Programa, Origen: p.Version.Orden}
 	args, err := orden.Partir(p.Version.Orden)
 	if err != nil {
@@ -90,7 +91,7 @@ func programa(ctx context.Context, l orden.Lanzador, p archivo.Proveedor) Fila {
 	if errors.Is(err, orden.ErrNoEncontrado) {
 		f.Estado, f.Codigo = Mal, "PROGRAMA_NO_ENCONTRADO"
 		f.Valor = "no instalado"
-		f.Razon = p.Programa + " no está instalado o no está en PATH"
+		f.Razon = p.Programa + " no está instalado o no está en PATH; instálalo con: nubeiro instalar " + p.Programa
 		return f
 	}
 	version := ""

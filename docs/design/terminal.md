@@ -616,8 +616,9 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
-| `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos |
+| `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
+| `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |
 | `nubeiro volver` | pone en uso la versión anterior |
-| `nubeiro desinstalar [--todo]` | quita el programa; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
+| `nubeiro desinstalar [--todo]` | quita el programa, con el AWS CLI que instaló nubeiro; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
 
 Opciones comunes: `--si`, `--valor k=v`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

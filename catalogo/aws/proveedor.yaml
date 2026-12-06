@@ -5,6 +5,39 @@ version_minima: "2.15"
 version:
   orden: aws --version
   patron: 'aws-cli/([0-9.]+)'
+# cómo instala nubeiro AWS CLI cuando falta: como usuario, sin sudo, en su
+# carpeta y con los enlaces junto al de nubeiro. Es el instalador oficial, con
+# las opciones de «instalar sin sudo» de su documentación. «{descarga}» es lo
+# descargado (la carpeta, si era un zip), «{carpeta}» donde queda, «{enlaces}»
+# donde van los enlaces y «{fichero}» el fichero de «escribe».
+instalacion:
+  linux-amd64:
+    descarga: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+    ordenes:
+      - "{descarga}/aws/install --install-dir {carpeta} --bin-dir {enlaces}"
+  darwin-arm64:
+    descarga: https://awscli.amazonaws.com/AWSCLIV2.pkg
+    # las opciones de «installer» para instalar solo para este usuario
+    escribe: |
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+        <array>
+          <dict>
+            <key>choiceAttribute</key>
+            <string>customLocation</string>
+            <key>attributeSetting</key>
+            <string>{carpeta}</string>
+            <key>choiceIdentifier</key>
+            <string>default</string>
+          </dict>
+        </array>
+      </plist>
+    ordenes:
+      - mkdir -p {carpeta}
+      - installer -pkg {descarga} -target CurrentUserHomeDirectory -applyChoiceChangesXML {fichero}
+      - ln -sf {carpeta}/aws-cli/aws {enlaces}/aws
+      - ln -sf {carpeta}/aws-cli/aws_completer {enlaces}/aws_completer
 quien_soy:
   orden: aws sts get-caller-identity
   cuenta: Account

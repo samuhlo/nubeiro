@@ -17,7 +17,7 @@ Se instala como usuario en `~/.local/share/nubeiro`, con un enlace en `~/.local/
 ## Consecuencias
 
 - El binario se descarga dos veces en una instalación nueva: el de la release fijada en `install.sh` y el de la versión elegida. Son unos 10 MB cada vez.
-- AWS CLI sigue siendo un requisito que nubeiro no instala (ADR 0002). `doctor` dice si falta.
+- AWS CLI es un requisito de uso (ADR 0002) y `doctor` dice si falta. Al principio nubeiro no lo instalaba; desde el 2026-12-06 lo instala cuando falta (ver «Después»).
 - El ADR 0004 sigue en vigor: nubeiro se hace primero para Omarchy. Publicarlo añade macOS arm64 como plataforma comprobada en cada cambio, sin uso diario; nada se diseña para Windows.
 - Publicar pide que pase la matriz entera en GitHub. No hay camino para subir un binario construido a mano.
 
@@ -25,3 +25,7 @@ Se instala como usuario en `~/.local/share/nubeiro`, con un enlace en `~/.local/
 
 - **`go install` como única vía.** Funciona (`go install github.com/samuhlo/nubeiro/cmd/nubeiro@latest`), pero exige Go y no da canales, comprobación ni vuelta atrás.
 - **Paquetes del sistema** (`.deb`, `.rpm`, AUR, Homebrew). Más adelante, como envoltorios de este instalador.
+
+## Después
+
+- 2026-12-06 · Decide: Samu, al instalar nubeiro en el portátil («no instala AWS CLI, y debería si no está instalado»). `nubeiro instalar` instala también AWS CLI cuando falta: con el instalador oficial, como usuario y sin sudo, en `~/.local/share/nubeiro/programas/aws` y con sus enlaces en `~/.local/bin`. Cómo se instala es un dato del proveedor (`proveedor.yaml` · `instalacion`), no del motor. Sigue la misma regla que el resto: la lógica va en Go y con pruebas, y `install.sh` no crece. No se comprueba la firma PGP de AWS CLI: pediría `gpg` o una dependencia nueva y mantener su clave pública, que caduca; la descarga se fía de HTTPS y del servidor oficial. `nubeiro desinstalar` se lleva ese AWS CLI; uno que ya estuviera no se toca.

@@ -44,6 +44,9 @@ type app struct {
 	hay        func(programa string) bool                       // nil: lo busca en PATH
 	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
+	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
+	// nube en lugar de la dirección del proveedor (solo para las pruebas).
+	baseProgramas string
 
 	lector   *bufio.Reader
 	lectorDe io.Reader
@@ -72,6 +75,13 @@ func main() {
 		}
 	}
 	a.entrega = instaladorDelSistema(a.rutas)
+	a.baseProgramas = os.Getenv("NUBEIRO_PROGRAMAS_BASE_URL")
+	// MOTIVO -> El programa de la nube que instala nubeiro queda junto a su
+	// enlace: tiene que encontrarse aunque esa carpeta no esté en el PATH. Va
+	// al final, para no tapar a ningún otro.
+	if !enElPath(a.rutas.Enlaces) {
+		os.Setenv("PATH", os.Getenv("PATH")+string(os.PathListSeparator)+a.rutas.Enlaces)
+	}
 	a.tty = term.IsTerminal(os.Stdout.Fd())
 	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
 		a.leerOculto = func() (string, error) {
@@ -180,7 +190,9 @@ func (a *app) ayuda() int {
   nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
       --canal preview|estable · --version <v> · --en-seco
   nubeiro volver              vuelve a la versión anterior
-  nubeiro instalar            lo mismo que actualizar, también si aún no está instalado
+  nubeiro instalar            lo mismo que actualizar, también si aún no está instalado;
+                              si falta aws cli, lo instala para tu usuario (--solo-nubeiro: no)
+  nubeiro instalar aws        instala solo aws cli, si falta
   nubeiro desinstalar         quita el programa y deja tu configuración y tus ejecuciones
       --todo                  las quita también, tras escribir nubeiro (--confirmar nubeiro)
   nubeiro version             la versión de nubeiro

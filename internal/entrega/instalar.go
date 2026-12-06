@@ -195,19 +195,7 @@ func (i *Instalador) enlaceLibre() error {
 // enlacePropio dice si hay algo en el sitio del enlace y si es un enlace a
 // una versión guardada en la raíz.
 func (i *Instalador) enlacePropio() (propio, existe bool) {
-	info, err := os.Lstat(i.enlace())
-	if err != nil {
-		return false, false
-	}
-	if info.Mode()&os.ModeSymlink == 0 {
-		return false, true
-	}
-	destino, err := os.Readlink(i.enlace())
-	if err != nil {
-		return false, true
-	}
-	dentro, err := filepath.Rel(filepath.Join(i.Raiz, "versiones"), destino)
-	return err == nil && filepath.IsLocal(dentro), true
+	return i.enlaceDentro(i.enlace(), filepath.Join(i.Raiz, "versiones"))
 }
 
 // =============================================================================
@@ -345,7 +333,8 @@ func (i *Instalador) Volver() (Estado, error) {
 	return siguiente, i.escribirEstado(siguiente)
 }
 
-// Desinstalar quita el enlace y las versiones guardadas, y dice qué quitó.
+// Desinstalar quita el enlace, las versiones guardadas y los programas que
+// instaló nubeiro, y dice qué quitó.
 // No toca la configuración ni las ejecuciones.
 func (i *Instalador) Desinstalar() ([]string, error) {
 	var quitado []string
@@ -354,6 +343,13 @@ func (i *Instalador) Desinstalar() ([]string, error) {
 			return quitado, err
 		}
 		quitado = append(quitado, i.enlace())
+	}
+	// Los enlaces de los programas que instaló nubeiro se van con ellos.
+	for _, enlace := range i.enlacesHacia(filepath.Join(i.Raiz, "programas")) {
+		if err := os.Remove(enlace); err != nil {
+			return quitado, err
+		}
+		quitado = append(quitado, enlace)
 	}
 	if _, err := os.Stat(i.Raiz); err == nil {
 		if err := os.RemoveAll(i.Raiz); err != nil {

@@ -1,12 +1,15 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/samuhlo/nubeiro/internal/entrega/entregaprueba"
+	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
 // pruebaEntrega es una prueba con un servidor de releases y el PATH que se diga.
@@ -15,6 +18,10 @@ func pruebaEntrega(t *testing.T, versiones ...string) (*prueba, *entregaprueba.P
 	p := nuevaPrueba(t)
 	pub := entregaprueba.Nuevo(t, versiones...)
 	p.entrega = pub.Instalador(p.home)
+	// El programa de la nube está, salvo en las pruebas que dicen que falta;
+	// y si falta, se baja de este servidor, nunca de la red.
+	p.hay = func(string) bool { return true }
+	p.baseProgramas = pub.URL + "/d"
 	t.Setenv("PATH", filepath.Join(p.home, ".local", "bin")+string(os.PathListSeparator)+"/usr/bin")
 	return p, pub
 }
@@ -157,7 +164,7 @@ func TestDesinstalarTodoConfirmadoPorOpcion(t *testing.T) {
 
 func TestInstalarFallos(t *testing.T) {
 	p, pub := pruebaEntrega(t, "0.1.0")
-	for _, args := range [][]string{{"instalar", "--canal", "beta"}, {"instalar", "sobra"}, {"instalar", "--nada"}, {"volver", "sobra"}, {"instalar", "--canal", "estable", "--version", "0.1.0"}} {
+	for _, args := range [][]string{{"instalar", "--canal", "beta"}, {"instalar", "sobra", "mas"}, {"actualizar", "sobra"}, {"instalar", "aws", "--canal", "preview"}, {"instalar", "--nada"}, {"volver", "sobra"}, {"instalar", "--canal", "estable", "--version", "0.1.0"}} {
 		if codigo := p.correr(args...); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE :: ") {
 			t.Errorf("%v: código %d, %s", args, codigo, p.err)
 		}
@@ -178,4 +185,133 @@ func TestAyudaNombraLaInstalacion(t *testing.T) {
 	p := nuevaPrueba(t)
 	p.correr("ayuda")
 	contiene(t, p.sal.String(), "nubeiro instalar", "nubeiro actualizar", "nubeiro volver", "nubeiro desinstalar", "--canal preview|estable")
+}
+
+// zipDeAWS es un zip con un instalador de mentira que hace lo que el oficial:
+// deja «aws» en --install-dir y su enlace en --bin-dir.
+func zipDeAWS(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	h := &zip.FileHeader{Name: "aws/install", Method: zip.Deflate}
+	h.SetMode(0o755)
+	w, err := z.CreateHeader(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Write([]byte(`#!/bin/sh
+set -e
+[ "$1" = --install-dir ] && [ "$3" = --bin-dir ] || exit 64
+mkdir -p "$2/v2/current/bin" "$4"
+printf '#!/bin/sh\necho "aws-cli/2.99.0 prueba"\n' > "$2/v2/current/bin/aws"
+chmod 755 "$2/v2/current/bin/aws"
+ln -s "$2/v2/current/bin/aws" "$4/aws"
+`))
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestInstalarInstalaElProgramaQueFalta(t *testing.T) {
+	p, pub := pruebaEntrega(t, "0.1.0-alpha.1")
+	pub.Binarios["awscli-exe-linux-x86_64.zip"] = zipDeAWS(t)
+	p.hay = func(string) bool { return false }
+	p.responde("aws --version", "aws-cli/2.99.0 prueba\n")
+
+	// En seco dice que lo instalaría y no escribe.
+	if codigo := p.correr("instalar", "--en-seco"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	contiene(t, p.sal.String(), "[..]   aws", "no está instalado: se instalaría", "/d/awscli-exe-linux-x86_64.zip]")
+	if _, err := os.Stat(filepath.Join(p.home, ".local")); err == nil {
+		t.Error("en seco ha escrito en ~/.local")
+	}
+
+	// Con --solo-nubeiro no se toca el programa de la nube.
+	if codigo := p.correr("instalar", "--solo-nubeiro"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	if strings.Contains(p.sal.String(), "aws") {
+		t.Errorf("--solo-nubeiro habla de aws:\n%s", p.sal)
+	}
+
+	if codigo := p.correr("instalar"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	contiene(t, p.sal.String(),
+		"[ok]   en uso    ~/.local/bin/nubeiro",
+		"no está instalado: se descarga y se instala",
+		"2.99.0 · mínima 2.15",
+		"[~/.local/bin/aws]",
+	)
+	aws := filepath.Join(p.home, ".local", "bin", "aws")
+	if destino, err := os.Readlink(aws); err != nil || !strings.HasPrefix(destino, filepath.Join(p.home, ".local", "share", "nubeiro", "programas", "aws")) {
+		t.Errorf("enlace de aws: %q, %v", destino, err)
+	}
+
+	// Desinstalar se lleva también el programa.
+	if codigo := p.correr("desinstalar"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	contiene(t, p.sal.String(), "[ok]   quitado   ~/.local/bin/aws")
+	if _, err := os.Lstat(aws); err == nil {
+		t.Error("el enlace de aws sigue tras desinstalar")
+	}
+}
+
+func TestInstalarUnPrograma(t *testing.T) {
+	p, pub := pruebaEntrega(t)
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.0\n")
+
+	// Ya está: lo dice con su versión y no descarga nada.
+	if codigo := p.correr("instalar", "aws"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	contiene(t, p.sal.String(), "[ok]   aws   2.37.9 · mínima 2.15")
+
+	// Falta y la descarga no existe: fallo con su código, sin instalar nubeiro.
+	p.hay = func(string) bool { return false }
+	if codigo := p.correr("instalar", "aws"); codigo != 1 {
+		t.Fatalf("código %d: %s", codigo, p.sal)
+	}
+	contiene(t, p.err.String(), "[ERR] :: SIN_RED :: programa: aws · reason: ")
+	if _, err := os.Lstat(filepath.Join(p.home, ".local", "bin", "nubeiro")); err == nil {
+		t.Error("instalar aws ha instalado nubeiro")
+	}
+
+	// Falta y está publicado: queda instalado.
+	pub.Binarios["awscli-exe-linux-x86_64.zip"] = zipDeAWS(t)
+	if codigo := p.correr("instalar", "aws"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	contiene(t, p.sal.String(), "[ok]   aws", "[~/.local/bin/aws]")
+
+	if codigo := p.correr("instalar", "gcloud"); codigo != 2 {
+		t.Fatalf("código %d", codigo)
+	}
+	contiene(t, p.err.String(), "[ERR] :: PROGRAMA_DESCONOCIDO :: programa: gcloud · reason: nubeiro sabe instalar: aws")
+	if codigo := p.correr("actualizar", "aws"); codigo != 2 {
+		t.Fatalf("actualizar aws: código %d", codigo)
+	}
+}
+
+// Las instrucciones de serie de cada plataforma publicada se entienden.
+func TestElCatalogoSabeInstalarAWS(t *testing.T) {
+	p := nuevaPrueba(t)
+	provs, err := p.proveedores()
+	if err != nil || len(provs) == 0 {
+		t.Fatal(err)
+	}
+	for _, plataforma := range []string{"linux-amd64", "darwin-arm64"} {
+		como, hay := provs[0].Instalacion[plataforma]
+		if !hay || !strings.HasPrefix(como.Descarga, "https://awscli.amazonaws.com/") || len(como.Ordenes) == 0 {
+			t.Errorf("%s: %+v", plataforma, como)
+		}
+		for _, o := range como.Ordenes {
+			if args, err := orden.Partir(o); err != nil || len(args) == 0 {
+				t.Errorf("%s: la orden %q no se entiende: %v", plataforma, o, err)
+			}
+		}
+	}
 }

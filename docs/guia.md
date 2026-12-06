@@ -8,17 +8,18 @@ Lo que se puede hacer con nubeiro, orden por orden. `nubeiro ayuda` da la lista 
 curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
 ```
 
-Linux x86_64 y macOS arm64. Hace falta Bash, curl y, para trabajar, [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: nubeiro no lo instala. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Al terminar sale `nubeiro doctor`, que dice si falta algo.
+Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: si no está, el instalador lo deja puesto con el instalador oficial, solo para tu usuario. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Al terminar sale `nubeiro doctor`, que dice si falta algo.
 
 | Orden | Qué hace |
 | :--- | :--- |
 | `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas. No crea nada. |
+| `nubeiro instalar aws` | Instala AWS CLI si falta, en `~/.local/share/nubeiro/programas/aws` con su enlace en `~/.local/bin`. Si ya está, dice su versión. |
 | `nubeiro actualizar` | Baja la versión más nueva de tu canal y la pone en uso. |
 | `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |
 | `nubeiro actualizar --version 0.1.0-alpha.1` | Una versión concreta, también si es anterior. No va junto a `--canal`. |
 | `nubeiro actualizar --en-seco` | Enseña qué haría y no escribe. |
 | `nubeiro volver` | Vuelve a la versión anterior. |
-| `nubeiro desinstalar` | Quita el programa y deja tu configuración y tus ejecuciones. |
+| `nubeiro desinstalar` | Quita el programa, y el AWS CLI si lo instaló nubeiro, y deja tu configuración y tus ejecuciones. |
 | `nubeiro desinstalar --todo` | Las quita también, tras escribir `nubeiro` (`--confirmar nubeiro` sin teclado). |
 
 El detalle de versiones, canales y comprobaciones está en [distribucion.md](distribucion.md).

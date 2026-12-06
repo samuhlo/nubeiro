@@ -8,11 +8,15 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/plano"
@@ -63,18 +67,35 @@ func (a *app) falloEntrega(err error) int {
 
 // instalar baja una versión publicada y la pone en uso. Es también
 // «actualizar», que exige una instalación y no hace nada si ya está al día.
+// «instalar» deja además instalado el programa de cada nube que falte; con
+// un nombre («instalar aws») instala solo ese programa.
 //
 //	nubeiro instalar|actualizar [--canal preview|estable] [--version v] [--en-seco]
+//	nubeiro instalar [--solo-nubeiro]
+//	nubeiro instalar <programa> [--en-seco]
 func (a *app) instalar(orden string, args []string) int {
 	uso := "nubeiro " + orden + " [--canal preview|estable] [--version 0.1.0] [--en-seco]"
+	if orden == "instalar" {
+		uso += " [--solo-nubeiro]  ·  nubeiro instalar <programa> [--en-seco]"
+	}
 	fs := flag.NewFlagSet(orden, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	canal := fs.String("canal", "", "preview o estable")
 	pedida := fs.String("version", "", "una versión concreta")
 	enSeco := fs.Bool("en-seco", false, "enseña lo que haría")
+	soloNubeiro := new(bool)
+	if orden == "instalar" {
+		soloNubeiro = fs.Bool("solo-nubeiro", false, "no instala el programa de la nube")
+	}
 	sueltos, err := leerOpciones(fs, args)
-	if err != nil || len(sueltos) != 0 {
+	if err != nil || len(sueltos) > 1 || (len(sueltos) == 1 && orden != "instalar") {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", uso)
+	}
+	if len(sueltos) == 1 {
+		if *canal != "" || *pedida != "" || *soloNubeiro {
+			return a.fallo(2, "OPCION_NO_VALE", "reason", "al instalar un programa solo vale --en-seco: nubeiro instalar "+sueltos[0]+" [--en-seco]")
+		}
+		return a.instalarProgramas(sueltos[0], *enSeco)
 	}
 	if *canal != "" && *pedida != "" {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", "--canal y --version no van juntos: una versión concreta no se elige por canal")
@@ -133,9 +154,103 @@ func (a *app) instalar(orden string, args []string) int {
 		filas = append(filas, plano.Fila{Marca: plano.Nada, Clave: "PATH", Valor: a.conTilde(a.rutas.Enlaces) + " no está en tu PATH: añádela para escribir solo «nubeiro»"})
 	}
 	plano.Escribir(a.sal, filas)
+	codigo := 0
+	if orden == "instalar" && !*soloNubeiro {
+		codigo = a.instalarProgramas("", *enSeco)
+	}
 	if *enSeco {
 		fmt.Fprintln(a.sal, "en seco: no se ha descargado ni escrito nada")
 	}
+	return codigo
+}
+
+// =============================================================================
+// [FLOW] EL PROGRAMA DE LA NUBE
+// =============================================================================
+
+// falta dice si un programa no está: ni en el PATH ni junto al enlace de
+// nubeiro.
+func (a *app) falta(programa string) bool {
+	if a.hay != nil {
+		return !a.hay(programa)
+	}
+	if _, err := exec.LookPath(programa); err == nil {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(a.rutas.Enlaces, programa))
+	return err != nil
+}
+
+// instalarProgramas instala el programa de cada proveedor que falte. Con un
+// nombre mira solo ese, y dice también si ya estaba.
+func (a *app) instalarProgramas(nombre string, enSeco bool) int {
+	provs, err := a.proveedores()
+	if err != nil {
+		return a.fallo(1, "CATALOGO_ROTO", "reason", err.Error())
+	}
+	codigo, visto := 0, false
+	var programas []string
+	for _, p := range provs {
+		programas = append(programas, p.Programa)
+		if nombre != "" && p.Programa != nombre {
+			continue
+		}
+		visto = true
+		if c := a.instalarPrograma(p, nombre != "", enSeco); c != 0 {
+			codigo = c
+		}
+	}
+	if !visto && nombre != "" {
+		return a.fallo(2, "PROGRAMA_DESCONOCIDO", "programa", nombre, "reason", "nubeiro sabe instalar: "+strings.Join(programas, ", "))
+	}
+	return codigo
+}
+
+// instalarPrograma instala el programa de un proveedor si falta y comprueba
+// que arranca. Si ya está, solo lo dice cuando se pidió por su nombre.
+func (a *app) instalarPrograma(p archivo.Proveedor, pedido, enSeco bool) int {
+	ctx := context.Background()
+	if !a.falta(p.Programa) {
+		if pedido {
+			plano.Escribir(a.sal, []plano.Fila{filaPlana(doctor.Programa(ctx, a.lanzador, p))})
+		}
+		return 0
+	}
+	como := p.Instalacion[a.entrega.Plataforma]
+	descarga := como.Descarga
+	// MOTIVO -> La otra base permite probar la instalación contra un servidor
+	// de este equipo, con el nombre de descarga que declara el proveedor.
+	if a.baseProgramas != "" && descarga != "" {
+		descarga = strings.TrimRight(a.baseProgramas, "/") + "/" + path.Base(descarga)
+	}
+	if enSeco {
+		valor := "no está instalado: se instalaría"
+		if descarga == "" {
+			valor = "no está instalado y nubeiro no sabe instalarlo en " + a.entrega.Plataforma
+		}
+		plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Esperando, Clave: p.Programa, Valor: valor, Origen: descarga}})
+		return 0
+	}
+	if descarga != "" {
+		plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Esperando, Clave: p.Programa, Valor: "no está instalado: se descarga y se instala", Origen: descarga}})
+	}
+	enlace, err := a.entrega.InstalarPrograma(ctx, entrega.Programa{
+		Nombre: p.Programa, Descarga: descarga, Escribe: como.Escribe, Ordenes: como.Ordenes,
+	})
+	if err != nil {
+		var f entrega.Fallo
+		if errors.As(err, &f) {
+			return a.fallo(1, f.Codigo, "programa", p.Programa, "reason", f.Motivo)
+		}
+		return a.fallo(1, "PROGRAMA_NO_SE_INSTALA", "programa", p.Programa, "reason", err.Error())
+	}
+	fila := doctor.Programa(ctx, a.lanzador, p)
+	if fila.Estado == doctor.Mal {
+		plano.Escribir(a.sal, []plano.Fila{filaPlana(fila)})
+		return 1
+	}
+	fila.Origen = a.conTilde(enlace)
+	plano.Escribir(a.sal, []plano.Fila{filaPlana(fila)})
 	return 0
 }
 

@@ -34,7 +34,7 @@ curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
 nubeiro
 ```
 
-Linux x86_64 y macOS arm64. Requisitos: Bash, curl y [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior, que nubeiro no instala. El instalador comprueba el SHA-256 antes de ejecutar nada e instala como usuario, sin sudo, en `~/.local/share/nubeiro` con un enlace en `~/.local/bin`. Al terminar sale `nubeiro doctor`, que dice si falta algo.
+Linux x86_64 y macOS arm64. Requisitos: Bash y curl. [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior hace falta para trabajar: si no está, el instalador lo deja puesto, solo para tu usuario. El instalador comprueba el SHA-256 antes de ejecutar nada e instala como usuario, sin sudo, en `~/.local/share/nubeiro` con un enlace en `~/.local/bin`. Al terminar sale `nubeiro doctor`, que dice si falta algo.
 
 ```bash
 nubeiro receta coste-s3 --variante ud2-costes --si   # sin cuenta de AWS: una estimación de costes
