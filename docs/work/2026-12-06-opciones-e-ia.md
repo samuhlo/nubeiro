@@ -1,6 +1,6 @@
 # nubeiro · opciones, e IA con tu suscripción
 
-Estado: activo · Rama: opciones-e-ia (se crea desde `main` al empezar) · Tests: `scripts/check.sh`
+Estado: activo · Rama: opciones-e-ia · Tests: `scripts/check.sh`
 Autorización: plan ahora; implementación en la sesión siguiente (Samu, 2026-12-06: «Monta el plan, saca version, hago clear y montamos todo esto»). Fusionar, tags y publicar esperan a que Samu lo pida.
 Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
 Siguiente: T1 (opciones en modo plano) y T5 (los motores de IA como datos); después T6 y T7, que son lo que Samu llama lo más importante.
@@ -73,4 +73,5 @@ T1 y T5 primero, que no dependen de nada. Después T6 y T7, lo que Samu pidió c
 ## Registro
 
 - 2026-12-06 · Petición: «Me gustaria que tuviera un apartado de opciones nubeiro, para personalizar ciertas cosas, como comandos por defecto ( por ejemplo, el nombre de tags, o sufijos para las nomclaturas de tareas como samuh, o si me pide el examen, samuel_lopez ... esas cosas ). Pero la mas importante, una que me permita como Pi, hacer login a mi suscripcion de OpenAI y de Claude, seleccionar el modelo y el esfuerzo. Monta el plan, saca version, hago clear y montamos todo esto. Luego montare un lab y podras hacer las pruebas pertinentes, para ver si funciona un flujo completo.»
-- 2026-12-06 · La versión que Samu pide sacar es la 0.1.0-alpha.3, con el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md`; este plan va dentro para que la sesión siguiente lo encuentre en `main`.
+- 2026-12-06 · La versión que Samu pidió sacar, la 0.1.0-alpha.3, está publicada con el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md` (PR #8, `1c828b6`). Este trabajo parte de ahí: la próxima entrega es la 0.1.0-alpha.4, y `VERSION` y `bootstrap_tag` cambian juntos cuando Samu la pida.
+- 2026-12-06 · Pendiente de que Samu confirme: que la IA entre con el programa de cada suscripción (Claude Code y Pi) y no con un inicio de sesión propio de nubeiro. Es la primera de «Propuestas» y condiciona T5, T6 y T7.
