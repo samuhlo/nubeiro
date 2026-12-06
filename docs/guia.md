@@ -119,6 +119,8 @@ nubeiro encargo limpiar            # borra lo de todas, de la última a la prime
 nubeiro encargo cerrar             # lo siguiente ya no es suyo
 ```
 
+Un encargo puede fijar su identidad: `nubeiro encargo abrir examen-redes --identidad examen` hace que todo lo que se lance dentro use ese sufijo y esas etiquetas, sea cual sea la identidad en uso, para que un examen no dependa de acordarse de cambiarla. La recuerda al reabrirlo, y `--identidad` en una orden suelta la gana.
+
 Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola. Con un encargo abierto, una acción que pide un recurso (una máquina, una VPC) trae puesto el último de ese tipo que el encargo creó, con origen `[encargo]`: no hay que copiar el id, y `--valor` lo cambia.
 
 Para lo que el catálogo no tiene, una **orden libre** lanza cualquier orden de `aws` y la deja apuntada como una ejecución más, dentro del encargo abierto:
@@ -268,7 +270,7 @@ nubeiro receta red-publica-privada --identidad examen   # solo para esta orden
 nubeiro identidad quitar examen
 ```
 
-Lo que una identidad guardada no dice se queda como en la de base, y sus etiquetas se suman a las del perfil. Con una guardada en uso, `nubeiro opciones alumno <sufijo>` cambia el suyo, no el de base. Una ejecución recuerda con qué identidad se lanzó: `nubeiro seguir` la usa aunque después hayas puesto otra.
+Manda, por este orden: la `--identidad` de la orden, la del encargo abierto si fijó una (`encargo abrir <nombre> --identidad <identidad>`) y la que está en uso. Lo que una identidad guardada no dice se queda como en la de base, y sus etiquetas se suman a las del perfil. Con una guardada en uso, `nubeiro opciones alumno <sufijo>` cambia el suyo, no el de base. Una ejecución recuerda con qué identidad se lanzó: `nubeiro seguir` la usa aunque después hayas puesto otra.
 
 ## Pantalla completa
 

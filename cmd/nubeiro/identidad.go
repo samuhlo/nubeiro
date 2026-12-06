@@ -121,6 +121,9 @@ func (a *app) identidades(args []string) int {
 		}
 		return 0
 	case len(sueltos) == 2 && sueltos[0] == "quitar" && !conDatos:
+		if e, ok := a.encargoAbierto(); ok && e.Identidad == sueltos[1] {
+			return a.fallo(1, "IDENTIDAD_EN_USO", "identidad", sueltos[1], "reason", "la usa el encargo abierto «"+e.Nombre+"»; ciérralo antes: nubeiro encargo cerrar")
+		}
 		if err := hogar.QuitarIdentidad(a.rutas, sueltos[1]); err != nil {
 			return a.identidadNoVale(err)
 		}

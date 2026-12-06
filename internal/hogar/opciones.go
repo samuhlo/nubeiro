@@ -1,6 +1,7 @@
 package hogar
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -53,7 +54,7 @@ func (h *Hogar) Opciones() []Opcion {
 		return "perfil"
 	}
 	ops := []Opcion{
-		{Clave: "identidad", Dato: p.EnUso(), Origen: "perfil", Apartado: "identidad", Vale: p.NombresIdentidades(),
+		{Clave: "identidad", Dato: p.EnUso(), Origen: cmp.Or(p.OrigenIdentidad, "perfil"), Apartado: "identidad", Vale: p.NombresIdentidades(),
 			Que: "La identidad en uso: un juego con nombre de sufijo, nombre completo y etiquetas. Guarda varias (nubeiro identidad guardar) y cambia de una a otra; lo demás del perfil es común a todas."},
 		{Clave: "alumno", Dato: p.Alumno, Origen: de("alumno", ""), Apartado: "identidad",
 			Que: "El sufijo de tus nombres: es el {alumno} de los patrones y de las etiquetas. Cambiarlo cambia cómo se llama todo lo que se cree después."},

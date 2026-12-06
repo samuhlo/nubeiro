@@ -96,6 +96,9 @@ type Perfil struct {
 	// que está en uso; vacía, vale lo escrito arriba (identidad.go).
 	Identidades map[string]Identidad `yaml:"identidades"`
 	Identidad   string               `yaml:"identidad"`
+	// OrigenIdentidad dice quién puso la identidad si no fue el perfil: el
+	// encargo abierto o la orden.
+	OrigenIdentidad string `yaml:"-"`
 
 	datos map[string]any // el archivo entero, para Dato
 	base  *Identidad     // lo escrito arriba, antes de aplicar ninguna identidad

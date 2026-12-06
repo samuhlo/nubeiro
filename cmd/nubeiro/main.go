@@ -267,6 +267,7 @@ func (a *app) ayuda() int {
       --variante · --valor · --ordenes · --informe
   nubeiro ejecuciones         lista las ejecuciones
   nubeiro encargo abrir <n>   abre un encargo: lo que lances queda dentro (--etiqueta clave=valor)
+      --identidad <nombre>    lo de dentro usa esa identidad, sea cual sea la que esté en uso
   nubeiro encargo             lista los encargos · cerrar · ver [n] · comprobar [n] · guion [n]
   nubeiro encargo limpiar [n] borra lo de todas sus ejecuciones, tras escribir su nombre
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
@@ -404,12 +405,22 @@ func (a *app) hogar() (*hogar.Hogar, error) {
 	if err != nil {
 		return h, err
 	}
-	if a.identidad != "" {
+	e, abierto := a.encargoAbierto()
+	// La identidad pedida para esta orden gana a la del encargo abierto, y
+	// esta a la que está en uso.
+	switch {
+	case a.identidad != "":
 		if h.Perfil, err = h.Perfil.Con(a.identidad); err != nil {
 			return h, err
 		}
+		h.Perfil.OrigenIdentidad = "orden"
+	case abierto && e.Identidad != "":
+		if h.Perfil, err = h.Perfil.Con(e.Identidad); err != nil {
+			return h, fmt.Errorf("el encargo abierto «%s» usa una identidad que ya no está: %w; guárdala o cierra el encargo (nubeiro encargo cerrar)", e.Nombre, err)
+		}
+		h.Perfil.OrigenIdentidad = "encargo"
 	}
-	if e, ok := a.encargoAbierto(); ok {
+	if abierto {
 		for _, et := range e.Etiquetas {
 			h.Perfil.Etiquetas = append(h.Perfil.Etiquetas, hogar.Par{Clave: et.Clave, Valor: et.Valor})
 		}

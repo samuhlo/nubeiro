@@ -199,3 +199,70 @@ func TestSeguirUsaLaIdentidadConLaQueSeLanzo(t *testing.T) {
 		t.Errorf("al seguir se usó otra identidad:\n%s", strings.Join(p.doble.Pedidas, "\n"))
 	}
 }
+
+// Un encargo puede fijar su identidad: lo que se lance dentro usa ese sufijo
+// y esas etiquetas aunque la identidad en uso sea otra.
+func TestEncargoConSuIdentidad(t *testing.T) {
+	p := nuevaPrueba(t)
+	guardarExamen(t, p)
+	if codigo := p.correr("encargo", "abrir", "examen-redes", "--identidad", "nadie"); codigo != 2 ||
+		p.err.String() != "[ERR] :: IDENTIDAD_DESCONOCIDA :: identidad: nadie · reason: no hay ninguna identidad «nadie»; están samuh, examen\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+	if p.correr("encargo"); strings.Contains(p.sal.String(), "examen-redes") {
+		t.Errorf("con una identidad que no existe no se abre nada:\n%s", p.sal)
+	}
+	if codigo := p.correr("encargo", "abrir", "examen-redes", "--identidad", "examen", "--etiqueta", "practica=a1"); codigo != 0 ||
+		p.sal.String() != "[ok]   encargo   examen-redes · abierto: lo que lances ahora queda dentro · identidad examen · etiquetas practica=a1\n" {
+		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuel_lopez},{Key=Owner,Value=samuel_lopez},{Key=proyecto,Value=examen},{Key=practica,Value=a1}]") || strings.Contains(seco, "samuh") {
+		t.Errorf("dentro del encargo:\n%s", seco)
+	}
+	// La identidad en uso no ha cambiado en el perfil, y se ve cuál manda ahora.
+	if strings.Contains(p.leer(t, "perfil.yaml"), "identidad: ") {
+		t.Errorf("abrir el encargo no toca el perfil:\n%s", p.leer(t, "perfil.yaml"))
+	}
+	p.correr("opciones", "identidad")
+	if p.sal.String() != "[ok]   identidad   examen   [encargo]\n" {
+		t.Errorf("salida %q%s", p.sal, p.err)
+	}
+	p.correr("encargo")
+	if p.sal.String() != "nubeiro · encargos\n▸ examen-redes   0 ejecuciones   abierto · identidad examen\n" {
+		t.Errorf("salida %q", p.sal)
+	}
+	// Pedir otra para una sola orden gana al encargo.
+	if seco := enSecoDeLaRed(t, p, "--identidad", "samuh"); !strings.Contains(seco, "Value=VPC-samuh}") {
+		t.Errorf("con --identidad dentro del encargo:\n%s", seco)
+	}
+	// La identidad que usa el encargo abierto no se puede quitar.
+	if codigo := p.correr("identidad", "quitar", "examen"); codigo != 1 ||
+		p.err.String() != "[ERR] :: IDENTIDAD_EN_USO :: identidad: examen · reason: la usa el encargo abierto «examen-redes»; ciérralo antes: nubeiro encargo cerrar\n" {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+	// Cerrado el encargo, vuelve la de siempre; al reabrirlo, la suya.
+	p.correr("encargo", "cerrar")
+	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuh},{Key=Owner,Value=samuh}]") {
+		t.Errorf("fuera del encargo:\n%s", seco)
+	}
+	if codigo := p.correr("encargo", "abrir", "examen-redes"); codigo != 0 || !strings.Contains(p.sal.String(), "· identidad examen · etiquetas practica=a1") {
+		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
+	}
+	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuel_lopez}") {
+		t.Errorf("reabierto:\n%s", seco)
+	}
+}
+
+// Un encargo sin identidad sigue como antes: usa la que esté en uso.
+func TestEncargoSinIdentidadUsaLaQueEsteEnUso(t *testing.T) {
+	p := nuevaPrueba(t)
+	guardarExamen(t, p)
+	p.correr("encargo", "abrir", "a1")
+	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuh}") {
+		t.Errorf("con la de base:\n%s", seco)
+	}
+	p.correr("identidad", "examen")
+	if seco := enSecoDeLaRed(t, p); !strings.Contains(seco, "Value=VPC-samuel_lopez}") {
+		t.Errorf("con la del examen en uso:\n%s", seco)
+	}
+}
