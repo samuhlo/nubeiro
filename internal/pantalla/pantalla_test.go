@@ -34,6 +34,53 @@ type falsa struct {
 	quitadas    []string
 	renombradas [][2]string
 	noVale      error // lo que contesta CambiarOpcion, si algo
+
+	motoresIA    []MotorIA
+	modelosIA    []string
+	libreIA      bool
+	modelosErr   string
+	esfuerzosIA  []string
+	entradosIA   []string // motores con los que se pidió entrar
+	trasEntrarIA []string
+	salidosIA    []string
+}
+
+func (f *falsa) MotoresIA() ([]MotorIA, error) {
+	motor := ""
+	for _, o := range f.opciones {
+		if o.Clave == "ia.motor" {
+			motor = o.Dato
+		}
+	}
+	ms := append([]MotorIA{}, f.motoresIA...)
+	for i := range ms {
+		ms[i].EnUso = ms[i].Nombre == motor
+	}
+	return ms, nil
+}
+func (f *falsa) ModelosIA() ([]string, bool, error) {
+	if f.modelosErr != "" {
+		return nil, false, errors.New(f.modelosErr)
+	}
+	return f.modelosIA, f.libreIA, nil
+}
+func (f *falsa) EsfuerzosIA() ([]string, error) { return f.esfuerzosIA, nil }
+func (f *falsa) EntrarIA(motor string) (*exec.Cmd, error) {
+	f.entradosIA = append(f.entradosIA, motor)
+	return exec.Command("true"), nil
+}
+func (f *falsa) TrasEntrarIA(motor string) (string, error) {
+	f.trasEntrarIA = append(f.trasEntrarIA, motor)
+	for _, m := range f.motoresIA {
+		if m.Nombre == motor {
+			return motor + " · " + m.Estado, nil
+		}
+	}
+	return "", errors.New("no")
+}
+func (f *falsa) SalirIA(motor string) error {
+	f.salidosIA = append(f.salidosIA, motor)
+	return nil
 }
 
 func (f *falsa) Opciones() ([]hogar.Opcion, error) { return f.opciones, nil }

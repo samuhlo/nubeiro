@@ -3,7 +3,7 @@
 Estado: activo · Rama: opciones-e-ia · Tests: `scripts/check.sh`
 Autorización: implementación de todo el plan y del actualizador (Samu, 2026-12-06: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final»). Fusionar, tags y publicar esperan a que Samu lo pida.
 Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
-Siguiente: T9 (IA en la vista de opciones).
+Siguiente: T12 (actualizador dentro de nubeiro).
 
 Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: ADR 0007 · Trabajo anterior, en espera de lab: `docs/work/2026-12-06-enunciados-nuevos.md`.
 
@@ -61,7 +61,7 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 
 ### B3 · en la pantalla
 - [x] T8 · Vista de opciones (015) — `go test ./internal/pantalla -run "TestOpciones|TestLasPestanas"` y `./cmd/nubeiro -run TestLaVistaDeOpciones`: `nubeiro -once -vista opciones` pinta los apartados con su ficha; con teclas, `alumno` se cambia en su sitio, `ver_ordenes` se elige de su lista, y `n`, `r`, `d` añaden, renombran y quitan; lo cambiado queda en `perfil.yaml` igual que con la orden. Con nueve vistas, las pestañas van en ventana a 80 columnas.
-- [ ] T9 · IA en la vista de opciones — entrar (suelta la terminal y vuelve), el estado de la sesión, modelo con búsqueda y esfuerzo. Pedidos: P2. Blocked by: T6, T7, T8.
+- [x] T9 · IA en la vista de opciones — `go test ./internal/pantalla -run TestOpcionesIA` y `./cmd/nubeiro -run TestLaVistaDeOpcionesConLaIA`; y en una terminal de verdad (tmux): la lista de motores con su sesión, y la de modelos de claude con `f on` deja `sonnet`, `enter` lo guarda en `preferencias.yaml`. `e` (entrar con el navegador) espera a Samu (T11).
 
 ### B4 · cierre
 - [ ] T12 · Actualizador dentro de nubeiro — como el del launcher de n_ein: avisa de que hay versión nueva y la pone en uso desde la pantalla. Va al final, por petición de Samu. Pedidos: P4. Blocked by: T9.

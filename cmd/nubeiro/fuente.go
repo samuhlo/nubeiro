@@ -18,6 +18,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/pantalla"
 )
@@ -538,4 +539,126 @@ func (a *app) pantallaCompleta(args []string) int {
 		return a.fallo(1, "PANTALLA_FALLA", "reason", err.Error())
 	}
 	return 0
+}
+
+// -----------------------------------------------------------------------------
+// IA EN LA VISTA DE OPCIONES
+// -----------------------------------------------------------------------------
+
+// MotoresIA mira cada motor de ia como lo hace «nubeiro ia».
+func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
+	h, err := f.a.hogar()
+	if err != nil {
+		return nil, err
+	}
+	ms, err := f.a.motoresIA()
+	if err != nil {
+		return nil, soloRazon(err)
+	}
+	var out []pantalla.MotorIA
+	for _, nombre := range ms.Nombres {
+		m, _ := ms.Motor(nombre)
+		e := f.a.mirarMotor(m, h.Preferencias)
+		enUso := e.EnUso
+		// «en uso» lo pone la vista; aquí va solo cómo está el motor.
+		e.EnUso, e.Modelo, e.Esfuerzo = false, "", ""
+		texto, listo := e.texto(false)
+		texto = strings.Replace(texto, " · entra con: nubeiro ia entrar "+nombre, "", 1)
+		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Estado: texto, Listo: listo, EnUso: enUso})
+	}
+	return out, nil
+}
+
+// ModelosIA son los modelos del motor elegido; libre dice que su lista son
+// alias y además vale un nombre entero.
+func (f *fuente) ModelosIA() ([]string, bool, error) {
+	m, _, err := f.a.motorElegido()
+	if err != nil {
+		return nil, false, soloRazon(err)
+	}
+	modelos, fija, err := f.a.modelosDe(m)
+	if errors.Is(err, ia.ErrSinLista) {
+		return nil, true, nil
+	}
+	return modelos, fija, soloRazon(err)
+}
+
+// EsfuerzosIA son los niveles de esfuerzo del motor elegido.
+func (f *fuente) EsfuerzosIA() ([]string, error) {
+	m, _, err := f.a.motorElegido()
+	if err != nil {
+		return nil, soloRazon(err)
+	}
+	if m.ConEsfuerzo == "" {
+		return nil, errors.New(m.Nombre + " no tiene esfuerzo que elegir")
+	}
+	return m.Esfuerzos, nil
+}
+
+func (f *fuente) motorIA(nombre string) (ia.Motor, error) {
+	ms, err := f.a.motoresIA()
+	if err != nil {
+		return ia.Motor{}, soloRazon(err)
+	}
+	m, ok := ms.Motor(nombre)
+	if !ok {
+		return ia.Motor{}, soloRazon(motorDesconocido(ms, nombre))
+	}
+	return m, nil
+}
+
+// EntrarIA da la orden de inicio de sesión del motor, para lanzarla en la
+// terminal.
+func (f *fuente) EntrarIA(motor string) (*exec.Cmd, error) {
+	m, err := f.motorIA(motor)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !f.a.tiene(m.Programa):
+		return nil, errors.New("falta el programa " + m.Programa + ": instálalo y vuelve a entrar")
+	case m.Entrar == "":
+		return nil, errors.New(m.Nombre + " no pide entrar")
+	}
+	args, err := f.a.ordenDeEntrar(m)
+	if err != nil {
+		return nil, soloRazon(err)
+	}
+	return exec.Command(args[0], args[1:]...), nil
+}
+
+// TrasEntrarIA mira la sesión del motor al volver de la terminal. Si vale y
+// no había ningún motor elegido, lo deja elegido.
+func (f *fuente) TrasEntrarIA(motor string) (string, error) {
+	m, err := f.motorIA(motor)
+	if err != nil {
+		return "", err
+	}
+	h, err := f.a.hogar()
+	if err != nil {
+		return "", err
+	}
+	mirado := f.a.sitioIA().Mirar(context.Background(), m)
+	if !mirado.Sesion {
+		return "", errors.New(m.Nombre + " · el inicio de sesión no terminó; repite con e")
+	}
+	pr := h.Preferencias
+	if elegido, err := f.a.elegirSiNoHay(m, pr); err != nil {
+		return "", soloRazon(err)
+	} else if elegido {
+		pr.IA.Motor = m.Nombre
+	}
+	e := estadoDe(m, mirado, pr)
+	e.Modelo, e.Esfuerzo = "", ""
+	texto, _ := e.texto(strings.TrimSpace(pr.Agente) != "")
+	return m.Nombre + " · " + texto, nil
+}
+
+// SalirIA cierra la sesión de un motor.
+func (f *fuente) SalirIA(motor string) error {
+	m, err := f.motorIA(motor)
+	if err != nil {
+		return err
+	}
+	return soloRazon(f.a.salirDeMotor(m))
 }

@@ -701,6 +701,7 @@ Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
   ✓ estado          ~/.local/state/nubeiro                        [hogar]
   ✓ perfil          alumno samuel_l · región us-east-1            [perfil]
   ✓ preferencias    ver órdenes a petición                        [hogar]
+  ✓ ia              claude · sesión abierta · pro · modelo opus
 
   1 cosa pide arreglo
 
@@ -711,6 +712,7 @@ Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
 - Debajo de lo que está mal sale qué pasa y cómo se arregla. Sin nada mal, `todo listo`.
 - `i` solo sale si falta el programa de la nube: suelta la terminal, lanza `nubeiro instalar aws` y, al volver con enter, mira otra vez.
 - `u` solo sale si nubeiro viene del instalador: suelta la terminal y lanza `nubeiro actualizar`.
+- La última fila es la ia elegida: el motor con su sesión, su modelo y su esfuerzo; sin sesión o sin motor va con `·` y dice cómo entrar, que no es un fallo del equipo.
 - Esta vista no llama a la nube.
 
 ## 013 · ayuda
@@ -803,6 +805,32 @@ Tu perfil y tus preferencias, sin abrir archivos. Lo mismo que `nubeiro opciones
 - Cada cambio se guarda al momento, tocando solo la línea de esa clave en su archivo, y la lista se vuelve a leer con el cursor en la opción cambiada.
 - Mientras se escribe, `q`, `tab` y `?` son letras.
 - Esta vista no llama a la nube.
+
+### La ia
+
+El apartado `ia` hace lo mismo que `nubeiro ia`: con qué motor se pregunta, con qué modelo y con cuánto esfuerzo, y entrar con la cuenta.
+
+```
+  ia                                        │  IA.MOTOR
+  ▸ motor             claude                │  con qué programa de ia pregunta nubeiro
+    modelo            opus                  │  (nubeiro ia). vacío: no llama a ninguno.
+    esfuerzo          high                  │
+    agente            —                     │  ahora   claude
+                                            │  origen  preferencias · preferencias.yaml
+                                            │
+                                            │  claude  en uso · sesión abierta · pro
+                                            │  openai  sin sesión
+
+  j/k mover · enter cambiar · e entrar · s salir · esc inicio · q salir
+```
+
+- **La ficha de las cuatro líneas** termina con cómo está cada motor: `sesión abierta` con lo que el motor diga de ella (el plan), `sin sesión` o `falta el programa pi`, y `en uso` en el elegido. Se mira al abrir la vista y después de tocar algo de la ia, sin parar la pantalla; mientras, dice `mirando la sesión de los motores…`.
+- **`enter` en `motor`** abre la lista de motores, cada uno con su estado, y `ninguno` al final. Elegir uno sin sesión lo deja elegido y dice `openai no tiene sesión: pulsa e para entrar`. Al cambiar de motor se quita el modelo, que era del otro.
+- **`e` entra con la cuenta.** Suelta la terminal al inicio de sesión del programa del motor (se abre el navegador o se enseña un código) y, al volver, mira la sesión y dice cómo quedó: `claude · en uso · sesión abierta · pro`, o que el inicio no terminó. Sobre una línea de `ia` entra con el motor elegido; con la lista de motores abierta, con el señalado. El primero con el que se entra queda elegido. **`s` cierra** la sesión del elegido.
+- **`enter` en `modelo`** pide los modelos al motor (`pidiendo los modelos…`) y abre su lista, con el cursor en el de ahora. `f` busca mientras escribes, como en las demás listas: deja solo los que casan; `enter` deja el filtro y `esc` lo quita. Arriba va `el de serie`, que quita el modelo elegido; si los modelos del motor son alias (claude), al final va `otro…`, que abre la línea para escribir un nombre entero. Si la lista no llega porque no hay sesión, se dice y no se abre nada.
+- **`enter` en `esfuerzo`** abre los niveles del motor, con `el de serie` arriba.
+- Sin motor elegido, `modelo`, `esfuerzo`, `e` y `s` dicen `elige antes un motor: enter en «motor»`.
+- `agente` se edita como cualquier dato: una orden escrita a mano que, si está puesta, gana al motor.
 
 ## Modo plano
 

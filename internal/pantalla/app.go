@@ -93,6 +93,18 @@ type Fuente interface {
 	CambiarOpcion(clave, dato string) error
 	QuitarOpcion(clave string) error
 	RenombrarOpcion(clave, nuevo string) error
+	// MotoresIA mira los motores de ia: si su programa está, si su sesión
+	// vale y cuál se usa. ModelosIA y EsfuerzosIA son los del motor elegido;
+	// libre dice que además vale un nombre escrito.
+	MotoresIA() ([]MotorIA, error)
+	ModelosIA() (modelos []string, libre bool, err error)
+	EsfuerzosIA() ([]string, error)
+	// EntrarIA da la orden que inicia la sesión de un motor en la terminal;
+	// TrasEntrarIA mira la sesión al volver, deja elegido el motor si no
+	// había ninguno y dice cómo quedó. SalirIA la cierra.
+	EntrarIA(motor string) (*exec.Cmd, error)
+	TrasEntrarIA(motor string) (string, error)
+	SalirIA(motor string) error
 	Ejecuciones() ([]*ejecucion.Ejecucion, error)
 	// RecetaDe abre la receta de una ejecución con sus valores, en su
 	// contexto, para seguirla o limpiarla.

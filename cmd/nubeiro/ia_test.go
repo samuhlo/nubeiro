@@ -494,3 +494,74 @@ func TestModeloYEsfuerzoParaUnaSolaOrden(t *testing.T) {
 		t.Errorf("código %d, %s", codigo, p.err)
 	}
 }
+
+// La vista de opciones hace con la ia lo mismo que las órdenes de «nubeiro ia».
+func TestLaVistaDeOpcionesConLaIA(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMotores(p)
+	f := &fuente{a: p.app}
+	ms, err := f.MotoresIA()
+	if err != nil || len(ms) != 2 {
+		t.Fatalf("motores: %v %v", ms, err)
+	}
+	if ms[0].Nombre != "claude" || ms[0].Estado != "sesión abierta · pro" || !ms[0].Listo || ms[0].EnUso {
+		t.Errorf("claude: %+v", ms[0])
+	}
+	if ms[1].Nombre != "openai" || ms[1].Estado != "sin sesión" || ms[1].Listo {
+		t.Errorf("openai: %+v", ms[1])
+	}
+	// Sin motor no hay modelos ni esfuerzos que elegir, y se dice con cuál entrar.
+	if _, _, err := f.ModelosIA(); err == nil || !strings.Contains(err.Error(), "no hay ninguna ia elegida; entra con") {
+		t.Errorf("modelos sin motor: %v", err)
+	}
+
+	// Entrar: la orden es el inicio de sesión del programa, con su carpeta hecha.
+	carpeta := filepath.Join(p.rutas.Config, "ia", "openai")
+	cmd, err := f.EntrarIA("openai")
+	if err != nil || strings.Join(cmd.Args, " ") != "pi --agent-dir "+carpeta+" auth login openai" {
+		t.Fatalf("orden de entrar: %v %v", cmd, err)
+	}
+	if info, err := os.Stat(carpeta); err != nil || info.Mode().Perm() != 0o700 {
+		t.Errorf("carpeta del motor: %v %v", info, err)
+	}
+	// Si al volver no hay sesión, se dice; si la hay, queda elegido el primero.
+	if _, err := f.TrasEntrarIA("openai"); err == nil || err.Error() != "openai · el inicio de sesión no terminó; repite con e" {
+		t.Errorf("sin sesión al volver: %v", err)
+	}
+	p.responde(piSesion(p), `{"status":"ready","provider":"openai","authType":"oauth"}`)
+	if texto, err := f.TrasEntrarIA("openai"); err != nil || texto != "openai · en uso · sesión abierta" {
+		t.Errorf("al volver: %q %v", texto, err)
+	}
+	if ms, _ := f.MotoresIA(); !ms[1].EnUso || ms[0].EnUso {
+		t.Errorf("tras entrar, el elegido es openai: %+v", ms)
+	}
+	p.responde(listaDePi(p), modelosDePi)
+	if modelos, libre, err := f.ModelosIA(); err != nil || libre || strings.Join(modelos, ",") != "gpt-5.5,gpt-5.5-pro,gpt-5.3-codex" {
+		t.Errorf("modelos: %v %v %v", modelos, libre, err)
+	}
+	if niveles, err := f.EsfuerzosIA(); err != nil || strings.Join(niveles, ",") != "off,minimal,low,medium,high,xhigh,max" {
+		t.Errorf("esfuerzos: %v %v", niveles, err)
+	}
+	if err := f.CambiarOpcion("ia.modelo", "gpt-5.3-codex"); err != nil {
+		t.Fatal(err)
+	}
+	// Con claude, la lista son alias y vale además un nombre escrito.
+	if err := f.CambiarOpcion("ia.motor", "claude"); err != nil {
+		t.Fatal(err)
+	}
+	if modelos, libre, err := f.ModelosIA(); err != nil || !libre || strings.Join(modelos, ",") != "fable,opus,sonnet,haiku" {
+		t.Errorf("modelos de claude: %v %v %v", modelos, libre, err)
+	}
+	p.responde("claude auth logout", "")
+	if err := f.SalirIA("claude"); err != nil || cuantasPedidas(p.doble, "claude auth logout") != 1 {
+		t.Errorf("salir: %v", err)
+	}
+	// Lo que no se puede, con su razón.
+	p.hay = func(programa string) bool { return programa != "pi" }
+	if _, err := f.EntrarIA("openai"); err == nil || err.Error() != "falta el programa pi: instálalo y vuelve a entrar" {
+		t.Errorf("sin programa: %v", err)
+	}
+	if _, err := f.EntrarIA("nadie"); err == nil || err.Error() != "no hay ningún motor con ese nombre; están claude, openai" {
+		t.Errorf("motor que no existe: %v", err)
+	}
+}
