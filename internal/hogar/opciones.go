@@ -90,9 +90,9 @@ func (h *Hogar) Opciones() []Opcion {
 		Opcion{Clave: "ia.motor", Dato: pr.IA.Motor, Origen: escrito(pr.datos, "preferencias", "ia", "motor"), Apartado: "ia",
 			Que: "Con qué motor de ia pregunta nubeiro (nubeiro ia): claude y openai usan la sesión de n_ein. Vacío: no llama a ninguno."},
 		Opcion{Clave: "ia.modelo", Dato: pr.IA.Modelo, Origen: escrito(pr.datos, "preferencias", "ia", "modelo"), Apartado: "ia",
-			Que: "El modelo del motor elegido (nubeiro ia modelo). Vacío: el que el motor use de serie."},
+			Que: "El modelo del motor elegido (nubeiro ia modelo). Sin elegir, el de serie del motor: opus con claude, gpt-6.2-sol con openai."},
 		Opcion{Clave: "ia.esfuerzo", Dato: pr.IA.Esfuerzo, Origen: escrito(pr.datos, "preferencias", "ia", "esfuerzo"), Apartado: "ia",
-			Que: "Cuánto piensa el modelo antes de contestar (nubeiro ia esfuerzo). Vacío: lo que el motor use de serie."},
+			Que: "Cuánto piensa el modelo antes de contestar (nubeiro ia esfuerzo). Sin elegir, el de serie del motor: medium."},
 		Opcion{Clave: "agente", Dato: pr.Agente, Origen: escrito(pr.datos, "preferencias", "agente"), Apartado: "ia",
 			Que: "Una orden escrita a mano que recibe la petición por la entrada y contesta por la salida. Si está puesta, gana al motor."},
 	)

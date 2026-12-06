@@ -225,8 +225,8 @@ nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia 
 
 | Motor | Con qué sesión |
 | :--- | :--- |
-| `claude` | Claude, con la sesión de n_ein |
-| `openai` | OpenAI (tu plan de ChatGPT), con la sesión de n_ein |
+| `claude` | Claude, con la sesión de n_ein · de serie, `opus` a `medium` |
+| `openai` | OpenAI (tu plan de ChatGPT), con la sesión de n_ein · de serie, `gpt-6.2-sol` a `medium` |
 | `claude-code` | Claude, con un Claude Code suelto y su sesión |
 | `openai-pi` | OpenAI, con un Pi suelto y una sesión propia de nubeiro |
 
@@ -241,7 +241,7 @@ nubeiro ia modelo opus          # guarda uno; vale un trozo del nombre si solo h
 nubeiro ia esfuerzo high        # cuánto piensa antes de contestar; sin nivel, lista los que hay
 ```
 
-Motor, modelo y esfuerzo quedan en `preferencias.yaml` (`ia:`) y también se cambian desde opciones (`ia.motor`, `ia.modelo`, `ia.esfuerzo`). Sin modelo o sin esfuerzo elegidos, vale el que el motor use de serie (con n_ein, el que elija su reparto). Para una sola orden, `--modelo <m>` y `--esfuerzo <nivel>`:
+Motor, modelo y esfuerzo quedan en `preferencias.yaml` (`ia:`) y también se cambian desde opciones (`ia.motor`, `ia.modelo`, `ia.esfuerzo`). Sin elegir, cada motor pregunta con los suyos de serie: `claude` con `opus` (Opus 5.5) y `openai` con `gpt-6.2-sol`, los dos a esfuerzo `medium`. Lo que nubeiro pregunta son decisiones de arquitectura y cosas que se montan en la nube: de serie va un modelo capaz, no el más rápido. `nubeiro ia` dice cuáles son de serie y cuáles has elegido tú, y `nubeiro ia esfuerzo high` lo sube. Para una sola orden, `--modelo <m>` y `--esfuerzo <nivel>`:
 
 ```bash
 nubeiro pregunta --modelo haiku --esfuerzo low cómo listo mis buckets

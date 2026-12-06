@@ -45,6 +45,9 @@ type Motor struct {
 	Pregunta    string `yaml:"pregunta"`
 	ConModelo   string `yaml:"con_modelo"`
 	ConEsfuerzo string `yaml:"con_esfuerzo"`
+	// DeSerie son el modelo y el esfuerzo con los que se pregunta si no se ha
+	// elegido otro. Vacíos, decide el programa.
+	DeSerie Eleccion `yaml:"de_serie"`
 }
 
 // Sesion es cómo se mira si la sesión de un motor vale.
@@ -114,6 +117,9 @@ func (m Motor) revisar() error {
 	if m.Programa == "" || m.Pregunta == "" {
 		return errors.New("faltan «programa» y «pregunta», que es lo mínimo")
 	}
+	if e := m.DeSerie.Esfuerzo; e != "" && len(m.Esfuerzos) > 0 && !slices.Contains(m.Esfuerzos, e) {
+		return fmt.Errorf("de_serie.esfuerzo «%s» no está entre sus esfuerzos (%s)", e, strings.Join(m.Esfuerzos, ", "))
+	}
 	for _, linea := range []string{m.Entrar, m.Salir, m.Sesion.Orden, m.Modelos.Orden, m.Pregunta, m.ConModelo, m.ConEsfuerzo} {
 		if linea == "" {
 			continue
@@ -145,7 +151,26 @@ type Sitio struct {
 
 // Eleccion es con qué modelo y con cuánto esfuerzo se pregunta; vacíos, los
 // que el motor use de serie.
-type Eleccion struct{ Modelo, Esfuerzo string }
+type Eleccion struct {
+	Modelo   string `yaml:"modelo"`
+	Esfuerzo string `yaml:"esfuerzo"`
+}
+
+// Con da con qué se pregunta a este motor: de cada cosa, lo primero que esté
+// dicho entre las elecciones (la de esta orden, la guardada) y, si ninguna
+// lo dice, lo de serie del motor.
+func (m Motor) Con(elegidas ...Eleccion) Eleccion {
+	e := Eleccion{}
+	for _, x := range append(elegidas, m.DeSerie) {
+		if e.Modelo == "" {
+			e.Modelo = x.Modelo
+		}
+		if e.Esfuerzo == "" {
+			e.Esfuerzo = x.Esfuerzo
+		}
+	}
+	return e
+}
 
 // Args parte una orden del motor y pone en cada argumento su carpeta, el
 // modelo y el esfuerzo.

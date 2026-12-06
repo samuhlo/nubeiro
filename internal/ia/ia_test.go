@@ -179,6 +179,47 @@ func TestModelosDeLaListaYDeLaOrden(t *testing.T) {
 	}
 }
 
+// De serie, cada motor pregunta con un modelo capaz y esfuerzo medio: lo que
+// nubeiro pregunta son decisiones de arquitectura y cosas que se montan en
+// la nube. Lo elegido gana a lo de serie, y lo de una sola orden a lo elegido.
+func TestElModeloYElEsfuerzoDeSerie(t *testing.T) {
+	claude, openai, claudeCode, openaiPi := motores(t)
+	for _, c := range []struct {
+		m    Motor
+		want Eleccion
+	}{
+		{claude, Eleccion{Modelo: "opus", Esfuerzo: "medium"}},
+		{claudeCode, Eleccion{Modelo: "opus", Esfuerzo: "medium"}},
+		{openai, Eleccion{Modelo: "gpt-6.2-sol", Esfuerzo: "medium"}},
+		{openaiPi, Eleccion{Modelo: "gpt-6.2-sol", Esfuerzo: "medium"}},
+	} {
+		if c.m.DeSerie != c.want {
+			t.Errorf("%s de serie: %+v, quiero %+v", c.m.Nombre, c.m.DeSerie, c.want)
+		}
+		if !slices.Contains(c.m.Esfuerzos, c.m.DeSerie.Esfuerzo) {
+			t.Errorf("%s: su esfuerzo de serie no está entre los que admite", c.m.Nombre)
+		}
+	}
+	for _, c := range []struct {
+		elegidas []Eleccion
+		want     Eleccion
+	}{
+		{nil, Eleccion{"opus", "medium"}},
+		{[]Eleccion{{}, {Modelo: "sonnet"}}, Eleccion{"sonnet", "medium"}},
+		{[]Eleccion{{Esfuerzo: "low"}, {Modelo: "sonnet", Esfuerzo: "high"}}, Eleccion{"sonnet", "low"}},
+		{[]Eleccion{{Modelo: "haiku", Esfuerzo: "max"}, {Modelo: "sonnet", Esfuerzo: "high"}}, Eleccion{"haiku", "max"}},
+	} {
+		if got := claude.Con(c.elegidas...); got != c.want {
+			t.Errorf("%v: %+v, quiero %+v", c.elegidas, got, c.want)
+		}
+	}
+	// Un motor propio que no dice nada de serie deja elegir al programa.
+	ms := deSerie(t, "motores:\n  local:\n    programa: ollama\n    pregunta: ollama run llama3\n")
+	if local, _ := ms.Motor("local"); local.Con() != (Eleccion{}) {
+		t.Errorf("local: %+v", local.Con())
+	}
+}
+
 func TestUnMotorPropioGanaYSeSuma(t *testing.T) {
 	ms := deSerie(t, `motores:
   local:

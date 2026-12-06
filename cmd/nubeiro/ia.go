@@ -185,7 +185,7 @@ func (a *app) iaModelo(args []string, comoJSON bool) int {
 		if err != nil {
 			return a.informar(err)
 		}
-		return a.listaDeIA("modelo", "modelos", "modelo", m, modelos, pr.IA.Modelo, comoJSON)
+		return a.listaDeIA("modelo", "modelos", "modelo", m, modelos, pr.IA.Modelo, m.DeSerie.Modelo, comoJSON)
 	}
 	nombre, aviso, err := a.resolverModelo(m, args[0])
 	if err != nil {
@@ -219,7 +219,7 @@ func (a *app) iaEsfuerzo(args []string, comoJSON bool) int {
 		return a.informar(err)
 	}
 	if len(args) == 0 {
-		return a.listaDeIA("esfuerzo", "esfuerzos", "nivel", m, m.Esfuerzos, pr.IA.Esfuerzo, comoJSON)
+		return a.listaDeIA("esfuerzo", "esfuerzos", "nivel", m, m.Esfuerzos, pr.IA.Esfuerzo, m.DeSerie.Esfuerzo, comoJSON)
 	}
 	o, err := a.cambiarOpcion("ia.esfuerzo", args[0])
 	if err != nil {
@@ -228,8 +228,9 @@ func (a *app) iaEsfuerzo(args []string, comoJSON bool) int {
 	return a.enseñarOpcion(o, comoJSON)
 }
 
-// listaDeIA enseña los modelos o los esfuerzos de un motor, con ▸ en el elegido.
-func (a *app) listaDeIA(que, plural, dato string, m ia.Motor, lista []string, elegido string, comoJSON bool) int {
+// listaDeIA enseña los modelos o los esfuerzos de un motor, con ▸ en el
+// elegido; sin elegir, dice con cuál se pregunta de serie.
+func (a *app) listaDeIA(que, plural, dato string, m ia.Motor, lista []string, elegido, deSerie string, comoJSON bool) int {
 	if comoJSON {
 		for _, x := range lista {
 			linea := map[string]any{que: x}
@@ -251,7 +252,10 @@ func (a *app) listaDeIA(que, plural, dato string, m ia.Motor, lista []string, el
 	}
 	plano.Tabla(a.sal, filas)
 	if elegido == "" {
-		fmt.Fprintln(a.sal, "elige uno: nubeiro ia "+que+" <"+dato+"> · sin elegir, el que "+m.Nombre+" use de serie")
+		if deSerie == "" {
+			deSerie = "el que " + m.Nombre + " use de serie"
+		}
+		fmt.Fprintln(a.sal, "elige uno: nubeiro ia "+que+" <"+dato+"> · sin elegir, "+deSerie)
 	}
 	return 0
 }
@@ -267,6 +271,10 @@ type estadoMotor struct {
 	EnUso     bool   `json:"en_uso,omitempty"`
 	Modelo    string `json:"modelo,omitempty"`
 	Esfuerzo  string `json:"esfuerzo,omitempty"`
+
+	// Modelo y Esfuerzo son con los que se pregunta: los elegidos o, si no
+	// se ha elegido, los de serie del motor. Estos dos dicen cuál es cuál.
+	modeloElegido, esfuerzoElegido bool
 
 	sinSesionQueMirar bool
 	propio            bool
@@ -284,7 +292,9 @@ func estadoDe(m ia.Motor, e ia.Estado, pr hogar.Preferencias) estadoMotor {
 	em := estadoMotor{Motor: m.Nombre, Titulo: m.Titulo, Programa: m.Programa, Instalado: e.Instalado, Sesion: e.Sesion, Dice: e.Dice,
 		sinSesionQueMirar: m.Sesion.Orden == "", propio: m.Propio, comoEntrar: comoSeEntra(m)}
 	if pr.IA.Motor == m.Nombre {
-		em.EnUso, em.Modelo, em.Esfuerzo = true, pr.IA.Modelo, pr.IA.Esfuerzo
+		con := m.Con(ia.Eleccion{Modelo: pr.IA.Modelo, Esfuerzo: pr.IA.Esfuerzo})
+		em.EnUso, em.Modelo, em.Esfuerzo = true, con.Modelo, con.Esfuerzo
+		em.modeloElegido, em.esfuerzoElegido = pr.IA.Modelo != "", pr.IA.Esfuerzo != ""
 	}
 	return em
 }
@@ -323,13 +333,37 @@ func (e estadoMotor) texto(agenteAMano bool) (texto string, ok bool) {
 	if e.Dice != "" {
 		partes = append(partes, e.Dice)
 	}
+	return strings.Join(append(partes, e.conQue()...), " · "), true
+}
+
+// conQue dice con qué modelo y esfuerzo se pregunta, y si son los elegidos o
+// los de serie del motor.
+func (e estadoMotor) conQue() []string {
+	deSerie := func(elegido bool) string {
+		if elegido {
+			return ""
+		}
+		return " (de serie)"
+	}
+	var partes []string
+	if !e.modeloElegido && !e.esfuerzoElegido {
+		for _, x := range []string{e.Modelo, e.Esfuerzo} {
+			if x != "" {
+				partes = append(partes, x)
+			}
+		}
+		if len(partes) == 0 {
+			return nil
+		}
+		return []string{"de serie: " + strings.Join(partes, " · ")}
+	}
 	if e.Modelo != "" {
-		partes = append(partes, "modelo "+e.Modelo)
+		partes = append(partes, "modelo "+e.Modelo+deSerie(e.modeloElegido))
 	}
 	if e.Esfuerzo != "" {
-		partes = append(partes, "esfuerzo "+e.Esfuerzo)
+		partes = append(partes, "esfuerzo "+e.Esfuerzo+deSerie(e.esfuerzoElegido))
 	}
-	return strings.Join(partes, " · "), true
+	return partes
 }
 
 func (a *app) ia(args []string) int {

@@ -13,7 +13,8 @@ mirar_versiones: sí
 
 # la ia que nubeiro usa cuando le pides ayuda (nubeiro pregunta, arreglo,
 # enunciado…) se elige con «nubeiro ia» o desde opciones, y queda apuntada
-# aquí debajo: el motor, su modelo y cuánto esfuerzo pone.
+# aquí debajo: el motor y, si no quieres los suyos de serie (opus o
+# gpt-6.2-sol, a esfuerzo medium), su modelo y cuánto esfuerzo pone.
 #   ia:
 #     motor: claude
 #     modelo: opus

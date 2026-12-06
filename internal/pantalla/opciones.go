@@ -27,6 +27,10 @@ type MotorIA struct {
 	Estado string // «sesión abierta · pro», «sin sesión», «falta el programa pi»
 	Listo  bool   // está para preguntar
 	EnUso  bool
+	// ModeloDeSerie y EsfuerzoDeSerie son con los que pregunta si no se ha
+	// elegido otro; vacíos, los que decida su programa.
+	ModeloDeSerie   string
+	EsfuerzoDeSerie string
 }
 
 // eleccion es una línea de la lista que se abre para elegir.
@@ -117,6 +121,31 @@ func (v *Opciones) motorElegido() string {
 		}
 	}
 	return ""
+}
+
+// deSerie es con qué pregunta el motor elegido si una opción de ia está sin
+// poner: su modelo o su esfuerzo de serie. Vacío si no lo dice.
+func (v *Opciones) deSerie(clave string) string {
+	for _, m := range v.motores {
+		if m.Nombre != v.motorElegido() {
+			continue
+		}
+		switch clave {
+		case "ia.modelo":
+			return m.ModeloDeSerie
+		case "ia.esfuerzo":
+			return m.EsfuerzoDeSerie
+		}
+	}
+	return ""
+}
+
+// notaDeSerie es lo que dice la línea «el de serie» de una lista.
+func (v *Opciones) notaDeSerie(clave string) string {
+	if d := v.deSerie(clave); d != "" {
+		return d
+	}
+	return "el que " + v.motorElegido() + " use si no se dice otro"
 }
 
 // visibles son las líneas de la lista que casan con el filtro.
@@ -256,7 +285,7 @@ func (v *Opciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			a.Aviso = m.err.Error()
 			return nil
 		}
-		lista := []eleccion{{texto: "el de serie", nota: "el que " + v.motorElegido() + " use si no se dice otro"}}
+		lista := []eleccion{{texto: "el de serie", nota: v.notaDeSerie("ia.modelo")}}
 		for _, modelo := range m.modelos {
 			lista = append(lista, eleccion{dato: modelo})
 		}
@@ -381,7 +410,7 @@ func (v *Opciones) cambiar(a *App, o hogar.Opcion) tea.Cmd {
 			v.modo, v.entrada = "editar", o.Dato
 			return nil
 		}
-		lista := []eleccion{{texto: "el de serie", nota: "el que " + v.motorElegido() + " use si no se dice otro"}}
+		lista := []eleccion{{texto: "el de serie", nota: v.notaDeSerie("ia.esfuerzo")}}
 		for _, n := range niveles {
 			lista = append(lista, eleccion{dato: n})
 		}
@@ -559,6 +588,9 @@ func (v *Opciones) Pintar(a *App) string {
 		switch {
 		case i == v.cursor && v.modo == "editar":
 			dato = texto(v.entrada) + amarillo("▏")
+		case o.Dato == "" && v.deSerie(o.Clave) != "":
+			// Sin elegir, se ve en gris con cuál se pregunta de serie.
+			dato = gris(recortar(v.deSerie(o.Clave), anchoDato))
 		case o.Dato == "":
 			dato = gris("—")
 		}
@@ -591,7 +623,10 @@ func (v *Opciones) ficha(o hogar.Opcion, n int) []string {
 	out := cabeceraFicha(o.Clave, nil, n)
 	out = append(out, parrafo(strings.ToLower(o.Que), n)...)
 	ahora := o.Dato
-	if ahora == "" {
+	switch {
+	case ahora == "" && v.deSerie(o.Clave) != "":
+		ahora = "sin elegir · de serie, " + v.deSerie(o.Clave)
+	case ahora == "":
 		ahora = "sin poner"
 	}
 	ps := []Par{{"ahora", ahora}}

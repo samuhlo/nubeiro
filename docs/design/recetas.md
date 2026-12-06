@@ -653,6 +653,7 @@ motores:
     pregunta: nein -project {carpeta} -runtime claude -- -p --tools "" --no-session-persistence
     con_modelo: --model {modelo}
     con_esfuerzo: --effort {esfuerzo}
+    de_serie: { modelo: opus, esfuerzo: medium }
 ```
 
 | Clave | Qué es |
@@ -669,6 +670,7 @@ motores:
 | `modelos.lista` | los modelos, escritos: alias del programa. Con una lista escrita vale además cualquier nombre entero |
 | `modelos.orden` | la orden que los lista, uno por línea; `modelos.columna` dice en qué columna va el nombre (1 si no se dice) y `modelos.solo`, una expresión regular, qué líneas se quedan |
 | `esfuerzos` | los niveles que admite, de menos a más |
+| `de_serie` | `modelo` y `esfuerzo` con los que se pregunta mientras no se elija otro; el esfuerzo tiene que ser uno de `esfuerzos`. Sin esto, decide el programa. Manda, por este orden: lo de la orden (`--modelo`, `--esfuerzo`), lo elegido en las preferencias y lo de serie |
 | `titulo` | cómo se presenta |
 
 En las órdenes, `{carpeta}` es la carpeta del motor en la configuración de nubeiro (`~/.config/nubeiro/ia/<motor>`): un sitio neutro desde el que lanzar el programa, o donde guarda su sesión el que no usa la suya de siempre. Se crea, solo para su dueño, al lanzar una orden que la nombra. `{modelo}` y `{esfuerzo}` son los elegidos. Se sustituyen después de partir la orden: una carpeta con espacios sigue siendo un solo argumento.

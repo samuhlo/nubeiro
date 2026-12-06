@@ -183,3 +183,26 @@ func TestOpcionesIAModeloEscritoYEsfuerzo(t *testing.T) {
 		t.Errorf("cambios: %v", f.cambios)
 	}
 }
+
+// Sin modelo ni esfuerzo elegidos, la vista dice con cuáles se pregunta de serie.
+func TestOpcionesIAEnseñaElModeloYElEsfuerzoDeSerie(t *testing.T) {
+	f := falsaConIA("claude", "", "")
+	f.motoresIA[0].ModeloDeSerie, f.motoresIA[0].EsfuerzoDeSerie = "opus", "medium"
+	f.modelosIA, f.libreIA = []string{"fable", "opus"}, true
+	a := abrirOpciones(t, f)
+	irA(t, a, "ia.modelo")
+	contiene(t, pantalla(a),
+		"  ▸ modelo            opus ",
+		"    esfuerzo          medium ",
+		"ahora   sin elegir · de serie, opus")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "    ▸ el de serie   opus\n")
+	tecla(a, "esc")
+	irA(t, a, "ia.esfuerzo")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "    ▸ el de serie   medium\n")
+	// Elegido uno, se ve el elegido.
+	tecla(a, "G")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "  ▸ esfuerzo          high ", "ahora   high")
+}

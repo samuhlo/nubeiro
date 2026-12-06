@@ -11,6 +11,10 @@
 #
 # En las órdenes, {carpeta} es la carpeta del motor dentro de la configuración
 # de nubeiro, y {modelo} y {esfuerzo} los elegidos.
+#
+# de_serie es con qué se pregunta mientras no elijas otra cosa. Lo que nubeiro
+# pregunta son decisiones de arquitectura y cosas que se montan en la nube:
+# de serie va un modelo capaz y esfuerzo medio, no el más rápido.
 
 motores:
   claude:
@@ -32,6 +36,7 @@ motores:
     pregunta: nein -project {carpeta} -runtime claude -- -p --tools "" --no-session-persistence
     con_modelo: --model {modelo}
     con_esfuerzo: --effort {esfuerzo}
+    de_serie: { modelo: opus, esfuerzo: medium }
 
   openai:
     titulo: OpenAI, con la sesión de n_ein
@@ -51,6 +56,7 @@ motores:
     pregunta: nein -project {carpeta} -runtime pi -- -p --no-tools --no-mcp --no-session --no-context-files --no-skills --no-prompt-templates
     con_modelo: --model openai/{modelo}
     con_esfuerzo: --thinking {esfuerzo}
+    de_serie: { modelo: gpt-6.2-sol, esfuerzo: medium }
 
   claude-code:
     titulo: Claude, con la sesión de Claude Code suelto
@@ -67,6 +73,7 @@ motores:
     pregunta: claude -p --tools "" --no-session-persistence
     con_modelo: --model {modelo}
     con_esfuerzo: --effort {esfuerzo}
+    de_serie: { modelo: opus, esfuerzo: medium }
 
   openai-pi:
     titulo: OpenAI, con un Pi suelto y su propia sesión
@@ -85,3 +92,4 @@ motores:
     pregunta: pi --agent-dir {carpeta} -p --no-tools --no-session --no-extensions --no-skills --no-prompt-templates --no-context-files --no-mcp
     con_modelo: --model openai/{modelo}
     con_esfuerzo: --thinking {esfuerzo}
+    de_serie: { modelo: gpt-6.2-sol, esfuerzo: medium }

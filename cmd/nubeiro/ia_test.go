@@ -18,15 +18,22 @@ func porNein(p *prueba, motor, resto string) string {
 }
 
 func claudeSesion(p *prueba) string { return porNein(p, "claude", "claude -- auth status --json") }
-func claudePregunta(p *prueba) string {
+
+// claudeBase es la orden de preguntar sin modelo ni esfuerzo; claudePregunta,
+// con los de serie del motor, que es como sale si no se ha elegido nada.
+func claudeBase(p *prueba) string {
 	return porNein(p, "claude", "claude -- -p --tools  --no-session-persistence")
 }
+func claudePregunta(p *prueba) string { return claudeBase(p) + " --model opus --effort medium" }
 
 // La sesión de openai se mira en lo que lista el Pi de n_ein: es la misma
 // orden que da sus modelos.
 func openaiLista(p *prueba) string { return porNein(p, "openai", "pi -- --list-models") }
-func openaiPregunta(p *prueba) string {
+func openaiBase(p *prueba) string {
 	return porNein(p, "openai", "pi -- -p --no-tools --no-mcp --no-session --no-context-files --no-skills --no-prompt-templates")
+}
+func openaiPregunta(p *prueba) string {
+	return openaiBase(p) + " --model openai/gpt-6.2-sol --thinking medium"
 }
 
 const (
@@ -79,11 +86,11 @@ func TestIADiceQueMotoresHayYComoEstan(t *testing.T) {
 		t.Errorf("preferencias.yaml:\n%s", p.leer(t, "preferencias.yaml"))
 	}
 	p.correr("ia")
-	if !strings.Contains(p.sal.String(), "[ok]   claude        en uso · sesión abierta · pro ") || strings.Contains(p.sal.String(), "ningún motor elegido") {
+	if !strings.Contains(p.sal.String(), "[ok]   claude        en uso · sesión abierta · pro · de serie: opus · medium ") || strings.Contains(p.sal.String(), "ningún motor elegido") {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 	p.correr("ia", "--json")
-	want = `{"motor":"claude","titulo":"Claude, con la sesión de n_ein","programa":"nein","instalado":true,"sesion":true,"dice":"pro","en_uso":true}` + "\n" +
+	want = `{"motor":"claude","titulo":"Claude, con la sesión de n_ein","programa":"nein","instalado":true,"sesion":true,"dice":"pro","en_uso":true,"modelo":"opus","esfuerzo":"medium"}` + "\n" +
 		`{"motor":"openai","titulo":"OpenAI, con la sesión de n_ein","programa":"nein","instalado":true,"sesion":false}` + "\n" +
 		`{"motor":"claude-code","titulo":"Claude, con la sesión de Claude Code suelto","programa":"claude","instalado":true,"sesion":false}` + "\n" +
 		`{"motor":"openai-pi","titulo":"OpenAI, con un Pi suelto y su propia sesión","programa":"pi","instalado":true,"sesion":false}` + "\n"
@@ -186,7 +193,7 @@ func TestDoctorDiceComoEstaLaIA(t *testing.T) {
 func TestIAEntrarConLaSesionDeNeinNoLanzaNada(t *testing.T) {
 	p := nuevaPrueba(t)
 	conMotores(p)
-	if codigo := p.correr("ia", "entrar", "claude"); codigo != 0 || p.sal.String() != "[ok]   claude   en uso · sesión abierta · pro\n" {
+	if codigo := p.correr("ia", "entrar", "claude"); codigo != 0 || p.sal.String() != "[ok]   claude   en uso · sesión abierta · pro · de serie: opus · medium\n" {
 		t.Fatalf("código %d, salida %q%s", codigo, p.sal, p.err)
 	}
 	if got := strings.Join(p.doble.Pedidas, "\n"); got != claudeSesion(p) {
@@ -224,7 +231,7 @@ func TestIAEntrarSueltaLaTerminalYCompruebaLaSesion(t *testing.T) {
 	}
 	want := "nubeiro · ia · entrar · claude\n" +
 		"       $ " + entrar + "\n" +
-		"[ok]   claude   en uso · sesión abierta · pro\n"
+		"[ok]   claude   en uso · sesión abierta · pro · de serie: opus · medium\n"
 	if p.sal.String() != want {
 		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
 	}
@@ -329,6 +336,47 @@ func TestPreguntaUsaElMotorElegido(t *testing.T) {
 	}
 }
 
+// Sin haber elegido modelo ni esfuerzo se pregunta con los de serie del
+// motor: un modelo capaz y esfuerzo medio. Lo elegido, y lo de una sola
+// orden, cambian solo lo que dicen.
+func TestSinElegirSePreguntaConElModeloYElEsfuerzoDeSerie(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMotores(p)
+	p.responde(openaiLista(p), modelosDeNein)
+	for _, c := range []struct {
+		motor string
+		args  []string
+		linea string
+	}{
+		{"claude", nil, claudeBase(p) + " --model opus --effort medium"},
+		{"claude", []string{"--esfuerzo", "high"}, claudeBase(p) + " --model opus --effort high"},
+		{"claude", []string{"--modelo", "haiku"}, claudeBase(p) + " --model haiku --effort medium"},
+		{"openai", nil, openaiBase(p) + " --model openai/gpt-6.2-sol --thinking medium"},
+		{"openai", []string{"--modelo", "gpt-5.5"}, openaiBase(p) + " --model openai/gpt-5.5 --thinking medium"},
+	} {
+		p.correr("ia", "motor", c.motor)
+		p.responde(c.linea, "vale\n")
+		if codigo := p.correr(append([]string{"pregunta", "hola"}, c.args...)...); codigo != 0 || p.sal.String() != "vale\n" {
+			t.Errorf("%s %v: código %d, salida %q%s\n%s", c.motor, c.args, codigo, p.sal, p.err, p.doble.Pedidas[len(p.doble.Pedidas)-1])
+		}
+	}
+	// Lo de serie no se escribe en las preferencias: sigue sin elegir.
+	p.correr("opciones", "ia.modelo")
+	if p.sal.String() != "[ok]   ia.modelo   \"\"   [serie]\n" {
+		t.Errorf("salida %q", p.sal)
+	}
+	// Elegido el modelo, el esfuerzo sigue siendo el de serie, y se dice cuál es cuál.
+	p.correr("ia", "modelo", "codex")
+	p.correr("ia")
+	if !strings.Contains(p.sal.String(), "[ok]   openai        en uso · sesión abierta · modelo gpt-5.3-codex · esfuerzo medium (de serie) ") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	p.correr("ia", "esfuerzo")
+	if !strings.Contains(p.sal.String(), "sin elegir, medium\n") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+}
+
 func TestSinSesionLasOrdenesConIADicenComoEntrar(t *testing.T) {
 	p := nuevaPrueba(t)
 	conMotores(p)
@@ -385,7 +433,7 @@ func TestIAModeloYEsfuerzoSeEligenYSeUsan(t *testing.T) {
 	}
 	want := "nubeiro · ia · modelos de claude\n" +
 		"  fable\n  opus\n  sonnet\n  haiku\n" +
-		"elige uno: nubeiro ia modelo <modelo> · sin elegir, el que claude use de serie\n"
+		"elige uno: nubeiro ia modelo <modelo> · sin elegir, opus\n"
 	if p.sal.String() != want {
 		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
 	}
@@ -403,7 +451,7 @@ func TestIAModeloYEsfuerzoSeEligenYSeUsan(t *testing.T) {
 
 	p.correr("ia", "esfuerzo")
 	if want := "nubeiro · ia · esfuerzos de claude\n  low\n  medium\n  high\n  xhigh\n  max\n" +
-		"elige uno: nubeiro ia esfuerzo <nivel> · sin elegir, el que claude use de serie\n"; p.sal.String() != want {
+		"elige uno: nubeiro ia esfuerzo <nivel> · sin elegir, medium\n"; p.sal.String() != want {
 		t.Errorf("salida:\n%s\nquiero:\n%s", p.sal, want)
 	}
 	if codigo := p.correr("ia", "esfuerzo", "high"); codigo != 0 || p.sal.String() != "[ok]   ia.esfuerzo   high   [preferencias]\n" {
@@ -418,7 +466,7 @@ func TestIAModeloYEsfuerzoSeEligenYSeUsan(t *testing.T) {
 	}
 
 	// Y la pregunta va con ese modelo y ese esfuerzo.
-	conElegidos := claudePregunta(p) + " --model opus --effort high"
+	conElegidos := claudeBase(p) + " --model opus --effort high"
 	p.responde(conElegidos, "hola, soy opus\n")
 	if codigo := p.correr("pregunta", "hola"); codigo != 0 || p.sal.String() != "hola, soy opus\n" {
 		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
@@ -479,7 +527,7 @@ func TestIAModelosDeUnMotorQueLosLista(t *testing.T) {
 		}
 	}
 	p.correr("ia", "esfuerzo", "minimal")
-	pregunta := openaiPregunta(p) + " --model openai/gpt-5.5 --thinking minimal"
+	pregunta := openaiBase(p) + " --model openai/gpt-5.5 --thinking minimal"
 	p.responde(pregunta, "hola desde openai\n")
 	if codigo := p.correr("pregunta", "hola"); codigo != 0 || p.sal.String() != "hola desde openai\n" {
 		t.Errorf("código %d, salida %q%s", codigo, p.sal, p.err)
@@ -489,14 +537,14 @@ func TestIAModelosDeUnMotorQueLosLista(t *testing.T) {
 	// se queda solo si el motor nuevo lo admite.
 	p.correr("ia", "motor", "claude")
 	p.correr("ia")
-	if !strings.Contains(p.sal.String(), "[ok]   claude        en uso · sesión abierta · pro   ") {
+	if !strings.Contains(p.sal.String(), "[ok]   claude        en uso · sesión abierta · pro · de serie: opus · medium   ") {
 		t.Errorf("claude tras venir de openai con gpt-5.5 y minimal:\n%s", p.sal)
 	}
 	p.correr("ia", "esfuerzo", "xhigh")
 	p.correr("ia", "modelo", "opus")
 	p.correr("ia", "motor", "openai")
 	p.correr("ia")
-	if !strings.Contains(p.sal.String(), "[ok]   openai        en uso · sesión abierta · esfuerzo xhigh   ") {
+	if !strings.Contains(p.sal.String(), "[ok]   openai        en uso · sesión abierta · modelo gpt-6.2-sol (de serie) · esfuerzo xhigh   ") {
 		t.Errorf("openai tras venir de claude con opus y xhigh:\n%s", p.sal)
 	}
 	// Elegir el mismo motor otra vez no borra nada.
@@ -535,7 +583,7 @@ func TestModeloYEsfuerzoParaUnaSolaOrden(t *testing.T) {
 	if err := os.WriteFile(enunciado, []byte("monta una vpc\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	deEstaVez := claudePregunta(p) + " --model sonnet --effort low"
+	deEstaVez := claudeBase(p) + " --model sonnet --effort low"
 	for _, args := range [][]string{
 		{"pregunta", "--modelo", "sonnet", "cómo", "va", "--esfuerzo", "low"},
 		{"arreglo", "1", "--modelo=sonnet", "--esfuerzo=low"},
@@ -554,7 +602,7 @@ func TestModeloYEsfuerzoParaUnaSolaOrden(t *testing.T) {
 	}
 	// Lo guardado no cambia, y la siguiente orden vuelve a ello.
 	p.correr("pregunta", "hola")
-	if cuantasPedidas(p.doble, claudePregunta(p)+" --model opus --effort high") != 1 {
+	if cuantasPedidas(p.doble, claudeBase(p)+" --model opus --effort high") != 1 {
 		t.Errorf("la siguiente no usó lo guardado: %v", p.doble.Pedidas[len(p.doble.Pedidas)-2:])
 	}
 	for _, c := range []struct {
@@ -588,7 +636,7 @@ func TestLaVistaDeOpcionesConLaIA(t *testing.T) {
 	if err != nil || len(ms) != 4 {
 		t.Fatalf("motores: %v %v", ms, err)
 	}
-	if ms[0].Nombre != "claude" || ms[0].Estado != "sesión abierta · pro" || !ms[0].Listo || ms[0].EnUso {
+	if ms[0].Nombre != "claude" || ms[0].Estado != "sesión abierta · pro" || !ms[0].Listo || ms[0].EnUso || ms[0].ModeloDeSerie != "opus" || ms[0].EsfuerzoDeSerie != "medium" {
 		t.Errorf("claude: %+v", ms[0])
 	}
 	// De un motor que no se abre desde aquí, la vista dice dónde se abre.

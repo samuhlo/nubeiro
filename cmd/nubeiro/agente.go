@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -93,8 +92,9 @@ func (a *app) lineaDeLaIA(pr hogar.Preferencias) ([]string, *ia.Motor, error) {
 	if !ok {
 		return nil, nil, motorDesconocido(ms, pr.IA.Motor)
 	}
-	// Lo pedido para esta orden gana a lo guardado.
-	e := ia.Eleccion{Modelo: cmp.Or(a.eleccion.Modelo, pr.IA.Modelo), Esfuerzo: cmp.Or(a.eleccion.Esfuerzo, pr.IA.Esfuerzo)}
+	// Lo pedido para esta orden gana a lo guardado, y lo guardado a lo de
+	// serie del motor.
+	e := m.Con(a.eleccion, ia.Eleccion{Modelo: pr.IA.Modelo, Esfuerzo: pr.IA.Esfuerzo})
 	if a.eleccion.Esfuerzo != "" {
 		if err := esfuerzoVale(m, e.Esfuerzo); err != nil {
 			return nil, nil, err
