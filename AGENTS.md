@@ -16,6 +16,7 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 - `docs/design/terminal.md`: every screen. Read before changing `internal/pantalla` or `internal/plano`.
 - `docs/distribucion.md`: versions, channels, installer, release procedure. Read before touching `VERSION`, tags or `.github/workflows`.
 - `docs/adr/`: decisions in force. `docs/work/`: open and closed jobs.
+- `skills/nubeiro/SKILL.md`: what an agent outside this repo knows about nubeiro; `nubeiro skill` ships it. When a command, option or output it names changes, change it in the same commit (a test checks the names).
 
 ## Rules that no file enforces
 

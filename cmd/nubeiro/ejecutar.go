@@ -591,6 +591,16 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		fin := map[string]any{"tipo": "fin", "ejecucion": ej.Numero, "estado": ej.Estado, "hechos": hechos, "pasos": len(ej.Pasos)}
 		if err != nil {
 			fin["error"] = err.Error()
+			// El paso que falló y, si la receta trae uno, su arreglo: lo que
+			// un agente necesita para corregir el valor y seguir.
+			var ep *ejecucion.ErrorPaso
+			if errors.As(err, &ep) {
+				fin["paso"] = ep.Paso
+				if ar := ep.Fallo.Arreglo; ar != nil && ar.Cambia != "" {
+					fin["arreglo"] = map[string]string{"cambia": ar.Cambia, "dice": ar.Dice,
+						"sigue": "nubeiro seguir " + ej.Numero + " --valor " + ar.Cambia + "=…"}
+				}
+			}
 		}
 		im.escribirJSON(fin)
 		if err != nil {

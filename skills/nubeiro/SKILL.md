@@ -1,0 +1,44 @@
+---
+name: nubeiro
+description: "nubeiro, Samu's terminal tool that builds, inspects, checks and cleans cloud infrastructure by running AWS CLI. Use when asked to solve a cloud exercise statement (enunciado) or build AWS infrastructure, to look at or change what an account holds, to check a build, or to clean it up."
+---
+
+# nubeiro
+
+Drive `nubeiro` from the shell to turn a statement into running infrastructure. nubeiro owns the cloud plumbing; you own the mapping from the statement to nubeiro's words, and the user owns credentials, console screenshots and the written explanations.
+
+Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered steps; a **pieza** is one operation on one thing; a **variante** is a named set of values inside a receta (usually a past exercise); a **hoja de valores** is a file of `valor: dato` lines for one run; an **ejecución** is one numbered run, which can be resumed (`seguir`) and undone (`limpiar`); a **contexto** is where operations land (an AWS CLI profile and region).
+
+## Steps
+
+1. **Situate.** Run `nubeiro contexto`. The line marked `▸` is where everything will land. If it is not `conectado`, stop and ask the user to run `nubeiro conectar <contexto>` themselves: it takes credentials, which you never read, paste or print. Note whether the context is marked real.
+
+2. **Split the statement** into its requirements, quoting names, sizes, ports and tags exactly as written. Sort each into: infrastructure (nubeiro), inside a machine (see step 7), or evidence and explanation (the user's). Done when every sentence of the statement that asks for something sits in one of the three.
+
+3. **Find the trunk.** `nubeiro recetas --json` lists every receta with its services, what it builds and its variantes; `nubeiro piezas --json` lists every pieza and the resource type it acts on. Pick the receta that covers most infrastructure requirements in the statement's order, then read it: `nubeiro receta leer <receta>` shows its steps, and `nubeiro receta hoja <receta> [--variante <v>]` shows every value with what it is and when it counts (`solo si <otro valor>` means it only applies when that sí/no is on). If no receta fits, the trunk is a sequence of piezas.
+
+4. **Write the hoja.** Save `nubeiro receta hoja <receta> -o <fichero>` in the working folder and edit it: set the sí/no switches that turn requirements on or off, then the names and numbers from the statement. Lines you leave as they came keep being derived from the others, so change only what the statement fixes.
+
+5. **Dry run.** `nubeiro receta <receta> --hoja <fichero> --en-seco` prints every step and the exact `aws` commands, and launches nothing. Check each infrastructure requirement against a step. Show the user one table: requirement → step that satisfies it → or what stays for a pieza, for the machine, or for them. Done when every requirement from step 2 has a row and the user has said yes.
+
+6. **Run.** `nubeiro receta <receta> --hoja <fichero> --si --json`. The last line is `{"tipo":"fin","ejecucion":"0007","estado":…}`; keep the number. On a failure, read the `error` and any `arreglo` line, fix the value and resume with `nubeiro seguir <n> --valor <clave>=<dato>`: finished steps are not repeated and nothing is deleted. In a context marked real, nubeiro asks for the context name: leave that confirmation to the user.
+
+7. **Finish with piezas** for what the receta did not cover: `nubeiro pieza <pieza> --valor <clave>=<dato> --si`, taking ids from the run's output or from `nubeiro ver <tipo> --mias --json`. Each pieza leaves its own ejecución. Work inside a machine that a receta does not do by user-data goes through the pieza `ssm-orden` (one shell line, needs the instance profile) or is handed to the user as exact commands to type over ssh.
+
+8. **Check.** `nubeiro comprobar <n> --json` for each ejecución. Report `bien`, `mal` and `a mano` per line; an `a mano` line is an instruction for the user, quoted as is. `nubeiro ver <tipo> <id> --json` gives each resource's `consola` link, which is what the user opens for screenshots.
+
+9. **Close** with: the requirement table with its final state, the ejecución numbers, the console links, what remains manual, and the cleanup commands (`nubeiro limpiar <n>`, newest first). Run `limpiar` only when the user asks for it.
+
+## Reference
+
+**Output.** Rows are `[ok] clave valor [origen]`; `[..]` is in progress, `[--]` is skipped or unknown, and failures are `[ERR] :: CODIGO :: clave: valor · reason: …` on stderr. Exit 0 is fine, 1 means something checked or done is wrong, 2 means the command was not understood. With `--json` every line is one JSON object with a `tipo` and nothing else is printed; `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar`, `--en-seco` and runs accept it.
+
+**Values.** Order of precedence: defaults, then `--variante`, then `--hoja`, then `--valor clave=dato`. A hoja with a key the receta lacks, or a value of the wrong type, fails with `HOJA_NO_VALE` and its line before anything runs.
+
+**Reuse.** Before creating, each step looks for a resource with that name and reuses it; `limpiar` only deletes what its own ejecución created. Rerunning a receta with the same names is therefore safe, and two exercises sharing a name collide: give each its own names.
+
+**Learner Lab traps.** No role can be created: use `LabRole` and `LabInstanceProfile`. Only `us-east-1` and `us-west-2`. The key pair `vockey` exists only in `us-east-1`. Few instance types (t2.micro, t2.medium, t3.micro seen). The public IP changes on stop and start. The session lasts a few hours and its credentials change on restart.
+
+**What nubeiro does not hold.** A service with no receta or pieza (`nubeiro piezas --json` is the whole list) cannot be built with it: say so and give the user the `aws` commands instead of improvising a receta. Screenshots and the memoir are the user's.
+
+**More.** `nubeiro ayuda` lists every command and option; `nubeiro receta guion <receta> --hoja <fichero>` exports the run as a bash script that works without nubeiro.

@@ -140,6 +140,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.borrar(args[1:])
 	case "tarifa":
 		return a.tarifa(args[1:])
+	case "skill":
+		return a.skill(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -215,6 +217,8 @@ func (a *app) ayuda() int {
                               si falta aws cli, lo instala (--solo-nubeiro: no)
   nubeiro desinstalar         quita el programa y deja tu configuración y tus ejecuciones
       --todo                  las quita también, tras escribir nubeiro (--confirmar nubeiro)
+  nubeiro skill               la skill que enseña a un agente (n_ein) a manejar nubeiro
+      --en <carpeta>          la deja en <carpeta>/nubeiro/SKILL.md
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto
 

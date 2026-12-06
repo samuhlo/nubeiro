@@ -105,6 +105,7 @@ nubeiro receta <nombre>          # montar; --variante, --valor, --hoja, --si, --
 nubeiro receta hoja <nombre>     # sus valores en un fichero, para rellenarlos de una vez
 nubeiro receta leer <nombre>     # la receta como documento
 nubeiro receta guion <nombre>    # la receta como guion de bash
+nubeiro skill --en <carpeta>     # la skill para que un agente (n_ein) maneje nubeiro
 nubeiro ejecuciones              # lo que se ha ejecutado
 nubeiro seguir <n>               # retomar una ejecución a medias
 nubeiro limpiar <n>              # borrar lo que creó

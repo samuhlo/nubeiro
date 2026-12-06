@@ -801,7 +801,7 @@ Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` 
 | `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}` |
 | `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
 | `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
-| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error"}` |
+| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"}}`; `paso` y `arreglo` solo si falló |
 | `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio"}` |
 | `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
 | `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |
@@ -838,6 +838,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
+| `nubeiro skill [--en <carpeta>]` | escribe la skill que enseña a un agente a manejar nubeiro, o la deja en `<carpeta>/nubeiro/SKILL.md`. Va dentro del ejecutable: es siempre la de esa versión |
 | `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
 | `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |
 | `nubeiro volver` | pone en uso la versión anterior |

@@ -124,6 +124,17 @@ nubeiro coste s3 --variante ud2-costes --si          # no toca la nube: cantidad
 nubeiro tarifa actualizar s3                          # pide los precios a la nube, enseña qué cambia y los guarda
 ```
 
+## Desde un agente
+
+nubeiro trae dentro la skill que enseña a un agente a manejarlo: partir un enunciado en requisitos, elegir receta y piezas, escribir la hoja de valores, enseñar el plan en seco, ejecutar tras tu sí, comprobar y decir cómo limpiar.
+
+```bash
+nubeiro skill                                          # la skill, por la salida
+nubeiro skill --en ~/.n_ein/preview/claude/skills      # la deja donde n_ein lee sus skills
+```
+
+Después, en n_ein, basta con pegar el enunciado. El agente trabaja con la línea de órdenes de esta guía y con `--json`; las credenciales las pegas tú (`nubeiro conectar`), y en un contexto real la confirmación también es tuya. La skill es la de la versión instalada: tras actualizar nubeiro, vuelve a sacarla.
+
 ## Pantalla completa
 
 `nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).

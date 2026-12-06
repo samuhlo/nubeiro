@@ -3,7 +3,7 @@
 Estado: activo · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
 Autorización: implementación del plan entero (Samu, 2026-12-06: «Dale con todo»). Fusionar en `main`, tags y publicar siguen esperando a que Samu lo pida.
 Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
-Siguiente: T1, la skill de n_ein, que ya cuenta con la hoja, la lectura en JSON y el `aws` falso para ensayarla.
+Siguiente: T11 (entrar y copiar), T5 (receta por tramos) y T6 (encargo). T3 espera el lab de Samu y una versión instalada que traiga la skill.
 
 Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
 
@@ -51,7 +51,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 ## Tareas
 
 ### B1 · un agente maneja nubeiro
-- [ ] T1 · Skill de nubeiro para n_ein — con un enunciado pegado en n_ein, el agente propone en seco el plan requisito a requisito, lo ejecuta tras el sí, comprueba y dice cómo limpiar, usando la línea de órdenes de hoy. Pedidos: P2. Blocked by: none.
+- [x] T1 · Skill de nubeiro para n_ein — `go test ./cmd/nubeiro -run 'Skill|ArregloDeUnFallo'` en verde: `nubeiro skill [--en carpeta]` saca la skill que va dentro del ejecutable; una prueba mira que cada orden y opción que nombra existe; el arreglo de un fallo sale también en la línea `fin` de `--json`. Sus pasos, seguidos a mano con el enunciado de A1 contra `tests/aws-falso`: hoja escrita desde el enunciado, plan en seco y 25 de 25. Sin instalar en n_ein: la versión instalada (0.1.0-alpha.2) no trae `--hoja` ni `skill`; va con la próxima versión, o con `dist/nubeiro skill --en ~/.n_ein/preview/claude/skills`. Con un agente de verdad, en T3.
 - [x] T2 · Lectura en JSON — `go test ./cmd/nubeiro -run 'EnJSON|NoAdmiteJSON|OpcionQueNoExiste'` en verde: `recetas`, `piezas`, `ver` en sus tres niveles, `ejecuciones`, `comprobar` y `--en-seco` dan una línea JSON por cosa y nada más; `limpiar` la sigue rechazando; las formas, en `terminal.md`, «`--json`».
 - [ ] T3 · Ensayo con enunciados reales — A1, UD4 y A2 pegados en n_ein contra el lab; cada tropiezo queda como línea de la skill o como tarea nueva, y aquí se decide el MCP. Pedidos: P2. Blocked by: T1 — espera: lab de Samu.
 
