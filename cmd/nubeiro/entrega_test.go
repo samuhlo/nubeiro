@@ -22,7 +22,9 @@ func pruebaEntrega(t *testing.T, versiones ...string) (*prueba, *entregaprueba.P
 	// y si falta, se baja de este servidor, nunca de la red.
 	p.hay = func(string) bool { return true }
 	p.baseProgramas = pub.URL + "/d"
-	t.Setenv("PATH", filepath.Join(p.home, ".local", "bin")+string(os.PathListSeparator)+"/usr/bin")
+	// /bin además de /usr/bin: en macOS mkdir, chmod y ln, que usa el
+	// instalador de mentira del programa de la nube, están ahí.
+	t.Setenv("PATH", strings.Join([]string{filepath.Join(p.home, ".local", "bin"), "/usr/bin", "/bin"}, string(os.PathListSeparator)))
 	return p, pub
 }
 
