@@ -127,7 +127,11 @@ for pasada in "${pasadas[@]}"; do
     else
       estado='cortada'
       hechos='—'
-      n="$(ls "$HOME/.local/state/nubeiro/ejecuciones" 2>/dev/null | sort | tail -1)"
+      # La última ejecución: sus carpetas van numeradas y el patrón las da en orden.
+      n=''
+      for carpeta in "$HOME/.local/state/nubeiro/ejecuciones"/*; do
+        [[ -e "$carpeta" ]] && n="${carpeta##*/}"
+      done
       razon="sigue esperando a los $tope s en «$(campo titulo <<<"$salida")»"
     fi
   fi
