@@ -53,6 +53,8 @@ func (h *Hogar) Opciones() []Opcion {
 		return "perfil"
 	}
 	ops := []Opcion{
+		{Clave: "identidad", Dato: p.EnUso(), Origen: "perfil", Apartado: "identidad", Vale: p.NombresIdentidades(),
+			Que: "La identidad en uso: un juego con nombre de sufijo, nombre completo y etiquetas. Guarda varias (nubeiro identidad guardar) y cambia de una a otra; lo demás del perfil es común a todas."},
 		{Clave: "alumno", Dato: p.Alumno, Origen: de("alumno", ""), Apartado: "identidad",
 			Que: "El sufijo de tus nombres: es el {alumno} de los patrones y de las etiquetas. Cambiarlo cambia cómo se llama todo lo que se cree después."},
 		{Clave: "nombre_completo", Dato: p.NombreCompleto, Origen: de("nombre_completo", ""), Apartado: "identidad",
@@ -170,9 +172,10 @@ func texto(v any) string {
 
 // cambio es dónde se escribe una opción: en qué archivo y con qué ruta.
 type cambio struct {
-	prefs bool
-	ruta  []string
-	dato  string
+	prefs  bool
+	ruta   []string
+	dato   string
+	quitar bool // la opción se cambia borrando su clave
 }
 
 var (
@@ -191,7 +194,12 @@ func CambiarOpcion(r Rutas, clave, dato string) (Opcion, error) {
 	if err != nil {
 		return Opcion{}, err
 	}
-	if err := h.escribir(c, clave, func(datos []byte) ([]byte, error) { return archivo.Poner(datos, c.ruta, c.dato) }); err != nil {
+	if err := h.escribir(c, clave, func(datos []byte) ([]byte, error) {
+		if c.quitar {
+			return archivo.Quitar(datos, c.ruta)
+		}
+		return archivo.Poner(datos, c.ruta, c.dato)
+	}); err != nil {
 		return Opcion{}, err
 	}
 	return opcionDe(r, clave)
@@ -208,8 +216,8 @@ func QuitarOpcion(r Rutas, clave string) error {
 	// está la clave, no si el dato vacío valdría.
 	c, err := h.dondeVa(clave, "")
 	switch {
-	case clave == "alumno":
-		return &NoVale{Clave: clave, Razon: "no se puede quitar: es la base de los nombres"}
+	case clave == "alumno" || clave == "identidad":
+		return &NoVale{Clave: clave, Razon: "no se puede quitar"}
 	case c.ruta == nil:
 		return err
 	}
@@ -282,6 +290,14 @@ func (h *Hogar) dondeVa(clave, dato string) (cambio, error) {
 	}
 	grupo, resto, conPunto := strings.Cut(clave, ".")
 	switch {
+	case clave == "identidad":
+		// MOTIVO -> La de base no se nombra en el archivo: volver a ella es
+		// quitar la línea, y así cambiarle el sufijo no la deja huérfana.
+		con, err := p.Con(dato)
+		if err != nil {
+			return noVale(cambio{ruta: []string{"identidad"}}, err.Error())
+		}
+		return cambio{ruta: []string{"identidad"}, dato: dato, quitar: con.enUso == ""}, nil
 	case clave == "alumno":
 		c := cambio{ruta: enIdentidad("alumno", "", "alumno"), dato: dato}
 		switch {
@@ -363,6 +379,88 @@ func (h *Hogar) dondeVa(clave, dato string) (cambio, error) {
 	}
 	return cambio{}, &NoVale{Clave: clave, Dato: dato, Desconocida: true, Razon: "no hay ninguna opción con ese nombre; mira «nubeiro opciones»"}
 }
+
+// -----------------------------------------------------------------------------
+// IDENTIDADES GUARDADAS
+// -----------------------------------------------------------------------------
+
+var reIdentidad = regexp.MustCompile(`^[\p{L}\p{N}_-]+$`)
+
+// GuardarIdentidad crea una identidad con ese nombre o cambia lo que se diga
+// de una ya guardada. Lo que venga vacío se deja como esté.
+func GuardarIdentidad(r Rutas, nombre string, id Identidad) error {
+	h, err := leer(r)
+	if err != nil {
+		return err
+	}
+	base, _ := h.Perfil.Base()
+	switch {
+	case !reIdentidad.MatchString(nombre) || nombre == "guardar" || nombre == "quitar":
+		return &NoVale{Clave: nombre, Razon: "ese nombre no vale: letras, números, «-» y «_», y ni «guardar» ni «quitar»"}
+	case nombre == base && h.Perfil.Identidades[nombre].Alumno == "" && id.Alumno == "":
+		// La de base se cambia en su sitio: arriba, con opciones.
+		return &NoVale{Clave: nombre, Razon: "es la de base: cámbiala con «nubeiro opciones alumno <sufijo>»"}
+	case id.Alumno == "" && id.NombreCompleto == "" && len(id.Etiquetas) == 0:
+		return &NoVale{Clave: nombre, Razon: "di qué cambia en ella: --alumno, --nombre-completo o --etiqueta clave=valor"}
+	}
+	if id.Alumno != "" {
+		if _, err := h.dondeVa("alumno", id.Alumno); err != nil {
+			return err
+		}
+	}
+	en := []string{"identidades", nombre}
+	return h.escribir(cambio{}, nombre, func(datos []byte) ([]byte, error) {
+		pares := []Par{}
+		if id.Alumno != "" {
+			pares = append(pares, Par{"alumno", id.Alumno})
+		}
+		if id.NombreCompleto != "" {
+			pares = append(pares, Par{"nombre_completo", id.NombreCompleto})
+		}
+		for _, p := range pares {
+			if datos, err = archivo.Poner(datos, append(en[:2:2], p.Clave), p.Valor); err != nil {
+				return nil, err
+			}
+		}
+		for _, e := range id.Etiquetas {
+			if datos, err = archivo.Poner(datos, append(en[:2:2], "etiquetas", e.Clave), e.Valor); err != nil {
+				return nil, err
+			}
+		}
+		return datos, nil
+	})
+}
+
+// QuitarIdentidad borra una identidad guardada que no esté en uso.
+func QuitarIdentidad(r Rutas, nombre string) error {
+	h, err := leer(r)
+	if err != nil {
+		return err
+	}
+	base, _ := h.Perfil.Base()
+	if _, ok := h.Perfil.Identidades[nombre]; !ok {
+		if nombre == base {
+			return &NoVale{Clave: nombre, Razon: "es la de base, la escrita arriba en perfil.yaml: no se quita"}
+		}
+		_, err := h.Perfil.Con(nombre)
+		return &NoVale{Clave: nombre, Desconocida: true, Razon: err.Error()}
+	}
+	if h.Perfil.enUso == nombre {
+		return &EnUso{Nombre: nombre, Otra: base}
+	}
+	return h.escribir(cambio{}, nombre, func(datos []byte) ([]byte, error) {
+		ruta := []string{"identidades", nombre}
+		if len(h.Perfil.Identidades) == 1 {
+			ruta = ruta[:1] // era la última: se va el grupo entero
+		}
+		return archivo.Quitar(datos, ruta)
+	})
+}
+
+// EnUso es el intento de quitar la identidad que está puesta.
+type EnUso struct{ Nombre, Otra string }
+
+func (e *EnUso) Error() string { return "la identidad «" + e.Nombre + "» está en uso" }
 
 func nombres(hojas [][2]string, prefijo string) []string {
 	var ns []string

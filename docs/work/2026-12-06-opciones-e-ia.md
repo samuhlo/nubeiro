@@ -3,7 +3,7 @@
 Estado: activo · Rama: opciones-e-ia · Tests: `scripts/check.sh`
 Autorización: implementación de todo el plan y del actualizador (Samu, 2026-12-06: «Dale con las opciones e ia. Tambien quiero que pongas un updater en el propio nubeiro, como en el launcher de nein para que sea mas comodo actualizar, pero eso para el final»). Fusionar, tags y publicar esperan a que Samu lo pida.
 Objetivo: un apartado de opciones para personalizar nubeiro sin abrir archivos (quién eres, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto) y, sobre todo, elegir la IA desde ahí: entrar con la suscripción de Claude o de OpenAI, y elegir modelo y esfuerzo.
-Siguiente: T2 (identidades).
+Siguiente: T3 (etiquetas, patrones y valores por defecto).
 
 Brief: `docs/design/nubeiro.md` · Pantallas: `docs/design/terminal.md` · IA: ADR 0007 · Trabajo anterior, en espera de lab: `docs/work/2026-12-06-enunciados-nuevos.md`.
 
@@ -50,7 +50,7 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 
 ### B1 · opciones
 - [x] T1 · Opciones en modo plano — `go test ./cmd/nubeiro -run TestOpciones` y `./internal/archivo -run "Poner|Quitar|Renombrar"`: cambiar `alumno` deja `perfil.yaml` igual salvo esa línea y el `--en-seco` de la red nombra `VPC-samuel_lopez`.
-- [ ] T2 · Identidades — guardar varias (`samuh`, `samuel_lopez`), ver cuál está en uso y cambiar con una orden; el sufijo nuevo llega a todos los nombres por patrón; `--identidad` para una sola orden. Pedidos: P1. Blocked by: T1.
+- [x] T2 · Identidades — `go test ./cmd/nubeiro -run "TestIdentidad|TestOpcionesCambiaLoDeLaIdentidad|TestSeguirUsaLaIdentidad"`: guardar `examen`, ponerla y el `--en-seco` nombra `VPC-samuel_lopez` con `proyecto=examen`; `nubeiro identidad samuh` vuelve; `--identidad` vale para una orden.
 - [ ] T3 · Etiquetas, patrones y valores por defecto — poner y quitar una etiqueta por defecto, cambiar su nombre, cambiar el patrón de un tipo de recurso y los valores por defecto (tipo, clave, disco, región), todo desde opciones. Pedidos: P1. Blocked by: T1.
 - [ ] T4 · La identidad de un encargo — `encargo abrir <nombre> --identidad <identidad>` hace que lo que se lance dentro use ese sufijo y esas etiquetas, aunque la identidad en uso sea otra. Pedidos: P1. Blocked by: T2.
 

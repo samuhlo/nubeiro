@@ -761,7 +761,7 @@ func (a *app) seguir(args []string) int {
 	if codigo != 0 {
 		return codigo
 	}
-	f, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	f, err := ejecucion.Restaurar(ej, nube, a.perfilDe(h, ej))
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}

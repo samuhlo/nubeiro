@@ -317,7 +317,7 @@ func (f *fuente) RecetaDe(ej *ejecucion.Ejecucion) (pantalla.Receta, error) {
 	if err != nil {
 		return nil, err
 	}
-	form, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	form, err := ejecucion.Restaurar(ej, nube, f.a.perfilDe(h, ej))
 	if err != nil {
 		return nil, err
 	}

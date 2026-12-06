@@ -162,7 +162,7 @@ func (m *Motor) Nueva(receta string, f *valores.Formulario) (*Ejecucion, error) 
 	ej := &Ejecucion{
 		Receta: receta, Titulo: e.Valor.Titulo, Proveedor: m.Nube.Proveedor.Proveedor,
 		Contexto: m.Contexto.Nombre, Perfil: m.Contexto.Perfil, Region: m.Contexto.Region, Cuenta: m.Contexto.Cuenta,
-		Variante: f.Variante, Encargo: m.Encargo, Estado: SinEmpezar, Inicio: m.ahora(), Guardados: map[string]any{},
+		Variante: f.Variante, Encargo: m.Encargo, Identidad: f.Perfil().EnUso(), Estado: SinEmpezar, Inicio: m.ahora(), Guardados: map[string]any{},
 	}
 	for _, v := range f.Valores() {
 		ej.Valores = append(ej.Valores, ValorGuardado{Nombre: v.Nombre, Dato: v.Dato, Origen: string(v.Origen)})

@@ -8,6 +8,8 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **región** — la del contexto, salvo en los pasos que dicen otra. Una receta puede usar varias, cada una con su **apodo** para los nombres (`Virginia`, `Oregon`).
 - **real** — marca de un contexto que cuesta dinero o es de trabajo. Avisa en amarillo y pide confirmación también al crear.
 - **perfil** — `perfil.yaml`: quién eres, patrones de nombres, etiquetas y valores por defecto. No confundir con el perfil de AWS CLI, que aquí se llama siempre «perfil de AWS CLI».
+- **opciones** — las claves de `perfil.yaml` y de `preferencias.yaml` vistas juntas, por apartados, y cambiables desde nubeiro (`nubeiro opciones`, la vista de opciones) sin abrir el archivo. No es un tercer archivo. No confundir con las opciones de una orden (`--valor`).
+- **identidad** — un juego con nombre: el sufijo de los nombres (`alumno`), el nombre completo y unas etiquetas. Se guardan varias y una está en uso; la de base es lo escrito arriba en el perfil y se llama como su `alumno`. No confundir con la identidad de la cuenta (quién soy en la nube), que es del contexto.
 - **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`. Una **orden libre** es una que escribes tú entera (`nubeiro orden -- aws …`), para lo que el catálogo no tiene: queda apuntada como una ejecución.
 - **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o dentro de una receta; en la pantalla se ve como **acción**.
 - **receta** — archivo que describe una práctica entera como secuencia de pasos.

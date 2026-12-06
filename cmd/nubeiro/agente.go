@@ -150,7 +150,7 @@ func (a *app) arreglo(args []string) int {
 	if nube == nil {
 		return a.fallo(1, "SIN_PROVEEDOR", "reason", "no hay proveedor «"+ej.Proveedor+"»")
 	}
-	f, err := ejecucion.Restaurar(ej, nube, h.Perfil)
+	f, err := ejecucion.Restaurar(ej, nube, a.perfilDe(h, ej))
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
 	}

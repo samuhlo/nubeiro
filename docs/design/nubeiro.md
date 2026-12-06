@@ -127,6 +127,8 @@ defecto:
 
 La primera vez que se usa, nubeiro crea las carpetas y escribe `perfil.yaml` y `preferencias.yaml` desde las plantillas del catálogo (`catalogo/perfil.yaml`, con `alumno` = el usuario del sistema). Después solo los escribe cuando cambias una opción (`nubeiro opciones`, o la vista de opciones): toca la línea de esa clave y conserva el resto, comentarios incluidos.
 
+El perfil puede guardar además varias identidades (`identidades:`, cada una con su `alumno`, su `nombre_completo` y sus `etiquetas`) y decir cuál está en uso (`identidad:`); lo que una no dice se queda como arriba.
+
 Los patrones se pueden cambiar por receta y por ejecución: los módulos usan estilos distintos (`VPC-A2`, `cloud-publica`, `ec2-web-base`).
 
 ### Dependencias

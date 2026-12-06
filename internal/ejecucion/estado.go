@@ -49,16 +49,19 @@ func (e EstadoPaso) Terminado() bool { return e == Hecho || e == Reutilizado || 
 
 // Ejecucion es lo que se guarda en ejecucion.json.
 type Ejecucion struct {
-	Numero    string          `json:"numero"`
-	Receta    string          `json:"receta"`
-	Titulo    string          `json:"titulo"`
-	Proveedor string          `json:"proveedor"`
-	Contexto  string          `json:"contexto"`
-	Perfil    string          `json:"perfil"`
-	Region    string          `json:"region"`
-	Cuenta    string          `json:"cuenta,omitempty"`
-	Variante  string          `json:"variante,omitempty"`
-	Encargo   string          `json:"encargo,omitempty"` // el encargo abierto cuando se lanzó
+	Numero    string `json:"numero"`
+	Receta    string `json:"receta"`
+	Titulo    string `json:"titulo"`
+	Proveedor string `json:"proveedor"`
+	Contexto  string `json:"contexto"`
+	Perfil    string `json:"perfil"`
+	Region    string `json:"region"`
+	Cuenta    string `json:"cuenta,omitempty"`
+	Variante  string `json:"variante,omitempty"`
+	Encargo   string `json:"encargo,omitempty"` // el encargo abierto cuando se lanzó
+	// Identidad es la identidad con la que se lanzó: seguirla usa esa, aunque
+	// después se haya puesto otra.
+	Identidad string          `json:"identidad,omitempty"`
 	Valores   []ValorGuardado `json:"valores"`
 	Estado    EstadoEjecucion `json:"estado"`
 	Inicio    time.Time       `json:"inicio"`

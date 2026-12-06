@@ -49,6 +49,10 @@ type app struct {
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
 
+	// identidad es la identidad pedida para esta sola orden (--identidad);
+	// vacía, vale la del encargo abierto o la que está en uso.
+	identidad string
+
 	// piezaSuelta es una pieza montada al vuelo (una orden libre): se suma al
 	// catálogo mientras dura la orden.
 	piezaSuelta *archivo.Pieza
@@ -100,6 +104,10 @@ func main() {
 // ejecutar reparte a la subórden y devuelve el código de salida:
 // 0 bien, 1 algo de lo mirado o hecho está mal, 2 la orden no se entiende.
 func (a *app) ejecutar(args []string) int {
+	args, codigo := a.identidadDeLaOrden(args)
+	if codigo != 0 {
+		return codigo
+	}
 	if len(args) == 0 || args[0] == "-once" || args[0] == "--once" || args[0] == "-vista" || args[0] == "--vista" {
 		return a.pantallaCompleta(args)
 	}
@@ -170,6 +178,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.copiar(args[1:])
 	case "opciones":
 		return a.opciones(args[1:])
+	case "identidad":
+		return a.identidades(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -265,6 +275,12 @@ func (a *app) ayuda() int {
 // ajustes
   nubeiro opciones            lo que hay en tu perfil y tus preferencias, por apartados (--json)
   nubeiro opciones <clave> [<dato>]  enseña una, o la cambia: solo se toca su línea del archivo
+  nubeiro identidad           lista tus identidades: sufijo, nombre completo y etiquetas (--json)
+  nubeiro identidad <nombre>  pone en uso esa; la de base se llama como su alumno
+  nubeiro identidad guardar <nombre>  guarda otra, o cambia una guardada
+      --alumno <sufijo> · --nombre-completo <nombre> · --etiqueta clave=valor
+  nubeiro identidad quitar <nombre>
+      --identidad <nombre>    en cualquier orden: usa esa identidad solo esta vez
   nubeiro contexto [nombre]   lista los contextos o cambia al que digas
       --real sí|no            marca el contexto como real (avisa y pide confirmación)
       --region <región>       fija la región del contexto
@@ -375,8 +391,9 @@ func (a *app) proveedores() ([]archivo.Proveedor, error) {
 	return provs, nil
 }
 
-// hogar abre el hogar, creándolo la primera vez. Con un encargo abierto, sus
-// etiquetas se suman a las del perfil: llegan a todo lo que se cree dentro.
+// hogar abre el hogar, creándolo la primera vez, con la identidad de esta
+// orden si se pidió una. Con un encargo abierto, sus etiquetas se suman a las
+// del perfil: llegan a todo lo que se cree dentro.
 func (a *app) hogar() (*hogar.Hogar, error) {
 	h, err := hogar.Abrir(a.rutas, hogar.Plantillas{
 		Perfil:       catalogo.PlantillaPerfil,
@@ -384,6 +401,11 @@ func (a *app) hogar() (*hogar.Hogar, error) {
 	}, a.usuario)
 	if err != nil {
 		return h, err
+	}
+	if a.identidad != "" {
+		if h.Perfil, err = h.Perfil.Con(a.identidad); err != nil {
+			return h, err
+		}
 	}
 	if e, ok := a.encargoAbierto(); ok {
 		for _, et := range e.Etiquetas {

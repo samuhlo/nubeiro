@@ -250,6 +250,21 @@ nubeiro opciones ver_ordenes siempre
 
 Cada clave es la del archivo, con puntos para lo de dentro de un grupo (`etiquetas.Owner`, `patrones.vpc`, `defecto.disco.gib`, `ia.modelo`). El origen dice de dónde sale el dato: `[perfil]`, `[preferencias]` o `[serie]` si no está escrito y vale el de nubeiro. Un dato que no vale no se guarda y se dice por qué. Al cambiar una, nubeiro toca solo su línea: tus comentarios y el orden del archivo se quedan como estaban.
 
+### Identidades: el sufijo de casa y el del examen
+
+Una identidad es un juego con nombre: el sufijo de los nombres (`alumno`), el nombre completo y unas etiquetas. Lo escrito arriba en `perfil.yaml` es la de base y se llama como su `alumno`; las demás se guardan con nombre y una está en uso.
+
+```bash
+nubeiro identidad                                   # las que hay; ▸ la que está en uso
+nubeiro identidad guardar examen --alumno samuel_lopez --nombre-completo Samuel-Lopez-Lopez --etiqueta proyecto=examen
+nubeiro identidad examen                            # desde ahora, VPC-samuel_lopez y proyecto=examen
+nubeiro identidad samuh                             # de vuelta a la de antes
+nubeiro receta red-publica-privada --identidad examen   # solo para esta orden
+nubeiro identidad quitar examen
+```
+
+Lo que una identidad guardada no dice se queda como en la de base, y sus etiquetas se suman a las del perfil. Con una guardada en uso, `nubeiro opciones alumno <sufijo>` cambia el suyo, no el de base. Una ejecución recuerda con qué identidad se lanzó: `nubeiro seguir` la usa aunque después hayas puesto otra.
+
 ## Pantalla completa
 
 `nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).

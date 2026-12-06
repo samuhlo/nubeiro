@@ -136,7 +136,7 @@ func (a *app) prepararComprobar(h *hogar.Hogar, que string, o opcionesEjecutar) 
 		if err := q.trabajo(h, ej.Contexto, ej.Region); err != nil {
 			return nil, err
 		}
-		f, err := ejecucion.Restaurar(ej, q.nube, h.Perfil)
+		f, err := ejecucion.Restaurar(ej, q.nube, q.a.perfilDe(h, ej))
 		if err != nil {
 			return nil, &errorOrden{1, "RECETA_ROTA", []string{"reason", err.Error()}}
 		}

@@ -32,6 +32,7 @@ func TestOpcionesEnseñaLoQueHayPorApartados(t *testing.T) {
 	want := "" +
 		"nubeiro · opciones\n" +
 		"// identidad\n" +
+		"[ok]   identidad                  samuh                     [perfil]\n" +
 		"[ok]   alumno                     samuh                     [perfil]\n" +
 		"[ok]   nombre_completo            \"\"                        [perfil]\n" +
 		"// etiquetas\n" +
