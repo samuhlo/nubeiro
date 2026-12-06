@@ -1,5 +1,6 @@
 receta: bucket-compartido
 titulo: bucket compartido con aviso
+servicios: [s3, sns]
 grupo: almacenamiento
 orden: 13
 proveedor: aws
@@ -12,6 +13,13 @@ describe: >
   publica en un tema de SNS y el tema manda el correo. Lo de IAM y la
   consola (revisar permisos, entrar como mediacouser) se hace a mano y está
   en las comprobaciones.
+esquema: |2
+   mediacouser ──► ┌ bucket ──────┐
+                   │ images/      │
+                   └──────┬───────┘
+            se crea o     │
+            se borra algo ▼
+                   tema de sns ──► correo
 
 valores:
   bucket_nombre:

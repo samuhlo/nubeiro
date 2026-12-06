@@ -1,6 +1,9 @@
 # Tipo de recurso «tabla-rutas» para el explorador. Formato en docs/design/recetas.md.
 recurso: tabla-rutas
 titulo: tabla de rutas
+que_es: >
+  Las rutas de una o varias subredes: por dónde sale el tráfico según su
+  destino.
 plural: tablas de rutas
 grupo: redes
 orden: 3

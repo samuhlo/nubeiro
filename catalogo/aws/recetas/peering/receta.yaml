@@ -1,5 +1,6 @@
 receta: peering
 titulo: peering entre dos vpc
+servicios: [vpc, ec2]
 grupo: redes
 orden: 2
 proveedor: aws
@@ -10,6 +11,13 @@ describe: >
   Une dos VPC que ya existen para que sus máquinas se hablen por IP
   privada: la conexión, su aceptación, rutas en los dos sentidos y abrir
   el ssh y el ping de una a otra.
+esquema: |2
+  ┌ vpc a ───────┐       ┌ vpc b ───────┐
+  │ ec2          │◄─────►│ ec2          │
+  │ rutas hacia b│peering│ rutas hacia a│
+  └──────────────┘       └──────────────┘
+   ssh y ping por ip privada, en los dos
+   sentidos: grupos de seguridad y nacl
 
 valores:
   vpc_a:          { titulo: vpc a (nombre o id), defecto: "{patron:vpc}" }

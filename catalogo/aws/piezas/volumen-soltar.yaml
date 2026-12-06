@@ -1,5 +1,8 @@
 pieza: volumen-soltar
 titulo: soltar un volumen
+describe: >
+  Suelta un volumen de la máquina a la que está adjunto. Los datos se quedan
+  en el volumen.
 sobre: volumen
 grupo: cómputo
 valores:

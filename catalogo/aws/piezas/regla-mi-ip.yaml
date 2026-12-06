@@ -1,5 +1,8 @@
 pieza: regla-mi-ip
 titulo: abrir un puerto a mi ip
+describe: >
+  Abre un puerto de un grupo de seguridad solo a la IP pública desde la que
+  estás trabajando ahora.
 sobre: grupo-seguridad
 grupo: redes
 valores:

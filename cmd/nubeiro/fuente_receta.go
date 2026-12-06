@@ -31,7 +31,14 @@ import (
 // ejecuciones que el modo plano.
 // =============================================================================
 
-func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
+func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) { return f.recetas(false), nil }
+
+// Calculos son las recetas que solo calculan: la calculadora.
+func (f *fuente) Calculos() ([]pantalla.FilaReceta, error) { return f.recetas(true), nil }
+
+// recetas da las recetas que montan algo o, con calculos, las que solo
+// calculan, por tema y en el orden del catálogo.
+func (f *fuente) recetas(calculos bool) []pantalla.FilaReceta {
 	cat := f.a.catalogo()
 	var fs []pantalla.FilaReceta
 	var grupos []string
@@ -41,9 +48,18 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 		grupos = append(grupos, n.Proveedor.Grupos...)
 		for nombre, e := range n.Recetas {
 			r := e.Valor
+			if ejecucion.SoloCalcula(r) != calculos {
+				continue
+			}
 			ordenes[nombre] = r.Orden
-			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
-				Resumen: resumenReceta(r), Origen: strings.SplitN(r.Origen, " · ", 2)[0], Variantes: len(r.Variantes.Claves)})
+			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
+				Resumen: resumenReceta(r), Origen: moduloDe(r.Origen), Variantes: len(r.Variantes.Claves),
+				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")),
+				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema}
+			if calculos {
+				fila.Orden = "nubeiro coste " + nombreCorto(nombre)
+			}
+			fs = append(fs, fila)
 		}
 	}
 	posicion := func(g string) int {
@@ -63,7 +79,20 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 		}
 		return archivo.AntesEnSuGrupo(ordenes[fs[i].Nombre], fs[i].Nombre, ordenes[fs[j].Nombre], fs[j].Nombre)
 	})
-	return fs, nil
+	return fs
+}
+
+// moduloDe es el módulo de una receta: lo primero de su origen («MP5163 ·
+// laboratorio VPC…» es del MP5163).
+func moduloDe(origen string) string { return strings.SplitN(origen, " · ", 2)[0] }
+
+// AgruparRecetas es cómo se agrupan las recetas al abrir, según preferencias.
+func (f *fuente) AgruparRecetas() string {
+	h, err := f.a.hogar()
+	if err != nil {
+		return hogar.RecetasPorValidos[0]
+	}
+	return h.Preferencias.RecetasPor
 }
 
 // resumenReceta es lo que lleva una receta, en pocas palabras: su «resumen»
@@ -152,7 +181,7 @@ func (r *recetaAbierta) Linea() (string, bool)     { return r.t.linea(), bool(r.
 func (r *recetaAbierta) SoloCalcula() bool         { return r.t.calculo }
 
 func (r *recetaAbierta) Informe(ej *ejecucion.Ejecucion) (string, error) {
-	ruta, err := escribirInforme(ej)
+	ruta, err := r.a.escribirInforme(ej, &r.entrada.Valor.Cabecera)
 	return r.a.conTilde(ruta), err
 }
 
@@ -416,6 +445,9 @@ func (f *fuente) Regiones() []string {
 	return nil
 }
 
+// Piezas da las piezas como acciones: cada una con el tipo de recurso del
+// que parte y, de grupo, el plural de ese tipo («máquinas»). Van primero las
+// que no parten de ninguno y después por grupo y título.
 func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 	cat := f.a.catalogo()
 	var fs []pantalla.FilaReceta
@@ -425,20 +457,52 @@ func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 			if tipo != "" && p.Valor.Sobre != tipo {
 				continue
 			}
-			grupo := "sueltas"
-			if p.Valor.Sobre != "" {
-				grupo = "sobre " + p.Valor.Sobre
+			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Resumen: p.Valor.Resumen, Sobre: p.Valor.Sobre,
+				Servicios: n.TitulosDeServicios(n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre)),
+				Describe:  p.Valor.Describe, Pide: pide(&p.Valor.Cabecera), Pasos: len(p.Valor.Pasos)}
+			if fila.Sobre != "" {
+				fila.Grupo = fila.Sobre
+				if e, ok := n.BuscarRecurso(fila.Sobre); ok && e.Valor.Plural != "" {
+					fila.Grupo = e.Valor.Plural
+				}
 			}
-			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Grupo: grupo, Resumen: p.Valor.Resumen})
+			fs = append(fs, fila)
 		}
 	}
 	sort.Slice(fs, func(i, j int) bool {
+		if (fs[i].Sobre == "") != (fs[j].Sobre == "") {
+			return fs[i].Sobre == ""
+		}
 		if fs[i].Grupo != fs[j].Grupo {
 			return fs[i].Grupo < fs[j].Grupo
 		}
 		return fs[i].Titulo < fs[j].Titulo
 	})
 	return fs, nil
+}
+
+// pide son los títulos de los valores que una receta o una pieza pregunta de
+// entrada: los que no son avanzados ni dependen de un sí/no.
+func pide(cab *archivo.Cabecera) []string {
+	var ts []string
+	for _, k := range cab.Valores.Claves {
+		if v := cab.Valores.Mapa[k]; !bool(v.Avanzado) && v.Cuando == "" && v.Titulo != "" {
+			ts = append(ts, v.Titulo)
+		}
+	}
+	return ts
+}
+
+// Servicios son los servicios de las nubes del catálogo, en su orden.
+func (f *fuente) Servicios() []pantalla.Servicio {
+	cat := f.a.catalogo()
+	var ss []pantalla.Servicio
+	for _, prov := range cat.Nombres() {
+		for _, s := range cat.Nubes[prov].Proveedor.Servicios {
+			ss = append(ss, pantalla.Servicio{Nombre: s.Nombre, Titulo: s.Titulo, Grupo: s.Grupo, QueEs: s.QueEs})
+		}
+	}
+	return ss
 }
 
 // ActualizarTarifa lanza «nubeiro tarifa actualizar» en la terminal con el

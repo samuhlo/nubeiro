@@ -1,5 +1,8 @@
 pieza: ruta-nat
 titulo: añadir ruta por el nat
+describe: >
+  Añade a una tabla de rutas la salida a internet por un NAT gateway. Es la
+  ruta de una subred privada que necesita descargar cosas.
 sobre: tabla-rutas
 grupo: redes
 valores:

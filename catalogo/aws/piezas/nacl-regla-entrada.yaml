@@ -1,5 +1,8 @@
 pieza: nacl-regla-entrada
 titulo: añadir regla de entrada a una nacl
+describe: >
+  Añade a una NACL una regla numerada de entrada que deja pasar o deniega un
+  protocolo y un rango de puertos desde un origen.
 sobre: nacl
 grupo: redes
 valores:

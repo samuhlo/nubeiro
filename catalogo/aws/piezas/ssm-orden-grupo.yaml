@@ -1,5 +1,9 @@
 pieza: ssm-orden-grupo
 titulo: lanzar una orden por ssm en las máquinas de un auto scaling
+describe: >
+  Lanza una orden de shell en todas las máquinas de un grupo de auto scaling
+  por Systems Manager, sin ssh, y enseña lo que contestó cada una.
+servicios: [ssm, autoscaling]
 sobre: auto-scaling
 grupo: varios
 valores:

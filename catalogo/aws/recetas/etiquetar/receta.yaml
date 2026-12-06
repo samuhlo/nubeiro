@@ -1,5 +1,6 @@
 receta: etiquetar
 titulo: etiquetar y verificar
+servicios: [vpc]
 grupo: varios
 orden: 10
 proveedor: aws
@@ -11,6 +12,15 @@ describe: >
   poner una etiqueta, cambiarla y quitarla, enseñando cómo queda tras
   cada paso. No crea nada. Para otros recursos, el explorador etiqueta
   cualquiera (t).
+esquema: |2
+   quién soy (sts)
+        │
+   una vpc que ya existe
+        ├─ poner la etiqueta
+        ├─ cambiarla
+        └─ quitarla
+   no crea nada: enseña cómo queda
+   tras cada paso
 
 valores:
   vpc:          { titulo: vpc (nombre o id), defecto: "{patron:vpc}" }

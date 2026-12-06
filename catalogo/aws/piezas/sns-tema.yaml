@@ -1,5 +1,9 @@
 pieza: sns-tema
 titulo: crear un tema de sns
+describe: >
+  Crea un tema de SNS: un canal al que se publica un mensaje y lo reciben
+  todos los suscritos.
+servicios: [sns]
 grupo: varios
 resumen: un tema al que se publican avisos
 valores:

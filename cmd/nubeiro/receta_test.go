@@ -43,8 +43,10 @@ pasos:
 	for _, trozo := range []string{
 		"nubeiro · receta comprobar · mia\n",
 		"[ERR] :: ARCHIVO_MAL :: archivo: " + ruta + " · línea: 4 · reason: paso «vpc»: «{cidr}» no es un valor ni algo guardado antes\n",
+		"[--]   " + ruta + ":1   no dice qué servicios usa (servicios: [vpc, …]): no saldrá en ninguno\n",
+		"[--]   " + ruta + ":1   no tiene «esquema»: el dibujo de lo que monta, para su ficha\n",
 		"[--]   " + ruta + ":4   paso «vpc»: no dice cómo se deshace",
-		"1 error · 1 aviso\n",
+		"1 error · 3 avisos\n",
 	} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)

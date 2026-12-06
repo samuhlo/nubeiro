@@ -1,6 +1,9 @@
 # Tipo de recurso «endpoint» para el explorador. Formato en docs/design/recetas.md.
 recurso: endpoint
 titulo: endpoint
+que_es: >
+  Un camino privado desde una VPC hasta un servicio de AWS (aquí, S3) que no
+  pasa por internet.
 plural: endpoints
 grupo: redes
 orden: 9

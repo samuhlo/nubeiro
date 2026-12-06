@@ -96,7 +96,7 @@ func TestProgramaNoInstalado(t *testing.T) {
 	delete(d.Respuestas, "aws --version")
 	filas := Comprobar(context.Background(), e)
 	f := fila(t, filas, "aws")
-	if f.Estado != Mal || f.Codigo != "PROGRAMA_NO_ENCONTRADO" || f.Razon != "aws no está instalado o no está en PATH" {
+	if f.Estado != Mal || f.Codigo != "PROGRAMA_NO_ENCONTRADO" || f.Razon != "aws no está instalado o no está en PATH; instálalo con: nubeiro instalar aws" {
 		t.Errorf("fila = %+v", f)
 	}
 	if !HayFallos(filas) {

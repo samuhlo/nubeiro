@@ -1,5 +1,8 @@
 pieza: ecs-tarea
 titulo: ejecutar una tarea en fargate
+describe: >
+  Lanza una tarea en Fargate desde una definición, en una subred y con un
+  grupo de seguridad, y espera a que esté corriendo para dar su IP pública.
 sobre: cluster-ecs
 grupo: contenedores y lotes
 valores:

@@ -33,8 +33,21 @@ func TestPiezasYUnaPiezaSuelta(t *testing.T) {
 	conPieza(t, p)
 	p.correr("piezas")
 	// MOTIVO -> El ancho de las columnas sale del catálogo de serie, que crece.
-	if !regexp.MustCompile(`(?m)^  regla-anadir +añadir regla de entrada +sobre grupo-seguridad +\[propia\]$`).MatchString(p.sal.String()) {
-		t.Errorf("piezas:\n%s", p.sal)
+	// Van por servicio, cada una bajo el primero de los suyos; la columna los
+	// dice todos. La pieza propia hereda el del tipo sobre el que actúa.
+	for _, patron := range []string{
+		`(?m)^  VPC\n`,
+		`(?m)^  regla-anadir +añadir regla de entrada +VPC +sobre grupo-seguridad +\[propia\]$`,
+		`(?m)^  EC2\n(  .*\n)*  maquina-parar +parar la máquina +EC2 +sobre maquina +\[serie\]$`,
+		`(?m)^  maquina-crear +lanzar una máquina +EC2 +sobre subred +\[serie\]$`,
+		`(?m)^  bucket-aviso +avisar por sns de los cambios de un bucket +S3 · SNS +sobre bucket +\[serie\]$`,
+	} {
+		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
+			t.Errorf("falta %q en:\n%s", patron, p.sal)
+		}
+	}
+	if n := strings.Count(p.sal.String(), "\n  bucket-aviso "); n != 1 {
+		t.Errorf("bucket-aviso sale %d veces", n)
 	}
 	if codigo := p.correr("pieza", "regla-anadir", "--valor", "grupo_id=sg-1", "--valor", "puerto=443", "--si"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)

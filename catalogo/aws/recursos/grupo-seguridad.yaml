@@ -1,6 +1,9 @@
 # Tipo de recurso «grupo-seguridad» para el explorador. Formato en docs/design/recetas.md.
 recurso: grupo-seguridad
 titulo: grupo de seguridad
+que_es: >
+  El cortafuegos de una máquina: qué puertos deja entrar y desde dónde.
+  Recuerda las conexiones, así que las respuestas pasan solas.
 plural: grupos de seguridad
 grupo: redes
 orden: 7

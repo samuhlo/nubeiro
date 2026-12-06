@@ -1,5 +1,8 @@
 pieza: nacl-regla-salida
 titulo: añadir regla de salida a una nacl
+describe: >
+  Añade a una NACL una regla numerada de salida. Las NACL no recuerdan las
+  conexiones: la respuesta necesita su propia regla.
 sobre: nacl
 grupo: redes
 valores:

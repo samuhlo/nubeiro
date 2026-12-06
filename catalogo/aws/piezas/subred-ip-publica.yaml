@@ -1,5 +1,8 @@
 pieza: subred-ip-publica
 titulo: dar ip pública automática
+describe: >
+  Hace que las máquinas que se lancen en una subred reciban IP pública sin
+  pedirlo.
 sobre: subred
 grupo: redes
 valores:

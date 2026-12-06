@@ -1,5 +1,8 @@
 pieza: batch-cola
 titulo: crear una cola de trabajos de batch
+describe: >
+  Crea una cola de trabajos de Batch sobre un entorno de cómputo. Los
+  trabajos se envían a la cola y esperan ahí su turno.
 sobre: entorno-batch
 grupo: contenedores y lotes
 valores:

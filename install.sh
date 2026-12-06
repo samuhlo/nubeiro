@@ -2,8 +2,9 @@
 set -euo pipefail
 # [FLOW] ENTRADA PÚBLICA
 # Solo descarga un nubeiro de una release fijada y comprueba su SHA-256. Ese
-# binario elige la versión del canal, la baja, la comprueba y la instala.
-bootstrap_tag="v0.1.0-alpha.1"
+# binario elige la versión del canal, la baja, la comprueba y la instala, y
+# deja también AWS CLI si falta.
+bootstrap_tag="v0.1.0-alpha.2"
 canal=""
 version=""
 seco=0
@@ -44,9 +45,12 @@ args=(instalar)
 [[ -z "$canal" ]] || args+=(--canal "$canal")
 [[ -z "$version" ]] || args+=(--version "$version")
 [[ "$seco" == 0 ]] || args+=(--en-seco)
-"$area/$adjunto" "${args[@]}"
-# AWS CLI no lo instala nubeiro: doctor dice si falta, y que falte no es un fallo de la instalación.
+# «instalar» deja también AWS CLI si falta. Si eso falla, nubeiro queda
+# instalado igual: sale doctor y el código de salida lo dice.
+estado=0
+"$area/$adjunto" "${args[@]}" || estado=$?
 if [[ "$seco" == 0 && -x "$HOME/.local/bin/nubeiro" ]]; then
   echo
   "$HOME/.local/bin/nubeiro" doctor || true
 fi
+exit "$estado"

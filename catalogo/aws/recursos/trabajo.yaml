@@ -1,6 +1,9 @@
 # Tipo de recurso «trabajo» para el explorador. Formato en docs/design/recetas.md.
 recurso: trabajo
 titulo: trabajo
+que_es: >
+  Una ejecución de Batch: un contenedor que arranca, hace lo suyo y termina
+  bien o mal.
 plural: trabajos
 grupo: contenedores y lotes
 orden: 8

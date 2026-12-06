@@ -35,6 +35,7 @@ install.sh → nubeiro-<versión fijada> instalar
            → elige la más nueva del canal
            → descarga, comprueba el SHA-256 y que el binario arranca diciendo esa versión
            → cambia el enlace de ~/.local/bin
+           → si falta AWS CLI, lo descarga y lo instala para este usuario
            → nubeiro doctor
 ```
 
@@ -45,12 +46,26 @@ Sin canal ni versión se instala la estable. Si la consulta contesta bien y aún
 | Cada versión guardada | `~/.local/share/nubeiro/versiones/<versión>/nubeiro` |
 | Versión en uso, canal y anterior | `~/.local/share/nubeiro/instalacion.json` |
 | El enlace | `~/.local/bin/nubeiro` |
+| AWS CLI, si lo instaló nubeiro | `~/.local/share/nubeiro/programas/aws`, con los enlaces `aws` y `aws_completer` en `~/.local/bin` |
 
-Se guardan la versión en uso y la anterior; `nubeiro volver` las cambia. `nubeiro desinstalar` quita el programa y deja lo del usuario; con `--todo` lo quita también, tras escribir `nubeiro`. No se usa sudo, no se tocan `~/.config/nubeiro`, `~/.local/state/nubeiro` ni `~/.aws`, y tampoco los archivos de arranque de la shell: si `~/.local/bin` no está en el PATH, se dice. Un `nubeiro` que ya estuviera en `~/.local/bin` sin haberlo puesto el instalador no se pisa.
+Se guardan la versión en uso y la anterior; `nubeiro volver` las cambia. `nubeiro desinstalar` quita el programa, con el AWS CLI que instaló nubeiro, y deja lo del usuario; con `--todo` lo quita también, tras escribir `nubeiro`. No se usa sudo, no se tocan `~/.config/nubeiro`, `~/.local/state/nubeiro` ni `~/.aws`, y tampoco los archivos de arranque de la shell: si `~/.local/bin` no está en el PATH, se dice. Un `nubeiro` que ya estuviera en `~/.local/bin` sin haberlo puesto el instalador no se pisa.
 
-Plataformas: `linux-amd64` y `darwin-arm64`. Requisitos del instalador: Bash, curl, certificados y `sha256sum` o `shasum`. AWS CLI es un requisito de uso y no se instala: `doctor` dice si falta.
+### AWS CLI
 
-`NUBEIRO_BOOTSTRAP_BASE_URL` y `NUBEIRO_RELEASES_API` existen solo para las pruebas, que apuntan a un servidor de este equipo; fuera de HTTPS solo aceptan `127.0.0.1` y `localhost`.
+`nubeiro instalar` mira si `aws` está en el PATH o en `~/.local/bin`. Si falta, lo instala con el instalador oficial y las opciones de «instalar sin sudo» de su documentación; cómo, lo dice `catalogo/aws/proveedor.yaml` (`instalacion`), por plataforma:
+
+| Plataforma | Qué descarga | Cómo instala |
+| :--- | :--- | :--- |
+| `linux-amd64` | `awscli-exe-linux-x86_64.zip` | `aws/install --install-dir … --bin-dir ~/.local/bin` |
+| `darwin-arm64` | `AWSCLIV2.pkg` | `installer -target CurrentUserHomeDirectory` con un fichero de opciones, y los enlaces |
+
+Después comprueba que arranca y su versión. Un AWS CLI que ya esté no se toca, tampoco si es antiguo: `doctor` lo dice. Uno en `~/.local/bin` que no puso nubeiro no se pisa. Si la instalación de AWS CLI falla, nubeiro queda instalado, sale `[ERR] :: … :: programa: aws · reason: …` y el instalador termina con 1.
+
+`nubeiro instalar --solo-nubeiro` no lo instala; `nubeiro instalar aws` instala solo AWS CLI, con cualquier nubeiro. La descarga se fía de HTTPS y de `awscli.amazonaws.com`: AWS no publica una suma que comparar y nubeiro no comprueba su firma PGP. nubeiro encuentra ese `aws` aunque `~/.local/bin` no esté en el PATH; para escribir `aws` a mano sí hace falta.
+
+Plataformas: `linux-amd64` y `darwin-arm64`. Requisitos del instalador: Bash, curl, certificados y `sha256sum` o `shasum`. AWS CLI es un requisito de uso: si falta, se instala.
+
+`NUBEIRO_BOOTSTRAP_BASE_URL`, `NUBEIRO_RELEASES_API` y `NUBEIRO_PROGRAMAS_BASE_URL` existen solo para las pruebas, que apuntan a un servidor de este equipo; fuera de HTTPS solo aceptan `127.0.0.1` y `localhost`.
 
 ## Comprobaciones
 
@@ -58,7 +73,7 @@ Plataformas: `linux-amd64` y `darwin-arm64`. Requisitos del instalador: Bash, cu
 | :--- | :--- |
 | `scripts/check.sh` | `VERSION` e `install.sh` dicen la misma versión, formato, `go vet`, pruebas con detector de carreras, el catálogo contra el AWS CLI instalado y los guiones de bash. |
 | `scripts/build-release.sh <versión> [salida]` | Construye los adjuntos: un binario por plataforma con su `.sha256` y el `install.sh` de esa versión. En `pruebas/` deja una versión anterior de mentira, que no se publica. |
-| `scripts/installer-e2e.sh <adjuntos> <versión>` | La orden de curl de verdad contra un servidor local, en un hogar vacío con espacios en la ruta y sin Go en el PATH: en seco, instalador con bytes cambiados, instalar, primer uso, actualizar, repetir, versión con suma ajena, volver, lo del usuario byte a byte y desinstalar. |
+| `scripts/installer-e2e.sh <adjuntos> <versión>` | La orden de curl de verdad contra un servidor local, en un hogar vacío con espacios en la ruta y sin Go en el PATH: en seco, instalador con bytes cambiados, instalar, primer uso, actualizar, repetir, versión con suma ajena, volver, lo del usuario byte a byte, desinstalar y, en Linux, instalar sin AWS CLI con un instalador oficial de mentira. |
 | `scripts/check-catalogo-aws.sh` | Cada orden `aws …` del catálogo contra los modelos del AWS CLI instalado, sin red. |
 
 ```bash

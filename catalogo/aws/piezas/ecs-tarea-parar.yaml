@@ -1,5 +1,8 @@
 pieza: ecs-tarea-parar
 titulo: parar una tarea
+describe: >
+  Para una tarea de ECS que está corriendo. Si la lanzó un servicio, este
+  lanzará otra; si se lanzó suelta, se acaba ahí.
 sobre: tarea
 grupo: contenedores y lotes
 valores:

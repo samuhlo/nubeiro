@@ -1,5 +1,9 @@
 pieza: efs-crear
 titulo: crear un sistema de ficheros efs
+describe: >
+  Crea un sistema de ficheros EFS, un disco de red que varias máquinas o
+  contenedores montan a la vez y cuyos datos sobreviven a todos ellos.
+servicios: [efs]
 grupo: almacenamiento
 resumen: disco de red compartido, cifrado
 valores:

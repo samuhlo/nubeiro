@@ -1,6 +1,9 @@
 # Tipo de recurso «ip-elastica» para el explorador. Formato en docs/design/recetas.md.
 recurso: ip-elastica
 titulo: ip elástica
+que_es: >
+  Una IP pública fija de la cuenta, que se puede pasar de una máquina a
+  otra. Sin usar, se paga.
 plural: ips elásticas
 grupo: redes
 orden: 6

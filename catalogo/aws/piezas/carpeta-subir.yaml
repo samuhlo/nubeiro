@@ -1,5 +1,8 @@
 pieza: carpeta-subir
 titulo: subir una carpeta a un bucket
+describe: >
+  Sube una carpeta de tu equipo a un bucket con «aws s3 sync»: solo copia lo
+  que falta o ha cambiado.
 sobre: bucket
 grupo: almacenamiento
 resumen: aws s3 sync de una carpeta de tu equipo

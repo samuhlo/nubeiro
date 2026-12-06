@@ -1,6 +1,9 @@
 # Tipo de recurso «imagen» para el explorador. Formato en docs/design/recetas.md.
 recurso: imagen
 titulo: imagen
+que_es: >
+  Una AMI: la copia de discos de la que arranca una máquina. Las hay de AWS
+  y las que hagas tú.
 plural: imágenes
 grupo: cómputo
 orden: 4

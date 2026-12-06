@@ -24,5 +24,5 @@ Todo lo que nubeiro hace en AWS lo hace lanzando `aws …`. No usa el SDK.
 
 ## Coste asumido
 
-- nubeiro necesita AWS CLI instalado donde corra. En el sistema de Samu ya lo está. En otros equipos se resolverá cuando toque.
+- nubeiro necesita AWS CLI instalado donde corra. En el sistema de Samu ya lo está. En otros equipos lo instala `nubeiro instalar` cuando falta (ADR 0006, «Después», 2026-12-06).
 - Lanzar un proceso por orden es más lento que una llamada directa. Frente a lo que tarda AWS en crear un recurso, no se nota.

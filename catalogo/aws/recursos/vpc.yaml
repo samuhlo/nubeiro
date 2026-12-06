@@ -1,6 +1,9 @@
 # Tipo de recurso «vpc» para el explorador. Formato en docs/design/recetas.md.
 recurso: vpc
 titulo: vpc
+que_es: >
+  Tu red privada dentro de AWS, con su rango de direcciones. De ella cuelgan
+  subredes, rutas y cortafuegos.
 plural: vpc
 grupo: redes
 orden: 1

@@ -1,6 +1,8 @@
 # Tipo de recurso «presupuesto» para el explorador. Formato en docs/design/recetas.md.
 recurso: presupuesto
 titulo: presupuesto
+que_es: >
+  Un tope de gasto de la cuenta con avisos por correo. No corta nada.
 plural: presupuestos
 grupo: varios
 orden: 2

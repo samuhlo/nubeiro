@@ -1,5 +1,9 @@
 pieza: vpc-crear
 titulo: crear una vpc
+describe: >
+  Crea una VPC, la red privada de la que cuelga todo lo demás. Su bloque
+  CIDR dice cuántas direcciones tiene; de él salen después las subredes.
+servicios: [vpc]
 grupo: redes
 resumen: vpc con su cidr y su nombre
 valores:

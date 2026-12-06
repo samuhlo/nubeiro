@@ -1,5 +1,8 @@
 pieza: tabla-crear
 titulo: crear una tabla de rutas
+describe: >
+  Crea una tabla de rutas en una VPC. Las rutas dicen por dónde sale el
+  tráfico según su destino.
 sobre: vpc
 grupo: redes
 valores:

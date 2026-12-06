@@ -8,12 +8,14 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/contexto"
+	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/pantalla"
@@ -68,19 +70,47 @@ func (f *fuente) refrescar() (contexto.Contexto, contexto.Sesion, bool) {
 }
 
 func (f *fuente) Inicio() pantalla.DatosInicio {
-	d := pantalla.DatosInicio{Contexto: "sin contextos", Piezas: "una sola cosa", Explorar: "lo que hay", Comprobar: "¿está bien?"}
+	d := pantalla.DatosInicio{Contexto: "sin contextos", Explorar: "sin conectar", Sistema: "listo", Fichas: map[string][]pantalla.Par{}}
 	if c, s, ok := f.refrescar(); ok {
 		d.Contexto = c.Nombre + " · " + strings.SplitN(s.Texto(), " · ", 2)[0]
+		if c.Region != "" {
+			d.Explorar = c.Region
+		}
+		d.Fichas["contexto"] = []pantalla.Par{{Clave: "actual", Valor: c.Nombre}, {Clave: "es", Valor: resumen(c, false)}, {Clave: "sesión", Valor: s.Texto()}}
+		if s.Cuenta != "" {
+			d.Fichas["contexto"] = append(d.Fichas["contexto"], pantalla.Par{Clave: "cuenta", Valor: contexto.CuentaCorta(s.Cuenta)})
+		}
+		d.Fichas["explorar"] = []pantalla.Par{{Clave: "mira en", Valor: c.Nombre + " · " + c.Region}, {Clave: "cuándo", Valor: "al entrar: el inicio no llama a la nube"}}
 	}
 	cat := f.a.catalogo()
-	recetas, variantes := 0, 0
+	recetas, variantes, piezas, comprobables := 0, 0, 0, 0
+	var calculos []string
+	grupos := map[string]bool{}
 	for _, n := range cat.Nubes {
-		recetas += len(n.Recetas)
-		for _, r := range n.Recetas {
+		piezas += len(n.Piezas)
+		for _, p := range n.Piezas {
+			for _, s := range n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre) {
+				grupos[s] = true
+			}
+		}
+		for nombre, r := range n.Recetas {
+			if ejecucion.SoloCalcula(r.Valor) {
+				calculos = append(calculos, nombreCorto(nombre))
+				continue
+			}
+			recetas++
 			variantes += len(r.Valor.Variantes.Claves)
+			if len(r.Valor.Comprobaciones) > 0 {
+				comprobables++
+			}
 		}
 	}
+	sort.Strings(calculos)
+	d.Calculadora = strings.Join(calculos, " · ")
+	f.fichasDelCatalogo(&d, cat)
 	d.Recetas = fmt.Sprintf("%d · %s", recetas, contar(variantes, "variante", "variantes"))
+	d.Acciones = fmt.Sprintf("%d · %s", piezas, contar(len(grupos), "servicio", "servicios"))
+	d.Comprobar = contar(comprobables, "receta", "recetas")
 	ejs, _ := ejecucion.Ejecuciones(f.a.rutas.Ejecuciones)
 	medias := 0
 	for _, e := range ejs {
@@ -96,7 +126,196 @@ func (f *fuente) Inicio() pantalla.DatosInicio {
 	default:
 		d.Ejecuciones = fmt.Sprintf("%d a medias", medias)
 	}
+	f.fichasDeLoHecho(&d, cat, ejs)
+	// MOTIVO -> Sin el programa de la nube no funciona nada de lo demás: es
+	// lo único del equipo que el inicio avisa. Solo mira si está; la versión
+	// la pregunta la vista de sistema.
+	if provs, err := f.a.proveedores(); err == nil {
+		for _, p := range provs {
+			if f.a.falta(p.Programa) {
+				d.Sistema = "falta " + p.Programa + " cli"
+				d.Aviso = "falta " + p.Programa + " cli · s para instalarlo"
+				break
+			}
+		}
+	}
+	programa := "instalado"
+	if d.Aviso != "" {
+		programa = "falta: entra y pulsa i para instalarlo"
+	}
+	d.Fichas["sistema"] = []pantalla.Par{{Clave: "aws cli", Valor: programa}, {Clave: "nubeiro", Valor: pantalla.VersionCorta(version)}}
 	return d
+}
+
+// cuentas escribe «VPC 4 · EC2 6»: cuántos hay de cada cosa, en el orden dado.
+func cuentas(orden []string, n map[string]int) string {
+	var ps []string
+	for _, k := range orden {
+		if n[k] > 0 {
+			ps = append(ps, fmt.Sprintf("%s %d", k, n[k]))
+		}
+	}
+	return strings.Join(ps, " · ")
+}
+
+// fichasDelCatalogo llena las fichas del inicio con lo que hay en el
+// catálogo: recetas por módulo y por servicio, acciones por servicio y los
+// cálculos con la fecha de sus tarifas.
+func (f *fuente) fichasDelCatalogo(d *pantalla.DatosInicio, cat *archivo.Catalogo) {
+	porModulo, recetasDe, accionesDe := map[string]int{}, map[string]int{}, map[string]int{}
+	var modulos, servicios, calculos, tarifas []string
+	comprobables := 0
+	for _, prov := range cat.Nombres() {
+		n := cat.Nubes[prov]
+		for _, s := range n.Proveedor.Servicios {
+			servicios = append(servicios, s.Titulo)
+		}
+		for _, k := range ordenadas(n.Recetas) {
+			r := n.Recetas[k].Valor
+			if ejecucion.SoloCalcula(r) {
+				calculos = append(calculos, r.Titulo)
+				continue
+			}
+			m := moduloDe(r.Origen)
+			if m == "" {
+				m = "sin módulo"
+			}
+			if porModulo[m] == 0 {
+				modulos = append(modulos, m)
+			}
+			porModulo[m]++
+			for _, s := range n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")) {
+				recetasDe[s]++
+			}
+			if len(r.Comprobaciones) > 0 {
+				comprobables++
+			}
+		}
+		for _, p := range n.Piezas {
+			for _, s := range n.TitulosDeServicios(n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre)) {
+				accionesDe[s]++
+			}
+		}
+		for _, k := range ordenadas(n.Tarifas) {
+			tarifas = append(tarifas, k+" · del "+n.Tarifas[k].Valor.Fecha)
+		}
+	}
+	sort.Strings(modulos)
+	d.Fichas["recetas"] = []pantalla.Par{{Clave: "módulos", Valor: cuentas(modulos, porModulo)}, {Clave: "servicios", Valor: cuentas(servicios, recetasDe)}}
+	d.Fichas["acciones"] = []pantalla.Par{{Clave: "servicios", Valor: cuentas(servicios, accionesDe)}}
+	d.Fichas["calculadora"] = []pantalla.Par{{Clave: "cálculos", Valor: strings.Join(calculos, " · ")}, {Clave: "tarifas", Valor: strings.Join(tarifas, " · ")}}
+	d.Fichas["comprobar"] = []pantalla.Par{{Clave: "se pueden", Valor: contar(comprobables, "receta", "recetas") + ", y cualquier ejecución"}}
+}
+
+// fichasDeLoHecho llena las fichas del inicio con lo último que se hizo: qué
+// recetas y qué acciones, y cómo están las ejecuciones. Es para acordarse.
+func (f *fuente) fichasDeLoHecho(d *pantalla.DatosInicio, cat *archivo.Catalogo, ejs []*ejecucion.Ejecucion) {
+	esPieza := func(nombre string) bool {
+		for _, n := range cat.Nubes {
+			if _, ok := n.Piezas[nombre]; ok {
+				return true
+			}
+		}
+		return false
+	}
+	ahora := f.a.ahora()
+	var recetas, acciones, ultimas, medias []pantalla.Par
+	anade := func(ps *[]pantalla.Par, clave, valor string, tope int) {
+		if len(*ps) >= tope {
+			return
+		}
+		if len(*ps) > 0 {
+			clave = ""
+		}
+		*ps = append(*ps, pantalla.Par{Clave: clave, Valor: valor})
+	}
+	vistas := map[string]bool{}
+	// Las ejecuciones vienen de la más nueva a la más vieja.
+	for _, e := range ejs {
+		cuando := ejecucion.Cuando(e.Inicio, ahora)
+		anade(&ultimas, "últimas", fmt.Sprintf("%s %s · %s · %s", e.Numero, e.Titulo, cuando, e.Estado), 3)
+		if e.Estado == ejecucion.AMedias || e.Estado == ejecucion.EnMarcha {
+			anade(&medias, "a medias", fmt.Sprintf("%s %s · %d de %d", e.Numero, e.Titulo, e.Hechos(), len(e.Pasos)), 3)
+		}
+		if vistas[e.Receta] {
+			continue
+		}
+		vistas[e.Receta] = true
+		if esPieza(e.Receta) {
+			anade(&acciones, "lo último", e.Titulo+" · "+cuando, 3)
+		} else {
+			anade(&recetas, "lo último", e.Titulo+" · "+cuando, 3)
+		}
+	}
+	// Lo último va delante: es lo que más ayuda a acordarse, y lo que no
+	// debe quedar fuera si la ficha no cabe entera.
+	d.Fichas["recetas"] = append(recetas, d.Fichas["recetas"]...)
+	d.Fichas["acciones"] = append(acciones, d.Fichas["acciones"]...)
+	if len(ejs) == 0 {
+		ultimas = []pantalla.Par{{Clave: "últimas", Valor: "todavía ninguna"}}
+	}
+	d.Fichas["ejecuciones"] = append(medias, ultimas...)
+}
+
+// Sistema mira el equipo como doctor, con la instalación de nubeiro delante.
+func (f *fuente) Sistema() pantalla.DatosSistema {
+	var d pantalla.DatosSistema
+	instalacion := pantalla.FilaSistema{Marca: "·", Clave: "nubeiro", Valor: pantalla.VersionCorta(version), Origen: "sin instalador"}
+	if e, hay, err := f.a.entrega.Estado(); err == nil && hay {
+		d.Instalado = true
+		instalacion = pantalla.FilaSistema{Marca: "✓", Clave: "nubeiro", Valor: version + " · canal " + string(e.Canal), Origen: f.a.conTilde(f.a.entrega.Raiz)}
+		if e.Anterior != "" {
+			instalacion.Valor += " · anterior " + e.Anterior
+		}
+	}
+	d.Filas = append(d.Filas, instalacion)
+	provs, err := f.a.proveedores()
+	if err != nil {
+		d.Filas = append(d.Filas, pantalla.FilaSistema{Marca: "✗", Clave: "catálogo", Valor: "roto", Razon: err.Error()})
+		return d
+	}
+	for _, p := range provs {
+		if d.Falta == "" && f.a.falta(p.Programa) {
+			d.Falta = p.Programa
+		}
+	}
+	filas := doctor.Comprobar(context.Background(), doctor.Entorno{
+		Lanzador: f.a.lanzador, Proveedores: provs, Rutas: f.a.rutas, Home: f.a.home, Ahora: f.a.ahora(),
+	})
+	for _, fila := range filas {
+		fs := pantalla.FilaSistema{Marca: "✓", Clave: fila.Clave, Valor: fila.Valor, Origen: fila.Origen}
+		switch fila.Estado {
+		case doctor.Mal:
+			fs.Marca, fs.Razon = "✗", fila.Razon
+			if fs.Valor == "" {
+				fs.Valor = strings.ToLower(strings.ReplaceAll(fila.Codigo, "_", " "))
+			}
+		case doctor.Desconocido:
+			fs.Marca = "·"
+		}
+		d.Filas = append(d.Filas, fs)
+	}
+	return d
+}
+
+// OrdenSistema lanza este mismo nubeiro en la terminal para instalar el
+// programa de la nube que falta o para actualizarse, y espera a un enter
+// para volver a la pantalla.
+func (f *fuente) OrdenSistema(que string) (*exec.Cmd, error) {
+	yo, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"actualizar"}
+	if que == "instalar" {
+		falta := f.Sistema().Falta
+		if falta == "" {
+			return nil, errors.New("no falta nada por instalar")
+		}
+		args = []string{"instalar", falta}
+	}
+	guion := `"$0" "$@"; printf '\n  enter para volver '; read -r _`
+	return exec.Command("bash", append([]string{"-c", guion, yo}, args...)...), nil
 }
 
 func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
@@ -231,7 +450,7 @@ func (f *fuente) TrasSesion(nombre string) ([]contexto.Paso, error) {
 // pantallaCompleta abre la pantalla, o la pinta una vez si no hay terminal o
 // se pide -once.
 //
-//	nubeiro [-once] [-vista inicio|contexto]
+//	nubeiro [-once] [-vista <vista>]
 func (a *app) pantallaCompleta(args []string) int {
 	fs := flag.NewFlagSet("nubeiro", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)

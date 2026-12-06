@@ -100,7 +100,7 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 
 func (v *Contextos) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("contexto", v.linea, v.real) + "\n\n")
+	b.WriteString(a.cabecera("contexto", v.linea, v.real) + "\n\n")
 	b.WriteString(titulo("001", "contexto", "") + "\n\n")
 	switch {
 	case !v.cargado:
@@ -121,7 +121,7 @@ func (v *Contextos) Pintar(a *App) string {
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "q salir") + "\n")
+	b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
 	return b.String()
 }
 
@@ -241,7 +241,7 @@ func (v *Pegar) enviar(a *App) tea.Cmd {
 func (v *Pegar) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := a.F.Linea()
-	b.WriteString(cabecera("contexto", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("contexto", linea, real) + "\n\n")
 	b.WriteString(titulo("001", "contexto", v.nombre+" · pegar credenciales") + "\n\n")
 	como := v.como
 	if como == "" {
@@ -269,9 +269,9 @@ func (v *Pegar) Pintar(a *App) string {
 		b.WriteString(l + "\n")
 	}
 	if v.hecho {
-		b.WriteString("\n" + pie("enter seguir", "r pegar otra vez", "v ver órdenes", "q salir") + "\n")
+		b.WriteString("\n" + a.pie("enter seguir", "r pegar otra vez", "v ver órdenes", "q salir") + "\n")
 	} else {
-		b.WriteString("\n" + pie("pega y pulsa enter dos veces", "esc volver") + "\n")
+		b.WriteString("\n" + a.pie("pega y pulsa enter dos veces", "esc volver") + "\n")
 	}
 	return b.String()
 }
@@ -362,7 +362,7 @@ func (v *Resultado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Resultado) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := a.F.Linea()
-	b.WriteString(cabecera("contexto", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("contexto", linea, real) + "\n\n")
 	b.WriteString(titulo("001", "contexto", v.nombre+" · "+v.que) + "\n\n")
 	if !v.listo {
 		b.WriteString("  " + gris("esperando a que termine…") + "\n")
@@ -373,7 +373,7 @@ func (v *Resultado) Pintar(a *App) string {
 	for _, l := range filas(filasDePasos(v.pasos, v.ver), -1) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + pie("enter seguir", "v ver órdenes", "q salir") + "\n")
+	b.WriteString("\n" + a.pie("enter seguir", "v ver órdenes", "q salir") + "\n")
 	return b.String()
 }
 
@@ -420,10 +420,10 @@ func (v *Nuevo) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Nuevo) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := a.F.Linea()
-	b.WriteString(cabecera("contexto", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("contexto", linea, real) + "\n\n")
 	b.WriteString(titulo("001", "contexto", "nuevo") + "\n\n")
 	b.WriteString("  " + texto("nombre del contexto (será también el del perfil de aws cli)") + "\n\n")
 	b.WriteString("  " + amarillo("▸") + " " + texto(v.nombre) + amarillo("▏") + "\n\n")
-	b.WriteString(pie("enter seguir", "esc volver") + "\n")
+	b.WriteString(a.pie("enter seguir", "esc volver") + "\n")
 	return b.String()
 }

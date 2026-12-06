@@ -17,10 +17,35 @@ Cómo se ve y se maneja nubeiro. Sigue a n_ein 0.9 tal como está instalado (mir
   No hay verde ni rojo. Un fallo se distingue por `✗` y por el amarillo.
 - **Cabecera de vista:** `  nubeiro   <vista>   <contexto>` y debajo `  // 00N  TÍTULO`.
 - **Filas de tres columnas:** `clave   valor   [origen]`. El origen dice de dónde sale el dato: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[tú]`, o el servicio que lo dio (`[STS]`, `[EC2]`).
-- **Pie con las teclas**, separadas por ` · `. Las de n_ein: `tab` vistas, `j/k` mover, `g/G` extremos, `f` buscar, `enter` abrir, `q` salir.
+- **Pie con las teclas**, separadas por ` · `. Las de n_ein: `tab` vistas, `j/k` mover, `g/G` extremos, `f` buscar, `enter` abrir, `q` salir. Si no caben en la terminal, siguen en la línea de debajo.
 - **Estados sin dramatismo:** `ninguno`, `desconocido`, `no disponible`. Lo que nubeiro no sabe, lo dice.
 - **Errores en modo plano:** `[ERR] :: CODIGO :: reason: …`.
 - **Sin TTY** pinta una vez y sale (`-once`).
+
+## Estructura
+
+El programa tiene ocho vistas de arriba, en tres secciones, y el inicio las enseña en ese orden, que es también el de `tab`:
+
+| Sección | Vista | Para qué | Atajo |
+|---|---|---|---|
+| montar | recetas | una práctica entera, paso a paso | `r` |
+| montar | acciones | una sola operación, sin receta | `a` |
+| montar | calculadora | cuánto cuesta, antes de montar | `p` |
+| revisar | explorar | lo que hay en la cuenta, y cambiarlo | `x` |
+| revisar | comprobar | una receta contra lo que hay | `b` |
+| revisar | ejecuciones | lo hecho: ver, seguir y limpiar | `e` |
+| ajustes | contexto | la cuenta y la región de trabajo | `c` |
+| ajustes | sistema | aws cli, versión y actualizar | `s` |
+
+Reglas de todas las vistas:
+
+- **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las ocho vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · sistema`; si no caben con el punto, van separadas por un espacio. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
+- **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
+- **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
+- **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
+- **Lista y ficha.** Las listas llevan a la derecha la ficha de lo señalado: qué es, sin pulsar nada. La lista ocupa lo suyo y deja a la ficha al menos 34 columnas; en una terminal de menos de 70 columnas la ficha va debajo, corta.
+- **Nada se sale del ancho.** La cabecera acorta el nombre del contexto si no cabe (`Permisos-Alum… · eu-south-2 · 9666…8967`); el resumen del explorador se corta para que quepa el servicio; lo demás se corta con `…`.
+- **Pintando una vez** (`-once`, o sin terminal) no hay ventana ni recorte: sale todo, para leerlo o para un guion.
 
 ## Dos teclas que valen en todas partes
 
@@ -43,38 +68,55 @@ Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de
 
 ## 000 · inicio
 
+El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué es y lo que hay ahora mismo.
+
+```
+  nubeiro   inicio          academy · us-east-1 · 4712…8830 · 3 h 12 min
+
+  montar                                   │  RECETAS
+  ▸ r  Recetas       14 · 16 variantes     │  una práctica entera, paso a paso:
+    a  Acciones      88 · 15 servicios     │  eliges la receta, cambias lo que
+    p  Calculadora   s3                    │  pide el enunciado y nubeiro la
+  revisar                                  │  monta. cada una dice qué servicios
+    x  Explorar      us-east-1             │  usa y lleva su esquema.
+    b  Comprobar     14 recetas            │
+    e  Ejecuciones   1 a medias            │  lo último  red pública y privada ·
+  ajustes                                  │             ayer 12:49
+    c  Contexto      academy · conectado   │             servidor web · ayer 11:01
+    s  Sistema       listo                 │  módulos    AWS Academy 2 · MP5160 1
+                                           │             · MP5161 3 · MP5162 2 · …
+                                           │  servicios  VPC 3 · ELB 1 · EC2 5 · …
+
+  j/k mover · enter abrir · tab vistas · ? ayuda · q salir
+  nubeiro 0.1.0 · el que lleva las nubes
 ```
 
-                           █                ▀
-           █▀▀▀▄   █   █   █▀▀▀▄   ▄▀▀▀▄   ▀█    █▄▀▀▀   ▄▀▀▀▄
-           █   █   █   █   █   █   █▀▀▀▀    █    █       █   █
-           ▀   ▀    ▀▀▀    ▀▀▀▀     ▀▀▀    ▀▀▀   ▀        ▀▀▀
+- Cada entrada lleva su atajo delante, su nombre y cómo está ahora: cuántas recetas y variantes, cuántas acciones y en cuántos servicios, los cálculos que hay, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, y si el equipo está listo.
+- La ficha sigue al cursor. Dice qué es esa parte de nubeiro y lo que hay ahora, sin llamar a la nube:
 
+  | Entrada | Lo que dice su ficha |
+  |---|---|
+  | Recetas | las últimas recetas que ejecutaste y cuándo; cuántas hay por módulo y por servicio |
+  | Acciones | las últimas acciones que lanzaste; cuántas hay por servicio |
+  | Calculadora | los cálculos que hay y la fecha de sus tarifas |
+  | Explorar | en qué contexto y región va a mirar |
+  | Comprobar | cuántas recetas se pueden comprobar |
+  | Ejecuciones | las que están a medias, con sus pasos hechos, y las tres últimas con su estado |
+  | Contexto | el contexto actual, de qué clase es, su sesión y la cuenta |
+  | Sistema | si está AWS CLI y la versión de nubeiro |
 
-                         el que lleva las nubes
-              academy · us-east-1 · 4712…8830 · 3 h 12 min
-
-              ▸ Contexto            academy · conectado     c
-                Recetas             12 · 17 variantes       r
-                Piezas              una sola cosa           p
-                Explorar            lo que hay              x
-                Comprobar           ¿está bien?             b
-                Ejecuciones         1 a medias              e
-
-           tab vistas · j/k mover · enter abrir · q salir
-                         nubeiro 0.1.0
-```
-
-- La letra de la derecha es el atajo, como en n_ein. `tab` pasa a la siguiente vista de arriba.
+- «Lo último» va delante en la ficha: es lo que ayuda a acordarse, y lo que no debe quedar fuera si la ficha no cabe.
+- Con 30 filas o más, arriba van el logo, el lema y la línea de contexto centrados, como en n_ein; con menos, la cabecera de una línea de las demás vistas y el lema en el pie, para que quepan el menú y su ficha. Pintando una vez (`-once`) va siempre con logo.
+- Si falta el programa de la nube, debajo de la línea de contexto sale en amarillo `falta aws cli · s para instalarlo`, y el estado de Sistema dice `falta aws cli`.
 - Mientras mira la sesión, la línea de contexto dice `mirando el contexto…`. La pantalla no llama a la nube al pintar: la sesión se mira al cargar cada vista y al conectar.
-- Lo que aún no tiene vista dice `todavía no está` encima del pie.
-- El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas.
-- El lema es una propuesta.
+- El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas. El lema es una propuesta.
+- Una versión construida en casa sin número propio sale como `0.1.0-alpha.1 · en desarrollo`, sin la fecha ni el commit.
 
 ## 001 · contexto
 
 ```
   nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 001  CONTEXTO
 
@@ -83,7 +125,7 @@ Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de
     personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
     emulador      local · us-east-1             parado                   [contextos]
 
-  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · q salir
+  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
 ```
 
 ### Pegar las credenciales del lab
@@ -125,33 +167,36 @@ Con `v` en «identidad»:
 
 ```
   nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
-  // 002  RECETAS
+  // 002  RECETAS · por tema
 
-    redes
-  ▸ red pública y privada          vpc, subredes, igw, máquinas      MP5163
-    peering entre dos vpc          conexión, rutas, reglas           MP5163
-    cómputo
-    servidor web                   ec2, disco, ami, copia            MP5161
-    web balanceada                 alb, plantilla, auto scaling      MP5161
-    windows con rdp                ec2 windows, contraseña           MP5164
-    contenedores y lotes
-    contenedor en fargate          ecr, ecs, efs                     MP5161
-    trabajos por lotes             batch, cola, programación         MP5164
-    almacenamiento
-    bucket en dos regiones         s3, replicación, mrap             MP5162
-    costes
-    coste de s3                    cálculo, no crea nada             MP5162
-    …
+    redes                        │  RED PÚBLICA Y PRIVADA              VPC · EC2
+  ▸ red pública y privada        │  MP5163 · laboratorio VPC en 9 pasos ·
+    peering entre dos vpc        │  práctica 2.5
+    cómputo                      │
+    servidor web                 │  una vpc con una subred que sale a internet y
+    web balanceada               │  otra que no, y una máquina en cada una.
+    windows con rdp              │
+    contenedores y lotes         │   internet ── igw ──┐      vpc 10.0.0.0/16
+    contenedor en fargate        │              ┌──────┴───────┬──────────────┐
+    trabajos por lotes           │              │ pública      │ privada      │
+    almacenamiento               │              │ ec2 · web    │ ec2          │
+    bucket con ficheros          │              └──────────────┴──────────────┘
+    ↓ 6 más                      │
+                                 │  pasos      48
+                                 │  variantes  lab-9-pasos, practica-2.5
 
-  enter abrir · l leer · e editar · n nueva · f buscar · q salir
+  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio
+  q salir
 ```
 
+- La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, su esquema, qué monta (`describe`), cuántos pasos tiene, sus variantes y cómo lanzarla sin pantalla. El esquema va delante de la explicación: en una terminal de 24 filas es lo que no se corta; lo demás se lee con `l`.
+- `m` cambia cómo se agrupan: **por tema** (redes, cómputo…), **por módulo** (MP5160… AWS Academy; al final, «sin módulo») y **por servicio** (una receta sale en cada servicio que usa). El cursor sigue en la misma receta. La manera elegida vale mientras dure la sesión; la de partida se fija en preferencias (`recetas_por: tema|módulo|servicio`).
 - `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor (`$VISUAL`, `$EDITOR` o `nvim`); si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
 - `n` pide el nombre (minúsculas, cifras y guiones) y crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`.
-- En modo plano: `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
-- La columna del medio es el `resumen` de la receta (o los títulos de sus primeros pasos); la última, la práctica de `origen`.
-- `f` filtra mientras escribes; `enter` deja el filtro y `esc` lo quita.
+- En modo plano: `nubeiro recetas --por tema|modulo|servicio`, `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
+- `f` filtra mientras escribes, también por módulo y por servicio (`f` `s3`); `enter` deja el filtro y `esc` lo quita.
 
 ## 003 · receta: los valores
 
@@ -312,11 +357,11 @@ En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la se
 - `↗` abre la página de ese recurso en la consola de AWS.
 - `x` salta al explorador sobre ese recurso, para cambiarle algo.
 - `o` abre `ordenes.sh` de la ejecución: todo lo que se lanzó, en orden.
-- `m` escribe un informe en Markdown con nombres, ids, comprobaciones y hora.
+- `m` escribe un informe en Markdown: qué monta la receta, su esquema y cómo quedó la ejecución.
 
-### Una receta que solo calcula
+### El resultado de un cálculo
 
-No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. Vale sin conectar.
+Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. Vale sin conectar y no deja ninguna ejecución.
 
 ```
   // 006  CALCULADO · coste de s3 · al mes · tarifas del 2026-12-04
@@ -339,9 +384,10 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   r con recuperación · v ver cuentas · ? explica · t tarifas · a actualizar tarifas · m informe · esc inicio
 ```
 
-- Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `cálculo` en lugar del contexto, porque no toca la nube.
+- Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `calculadora` y `cálculo` en lugar del contexto, porque no toca la nube.
 - `v` aquí enseña las cuentas en vez de órdenes: `5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`.
-- En modo plano, `nubeiro receta coste-s3 --variante ud2-costes --si` pinta la misma tabla al terminar; `--ordenes` añade las cuentas y `--informe` escribe `informe.md` en la ejecución.
+- En modo plano, `nubeiro coste s3 --variante ud2-costes --si` pinta la misma tabla; `--ordenes` añade las cuentas y `--informe` escribe el informe.
+- `m` escribe el informe en `~/.local/state/nubeiro/calculos/<cálculo>.md`; el siguiente del mismo cálculo lo pisa.
 - `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas. `a` lanza en la terminal `nubeiro tarifa actualizar` con el contexto de la receta: enseña qué cambia, pregunta antes de guardar y, al volver con enter, la tabla se calcula con lo guardado.
 - Las columnas son alternativas; no hay total de totales entre clases.
 - Si las tarifas tienen más de unos meses, la fecha de la cabecera va en amarillo.
@@ -352,26 +398,31 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
 
 ```
   nubeiro   explorar        academy · us-east-1 · 4712…8830 · 2 h 58 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
-  // 007  EXPLORAR
+  // 007  EXPLORAR · us-east-1
 
-    redes
-  ▸ vpc                  2     cloud-samu · default               [EC2]
-    subredes             8     2 mías · 6 por defecto             [EC2]
-    tablas de rutas      3     …                                  [EC2]
-    grupos de seguridad  3     SG-cloud-publica · …               [EC2]
-    cómputo
-    máquinas             2     2 en marcha                        [EC2]
-    volúmenes            2     2 en uso                           [EC2]
-    imágenes             0     ninguna                            [EC2]
-    balanceo
-    balanceadores        0     ninguno                            [ELB]
-    …
+    VPC                        │  GRUPOS DE SEGURIDAD                  VPC
+    vpc                    2   │  el cortafuegos de una máquina: qué puertos
+    subredes               8   │  deja entrar y desde dónde. recuerda las
+    tablas de rutas        3   │  conexiones, así que las respuestas pasan
+  ▸ grupos de seguridad    3   │  solas.
+    ELB                        │
+    balanceadores          0   │  hay        3
+    EC2                        │  SG-cloud-publica · Sg-cloud-privada · default
+    máquinas               2   │  origen     [EC2]
+    volúmenes              2   │
+    ↓ 24 más                   │  con uno se puede (enter, y luego a)
+                               │  abrir un puerto a mi ip
+                               │  añadir regla de entrada
 
   mías = creadas en una ejecución de nubeiro
-  enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · q salir
+  enter ver · f buscar · r refrescar · R región · m solo las mías
+  v ver órdenes · esc inicio · q salir
 ```
 
+- Los tipos van por servicio, en el orden del proveedor. La lista lleva el plural y cuántos hay; la ficha del tipo señalado dice qué es (`que_es`), cuántos hay y cuáles —enteros, sin cortar los nombres ni los ARN—, quién contestó (`[EC2]`) y qué acciones tiene.
+- Un tipo que no se puede mirar lleva `·` en amarillo en lugar del número, y su ficha dice por qué.
 - `R` cambia la región que se mira, sin cambiar de contexto: abre la lista de regiones del proveedor y recarga. Lo que no es de una región (buckets, puntos de acceso multirregión) sale siempre.
 - `m` deja solo las mías en las listas (ids que guardó alguna ejecución que no se ha limpiado).
 - Desde la lista de un tipo, `enter` abre el recurso; en un recurso, el cursor recorre los campos que llevan a otro recurso y lo relacionado, y `enter` (o `→`) salta allí. `o` abre su página en la consola.
@@ -462,6 +513,7 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
   j/k mover · e editar · s exportar guion · x ejecutar · esc volver
 ```
 
+- Debajo de la descripción va el esquema de la receta, tal cual está dibujado en su archivo.
 - Aquí las órdenes van con los valores sin sustituir, para ver la forma general.
 - Cada paso dice, si los tiene, cuándo se hace (`solo si «nat gateway» está a sí`), cuántas veces (`una vez por cada uno de «puertos»`), en qué región y qué pieza usa; debajo, su `existe` (`mira si ya existe; si existe, se reutiliza`), su orden, su espera y `para borrarlo: …`. De una pieza se ven sus órdenes. Al final, las comprobaciones.
 - `j/k` recorren, `espacio` avanza una página, `x` pasa a los valores para ejecutarla.
@@ -516,13 +568,25 @@ En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ord
 ```
   // 010  EJECUCIONES
 
-  ▸ 0007   red pública y privada    hoy 10:42    hecha · 9 de 9        academy
-    0006   servidor web             ayer 18:03   a medias · 4 de 7     academy
-    0005   web balanceada           ayer 16:20   limpiada              academy
+    0034  reiniciar la máquina             │  RED PÚBLICA Y PRIVADA
+  ▸ 0033  red pública y privada            │  ejecución  0033 · ayer 12:49
+    0032  bucket con ficheros              │  estado     limpiada
+    0031  abrir un puerto a mi ip          │  dónde      academy · us-east-1 ·
+    0030  windows con rdp                  │             1373…8140
+    ↓ 29 más                               │  variante   lab-9-pasos
+                                           │  cambiaste  privada=no · bucket=no
+                                           │
+                                           │  lo que hizo
+                                           │  ✓ vpc · vpc-01f37268b4a5f8a55
+                                           │  ✓ subred pública · subnet-0286950…
+                                           │  …
 
-  enter ver · s seguir · b comprobar · o órdenes · L limpiar · q salir
+  enter ver · s seguir · b comprobar · o órdenes · L limpiar · esc inicio
+  q salir
 ```
 
+- La lista lleva el número y la receta; una a medias va en amarillo. La ficha es para acordarse de qué se hizo: cuándo, cómo quedó, en qué contexto, región y cuenta, con qué variante, **qué valores cambiaste tú** y lo que hizo cada paso, con sus ids (`✓` hecho, `✗` falló, `·` pendiente).
+- Los cálculos de la calculadora no salen aquí: no son ejecuciones.
 - `enter` en una hecha abre su 006 (para las capturas); en una a medias, sus pasos con el fallo (`s` la sigue desde ahí).
 - `s` sigue con los valores que tenía; `o` abre su `ordenes.sh` en el paginador (`$PAGER`, o `less`).
 
@@ -545,6 +609,144 @@ En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ord
 
 - Al lado de cada cosa salen sus ids, sacados de sus órdenes de borrado; `V` enseña las órdenes enteras.
 - Si no se escribe el número exacto, no se borra nada.
+
+## 011 · acciones
+
+Las piezas, vistas como lo que hacen: una sola operación, sin receta. Van por servicio de AWS, en dos niveles: primero el servicio y, dentro, sus acciones. A la derecha, la ficha de lo señalado.
+
+```
+  // 011  ACCIONES · por servicio
+
+    redes                       │  VPC
+  ▸ VPC                     28  │  tu red privada dentro de aws. dentro van las
+    ELB                      4  │  subredes, las tablas de rutas que dicen por
+    cómputo                     │  dónde sale el tráfico, las puertas a internet
+    EC2                     21  │  y las reglas de quién entra y quién sale.
+    Auto Scaling             4  │
+    Systems Manager          3  │  de cero
+    contenedores y lotes        │  crear una subred
+    ECS · Fargate            6  │  crear una vpc
+    ECR                      2  │  reservar una ip elástica
+    Batch                    6  │
+    almacenamiento              │  sobre lo que ya hay
+    S3                      14  │  abrir un puerto a mi ip
+    ↓ 5 más                     │  …
+
+  enter abrir · f buscar en todas · esc inicio · q salir
+```
+
+```
+  // 011  ACCIONES · EC2
+
+    sobre máquinas                         │  REINICIAR LA MÁQUINA           EC2
+    alarma de cpu                          │  apaga y enciende la máquina sin
+    arrancar la máquina                    │  cambiarle la ip ni el disco.
+    parar la máquina                       │
+  ▸ reiniciar la máquina                   │  parte de   máquinas, ya creado
+    sobre subredes                         │  pregunta   máquina
+    lanzar una máquina                     │  pasos      1
+    …                                      │
+                                           │  sin pantalla
+                                           │  nubeiro pieza maquina-reiniciar
+                                           │  en explorar: a, sobre el recurso
+
+  enter abrir · l leer · e editar · f buscar · esc volver
+```
+
+- Los servicios y sus apartados salen de `proveedor.yaml` (`servicios`), en su orden; solo los que tienen alguna acción. La ficha de un servicio dice qué es y lista sus acciones enteras: las que parten de cero y las que actúan sobre algo que ya existe.
+- Una acción de dos servicios («avisar por sns de los cambios de un bucket») sale en los dos. Una pieza propia que no dice su servicio va al final, en «sin servicio».
+- Dentro de un servicio, las acciones van por el tipo de recurso del que parten. La ficha de una acción dice qué hace (`describe`), de qué parte, qué pregunta y cómo lanzarla sin pantalla.
+- La lista nunca lleva un texto cortado en el primer nivel. Dentro, un título que no cabe en su hueco se corta en la lista y se lee entero en la ficha.
+- `enter` en un servicio abre sus acciones; `enter` en una acción abre sus valores y sigue como una receta: lo que va a pasar, ejecutar, y queda su ejecución.
+- `f` en el primer nivel busca en todas las acciones a la vez. `esc` quita el filtro.
+- `l` lee la pieza como documento (008) y `e` la abre en el editor, igual que una receta.
+- En el explorador, las mismas acciones salen sobre el recurso elegido (`a`), con el recurso ya puesto.
+- `-vista piezas`, el nombre que tuvo esta vista, la sigue abriendo.
+
+## 012 · sistema
+
+Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
+
+```
+  nubeiro   sistema         academy · us-east-1 · 4712…8830 · 2 h 30 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+
+  // 012  SISTEMA
+
+  ✓ nubeiro         0.1.0 · canal estable · anterior 0.1.0-rc.1   [~/.local/share/nubeiro]
+  ✗ aws             no instalado                                  [aws --version]
+      aws no está instalado o no está en PATH; instálalo con: nubeiro instalar aws
+  ✓ reloj           sincronizado · 18:00                          [timedatectl]
+  ✓ configuración   ~/.config/nubeiro                             [hogar]
+  ✓ estado          ~/.local/state/nubeiro                        [hogar]
+  ✓ perfil          alumno samuel_l · región us-east-1            [perfil]
+  ✓ preferencias    ver órdenes a petición                        [hogar]
+
+  1 cosa pide arreglo
+
+  i instalar aws · r repetir · u actualizar nubeiro · esc inicio · q salir
+```
+
+- La primera fila es la instalación de nubeiro: versión, canal y la anterior guardada; si no viene del instalador, `· nubeiro   0.1.0-alpha.2 · en desarrollo   [sin instalador]`.
+- Debajo de lo que está mal sale qué pasa y cómo se arregla. Sin nada mal, `todo listo`.
+- `i` solo sale si falta el programa de la nube: suelta la terminal, lanza `nubeiro instalar aws` y, al volver con enter, mira otra vez.
+- `u` solo sale si nubeiro viene del instalador: suelta la terminal y lanza `nubeiro actualizar`.
+- Esta vista no llama a la nube.
+
+## 013 · ayuda
+
+Con `?` desde el inicio y desde las vistas de arriba; `esc` vuelve a donde se estaba.
+
+```
+  // 013  AYUDA
+
+  moverse
+    j/k · flechas            mover el cursor; g y G van al primero y al último
+    enter                    abrir lo señalado
+    esc                      volver; en una vista de arriba, al inicio
+    tab · shift+tab          vista siguiente y anterior, entre las de arriba
+    f                        buscar mientras escribes; enter deja el filtro y esc lo quita
+    q · ctrl+c               salir; con una ejecución en marcha, ctrl+c la pausa
+
+  en cualquier receta o acción
+    v · V                    ver la orden de aws de esa fila · de todas
+    …
+
+  j/k mover · espacio página · esc volver · q salir
+```
+
+Cuatro secciones: moverse, las teclas de una receta o acción, las vistas y por dónde seguir sin pantalla (`nubeiro ayuda`, `nubeiro doctor`, `nubeiro -vista <vista>`).
+
+## 014 · calculadora
+
+Los costes son una herramienta propia, no una receta: cuánto cuesta algo al mes, con precios de lista, antes de montarlo. No crea nada ni llama a la nube.
+
+```
+  nubeiro   calculadora     academy · us-east-1 · 4712…8830 · 2 h 30 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
+
+  // 014  CALCULADORA · cuánto cuesta, con precios de lista
+
+  ▸ coste de s3  │  COSTE DE S3                                               S3
+                 │  MP5162 · estimación de costes de S3
+                 │
+                 │  lo que cuesta al mes guardar datos en s3 y sacarlos a
+                 │  internet, por bucket y por clase de almacenamiento.
+                 │
+                 │  variantes  ud2-costes, ud2-costes-recuperacion,
+                 │             ud2-costes-franquicia
+                 │
+                 │  sin pantalla
+                 │  nubeiro coste s3
+
+  no crea nada ni llama a la nube: multiplica cantidades por una tarifa
+  enter calcular · l leer · e editar · f buscar · esc inicio · q salir
+```
+
+- `enter` abre las cantidades (los valores, con sus variantes) y `x` calcula: la tabla de «El resultado de un cálculo» (006).
+- Un cálculo no es una ejecución: no sale en Ejecuciones, no se sigue ni se limpia. Solo queda el informe, si se pide con `m`.
+- En el catálogo, un cálculo es un archivo de receta cuyos pasos son todos `calcula`: tiene valores y variantes, se lee con `l` y se edita con `e` igual. Lo que lo saca de Recetas y lo trae aquí es eso, no su carpeta. Cada servicio nuevo que se quiera estimar es un archivo así con su tarifa.
+- En modo plano: `nubeiro coste` lista los cálculos y `nubeiro coste s3 [--variante v] [--valor k=v] [--si] [--ordenes] [--informe]` calcula; el nombre se escribe sin el `coste-` de su archivo. `nubeiro receta coste-s3`, la orden de la 0.1.0-alpha.1, sigue valiendo una versión más y avisa por la salida de errores de cuál es la nueva.
 
 ## Modo plano
 
@@ -598,17 +800,18 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 
 | Orden | Qué hace |
 |---|---|
-| `nubeiro [-once] [-vista inicio\|contexto]` | abre el inicio (o esa vista). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
+| `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
-| `nubeiro recetas` | lista las recetas |
+| `nubeiro recetas [--por tema\|modulo\|servicio]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
-| `nubeiro piezas` | lista las piezas |
+| `nubeiro piezas` | lista las piezas por servicio, cada una una vez, bajo el primero de los suyos: nombre, título, servicios, `sobre <tipo>` y `[serie]` o `[propia]` |
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
+| `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
@@ -616,8 +819,9 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro seguir <n>` | retoma una a medias |
 | `nubeiro limpiar <n>` | borra lo que creó |
 | `nubeiro doctor` | aws cli, versión, sesión, reloj, carpetas |
-| `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos |
+| `nubeiro instalar\|actualizar [--canal preview\|estable] [--version v] [--en-seco]` | baja la versión del canal, comprueba su SHA-256 y la pone en uso; `actualizar` exige estar instalado y dice «al día» si no hay nada nuevo. `--canal` y `--version` no van juntos. `instalar` deja además AWS CLI si falta (`--solo-nubeiro` no) |
+| `nubeiro instalar <programa> [--en-seco]` | instala solo el programa de una nube (`aws`) si falta, como usuario; si ya está, dice su versión |
 | `nubeiro volver` | pone en uso la versión anterior |
-| `nubeiro desinstalar [--todo]` | quita el programa; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
+| `nubeiro desinstalar [--todo]` | quita el programa, con el AWS CLI que instaló nubeiro; con `--todo`, también configuración y ejecuciones, tras escribir `nubeiro` (o `--confirmar nubeiro`) |
 
 Opciones comunes: `--si`, `--valor k=v`, `--variante`, `--ordenes`, `--explica`, `--en-seco`, `--json`, `--contexto`, `--region`, `-once`.

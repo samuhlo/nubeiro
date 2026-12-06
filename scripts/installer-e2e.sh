@@ -58,6 +58,10 @@ done
 # AWS CLI de mentira: doctor solo le pregunta la versión.
 printf '#!/bin/sh\necho "aws-cli/2.37.9 Python/3.14.0 prueba/x86_64"\n' > "$area/path/aws"
 chmod 755 "$area/path/aws"
+# El AWS CLI de mentira del paso 011 se hace con python3 y su instalador usa
+# ln: se apuntan ahora y solo entran en el PATH en ese paso.
+python3_real="$(command -v python3)"
+ln_real="$(command -v ln)"
 export PATH="$area/path:$HOME/.local/bin"
 if command -v go >/dev/null || command -v nubeiro >/dev/null; then falla 'el entorno de la prueba no está limpio'; fi
 if command -v sha256sum >/dev/null; then suma=(sha256sum); else suma=(shasum -a 256); fi
@@ -143,4 +147,38 @@ nubeiro desinstalar > /dev/null
 [[ ! -e "$HOME/.local/share/nubeiro" ]] || falla 'las versiones siguen'
 [[ -f "$HOME/.config/nubeiro/perfil.yaml" ]] || falla 'desinstalar borró el perfil'
 
-printf '[ok]   instalación de %s en %s: 10 pasos\n' "$version" "$plataforma"
+paso '011 sin AWS CLI, instalar lo deja puesto y desinstalar se lo lleva'
+if [[ "$plataforma" == linux-amd64 ]]; then
+  rm "$area/path/aws"
+  # El zip oficial, de mentira: su instalador deja «aws» donde le dicen.
+  "$ln_real" -s "$ln_real" "$area/path/ln"
+  "$python3_real" - "$area/servido/awscli-exe-linux-x86_64.zip" <<'PY'
+import sys, zipfile
+guion = """#!/bin/sh
+set -e
+[ "$1" = --install-dir ] && [ "$3" = --bin-dir ] || exit 64
+mkdir -p "$2/v2/current/bin" "$4"
+printf '#!/bin/sh\\necho "aws-cli/2.37.9 Python/3.14.0 prueba/x86_64"\\n' > "$2/v2/current/bin/aws"
+chmod 755 "$2/v2/current/bin/aws"
+ln -s "$2/v2/current/bin/aws" "$4/aws"
+"""
+info = zipfile.ZipInfo("aws/install")
+info.external_attr = 0o100755 << 16
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr(info, guion)
+PY
+  export NUBEIRO_PROGRAMAS_BASE_URL="$base/d"
+  salida="$(instalar --version "$version")"
+  tiene "$salida" 'no está instalado: se descarga y se instala' || falla 'no dice que instala AWS CLI' "$salida"
+  tiene "$salida" '[ok]   aws' || falla 'doctor no ve el AWS CLI recién instalado' "$salida"
+  [[ "$(command -v aws)" == "$HOME/.local/bin/aws" ]] || falla "aws no quedó en ~/.local/bin: $(command -v aws || true)"
+  tiene "$(aws --version)" 'aws-cli/2.37.9' || falla 'el AWS CLI instalado no arranca'
+  nubeiro desinstalar > /dev/null
+  [[ ! -e "$HOME/.local/bin/aws" && ! -L "$HOME/.local/bin/aws" ]] || falla 'el enlace de aws sigue tras desinstalar'
+  [[ ! -e "$HOME/.local/share/nubeiro" ]] || falla 'el AWS CLI instalado sigue tras desinstalar'
+else
+  # El instalador de macOS es un .pkg para «installer»: no se puede hacer uno de mentira aquí.
+  echo '[--]   sin AWS CLI de mentira en esta plataforma: el paso 011 solo se prueba en Linux'
+fi
+
+printf '[ok]   instalación de %s en %s: 11 pasos\n' "$version" "$plataforma"

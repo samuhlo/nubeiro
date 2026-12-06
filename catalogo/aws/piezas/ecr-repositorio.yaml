@@ -1,5 +1,9 @@
 pieza: ecr-repositorio
 titulo: crear un repositorio de ecr
+describe: >
+  Crea un repositorio de ECR, el sitio de la cuenta donde se suben las
+  imágenes de docker para que ECS o Batch las usen.
+servicios: [ecr]
 grupo: contenedores y lotes
 resumen: donde se suben las imágenes, con etiquetas inmutables
 valores:

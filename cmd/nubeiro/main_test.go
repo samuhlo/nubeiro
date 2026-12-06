@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,12 +119,17 @@ func TestSinOrdenPintaElInicioUnaVezSinTerminal(t *testing.T) {
 	}
 	// MOTIVO -> Cuántas recetas hay sale del catálogo de serie, que crece.
 	serie := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: catalogo.FS}).Nubes["aws"]
-	variantes := 0
+	recetas, variantes := 0, 0
 	for _, e := range serie.Recetas {
+		// Lo que solo calcula se cuenta en la calculadora, no aquí.
+		if ejecucion.SoloCalcula(e.Valor) {
+			continue
+		}
+		recetas++
 		variantes += len(e.Valor.Variantes.Claves)
 	}
-	cuantas := fmt.Sprintf("%d · %d variantes", len(serie.Recetas), variantes)
-	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Contexto", "academy · conectado", cuantas, "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
+	cuantas := fmt.Sprintf("%d · %d variantes", recetas, variantes)
+	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ r  Recetas ", "p  Calculadora   s3 ", "c  Contexto      academy · conectado", "│  RECETAS", "│  módulos ", cuantas, "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
 		}

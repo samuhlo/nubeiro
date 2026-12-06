@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // =============================================================================
@@ -61,6 +62,8 @@ func (n *Nube) ValidarReceta(nombre string, op OpcionesValidar) []Aviso {
 	if e.Valor.Nombre != e.Nombre {
 		v.error(1, fmt.Sprintf("la receta se llama «%s» y su carpeta «%s»", e.Valor.Nombre, e.Nombre))
 	}
+	v.servicios("")
+	v.esquema()
 	v.cabecera()
 	return v.resultado()
 }
@@ -80,6 +83,10 @@ func (n *Nube) ValidarPieza(nombre string, op OpcionesValidar) []Aviso {
 			v.error(1, "«sobre: "+e.Valor.Sobre+"» no es un tipo de recurso")
 		}
 	}
+	v.servicios(e.Valor.Sobre)
+	if strings.TrimSpace(e.Valor.Describe) == "" && len(n.Proveedor.Servicios) > 0 {
+		v.aviso(1, "no tiene «describe»: qué hace y cuándo se usa, para su ficha")
+	}
 	v.cabecera()
 	return v.resultado()
 }
@@ -98,6 +105,7 @@ func (n *Nube) ValidarTodo(op OpcionesValidar) []Aviso {
 		}
 		avisos = append(avisos, a)
 	}
+	avisos = append(avisos, n.validarServicios(n.Proveedor.Proveedor+"/proveedor.yaml")...)
 	for _, nombre := range claves(n.Recetas) {
 		avisos = append(avisos, n.ValidarReceta(nombre, op)...)
 	}
@@ -127,6 +135,9 @@ func (n *Nube) validarRecurso(e Entrada[Recurso]) []Aviso {
 	r := e.Valor
 	if r.Nombre != e.Nombre {
 		avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Linea: 1, Texto: fmt.Sprintf("el recurso se llama «%s» y su archivo «%s»", r.Nombre, e.Nombre)})
+	}
+	if strings.TrimSpace(r.QueEs) == "" && len(n.Proveedor.Servicios) > 0 {
+		avisos = append(avisos, Aviso{Nivel: NivelAviso, Ruta: e.Ruta, Linea: 1, Texto: "no tiene «que_es»: qué es este tipo de recurso, para su ficha"})
 	}
 	for _, d := range r.Detalle {
 		if _, ok := n.BuscarRecurso(d.Recurso); !ok {
@@ -255,6 +266,57 @@ func (v *validador) error(linea int, texto string) {
 
 func (v *validador) aviso(linea int, texto string) {
 	v.avisos = append(v.avisos, Aviso{Nivel: NivelAviso, Ruta: v.ruta, Linea: linea, Texto: texto})
+}
+
+// servicios revisa que los servicios que dice una receta o una pieza sean del
+// proveedor, y avisa si no se le conoce ninguno: no saldría en ningún
+// servicio de las listas. Un proveedor que no declara servicios no pide nada.
+func (v *validador) servicios(sobre string) {
+	if len(v.n.Proveedor.Servicios) == 0 {
+		return
+	}
+	for _, s := range v.cab.Servicios {
+		if _, ok := v.n.Servicio(s); !ok {
+			v.error(1, fmt.Sprintf("el servicio «%s» no existe; los servicios son %s", s, strings.Join(v.n.nombresDeServicios(), ", ")))
+		}
+	}
+	if len(v.n.ServiciosDe(v.cab, sobre)) == 0 {
+		v.aviso(1, "no dice qué servicios usa (servicios: ["+v.n.Proveedor.Servicios[0].Nombre+", …]): no saldrá en ninguno")
+	}
+}
+
+// Anchos de un esquema: hasta el primero cabe en la ficha de una terminal de
+// 80 columnas; más allá del segundo no cabe ni al leer la receta.
+const (
+	anchoEsquemaFicha = 44
+	anchoEsquemaMax   = 72
+)
+
+// esquema revisa el dibujo de una receta: que quepa, y que lo tenga si
+// monta algo. Una receta que solo calcula no tiene nada que dibujar.
+func (v *validador) esquema() {
+	monta := false
+	for _, p := range v.cab.Pasos {
+		monta = monta || p.Calcula == nil
+	}
+	if strings.TrimSpace(v.cab.Esquema) == "" {
+		// MOTIVO -> Lo didáctico (servicios, esquema, descripciones) solo se
+		// pide en un proveedor que lo cuida: el que declara sus servicios.
+		if monta && len(v.n.Proveedor.Servicios) > 0 {
+			v.aviso(1, "no tiene «esquema»: el dibujo de lo que monta, para su ficha")
+		}
+		return
+	}
+	mayor := 0
+	for _, l := range strings.Split(v.cab.Esquema, "\n") {
+		mayor = max(mayor, utf8.RuneCountInString(strings.TrimRight(l, " ")))
+	}
+	switch {
+	case mayor > anchoEsquemaMax:
+		v.error(1, fmt.Sprintf("el esquema tiene %d columnas y caben %d", mayor, anchoEsquemaMax))
+	case mayor > anchoEsquemaFicha:
+		v.aviso(1, fmt.Sprintf("el esquema tiene %d columnas: en la ficha de una terminal de 80 caben %d", mayor, anchoEsquemaFicha))
+	}
 }
 
 func (v *validador) resultado() []Aviso {

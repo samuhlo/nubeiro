@@ -1,6 +1,8 @@
 # Tipo de recurso «tema-sns» para el explorador. Formato en docs/design/recetas.md.
 recurso: tema-sns
 titulo: tema de sns
+que_es: >
+  Un canal de avisos: lo que se publica en él llega a todos los suscritos.
 plural: temas de sns
 grupo: varios
 orden: 3

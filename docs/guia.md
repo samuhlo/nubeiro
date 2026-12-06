@@ -8,17 +8,18 @@ Lo que se puede hacer con nubeiro, orden por orden. `nubeiro ayuda` da la lista 
 curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
 ```
 
-Linux x86_64 y macOS arm64. Hace falta Bash, curl y, para trabajar, [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: nubeiro no lo instala. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Al terminar sale `nubeiro doctor`, que dice si falta algo.
+Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: si no está, el instalador lo deja puesto con el instalador oficial, solo para tu usuario. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Al terminar sale `nubeiro doctor`, que dice si falta algo.
 
 | Orden | Qué hace |
 | :--- | :--- |
 | `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas. No crea nada. |
+| `nubeiro instalar aws` | Instala AWS CLI si falta, en `~/.local/share/nubeiro/programas/aws` con su enlace en `~/.local/bin`. Si ya está, dice su versión. |
 | `nubeiro actualizar` | Baja la versión más nueva de tu canal y la pone en uso. |
 | `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |
 | `nubeiro actualizar --version 0.1.0-alpha.1` | Una versión concreta, también si es anterior. No va junto a `--canal`. |
 | `nubeiro actualizar --en-seco` | Enseña qué haría y no escribe. |
 | `nubeiro volver` | Vuelve a la versión anterior. |
-| `nubeiro desinstalar` | Quita el programa y deja tu configuración y tus ejecuciones. |
+| `nubeiro desinstalar` | Quita el programa, y el AWS CLI si lo instaló nubeiro, y deja tu configuración y tus ejecuciones. |
 | `nubeiro desinstalar --todo` | Las quita también, tras escribir `nubeiro` (`--confirmar nubeiro` sin teclado). |
 
 El detalle de versiones, canales y comprobaciones está en [distribucion.md](distribucion.md).
@@ -90,7 +91,7 @@ nubeiro ver                       # los tipos de recurso
 nubeiro ver vpc                   # las VPC de la cuenta
 nubeiro ver vpc vpc-0a1b2c3d      # una, con lo que tiene relacionado
 nubeiro ver maquina --mias        # solo lo que creó nubeiro
-nubeiro piezas                    # operaciones sueltas y acciones
+nubeiro piezas                    # las acciones sueltas, una por pieza
 nubeiro pieza nat-crear           # una sola operación, con las mismas opciones que una receta
 nubeiro etiquetar vpc vpc-0a1b2c3d Proyecto=web -Borrador   # pone y quita etiquetas
 nubeiro borrar vpc vpc-0a1b2c3d   # tras escribir su nombre (--confirmar <nombre>)
@@ -108,13 +109,14 @@ Vale aunque se haya montado a mano. Dice qué está bien, qué falta y qué tien
 ## Costes
 
 ```bash
-nubeiro receta coste-s3 --variante ud2-costes --si   # no toca la nube: cantidades por tarifa
+nubeiro coste                                        # la calculadora: qué se puede estimar
+nubeiro coste s3 --variante ud2-costes --si          # no toca la nube: cantidades por tarifa
 nubeiro tarifa actualizar s3                          # pide los precios a la nube, enseña qué cambia y los guarda
 ```
 
 ## Pantalla completa
 
-`nubeiro` sin argumentos abre la pantalla completa: contexto, recetas, piezas, explorar, comprobar y ejecuciones. `tab` cambia de vista, `j`/`k` mueven, `enter` abre y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
+`nubeiro` sin argumentos abre el menú, en tres secciones: **montar** (recetas, acciones sueltas y la calculadora de costes), **revisar** (explorar, comprobar y ejecuciones) y **ajustes** (contexto y sistema). Todas las pantallas tienen la misma forma: la lista a la izquierda y, a la derecha, la **ficha** de lo que tienes señalado, que dice qué es sin pulsar nada. La de una receta lleva sus servicios (`VPC · EC2`), su esquema y qué monta; la de una acción, qué hace y qué pregunta; la de un tipo de recurso, qué es y cuáles hay; la de una ejecución, qué valores cambiaste y qué creó. Las acciones y el explorador van por servicio de AWS; en Recetas, `m` las agrupa por tema, por módulo o por servicio. `tab` y `shift+tab` cambian de vista, `j`/`k` mueven, `enter` abre, `esc` vuelve, `f` busca, `?` enseña la ayuda y `q` sale. En una receta o una acción, `v` enseña las órdenes y `?` la explicación. La vista de sistema dice si falta AWS CLI y lo instala con `i`. Sin terminal, o con `-once`, la pinta una vez y sale. Las pantallas están descritas en [design/terminal.md](design/terminal.md).
 
 ## Dónde guarda cada cosa
 

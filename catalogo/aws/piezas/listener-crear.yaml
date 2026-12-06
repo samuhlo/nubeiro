@@ -1,5 +1,8 @@
 pieza: listener-crear
 titulo: crear un listener
+describe: >
+  Crea un listener en un balanceador: en qué puerto escucha y a qué grupo de
+  destino manda lo que llega.
 sobre: balanceador
 grupo: balanceo
 valores:

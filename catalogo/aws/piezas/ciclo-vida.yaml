@@ -1,5 +1,9 @@
 pieza: ciclo-vida
 titulo: ciclo de vida de las versiones viejas
+describe: >
+  Pone reglas de ciclo de vida a las versiones viejas de un bucket: pasarlas
+  a una clase más barata (Standard-IA) a los días que digas y borrarlas más
+  tarde.
 sobre: bucket
 grupo: almacenamiento
 resumen: pasar a standard-ia y borrar las versiones anteriores

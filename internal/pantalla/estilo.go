@@ -59,13 +59,22 @@ func centrar(s string, total int) string {
 
 // cabecera es la primera línea de las vistas de dentro:
 // «  nubeiro   contexto        academy · us-east-1 · …». En una cuenta real,
-// la línea de contexto va en amarillo.
-func cabecera(vista, linea string, real bool) string {
+// la línea de contexto va en amarillo. Si no cabe en la terminal, se acorta
+// el nombre del contexto, que es lo que puede ser largo: región, cuenta y
+// tiempo se quedan a la vista.
+func (a *App) cabecera(vista, linea string, real bool) string {
+	izquierda := "  " + texto("nubeiro") + "   " + rellenar(texto(vista), 16)
+	if sobra := ancho(izquierda) + ancho(linea) - a.Ancho; a.recorta && sobra > 0 {
+		nombre, resto, hay := strings.Cut(linea, " · ")
+		if corto := ancho(nombre) - sobra; hay && corto >= 6 {
+			linea = recortar(nombre, corto) + " · " + resto
+		}
+	}
 	ctx := gris(linea)
 	if real {
 		ctx = amarillo(linea)
 	}
-	return "  " + texto("nubeiro") + "   " + rellenar(texto(vista), 16) + ctx
+	return izquierda + ctx
 }
 
 // titulo es «  // 001  CONTEXTO», con las barras en amarillo; detalle va
@@ -78,9 +87,30 @@ func titulo(numero, nombre, detalle string) string {
 	return t
 }
 
-// pie son las teclas de la vista: «enter usar · p pegar · q salir».
-func pie(teclas ...string) string {
-	return "  " + gris(strings.Join(teclas, " · "))
+// pie son las teclas de la vista: «enter usar · p pegar · q salir». Las que
+// no caben en la terminal siguen en la línea de debajo.
+func (a *App) pie(teclas ...string) string {
+	if !a.recorta || a.Ancho <= 0 {
+		return "  " + gris(strings.Join(teclas, " · "))
+	}
+	var lineas []string
+	actual := ""
+	for _, t := range teclas {
+		switch {
+		case actual == "":
+			actual = t
+		case 2+ancho(actual)+3+ancho(t) > a.Ancho:
+			lineas = append(lineas, actual)
+			actual = t
+		default:
+			actual += " · " + t
+		}
+	}
+	lineas = append(lineas, actual)
+	for i, l := range lineas {
+		lineas[i] = "  " + gris(l)
+	}
+	return strings.Join(lineas, "\n")
 }
 
 // Fila es una línea de tres columnas: clave, valor y origen.

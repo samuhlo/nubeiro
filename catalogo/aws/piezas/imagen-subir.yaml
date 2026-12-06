@@ -1,5 +1,9 @@
 pieza: imagen-subir
 titulo: construir y subir una imagen a ecr
+describe: >
+  Construye una imagen de docker desde una carpeta de tu equipo y la sube a
+  un repositorio de ECR. Necesita docker instalado.
+servicios: [ecr]
 sobre: repositorio-ecr
 grupo: contenedores y lotes
 resumen: necesita docker

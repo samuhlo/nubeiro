@@ -21,9 +21,13 @@ func TestFuenteRecetaDeLaListaALoHecho(t *testing.T) {
 		porNombre[x.Nombre] = i
 	}
 	red, hayRed := porNombre["red"]
-	coste, hayCoste := porNombre["coste-s3"]
-	if err != nil || !hayRed || !hayCoste || fs[red].Titulo != "red de prueba" || fs[red].Resumen != "vpc, máquina" || fs[red].Origen != "MP5163" || fs[red].Variantes != 1 || fs[coste].Grupo != "costes" {
+	// Lo que solo calcula no es una receta: va a la calculadora.
+	_, hayCoste := porNombre["coste-s3"]
+	if err != nil || !hayRed || hayCoste || fs[red].Titulo != "red de prueba" || fs[red].Resumen != "vpc, máquina" || fs[red].Origen != "MP5163" || fs[red].Variantes != 1 {
 		t.Fatalf("recetas = %+v, %v", fs, err)
+	}
+	if cs, err := f.Calculos(); err != nil || len(cs) != 1 || cs[0].Nombre != "coste-s3" || cs[0].Orden != "nubeiro coste s3" {
+		t.Fatalf("cálculos = %+v, %v", cs, err)
 	}
 	r, err := f.Receta("red")
 	if err != nil {
@@ -86,8 +90,17 @@ func TestOnceVistaRecetas(t *testing.T) {
 	if codigo := p.correr("-once", "-vista", "recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	if !regexp.MustCompile(`(?m)  // 002  RECETAS\n\n    redes\n[\s\S]*^  [▸ ] red de prueba +vpc, máquina `).MatchString(p.sal.String()) || !regexp.MustCompile(`(?m)^    costes\n    coste de s3 +cálculo, no crea nada +MP5162$`).MatchString(p.sal.String()) {
-		t.Errorf("salida:\n%s", p.sal)
+	// La lista a la izquierda, por tema, y la ficha de la receta señalada a
+	// la derecha, con sus servicios y lo que monta.
+	for _, patron := range []string{
+		`(?m)  // 002  RECETAS · por tema\n\n    redes +│  RED PÚBLICA Y PRIVADA +VPC · EC2\n`,
+		`(?m)^    red de prueba +│`,
+		`│  una vpc con una subred que sale a internet`,
+		`│  variantes  lab-9-pasos, practica-2\.5`,
+	} {
+		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
+			t.Errorf("falta %q", patron)
+		}
 	}
 }
 

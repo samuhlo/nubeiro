@@ -1,5 +1,8 @@
 pieza: regla-desde-grupo
 titulo: abrir un puerto a otro grupo
+describe: >
+  Abre un puerto de un grupo de seguridad solo a las máquinas de otro grupo,
+  sin escribir direcciones: así los servidores solo oyen al balanceador.
 sobre: grupo-seguridad
 grupo: redes
 valores:

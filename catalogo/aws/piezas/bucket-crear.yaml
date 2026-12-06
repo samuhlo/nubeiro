@@ -1,5 +1,9 @@
 pieza: bucket-crear
 titulo: crear un bucket
+describe: >
+  Crea un bucket privado en la región del contexto. El nombre tiene que ser
+  único en todo AWS, no solo en tu cuenta.
+servicios: [s3]
 grupo: almacenamiento
 resumen: privado, en la región del contexto
 valores:

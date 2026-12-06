@@ -1,5 +1,8 @@
 pieza: batch-enviar
 titulo: enviar un trabajo a batch
+describe: >
+  Envía un trabajo a una cola de Batch con una definición y espera a que
+  termine, bien o mal.
 sobre: cola-batch
 grupo: contenedores y lotes
 valores:

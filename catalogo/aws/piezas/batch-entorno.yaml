@@ -1,5 +1,9 @@
 pieza: batch-entorno
 titulo: crear un entorno de cómputo de batch
+describe: >
+  Crea un entorno de cómputo de Batch sobre Fargate: de dónde salen la cpu y
+  la memoria de los trabajos, sin máquinas que cuidar.
+servicios: [batch]
 grupo: contenedores y lotes
 resumen: fargate, sin máquinas propias
 valores:

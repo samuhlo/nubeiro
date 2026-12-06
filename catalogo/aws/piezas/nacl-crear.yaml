@@ -1,5 +1,8 @@
 pieza: nacl-crear
 titulo: crear una nacl
+describe: >
+  Crea una NACL en una VPC: un cortafuegos para subredes enteras, con reglas
+  numeradas de entrada y de salida. Nace denegándolo todo.
 sobre: vpc
 grupo: redes
 valores:

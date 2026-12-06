@@ -2,6 +2,7 @@ package pantalla
 
 import (
 	"errors"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -17,9 +18,14 @@ import (
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
 type falsa struct {
-	usados  []string
-	pegados []string
-	pasos   []contexto.Paso
+	usados    []string
+	pegados   []string
+	pasos     []contexto.Paso
+	piezas    []FilaReceta
+	servicios []Servicio
+	por       string   // preferencia de cómo agrupar las recetas
+	falta     string   // el programa de la nube que falta
+	sistema   []string // lo pedido a OrdenSistema
 }
 
 func (f *falsa) Version() string { return "0.1.0" }
@@ -27,8 +33,30 @@ func (f *falsa) Linea() (string, bool) {
 	return "academy · us-east-1 · 4712…8830 · 3 h 12 min", false
 }
 func (f *falsa) Inicio() DatosInicio {
-	return DatosInicio{Contexto: "academy · conectado", Recetas: "12 · 17 variantes", Piezas: "una sola cosa",
-		Explorar: "lo que hay", Comprobar: "¿está bien?", Ejecuciones: "1 a medias"}
+	d := DatosInicio{Recetas: "12 · 17 variantes", Acciones: "88 · 15 servicios", Calculadora: "s3", Explorar: "us-east-1",
+		Comprobar: "12 recetas", Ejecuciones: "1 a medias", Contexto: "academy · conectado", Sistema: "listo"}
+	if f.falta != "" {
+		d.Sistema, d.Aviso = "falta aws cli", "falta aws cli · s para instalarlo"
+	}
+	d.Fichas = map[string][]Par{
+		"recetas":     {{"lo último", "red pública y privada · ayer 12:49"}, {"módulos", "MP5161 3 · MP5163 2"}},
+		"ejecuciones": {{"a medias", "0006 servidor web · 4 de 7"}, {"últimas", "0007 red pública y privada · hoy 10:42 · hecha"}},
+	}
+	return d
+}
+func (f *falsa) Sistema() DatosSistema {
+	d := DatosSistema{Falta: f.falta, Filas: []FilaSistema{
+		{Marca: "·", Clave: "nubeiro", Valor: "0.1.0", Origen: "sin instalador"},
+		{Marca: "✓", Clave: "aws", Valor: "2.37.9 · mínima 2.15", Origen: "aws --version"},
+	}}
+	if f.falta != "" {
+		d.Filas[1] = FilaSistema{Marca: "✗", Clave: "aws", Valor: "no instalado", Origen: "aws --version", Razon: "aws no está instalado o no está en PATH"}
+	}
+	return d
+}
+func (f *falsa) OrdenSistema(que string) (*exec.Cmd, error) {
+	f.sistema = append(f.sistema, que)
+	return exec.Command("true"), nil
 }
 func (f *falsa) Contextos() ([]FilaContexto, error) {
 	return []FilaContexto{
@@ -55,9 +83,13 @@ func (f *falsa) Sesion(n string) (*exec.Cmd, error) {
 }
 func (f *falsa) TrasSesion(string) ([]contexto.Paso, error) { return nil, errors.New("no") }
 func (f *falsa) Recetas() ([]FilaReceta, error)             { return nil, nil }
-func (f *falsa) Receta(string) (Receta, error)              { return nil, errors.New("no") }
-func (f *falsa) AbrirEnlace(string) error                   { return nil }
-func (f *falsa) VerOrdenes(*ejecucion.Ejecucion) tea.Cmd    { return nil }
+func (f *falsa) Calculos() ([]FilaReceta, error) {
+	return []FilaReceta{{Nombre: "coste-s3", Titulo: "coste de s3", Servicios: []string{"S3"}, Orden: "nubeiro coste s3",
+		Describe: "Lo que cuesta al mes guardar datos en S3.", NombresVariantes: []string{"ud2-costes"}}}, nil
+}
+func (f *falsa) Receta(string) (Receta, error)           { return nil, errors.New("no") }
+func (f *falsa) AbrirEnlace(string) error                { return nil }
+func (f *falsa) VerOrdenes(*ejecucion.Ejecucion) tea.Cmd { return nil }
 
 func unaVez(t *testing.T, vista string) string {
 	t.Helper()
@@ -80,14 +112,19 @@ func TestInicioUnaVez(t *testing.T) {
                              el que lleva las nubes
                   academy · us-east-1 · 4712…8830 · 3 h 12 min
 
-                ▸ Contexto            academy · conectado     c
-                  Recetas             12 · 17 variantes       r
-                  Piezas              una sola cosa           p
-                  Explorar            lo que hay              x
-                  Comprobar           ¿está bien?             b
-                  Ejecuciones         1 a medias              e
+  montar                                  │  RECETAS
+  ▸ r  Recetas       12 · 17 variantes    │  una práctica entera, paso a paso:
+    a  Acciones      88 · 15 servicios    │  eliges la receta, cambias lo que
+    p  Calculadora   s3                   │  pide el enunciado y nubeiro la
+  revisar                                 │  monta. cada una dice qué servicios
+    x  Explorar      us-east-1            │  usa y lleva su esquema.
+    b  Comprobar     12 recetas           │
+    e  Ejecuciones   1 a medias           │  lo último  red pública y privada ·
+  ajustes                                 │             ayer 12:49
+    c  Contexto      academy · conectado  │  módulos    MP5161 3 · MP5163 2
+    s  Sistema       listo                │
 
-                 tab vistas · j/k mover · enter abrir · q salir
+            j/k mover · enter abrir · tab vistas · ? ayuda · q salir
                                  nubeiro 0.1.0
 
 [terminal] vista única · sin TTY
@@ -100,6 +137,7 @@ func TestInicioUnaVez(t *testing.T) {
 func TestContextoUnaVez(t *testing.T) {
 	got := unaVez(t, "contexto")
 	want := `  nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 001  CONTEXTO
 
@@ -107,7 +145,7 @@ func TestContextoUnaVez(t *testing.T) {
     instituto   sso · eu-north-1            sesión caducada          [~/.aws]
     personal    perfil · eu-west-1 · real   sin conectar             [~/.aws]
 
-  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · q salir
+  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
 
 [terminal] vista única · sin TTY
 `
@@ -119,7 +157,7 @@ func TestContextoUnaVez(t *testing.T) {
 func TestUnaVistaQueNoExiste(t *testing.T) {
 	var b strings.Builder
 	err := UnaVez(&b, &falsa{}, "nada", 80, false)
-	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, contexto, recetas, piezas, explorar, comprobar, ejecuciones" {
+	if err == nil || err.Error() != "no hay ninguna vista «nada»; hay inicio, recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto, sistema, ayuda" {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -159,6 +197,8 @@ func tecla(a *App, t string) {
 		k = tea.KeyPressMsg{Code: tea.KeyEscape}
 	case "tab":
 		k = tea.KeyPressMsg{Code: tea.KeyTab}
+	case "shift+tab":
+		k = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
 	case "backspace":
 		k = tea.KeyPressMsg{Code: tea.KeyBackspace}
 	default:
@@ -173,20 +213,262 @@ func pantalla(a *App) string { return ansi.Strip(a.Pintar()) }
 
 func TestTabYAtajos(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
-	for _, titulo := range []string{"// 001  CONTEXTO", "// 002  RECETAS", "// 002  PIEZAS", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "el que lleva las nubes"} {
+	// tab recorre las vistas de arriba en el orden del menú y vuelve al inicio.
+	orden := []string{"// 002  RECETAS", "// 011  ACCIONES", "// 014  CALCULADORA", "// 007  EXPLORAR", "// 009  COMPROBAR", "// 010  EJECUCIONES", "// 001  CONTEXTO", "// 012  SISTEMA", "el que lleva las nubes"}
+	for _, titulo := range orden {
 		tecla(a, "tab")
 		if !strings.Contains(pantalla(a), titulo) {
 			t.Errorf("tab no llega a %q:\n%s", titulo, pantalla(a))
 		}
 	}
-	for atajo, titulo := range map[string]string{"c": "// 001  CONTEXTO", "r": "// 002  RECETAS", "p": "// 002  PIEZAS", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES"} {
+	tecla(a, "shift+tab")
+	if !strings.Contains(pantalla(a), "// 012  SISTEMA") {
+		t.Errorf("shift+tab no vuelve a la anterior:\n%s", pantalla(a))
+	}
+	for atajo, titulo := range map[string]string{"r": "// 002  RECETAS", "a": "// 011  ACCIONES", "p": "// 014  CALCULADORA", "x": "// 007  EXPLORAR", "b": "// 009  COMPROBAR", "e": "// 010  EJECUCIONES", "c": "// 001  CONTEXTO", "s": "// 012  SISTEMA"} {
 		tecla(a, "esc")
 		if !strings.Contains(pantalla(a), "el que lleva las nubes") {
-			tecla(a, "esc")
+			t.Fatalf("esc no vuelve al inicio desde una vista de arriba:\n%s", pantalla(a))
 		}
 		tecla(a, atajo)
 		if !strings.Contains(pantalla(a), titulo) {
 			t.Errorf("%s no abre %q:\n%s", atajo, titulo, pantalla(a))
+		}
+	}
+}
+
+func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
+	a := abrir(t, &falsa{}, "recetas")
+	if !strings.Contains(pantalla(a), "\n  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema\n") {
+		t.Errorf("sin pestañas:\n%s", pantalla(a))
+	}
+	// «piezas», el nombre de antes, abre las acciones.
+	if b := abrir(t, &falsa{}, "piezas"); !strings.Contains(pantalla(b), "// 011  ACCIONES") {
+		t.Errorf("-vista piezas:\n%s", pantalla(b))
+	}
+	// Dentro de una vista (aquí, pegar credenciales) no hay pestañas y tab no
+	// cambia de vista.
+	a = abrir(t, &falsa{}, "contexto")
+	tecla(a, "p")
+	if strings.Contains(pantalla(a), "recetas acciones") {
+		t.Errorf("pestañas dentro de una vista:\n%s", pantalla(a))
+	}
+	tecla(a, "esc")
+	tecla(a, "enter")
+}
+
+func accionesDePrueba() []FilaReceta {
+	return []FilaReceta{
+		{Nombre: "vpc-crear", Titulo: "crear una vpc", Servicios: []string{"VPC"}, Describe: "Crea la red privada de la que cuelga todo lo demás.", Pide: []string{"nombre", "cidr"}, Pasos: 1},
+		{Nombre: "bucket-crear", Titulo: "crear un bucket", Servicios: []string{"S3"}},
+		{Nombre: "maquina-parar", Titulo: "parar la máquina", Grupo: "máquinas", Sobre: "maquina", Servicios: []string{"EC2"}},
+		{Nombre: "maquina-crear", Titulo: "lanzar una máquina", Grupo: "subredes", Sobre: "subred", Servicios: []string{"EC2"},
+			Describe: "Lanza una máquina de amazon linux en la subred que digas.", Pide: []string{"subred", "nombre", "tipo"}, Pasos: 2},
+		{Nombre: "bucket-aviso", Titulo: "avisar por sns de los cambios de un bucket", Grupo: "buckets", Sobre: "bucket", Servicios: []string{"S3", "SNS"}},
+		{Nombre: "mia", Titulo: "una pieza mía"},
+	}
+}
+
+func serviciosDePrueba() []Servicio {
+	return []Servicio{
+		{Nombre: "vpc", Titulo: "VPC", Grupo: "redes", QueEs: "Tu red privada dentro de aws."},
+		{Nombre: "ec2", Titulo: "EC2", Grupo: "cómputo", QueEs: "Máquinas virtuales por horas."},
+		{Nombre: "s3", Titulo: "S3", Grupo: "almacenamiento", QueEs: "Almacén de ficheros en buckets."},
+		{Nombre: "sns", Titulo: "SNS", Grupo: "gestión", QueEs: "Avisos."},
+		{Nombre: "efs", Titulo: "EFS", Grupo: "almacenamiento", QueEs: "Disco de red."},
+	}
+}
+
+func TestAccionesPorServicio(t *testing.T) {
+	a := abrir(t, &falsa{piezas: accionesDePrueba(), servicios: serviciosDePrueba()}, "acciones")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p := pantalla(a)
+	contiene(t, p,
+		"// 011  ACCIONES · por servicio",
+		// los servicios, por apartado, con cuántas acciones; a su lado, la ficha
+		"    redes              │  VPC\n",
+		"  ▸ VPC             1  │  tu red privada dentro de aws.\n",
+		"    cómputo",
+		"    EC2             2  │",
+		"    S3              2  │",
+		"    SNS             1  │",
+		"    otros",
+		"    sin servicio    1  │",
+		"de cero\n", "│  crear una vpc\n",
+		"enter abrir · f buscar en todas · esc inicio · q salir",
+	)
+	// Un servicio sin acciones no sale, y la lista no corta nada con «…».
+	if strings.Contains(p, "EFS") {
+		t.Errorf("sale un servicio sin acciones:\n%s", p)
+	}
+	for _, l := range strings.Split(p, "\n") {
+		if izq, _, hay := strings.Cut(l, "│"); hay && strings.Contains(izq, "…") {
+			t.Errorf("la lista corta un texto: %q", l)
+		}
+	}
+	// EC2: las acciones enteras en la ficha, las de cero y las de sobre algo.
+	tecla(a, "j")
+	contiene(t, pantalla(a), "│  EC2\n", "│  máquinas virtuales por horas.", "│  sobre lo que ya hay\n", "│  parar la máquina\n", "│  lanzar una máquina\n")
+
+	tecla(a, "enter")
+	p = pantalla(a)
+	contiene(t, p,
+		"// 011  ACCIONES · EC2",
+		"    sobre máquinas",
+		"  ▸ parar la máquina",
+		"    sobre subredes",
+		"    lanzar una máquina",
+		"PARAR LA MÁQUINA", "EC2\n",
+		"parte de   máquinas, ya creado",
+		"│  sin pantalla\n", "│  nubeiro pieza maquina-parar\n",
+		"en explorar: a, sobre el recurso",
+		"enter abrir · l leer · e editar · f buscar · esc volver",
+	)
+	if strings.Contains(p, "crear una vpc") || strings.Contains(p, "recetas acciones") {
+		t.Errorf("el servicio enseña lo que no es suyo:\n%s", p)
+	}
+	// La ficha de la acción señalada dice qué hace y qué pregunta.
+	tecla(a, "j")
+	contiene(t, pantalla(a),
+		"LANZAR UNA MÁQUINA",
+		"lanza una máquina de amazon linux en la",
+		"parte de   subredes, ya creado",
+		"pregunta   subred, nombre, tipo",
+		"pasos      2",
+	)
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "  ▸ EC2 ")
+
+	// Una acción de dos servicios sale en los dos.
+	tecla(a, "j")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "// 011  ACCIONES · S3", "crear un bucket", "    avisar por sns de los cambios de un b… │")
+	// Un título que no cabe en la lista se lee entero en su ficha.
+	tecla(a, "j")
+	contiene(t, pantalla(a), "│  AVISAR POR SNS DE LOS CAMBIOS DE\n", "│  UN BUCKET\n", "│  S3 · SNS\n")
+	tecla(a, "esc")
+	tecla(a, "j")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "// 011  ACCIONES · SNS", "avisar por sns de los cambios de un b")
+	tecla(a, "esc")
+
+	// Buscar en el primer nivel mira en todas.
+	tecla(a, "f")
+	for _, r := range "buck" {
+		tecla(a, string(r))
+	}
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "  ▸ crear un bucket", "    avisar por sns de los cambios de un b", "CREAR UN BUCKET", "esc quitar el filtro")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "// 011  ACCIONES · por servicio", "sin servicio")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "el que lleva las nubes")
+}
+
+// En una terminal estrecha la ficha no cabe al lado: va debajo de la lista.
+func TestLaFichaVaDebajoSiNoCabe(t *testing.T) {
+	a := abrir(t, &falsa{piezas: accionesDePrueba(), servicios: serviciosDePrueba()}, "acciones")
+	a.Update(tea.WindowSizeMsg{Width: 44, Height: 30})
+	p := pantalla(a)
+	if strings.Contains(p, "│") {
+		t.Errorf("la ficha sigue al lado en 44 columnas:\n%s", p)
+	}
+	contiene(t, p, "  ▸ VPC             1\n", "\n\n  VPC\n  tu red privada dentro de aws.\n")
+}
+
+func contiene(t *testing.T, texto string, trozos ...string) {
+	t.Helper()
+	for _, trozo := range trozos {
+		if !strings.Contains(texto, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, texto)
+		}
+	}
+}
+
+func TestLasListasLargasVanEnVentana(t *testing.T) {
+	var fs []FilaReceta
+	for i := 0; i < 40; i++ {
+		fs = append(fs, FilaReceta{Nombre: fmt.Sprintf("p%02d", i), Titulo: fmt.Sprintf("acción %02d", i), Grupo: "máquinas", Sobre: "maquina", Servicios: []string{"EC2"}})
+	}
+	a := abrir(t, &falsa{piezas: fs, servicios: serviciosDePrueba()}, "acciones")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	tecla(a, "enter")
+	p := pantalla(a)
+	if n := strings.Count(p, "\n"); n > 24 {
+		t.Errorf("la vista ocupa %d líneas en una terminal de 24:\n%s", n, p)
+	}
+	contiene(t, p, "  ▸ acción 00", "↓ ")
+	if strings.Contains(p, "acción 39") || strings.Contains(p, "↑") {
+		t.Errorf("la ventana no empieza arriba:\n%s", p)
+	}
+	tecla(a, "G")
+	p = pantalla(a)
+	contiene(t, p, "  ▸ acción 39", "↑ ", "esc volver")
+	if strings.Contains(p, "acción 00") || strings.Count(p, "\n") > 24 {
+		t.Errorf("la ventana no sigue al cursor:\n%s", p)
+	}
+	// Pintando una vez sale la lista entera.
+	var b strings.Builder
+	if err := UnaVez(&b, &falsa{piezas: fs[:1]}, "acciones", 80, false); err != nil || strings.Contains(b.String(), " más") {
+		t.Errorf("una vez: %v\n%s", err, b.String())
+	}
+}
+
+func TestSistema(t *testing.T) {
+	f := &falsa{}
+	a := abrir(t, f, "sistema")
+	contiene(t, pantalla(a),
+		"// 012  SISTEMA",
+		"  · nubeiro   0.1.0                  [sin instalador]",
+		"  ✓ aws       2.37.9 · mínima 2.15   [aws --version]",
+		"todo listo",
+		"  r repetir · esc inicio · q salir",
+	)
+	tecla(a, "i")
+	if len(f.sistema) != 0 || !strings.Contains(pantalla(a), "no falta nada por instalar") {
+		t.Errorf("i sin nada que instalar: %v\n%s", f.sistema, pantalla(a))
+	}
+
+	f = &falsa{falta: "aws"}
+	a = abrir(t, f, "inicio")
+	contiene(t, pantalla(a), "falta aws cli · s para instalarlo", "    s  Sistema       falta aws cli")
+	tecla(a, "s")
+	contiene(t, pantalla(a),
+		"  ✗ aws       no instalado",
+		"      aws no está instalado o no está en PATH",
+		"1 cosa pide arreglo",
+		"  i instalar aws · r repetir · esc inicio · q salir",
+	)
+	_, cmd := a.Update(tea.KeyPressMsg{Code: 'i', Text: "i"})
+	if cmd == nil || len(f.sistema) != 1 || f.sistema[0] != "instalar" {
+		t.Errorf("i no lanza la instalación: %v", f.sistema)
+	}
+}
+
+func TestAyuda(t *testing.T) {
+	a := abrir(t, &falsa{}, "inicio")
+	tecla(a, "?")
+	contiene(t, pantalla(a), "// 013  AYUDA", "tab · shift+tab", "j/k mover · espacio página")
+	tecla(a, "G")
+	contiene(t, pantalla(a), "nubeiro ayuda")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "el que lleva las nubes")
+	tecla(a, "r")
+	tecla(a, "?")
+	contiene(t, pantalla(a), "// 013  AYUDA")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "// 002  RECETAS")
+}
+
+func TestLaVersionDeCasaSaleCorta(t *testing.T) {
+	for version, quiero := range map[string]string{
+		"0.1.0-alpha.2": "0.1.0-alpha.2",
+		"0.1.0-alpha.1.0.20261206110927-cbf9793d6ae5":       "0.1.0-alpha.1 · en desarrollo",
+		"0.1.0-alpha.1.0.20261206110927-cbf9793d6ae5+dirty": "0.1.0-alpha.1 · en desarrollo",
+		"0.1.0-alpha.2+local.abc1234":                       "0.1.0-alpha.2+local.abc1234",
+	} {
+		if got := VersionCorta(version); got != quiero {
+			t.Errorf("%s: %q", version, got)
 		}
 	}
 }
@@ -299,4 +581,92 @@ func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 	return nil, "academy", false, errors.New("no")
 }
 func (f *falsa) Regiones() []string                  { return nil }
-func (f *falsa) Piezas(string) ([]FilaReceta, error) { return nil, nil }
+func (f *falsa) Piezas(string) ([]FilaReceta, error) { return f.piezas, nil }
+func (f *falsa) Servicios() []Servicio               { return f.servicios }
+func (f *falsa) AgruparRecetas() string              { return f.por }
+
+// largo es una Fuente con un contexto de nombre largo, como los de sso.
+type largo struct{ falsa }
+
+func (f *largo) Linea() (string, bool) {
+	return "Permisos-Alumnado-966674798967 · eu-south-2 · 9666…8967 · 3 h 12 min", false
+}
+
+func TestEnLaTerminalNadaSeSaleDelAncho(t *testing.T) {
+	a := abrir(t, &largo{}, "contexto")
+	a.recorta = true
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p := pantalla(a)
+	for _, l := range strings.Split(p, "\n") {
+		if ancho(l) > 80 {
+			t.Errorf("línea de %d columnas: %q", ancho(l), l)
+		}
+	}
+	// La cabecera acorta el nombre del contexto y deja región, cuenta y tiempo.
+	contiene(t, p, "  nubeiro   contexto        Permisos-Alum… · eu-south-2 · 9666…8967 · 3 h 12 min\n")
+	// El pie que no cabe sigue en otra línea, entero.
+	contiene(t, p, "  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes\n  esc inicio · q salir\n")
+
+	// Pintando una vez no se corta nada.
+	var b strings.Builder
+	if err := UnaVez(&b, &largo{}, "contexto", 80, false); err != nil {
+		t.Fatal(err)
+	}
+	contiene(t, b.String(), "Permisos-Alumnado-966674798967 · eu-south-2", "v ver órdenes · esc inicio · q salir")
+}
+
+// La calculadora es una vista propia: lo que solo calcula, con su ficha.
+func TestCalculadora(t *testing.T) {
+	a := abrir(t, &falsa{}, "inicio")
+	contiene(t, pantalla(a), "    p  Calculadora   s3 ")
+	tecla(a, "p")
+	p := pantalla(a)
+	contiene(t, p,
+		"  nubeiro   calculadora ",
+		"// 014  CALCULADORA · cuánto cuesta, con precios de lista",
+		"  ▸ coste de s3  │  COSTE DE S3",
+		"│  lo que cuesta al mes guardar datos en s3.",
+		"│  variantes  ud2-costes",
+		"│  nubeiro coste s3\n",
+		"no crea nada ni llama a la nube",
+		"enter calcular · l leer · e editar · f buscar · esc inicio · q salir",
+	)
+	// Sin grupos ni agrupación: es una lista corta.
+	tecla(a, "m")
+	if strings.Contains(pantalla(a), "por módulo") {
+		t.Errorf("m agrupa la calculadora:\n%s", pantalla(a))
+	}
+}
+
+// En una terminal de 24 filas el inicio va sin logo: el menú a la izquierda
+// y, a la derecha, la ficha de la entrada señalada, con lo último que se hizo.
+func TestElInicioConSuFicha(t *testing.T) {
+	a := abrir(t, &falsa{}, "inicio")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p := pantalla(a)
+	contiene(t, p,
+		"  nubeiro   inicio          academy · us-east-1 · 4712…8830 · 3 h 12 min\n",
+		"  montar                                  │  RECETAS\n",
+		"  ▸ r  Recetas       12 · 17 variantes    │  una práctica entera, paso a paso:",
+		"│  lo último  red pública y privada ·",
+		"│  módulos    MP5161 3 · MP5163 2",
+		"  nubeiro 0.1.0 · el que lleva las nubes\n",
+	)
+	if strings.Contains(p, "█") || strings.Count(p, "\n") > 24 {
+		t.Errorf("el inicio de 24 filas lleva logo o no cabe:\n%s", p)
+	}
+	// La ficha sigue al cursor: en Ejecuciones dice lo que hay a medias.
+	for i := 0; i < 5; i++ {
+		tecla(a, "j")
+	}
+	contiene(t, pantalla(a),
+		"  ▸ e  Ejecuciones   1 a medias ",
+		"│  EJECUCIONES\n",
+		"│  lo que has hecho con nubeiro: qué",
+		"│  a medias  0006 servidor web · 4 de",
+		"│  últimas   0007 red pública y",
+	)
+	// Con alto de sobra, el logo vuelve.
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})
+	contiene(t, pantalla(a), "█▀▀▀▄", "│  EJECUCIONES\n")
+}

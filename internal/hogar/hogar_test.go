@@ -158,3 +158,19 @@ func escribir(t *testing.T, ruta, texto string) {
 		t.Fatal(err)
 	}
 }
+
+func TestPreferenciasRecetasPor(t *testing.T) {
+	for escrito, quiero := range map[string]string{"": "tema", "recetas_por: modulo\n": "módulo", "recetas_por: módulo\n": "módulo", "recetas_por: servicio\n": "servicio", "recetas_por: tema\n": "tema"} {
+		r := rutasEn(t)
+		escribir(t, filepath.Join(r.Config, "preferencias.yaml"), "ver_ordenes: siempre\n"+escrito)
+		h, err := Abrir(r, plantillas(), "samuh")
+		if err != nil || h.Preferencias.RecetasPor != quiero {
+			t.Errorf("%q: %+v, %v", escrito, h.Preferencias, err)
+		}
+	}
+	r := rutasEn(t)
+	escribir(t, filepath.Join(r.Config, "preferencias.yaml"), "recetas_por: color\n")
+	if _, err := Abrir(r, plantillas(), "samuh"); err == nil || !strings.Contains(err.Error(), "recetas_por «color» no vale; es «tema», «módulo» o «servicio»") {
+		t.Errorf("valor que no vale: %v", err)
+	}
+}

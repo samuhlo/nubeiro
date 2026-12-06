@@ -1,5 +1,8 @@
 pieza: plantilla-version
 titulo: nueva versión de una plantilla
+describe: >
+  Crea una versión nueva de una plantilla de lanzamiento cambiando el tipo o
+  la página, y la deja como versión por defecto.
 sobre: plantilla-lanzamiento
 grupo: cómputo
 resumen: cambia el tipo o la página y la deja por defecto

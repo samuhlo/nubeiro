@@ -52,6 +52,12 @@ Las llaves son de nubeiro. Cuando una orden necesita JSON o la forma abreviada d
 ```yaml
 receta: red-publica-privada
 titulo: red pública y privada
+servicios: [vpc, ec2]         # los que usa, de proveedor.yaml; el principal primero
+esquema: |2                   # el dibujo de lo que monta; «|2» deja empezar una línea con espacios
+   internet ── igw ──┐
+              ┌──────┴───────┬──────────────┐
+              │ pública      │ privada      │
+              └──────────────┴──────────────┘
 proveedor: aws
 origen: MP5163 · laboratorio VPC en 9 pasos
 programas: [aws, curl]
@@ -114,6 +120,14 @@ comprobaciones:
 ```
 
 Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas palabras: «vpc, subredes, igw, máquinas», para la lista), `grupo` (el apartado en la lista de recetas: redes, cómputo…), `orden` (su sitio dentro del grupo: el número del catálogo; sin él, detrás y por nombre), `patrones` propios que se suman a los del perfil y `etiquetas` propias.
+
+### El esquema
+
+`esquema` es el dibujo, en texto, de lo que monta la receta: las cajas, quién habla con quién y qué es opcional. Se enseña en la ficha de la receta, al leerla (`receta leer`) y en el informe. Se dibuja a mano: uno generado desde los pasos no explicaría la arquitectura.
+
+- Hasta 44 columnas cabe entero en la ficha de una terminal de 80; `receta comprobar` avisa si pasa de ahí y da error por encima de 72.
+- Una receta que monta algo y no tiene esquema es un aviso. Una que solo calcula no lo necesita.
+- Se escribe con `|2` para que una línea pueda empezar con espacios.
 
 ### Claves de un valor
 
@@ -311,7 +325,7 @@ Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más e
 
 ## Tarifa y cálculo
 
-Para estimar costes. Una tarifa es un archivo con precios de lista; un paso `calcula` multiplica cantidades por esos precios. No hay fórmulas en las recetas: lo único que el motor sabe hacer es cantidad × precio por tramos, y sumar.
+Para estimar costes. Una tarifa es un archivo con precios de lista; un paso `calcula` multiplica cantidades por esos precios. Una receta cuyos pasos son todos `calcula` es un cálculo: sale en la calculadora (`nubeiro coste`), no en la lista de recetas, y no deja ejecución. No hay fórmulas en las recetas: lo único que el motor sabe hacer es cantidad × precio por tramos, y sumar.
 
 ```yaml
 tarifa: s3
@@ -487,6 +501,35 @@ Si cualquier orden falla con un código de `errores.caducada`, nubeiro avisa (`[
 Solo las órdenes del programa del proveedor llevan lo de `anade`; `curl` o `docker` se lanzan tal cual. Cada orden lanzada se apunta en `ordenes.sh` de su ejecución, con hora y título, tal como se enseña: citada como en bash y con los secretos cambiados por `<oculto>`. Si falla, debajo va `# ✗ salida 254 · UnauthorizedOperation`.
 
 `nubeiro doctor` lanza `version.orden`, saca la versión con `patron` y la compara con `version_minima`. Así el motor no sabe cómo escribe su versión cada programa.
+
+`servicios` son los servicios de la nube como los enseña su consola, en el orden en que se listan. VPC va aparte de EC2 aunque las órdenes de los dos sean `aws ec2 …`: por eso se declaran y no se sacan de la orden.
+
+```yaml
+servicios:
+  - servicio: vpc          # como se escribe en recetas y piezas
+    titulo: VPC            # como se enseña
+    grupo: redes           # apartado del menú de acciones
+    que_es: >              # qué es, en una o dos frases
+      Tu red privada dentro de aws. Dentro van las subredes…
+    recursos: [vpc, subred, tabla-rutas]   # sus tipos de recurso
+```
+
+Con los servicios va lo que hace didáctico al catálogo, y `receta comprobar` avisa de lo que falta: una pieza sin `describe` (qué hace y cuándo se usa, para su ficha en Acciones), un tipo de recurso sin `que_es` (qué es, para su ficha en Explorar) y una receta que monta algo sin `esquema`. Son avisos y solo en un proveedor que declara servicios: una pieza propia sin ellos funciona igual.
+
+Una receta o una pieza dice los que usa con `servicios: [vpc, ec2]`, el principal primero. Una pieza con `sobre` que no los dice lleva el del tipo de recurso sobre el que actúa; si es de otro (lanzar una máquina es `sobre: subred`, pero es de EC2), lo dice. `receta comprobar` da error con un servicio que no existe, con un tipo de recurso en dos servicios o con un servicio sin `titulo`, `grupo` o `que_es`, y avisa de la receta o la pieza a la que no se le conoce ninguno y del tipo de recurso que ningún servicio lleva.
+
+`instalacion` dice cómo instala nubeiro el programa cuando falta (`nubeiro instalar`), por plataforma (`linux-amd64`, `darwin-arm64`), como usuario y sin sudo:
+
+```yaml
+instalacion:
+  linux-amd64:
+    descarga: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip   # solo HTTPS; un .zip se descomprime
+    escribe: …             # opcional: un fichero de opciones para el instalador
+    ordenes:               # se lanzan en orden, tal cual, sin lo de «anade»
+      - "{descarga}/aws/install --install-dir {carpeta} --bin-dir {enlaces}"
+```
+
+En `escribe` y en `ordenes`, `{descarga}` es lo descargado (la carpeta, si era un zip), `{carpeta}` donde queda instalado (`~/.local/share/nubeiro/programas/<programa>`), `{enlaces}` donde van los enlaces (`~/.local/bin`) y `{fichero}` el fichero de `escribe`. Al terminar tiene que haber en `{enlaces}` un enlace con el nombre del programa que apunte a `{carpeta}`; si no, la instalación cuenta como fallida y no deja nada.
 
 ## Cómo se comprueba
 

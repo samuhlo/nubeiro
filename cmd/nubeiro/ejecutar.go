@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,39 +56,67 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 // RECETAS
 // -----------------------------------------------------------------------------
 
-// recetas lista las recetas por grupos.
-func (a *app) recetas() int {
+// recetas lista las recetas agrupadas: por tema (lo de siempre), por módulo
+// o por servicio. Cada receta sale una vez; por servicio, bajo el primero de
+// los suyos.
+//
+//	nubeiro recetas [--por tema|modulo|servicio]
+func (a *app) recetas(args []string) int {
+	fs := flag.NewFlagSet("recetas", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	pedido := fs.String("por", "tema", "tema, modulo o servicio")
+	sueltos, err := leerOpciones(fs, args)
+	por, vale := hogar.LeerRecetasPor(*pedido)
+	if err != nil || len(sueltos) != 0 || !vale {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro recetas [--por tema|modulo|servicio]")
+	}
 	cat := a.catalogo()
 	type fila struct {
-		grupo, nombre, titulo, variantes, origen, fuente string
-		orden                                            int
+		grupo, nombre, titulo, servicios, variantes, origen, fuente string
+		orden, posicion                                             int
 	}
 	var filas []fila
-	var grupos []string
 	for _, prov := range cat.Nombres() {
 		n := cat.Nubes[prov]
+		temas := n.Proveedor.Grupos
 		for nombre, e := range n.Recetas {
 			r := e.Valor
-			grupo := r.Grupo
-			if grupo == "" {
-				grupo = "sin grupo"
+			// Lo que solo calcula es de la calculadora («nubeiro coste»).
+			if ejecucion.SoloCalcula(r) {
+				continue
 			}
-			filas = append(filas, fila{grupo, nombre, r.Titulo, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente, r.Orden})
-		}
-		grupos = append(grupos, n.Proveedor.Grupos...)
-	}
-	posicion := func(g string) int {
-		for i, x := range grupos {
-			if x == g {
-				return i
+			servicios := n.ServiciosDe(&r.Cabecera, "")
+			f := fila{nombre: nombre, titulo: r.Titulo, servicios: strings.Join(n.TitulosDeServicios(servicios), " · "),
+				variantes: contar(len(r.Variantes.Claves), "variante", "variantes"), origen: r.Origen, fuente: e.Fuente, orden: r.Orden}
+			// posicion ordena los grupos: los temas y los servicios, como
+			// los lista el proveedor; lo que no dice el suyo, al final.
+			switch por {
+			case "módulo":
+				f.grupo = moduloDe(r.Origen)
+				if f.grupo == "" {
+					f.grupo, f.posicion = "sin módulo", 1
+				}
+			case "servicio":
+				f.grupo, f.posicion = "sin servicio", len(n.Proveedor.Servicios)
+				if len(servicios) > 0 {
+					f.grupo = n.TitulosDeServicios(servicios[:1])[0]
+					f.posicion = slices.IndexFunc(n.Proveedor.Servicios, func(s archivo.Servicio) bool { return s.Nombre == servicios[0] })
+				}
+			default:
+				f.grupo, f.posicion = r.Grupo, len(temas)
+				if f.grupo == "" {
+					f.grupo = "sin grupo"
+				}
+				if i := slices.Index(temas, f.grupo); i >= 0 {
+					f.posicion = i
+				}
 			}
+			filas = append(filas, f)
 		}
-		return len(grupos)
 	}
 	sort.Slice(filas, func(i, j int) bool {
-		pi, pj := posicion(filas[i].grupo), posicion(filas[j].grupo)
-		if pi != pj {
-			return pi < pj
+		if filas[i].posicion != filas[j].posicion {
+			return filas[i].posicion < filas[j].posicion
 		}
 		if filas[i].grupo != filas[j].grupo {
 			return filas[i].grupo < filas[j].grupo
@@ -99,9 +128,9 @@ func (a *app) recetas() int {
 		fmt.Fprintln(a.sal, "  ninguna")
 		return 0
 	}
-	var anchos [4]int
+	var anchos [5]int
 	for _, f := range filas {
-		for i, c := range []string{f.nombre, f.titulo, f.variantes, f.origen} {
+		for i, c := range []string{f.nombre, f.titulo, f.servicios, f.variantes, f.origen} {
 			anchos[i] = max(anchos[i], utf8.RuneCountInString(c))
 		}
 	}
@@ -113,7 +142,7 @@ func (a *app) recetas() int {
 		}
 		var b strings.Builder
 		b.WriteString("  ")
-		for i, c := range []string{f.nombre, f.titulo, f.variantes, f.origen} {
+		for i, c := range []string{f.nombre, f.titulo, f.servicios, f.variantes, f.origen} {
 			b.WriteString(c + strings.Repeat(" ", anchos[i]-utf8.RuneCountInString(c)+3))
 		}
 		b.WriteString("[" + f.fuente + "]")
@@ -204,10 +233,18 @@ func (a *app) buscarTrabajo(h *hogar.Hogar, p archivo.Proveedor, forzado, region
 // motor monta el motor de ejecución para un trabajo.
 func (a *app) motor(n *archivo.Nube, t trabajo, avisar func(ejecucion.Evento)) *ejecucion.Motor {
 	reconectar, _ := a.reconectador(t.c.Nombre)
+	dir := a.rutas.Ejecuciones
+	if t.calculo {
+		// MOTIVO -> Un cálculo no es una ejecución: no crea nada, no se sigue
+		// ni se limpia. El motor trabaja en una carpeta aparte que se vacía
+		// en cada cálculo, y la lista de ejecuciones no lo ve.
+		dir = filepath.Join(a.rutas.Calculos(), ".trabajo")
+		os.RemoveAll(dir)
+	}
 	return &ejecucion.Motor{
 		Nube: n, Lanzador: a.lanzador,
 		Contexto:   ejecucion.Contexto{Nombre: t.c.Nombre, Perfil: t.c.Perfil, Region: t.c.Region, Cuenta: t.s.Cuenta},
-		Dir:        a.rutas.Ejecuciones,
+		Dir:        dir,
 		Ahora:      a.ahora,
 		Dormir:     a.dormir,
 		Hay:        a.hay,
@@ -419,7 +456,11 @@ func (a *app) correrEjecucionCon(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f 
 		}
 	}
 	if o.informe {
-		ruta, err := escribirInforme(ej)
+		var cab *archivo.Cabecera
+		if e, ok := m.Nube.Ejecutable(ej.Receta); ok {
+			cab = &e.Valor.Cabecera
+		}
+		ruta, err := a.escribirInforme(ej, cab)
 		if err != nil {
 			return a.fallo(1, "INFORME_FALLA", "reason", err.Error())
 		}
@@ -429,8 +470,9 @@ func (a *app) correrEjecucionCon(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f 
 }
 
 // escribirInforme deja informe.md en la carpeta de la ejecución: las tablas
-// de sus cálculos, o su estado si no calcula.
-func escribirInforme(ej *ejecucion.Ejecucion) (string, error) {
+// de sus cálculos o, si no calcula, qué monta la receta, su esquema y cómo
+// quedó. cab es la receta; nil si ya no está en el catálogo.
+func (a *app) escribirInforme(ej *ejecucion.Ejecucion, cab *archivo.Cabecera) (string, error) {
 	var md strings.Builder
 	for _, p := range ej.Pasos {
 		for _, tr := range p.Tramos {
@@ -441,9 +483,26 @@ func escribirInforme(ej *ejecucion.Ejecucion) (string, error) {
 	}
 	texto := md.String()
 	if texto == "" {
-		texto = "# " + ej.Titulo + "\n\nEjecución " + ej.Numero + ": " + string(ej.Estado) + ".\n"
+		texto = "# " + ej.Titulo + "\n\n"
+		if cab != nil {
+			if d := strings.Join(strings.Fields(cab.Describe), " "); d != "" {
+				texto += d + "\n\n"
+			}
+			if e := strings.Trim(cab.Esquema, "\n"); strings.TrimSpace(e) != "" {
+				texto += "```\n" + e + "\n```\n\n"
+			}
+		}
+		texto += "Ejecución " + ej.Numero + ": " + string(ej.Estado) + ".\n"
 	}
 	ruta := filepath.Join(ej.Dir(), "informe.md")
+	if md.Len() > 0 {
+		// El informe de un cálculo va con los de la calculadora, por su
+		// nombre: el siguiente del mismo cálculo lo pisa.
+		ruta = filepath.Join(a.rutas.Calculos(), ej.Receta+".md")
+		if err := os.MkdirAll(filepath.Dir(ruta), 0o755); err != nil {
+			return ruta, err
+		}
+	}
 	return ruta, os.WriteFile(ruta, []byte(texto), 0o600)
 }
 
@@ -452,7 +511,11 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 	if im.json {
 		im.escribirJSON(map[string]any{"tipo": "inicio", "ejecucion": ej.Numero, "receta": ej.Receta, "contexto": t.c.Nombre, "region": t.c.Region})
 	} else {
-		fmt.Fprintln(a.sal, "nubeiro · "+t.linea()+" · ejecución "+ej.Numero)
+		if t.calculo {
+			fmt.Fprintln(a.sal, "nubeiro · calculadora · "+ej.Titulo)
+		} else {
+			fmt.Fprintln(a.sal, "nubeiro · "+t.linea()+" · ejecución "+ej.Numero)
+		}
 	}
 	err := m.Ejecutar(context.Background(), ej, f)
 	hechos := 0
@@ -473,7 +536,9 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 		return 0
 	}
 	if err == nil {
-		fmt.Fprintf(a.sal, "hecha · %d de %d · ejecución %s\n", hechos, len(ej.Pasos), ej.Numero)
+		if !t.calculo {
+			fmt.Fprintf(a.sal, "hecha · %d de %d · ejecución %s\n", hechos, len(ej.Pasos), ej.Numero)
+		}
 		return 0
 	}
 	var ep *ejecucion.ErrorPaso

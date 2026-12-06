@@ -1,6 +1,9 @@
 # Tipo de recurso «plantilla-lanzamiento» para el explorador. Formato en docs/design/recetas.md.
 recurso: plantilla-lanzamiento
 titulo: plantilla de lanzamiento
+que_es: >
+  Lo que hace falta para lanzar una máquina (imagen, tipo, grupo, user-
+  data), guardado con versiones.
 plural: plantillas de lanzamiento
 grupo: cómputo
 orden: 6

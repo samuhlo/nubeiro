@@ -1,5 +1,10 @@
 pieza: ecs-revision
 titulo: registrar una revisión nueva de una definición de tarea
+describe: >
+  Registra una revisión nueva de una definición de tarea cambiando sus
+  variables. Las tareas ya en marcha siguen con la anterior hasta que se
+  relanzan.
+servicios: [ecs]
 grupo: contenedores y lotes
 valores:
   familia:     { titulo: familia, defecto: "web-{perfil.alumno}" }

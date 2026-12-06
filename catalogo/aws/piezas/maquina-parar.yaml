@@ -1,5 +1,8 @@
 pieza: maquina-parar
 titulo: parar la máquina
+describe: >
+  Para una máquina sin borrarla: deja de cobrarse el cómputo y se siguen
+  cobrando sus discos.
 sobre: maquina
 grupo: cómputo
 valores:

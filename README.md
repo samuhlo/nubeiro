@@ -20,7 +20,7 @@
   <code style="color:#737373;">// el que lleva las nubes //</code>
 
   <br /><br />
-  <img src="docs/assets/portada.svg" alt="Portada de nubeiro: contexto academy conectado, 14 recetas con 19 variantes, piezas, explorar, comprobar y ejecuciones" width="560" />
+  <img src="docs/assets/portada.svg" alt="Inicio de nubeiro: a la izquierda el menú (recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto y sistema) con el estado de cada entrada; a la derecha, la ficha de la señalada" width="560" />
 
   <br />
 </div>
@@ -34,10 +34,10 @@ curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
 nubeiro
 ```
 
-Linux x86_64 y macOS arm64. Requisitos: Bash, curl y [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior, que nubeiro no instala. El instalador comprueba el SHA-256 antes de ejecutar nada e instala como usuario, sin sudo, en `~/.local/share/nubeiro` con un enlace en `~/.local/bin`. Al terminar sale `nubeiro doctor`, que dice si falta algo.
+Linux x86_64 y macOS arm64. Requisitos: Bash y curl. [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior hace falta para trabajar: si no está, el instalador lo deja puesto, solo para tu usuario. El instalador comprueba el SHA-256 antes de ejecutar nada e instala como usuario, sin sudo, en `~/.local/share/nubeiro` con un enlace en `~/.local/bin`. Al terminar sale `nubeiro doctor`, que dice si falta algo.
 
 ```bash
-nubeiro receta coste-s3 --variante ud2-costes --si   # sin cuenta de AWS: una estimación de costes
+nubeiro coste s3 --variante ud2-costes --si          # sin cuenta de AWS: una estimación de costes
 nubeiro conectar academy                             # pega las credenciales del Learner Lab
 nubeiro receta red-publica-privada                   # pregunta los valores, enseña lo que va a pasar y lo hace
 ```
@@ -59,11 +59,11 @@ nubeiro guarda cada práctica como una receta. Pide solo lo que cambia, hace el 
 | PIEZA | QUÉ ES |
 | :--- | :--- |
 | **Contextos** | Dónde caen las operaciones: un perfil de AWS CLI con su región. Learner Lab pegando las credenciales, SSO o una cuenta propia. Un contexto real avisa y pide confirmación. |
-| **Recetas y piezas** | Una práctica entera o una sola operación. Valores por defecto, patrones de nombres, variantes guardadas y reanudación desde el paso que falló. |
-| **Explorar** | Lo que hay en la cuenta por tipo de recurso, con lo que tiene relacionado, y acciones sobre ello: etiquetar, cambiar, borrar. |
+| **Recetas y acciones** | Una práctica entera o una sola operación, ordenadas por servicio de AWS. Cada receta dice qué servicios usa y lleva su esquema; cada acción, qué hace. Valores por defecto, patrones de nombres, variantes guardadas y reanudación desde el paso que falló. |
+| **Explorar** | Lo que hay en la cuenta por servicio y tipo de recurso, con qué es cada cosa, lo que tiene relacionado y acciones sobre ello: etiquetar, cambiar, borrar. |
 | **Comprobar** | Las comprobaciones de una receta contra lo que hay en la cuenta, aunque se haya montado a mano. Con informe. |
 | **Enseñar** | Las órdenes de cualquier paso, su explicación, la receta como documento o como guion de bash que corre sin nubeiro. |
-| **Costes** | Cantidades por tarifas de lista, comparando alternativas. Empieza por S3. |
+| **Calculadora** | Cuánto cuesta algo al mes: cantidades por tarifas de lista, comparando alternativas. No toca la nube. Empieza por S3. |
 
 ---
 

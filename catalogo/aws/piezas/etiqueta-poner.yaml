@@ -1,5 +1,10 @@
 pieza: etiqueta-poner
 titulo: poner o cambiar una etiqueta
+describe: >
+  Pone una etiqueta (clave y valor) a un recurso, o le cambia el valor si ya
+  la tiene. Las etiquetas sirven para saber de quién es cada cosa y para
+  filtrar.
+servicios: [ec2, vpc]
 grupo: varios
 valores:
   recurso_id: { titulo: recurso (id de ec2 o vpc) }

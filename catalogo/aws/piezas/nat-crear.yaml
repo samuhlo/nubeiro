@@ -1,5 +1,8 @@
 pieza: nat-crear
 titulo: crear un nat gateway
+describe: >
+  Crea un NAT gateway en una subred pública, con su IP elástica, para que
+  una subred privada salga a internet sin que nadie entre. Se paga por hora.
 sobre: subred
 grupo: redes
 resumen: salida a internet para una subred privada

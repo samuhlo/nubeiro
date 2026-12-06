@@ -1,5 +1,9 @@
 pieza: alarma-cpu
 titulo: alarma de cpu
+describe: >
+  Crea una alarma de CloudWatch que salta cuando la cpu de una máquina pasa
+  de un umbral durante un rato.
+servicios: [cloudwatch, ec2]
 sobre: maquina
 grupo: varios
 valores:

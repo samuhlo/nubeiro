@@ -38,7 +38,9 @@ type TipoResumen struct {
 	Titulo   string
 	Plural   string
 	Grupo    string
-	Servicio string
+	Servicio string // quién contesta: «EC2»
+	De       string // el servicio como lo enseña la consola: «VPC»
+	QueEs    string // qué es este tipo de recurso
 	Cuenta   int
 	Resumen  string
 	Err      string
@@ -101,7 +103,10 @@ func (x *Explorador) Tipos(ctx context.Context) []TipoResumen {
 	var wg sync.WaitGroup
 	for i, n := range nombres {
 		r := x.Nube.Recursos[n].Valor
-		ts[i] = TipoResumen{Nombre: n, Titulo: r.Titulo, Plural: r.Plural, Grupo: r.Grupo, Servicio: r.Servicio}
+		ts[i] = TipoResumen{Nombre: n, Titulo: r.Titulo, Plural: r.Plural, Grupo: r.Grupo, Servicio: r.Servicio, QueEs: r.QueEs}
+		if s := x.Nube.ServicioDeRecurso(n); s != "" {
+			ts[i].De = x.Nube.TitulosDeServicios([]string{s})[0]
+		}
 		if ts[i].Plural == "" {
 			ts[i].Plural = r.Titulo
 		}

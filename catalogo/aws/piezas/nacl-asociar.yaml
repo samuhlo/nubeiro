@@ -1,5 +1,8 @@
 pieza: nacl-asociar
 titulo: asociar una nacl a una subred
+describe: >
+  Asocia una NACL a una subred, en lugar de la que tuviera. Una subred solo
+  tiene una NACL a la vez.
 sobre: nacl
 grupo: redes
 valores:

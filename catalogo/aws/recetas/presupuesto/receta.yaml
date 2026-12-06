@@ -1,5 +1,6 @@
 receta: presupuesto
 titulo: presupuesto
+servicios: [budgets]
 grupo: varios
 orden: 9
 proveedor: aws
@@ -9,6 +10,14 @@ programas: [aws]
 describe: >
   Un presupuesto mensual de la cuenta que avisa por correo al pasar un
   porcentaje de lo previsto. No corta nada: solo avisa.
+esquema: |2
+   gasto de la cuenta, cada mes
+            │
+            ▼
+   ┌ presupuesto ─┐  al pasar el %
+   │ tope en usd  │ ─────────────► correo
+   └──────────────┘
+   solo avisa: no corta nada
 
 valores:
   presupuesto_nombre: { titulo: presupuesto · nombre, defecto: "presupuesto-{perfil.alumno}" }

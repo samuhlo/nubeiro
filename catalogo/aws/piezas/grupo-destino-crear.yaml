@@ -1,5 +1,10 @@
 pieza: grupo-destino-crear
 titulo: crear un grupo de destino
+describe: >
+  Crea un grupo de destino en una VPC: la lista de máquinas a las que un
+  balanceador reparte, con la comprobación de salud que decide a cuáles
+  manda.
+servicios: [elb]
 sobre: vpc
 grupo: balanceo
 resumen: a dónde manda el balanceador, con su chequeo de salud

@@ -49,7 +49,7 @@ Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
 ### Las cinco cosas que hace
 
 1. **Contextos.** Elegir dónde se trabaja: Learner Lab (pegando el bloque de credenciales), la cuenta del instituto por SSO, una cuenta propia, el emulador. Comprobar quién soy y cuánto queda de sesión.
-2. **Recetas y piezas.** Montar una práctica entera o una sola cosa. Valores por defecto, patrones de nombres, variantes guardadas, validación, ejecución con reanudación.
+2. **Recetas y piezas.** Montar una práctica entera o una sola cosa (en la pantalla, «Recetas» y «Acciones»). Valores por defecto, patrones de nombres, variantes guardadas, validación, ejecución con reanudación.
 3. **Explorar.** Ver lo que hay en la cuenta por tipo de recurso, entrar en uno, ver con qué está relacionado, y actuar sobre él: cambiarlo, etiquetarlo, pararlo, borrarlo, abrirlo en la consola.
 4. **Comprobar.** Pasar las comprobaciones de una ejecución o de una receta contra lo que hay en la cuenta, aunque se haya montado a mano. Dice qué está bien, qué falta y qué no puede mirar. Exporta un informe.
 5. **Enseñar.** Ver las órdenes de cualquier paso o acción, leer la explicación, ver una receta entera como documento, exportarla como guion de bash, editarla o crear una nueva.
@@ -74,7 +74,7 @@ internal/explorar      listar, detalle, relaciones, acciones
 internal/comprobar     comprobaciones e informe
 internal/pantalla      vistas de pantalla completa
 internal/plano         salida línea a línea y JSON
-internal/entrega       versiones, canales, instalar, actualizar y volver (ADR 0006)
+internal/entrega       versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)
 catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 
@@ -83,7 +83,7 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
-  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre)
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio)
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/
@@ -94,6 +94,7 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
     informe.md           si se pidió
 ~/.local/share/nubeiro/
   versiones/<versión>/   el programa instalado: la versión en uso y la anterior
+  programas/aws/         AWS CLI, si lo instaló nubeiro porque faltaba
   instalacion.json       versión en uso, canal y anterior
 ~/.local/bin/nubeiro     enlace a la versión en uso
 ~/.aws/                  las credenciales, donde las pone AWS CLI
@@ -159,7 +160,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 - Un fallo a mitad no borra nada, y tras corregir el valor la ejecución termina sin duplicar recursos.
 - Desde el explorador se puede llegar a cualquier recurso creado, cambiarle algo (una regla, una etiqueta, el tipo de instancia) y borrarlo.
 - «Comprobar» sobre una infraestructura montada a mano dice qué cumple y qué no de la receta.
-- La receta «coste de s3» con la variante `ud2-costes` da las mismas cifras que el ejercicio de MP5162, y `v` enseña cada cuenta.
+- La calculadora, con «coste de s3» y la variante `ud2-costes`, da las mismas cifras que el ejercicio de MP5162, y `v` enseña cada cuenta.
 - Añadir una receta nueva es crear un archivo; aparece en la lista sin recompilar.
 - Todo lo anterior funciona también en modo plano.
 

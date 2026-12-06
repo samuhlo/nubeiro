@@ -1,5 +1,8 @@
 pieza: regla-anadir
 titulo: añadir regla de entrada
+describe: >
+  Abre un puerto de entrada en un grupo de seguridad para un rango de
+  direcciones.
 sobre: grupo-seguridad
 grupo: redes
 valores:

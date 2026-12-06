@@ -1,6 +1,9 @@
 # Tipo de recurso «repositorio-ecr» para el explorador. Formato en docs/design/recetas.md.
 recurso: repositorio-ecr
 titulo: repositorio ecr
+que_es: >
+  El sitio de la cuenta donde se guardan las imágenes de docker, con sus
+  etiquetas.
 plural: repositorios ecr
 grupo: contenedores y lotes
 orden: 1

@@ -1,5 +1,8 @@
 pieza: tabla-asociar
 titulo: asociar una tabla a una subred
+describe: >
+  Asocia una tabla de rutas a una subred: a partir de ahí el tráfico de la
+  subred sigue esas rutas.
 sobre: subred
 grupo: redes
 valores:

@@ -27,6 +27,7 @@ const (
 	Aparte              // lo que acompaña a una orden: existe, cómo se borra
 	Seccion             // «comprobaciones»
 	Blanco
+	Dibujo // una línea del esquema, tal cual
 )
 
 // Linea es una línea del documento con su sangría.
@@ -50,6 +51,12 @@ func Receta(n *archivo.Nube, e archivo.Entrada[archivo.Receta]) []Linea {
 	r := e.Valor
 	if r.Describe != "" {
 		parrafo(0, r.Describe)
+		add(Blanco, 0, "")
+	}
+	if e := strings.Trim(r.Esquema, "\n"); strings.TrimSpace(e) != "" {
+		for _, l := range strings.Split(e, "\n") {
+			add(Dibujo, 0, strings.TrimRight(l, " "))
+		}
 		add(Blanco, 0, "")
 	}
 	titulos := map[string]string{}

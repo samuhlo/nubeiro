@@ -1,5 +1,8 @@
 pieza: bucket-web
 titulo: alojar una web estática en un bucket
+describe: >
+  Convierte un bucket en una web estática: quita el bloqueo de acceso
+  público, deja las ACL y dice cuál es la página de inicio y la de error.
 sobre: bucket
 grupo: almacenamiento
 resumen: acceso público, acls y alojamiento de web

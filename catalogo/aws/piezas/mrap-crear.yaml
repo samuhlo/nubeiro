@@ -1,5 +1,10 @@
 pieza: mrap-crear
 titulo: crear un punto de acceso multirregión
+describe: >
+  Crea un punto de acceso multirregión de S3: una sola dirección para varios
+  buckets de regiones distintas, que manda cada petición al más cercano.
+  Tarda varios minutos.
+servicios: [s3]
 grupo: almacenamiento
 resumen: una sola dirección para dos buckets
 valores:

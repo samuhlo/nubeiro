@@ -1,5 +1,8 @@
 pieza: auto-scaling-capacidad
 titulo: cambiar la capacidad de un auto scaling
+describe: >
+  Cambia el mínimo, el deseado y el máximo de un grupo de auto scaling. El
+  grupo lanza o termina máquinas hasta cuadrar con el deseado.
 sobre: auto-scaling
 grupo: balanceo
 valores:

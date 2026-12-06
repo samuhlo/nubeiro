@@ -5,6 +5,39 @@ version_minima: "2.15"
 version:
   orden: aws --version
   patron: 'aws-cli/([0-9.]+)'
+# cómo instala nubeiro AWS CLI cuando falta: como usuario, sin sudo, en su
+# carpeta y con los enlaces junto al de nubeiro. Es el instalador oficial, con
+# las opciones de «instalar sin sudo» de su documentación. «{descarga}» es lo
+# descargado (la carpeta, si era un zip), «{carpeta}» donde queda, «{enlaces}»
+# donde van los enlaces y «{fichero}» el fichero de «escribe».
+instalacion:
+  linux-amd64:
+    descarga: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+    ordenes:
+      - "{descarga}/aws/install --install-dir {carpeta} --bin-dir {enlaces}"
+  darwin-arm64:
+    descarga: https://awscli.amazonaws.com/AWSCLIV2.pkg
+    # las opciones de «installer» para instalar solo para este usuario
+    escribe: |
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+        <array>
+          <dict>
+            <key>choiceAttribute</key>
+            <string>customLocation</string>
+            <key>attributeSetting</key>
+            <string>{carpeta}</string>
+            <key>choiceIdentifier</key>
+            <string>default</string>
+          </dict>
+        </array>
+      </plist>
+    ordenes:
+      - mkdir -p {carpeta}
+      - installer -pkg {descarga} -target CurrentUserHomeDirectory -applyChoiceChangesXML {fichero}
+      - ln -sf {carpeta}/aws-cli/aws {enlaces}/aws
+      - ln -sf {carpeta}/aws-cli/aws_completer {enlaces}/aws_completer
 quien_soy:
   orden: aws sts get-caller-identity
   cuenta: Account
@@ -12,6 +45,119 @@ quien_soy:
   corta: ':(?:assumed-role|user|federated-user)/(.+)$'   # «voclabs/user3141592»
   origen: STS
 consola: "https://{region}.console.aws.amazon.com/"
+# los servicios de aws como los enseña la consola (vpc va aparte de ec2,
+# aunque las órdenes de los dos sean «aws ec2 …»), en el orden en que se
+# listan. «recursos» son los tipos de recurso de cada uno: una pieza que
+# actúa «sobre» uno de ellos es de ese servicio si no dice otra cosa.
+servicios:
+  - servicio: vpc
+    titulo: VPC
+    grupo: redes
+    que_es: >
+      Tu red privada dentro de aws. Dentro van las subredes, las tablas de
+      rutas que dicen por dónde sale el tráfico, las puertas a internet y las
+      reglas de quién entra y quién sale.
+    recursos: [vpc, subred, tabla-rutas, internet-gateway, nat-gateway, ip-elastica, grupo-seguridad, nacl, endpoint, peering]
+  - servicio: elb
+    titulo: ELB
+    grupo: redes
+    que_es: >
+      Balanceadores de carga: una sola dirección que reparte las peticiones
+      entre varias máquinas y deja de mandarlas a la que no contesta.
+    recursos: [balanceador, grupo-destino]
+  - servicio: ec2
+    titulo: EC2
+    grupo: cómputo
+    que_es: >
+      Máquinas virtuales por horas. Con ellas van sus discos (volúmenes e
+      instantáneas), las imágenes de las que arrancan (ami), los pares de
+      claves para entrar y las plantillas de lanzamiento.
+    recursos: [maquina, volumen, instantanea, imagen, par-claves, plantilla-lanzamiento]
+  - servicio: autoscaling
+    titulo: Auto Scaling
+    grupo: cómputo
+    que_es: >
+      Mantiene un número de máquinas iguales, entre un mínimo y un máximo, y
+      añade o quita según la carga. Repone sola la que se cae.
+    recursos: [auto-scaling]
+  - servicio: ssm
+    titulo: Systems Manager
+    grupo: cómputo
+    que_es: >
+      Lanza órdenes dentro de las máquinas sin entrar por ssh, y guarda
+      parámetros públicos como el id de la última ami de amazon linux.
+  - servicio: ecs
+    titulo: ECS · Fargate
+    grupo: contenedores y lotes
+    que_es: >
+      Ejecuta contenedores. Un clúster agrupa tareas; cada tarea sale de una
+      definición que dice qué imagen, cuánta cpu y memoria. Con fargate no
+      hay máquinas que cuidar: se paga por lo que usa cada tarea.
+    recursos: [cluster-ecs, definicion-tarea, tarea]
+  - servicio: ecr
+    titulo: ECR
+    grupo: contenedores y lotes
+    que_es: >
+      El almacén de imágenes de docker de la cuenta. Se suben con docker
+      push y ecs o batch las bajan de ahí.
+    recursos: [repositorio-ecr]
+  - servicio: batch
+    titulo: Batch
+    grupo: contenedores y lotes
+    que_es: >
+      Trabajos por lotes: se envían a una cola y un entorno de cómputo los
+      va ejecutando en contenedores. Cada trabajo sale de una definición.
+    recursos: [entorno-batch, cola-batch, definicion-trabajo, trabajo]
+  - servicio: scheduler
+    titulo: EventBridge Scheduler
+    grupo: contenedores y lotes
+    que_es: >
+      Lanza algo a una hora o cada cierto tiempo, como un cron de la nube.
+      Aquí se usa para enviar trabajos de batch.
+    recursos: [programacion]
+  - servicio: s3
+    titulo: S3
+    grupo: almacenamiento
+    que_es: >
+      Almacén de ficheros (objetos) en buckets. Un bucket tiene nombre único
+      en todo el mundo y vive en una región; puede guardar versiones, copiarse
+      a otra región y servir una web estática.
+    recursos: [bucket, mrap]
+  - servicio: efs
+    titulo: EFS
+    grupo: almacenamiento
+    que_es: >
+      Un disco de red compartido (nfs) que varias máquinas o contenedores
+      montan a la vez. Crece solo con lo que se guarda.
+    recursos: [efs]
+  - servicio: cloudwatch
+    titulo: CloudWatch
+    grupo: gestión
+    que_es: >
+      Métricas, registros y alarmas. Una alarma mira una métrica (la cpu de
+      una máquina) y avisa o actúa cuando pasa de un umbral.
+    recursos: [alarma]
+  - servicio: sns
+    titulo: SNS
+    grupo: gestión
+    que_es: >
+      Avisos: quien se suscribe a un tema (un correo, por ejemplo) recibe lo
+      que se publica en él.
+    recursos: [tema-sns]
+  - servicio: budgets
+    titulo: Budgets
+    grupo: gestión
+    que_es: >
+      Presupuestos: un tope de gasto para la cuenta, con aviso por correo
+      cuando se llega a un tanto por ciento.
+    recursos: [presupuesto]
+  - servicio: iam
+    titulo: IAM
+    grupo: gestión
+    que_es: >
+      Quién eres y qué puedes hacer: usuarios, roles y permisos. Un rol es
+      lo que deja a un servicio (una tarea de ecs) actuar en tu nombre.
+
 # orden de los grupos en la lista de recetas
 grupos: [redes, cómputo, balanceo, contenedores y lotes, almacenamiento, costes, varios]
 

@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 )
 
@@ -124,9 +125,71 @@ func estadoEjecucion(e *ejecucion.Ejecucion) string {
 	return fmt.Sprintf("%s · %d de %d", e.Estado, e.Hechos(), len(e.Pasos))
 }
 
+// fichaEjecucion es la ficha de una ejecución, para acordarse de qué se
+// hizo: qué receta, dónde, con qué valores cambiados y qué creó cada paso.
+func fichaEjecucion(e *ejecucion.Ejecucion, ahora time.Time, n int) []string {
+	out := cabeceraFicha(e.Titulo, nil, n)
+	ps := []Par{
+		{"ejecución", e.Numero + " · " + ejecucion.Cuando(e.Inicio, ahora)},
+		{"estado", estadoEjecucion(e)},
+		{"dónde", strings.Join(noVacios(e.Contexto, e.Region, contexto.CuentaCorta(e.Cuenta)), " · ")},
+	}
+	if e.Variante != "" {
+		ps = append(ps, Par{"variante", e.Variante})
+	}
+	var tuyos []string
+	for _, v := range e.Valores {
+		if v.Origen == "tú" {
+			dato := v.Dato.Texto
+			if v.Dato.EsLista {
+				dato = strings.Join(v.Dato.Lista, ", ")
+			}
+			tuyos = append(tuyos, v.Nombre+"="+dato)
+		}
+	}
+	if len(tuyos) > 0 {
+		ps = append(ps, Par{"cambiaste", strings.Join(tuyos, " · ")})
+	}
+	out = append(out, pares(ps, n)...)
+	if len(e.Pasos) > 0 {
+		out = append(out, "", gris("lo que hizo"))
+	}
+	for _, p := range e.Pasos {
+		marca := gris("·")
+		switch {
+		case p.Estado == ejecucion.Fallado:
+			marca = amarillo("✗")
+		case p.Estado.Terminado():
+			marca = texto("✓")
+		}
+		linea := p.Titulo
+		if r := resumenPaso(p); r != "" {
+			linea += " · " + r
+		}
+		for i, l := range partir(linea, n-2) {
+			if i > 0 {
+				marca = " "
+			}
+			out = append(out, marca+" "+texto(l))
+		}
+	}
+	return out
+}
+
+// noVacios deja los textos que no están vacíos.
+func noVacios(ts ...string) []string {
+	var out []string
+	for _, t := range ts {
+		if t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func (v *Ejecuciones) Pintar(a *App) string {
 	var b strings.Builder
-	b.WriteString(cabecera("ejecuciones", v.linea, v.real) + "\n\n")
+	b.WriteString(a.cabecera("ejecuciones", v.linea, v.real) + "\n\n")
 	b.WriteString(titulo("010", "ejecuciones", "") + "\n\n")
 	switch {
 	case !v.cargado:
@@ -136,26 +199,31 @@ func (v *Ejecuciones) Pintar(a *App) string {
 	case len(v.ejs) == 0:
 		b.WriteString("  " + gris("ninguna") + "\n")
 	}
-	var fs []Fila
+	// La lista lleva el número y la receta; lo demás (cuándo, estado,
+	// contexto, lo que creó) se lee en la ficha.
 	ahora := time.Now()
-	for _, e := range v.ejs {
-		f := Fila{Clave: e.Numero, Valor: rellenar(e.Titulo, anchoTitulos(v.ejs)+3) + ejecucion.Cuando(e.Inicio, ahora), Estado: estadoEjecucion(e), Origen: e.Contexto, OrigenLibre: true}
-		f.Aviso = e.Estado == ejecucion.AMedias
-		fs = append(fs, f)
+	var lineas []string
+	for i, e := range v.ejs {
+		marca := "  "
+		if i == v.cursor {
+			marca = amarillo("▸") + " "
+		}
+		titulo := texto(e.Titulo)
+		if e.Estado == ejecucion.AMedias {
+			titulo = amarillo(e.Titulo)
+		}
+		lineas = append(lineas, "  "+marca+texto(e.Numero)+"  "+titulo)
 	}
-	for _, l := range filas(fs, v.cursor) {
+	ficha := func(int) []string { return nil }
+	if v.cursor < len(v.ejs) {
+		e := v.ejs[v.cursor]
+		ficha = func(n int) []string { return fichaEjecucion(e, ahora, n) }
+	}
+	for _, l := range a.columnas(lineas, v.cursor, 8, ficha) {
 		b.WriteString(l + "\n")
 	}
-	b.WriteString("\n" + pie("enter ver", "s seguir", "b comprobar", "o órdenes", "L limpiar", "q salir") + "\n")
+	b.WriteString("\n" + a.pie("enter ver", "s seguir", "b comprobar", "o órdenes", "L limpiar", "esc inicio", "q salir") + "\n")
 	return b.String()
-}
-
-func anchoTitulos(ejs []*ejecucion.Ejecucion) int {
-	n := 0
-	for _, e := range ejs {
-		n = max(n, ancho(e.Titulo))
-	}
-	return n
 }
 
 // -----------------------------------------------------------------------------
@@ -202,7 +270,7 @@ func (v *Detalle) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Detalle) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(cabecera("ejecuciones", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("ejecuciones", linea, real) + "\n\n")
 	b.WriteString(titulo("010", "ejecución "+v.ej.Numero, v.r.Titulo()+" · "+estadoEjecucion(v.ej)) + "\n\n")
 	plan := planDe(v.r)
 	pasos := map[string]*estadoPaso{}
@@ -228,7 +296,7 @@ func (v *Detalle) Pintar(a *App) string {
 		pasos[p.ID] = e
 	}
 	b.WriteString(pintarPasos(plan, pasos, v.todas, false, 0))
-	b.WriteString("\n" + pie("s seguir", "v ver órdenes", "o órdenes", "L limpiar", "esc volver") + "\n")
+	b.WriteString("\n" + a.pie("s seguir", "v ver órdenes", "o órdenes", "L limpiar", "esc volver") + "\n")
 	return b.String()
 }
 
@@ -280,7 +348,7 @@ func (v *Limpiar) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 func (v *Limpiar) Pintar(a *App) string {
 	var b strings.Builder
 	linea, real := v.r.Linea()
-	b.WriteString(cabecera("ejecuciones", linea, real) + "\n\n")
+	b.WriteString(a.cabecera("ejecuciones", linea, real) + "\n\n")
 	b.WriteString(titulo("010", "limpiar", "ejecución "+v.ej.Numero+" · "+v.r.Titulo()) + "\n\n")
 	var pend []ejecucion.Deshacer
 	for _, d := range v.ej.Deshacer() {
@@ -313,7 +381,7 @@ func (v *Limpiar) Pintar(a *App) string {
 		b.WriteString("\n  " + gris("no se toca: nada que esta ejecución no haya creado") + "\n\n")
 	}
 	b.WriteString("  " + amarillo("escribe "+v.ej.Numero+" para borrar: ") + texto(v.entrada) + amarillo("▏") + "\n\n")
-	b.WriteString(pie("V ver órdenes", "esc volver") + "\n")
+	b.WriteString(a.pie("V ver órdenes", "esc volver") + "\n")
 	return b.String()
 }
 

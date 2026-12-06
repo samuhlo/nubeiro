@@ -1,5 +1,8 @@
 pieza: ruta-peering
 titulo: añadir ruta por un peering
+describe: >
+  Añade a una tabla de rutas el camino hacia el rango de otra VPC por una
+  conexión de peering.
 sobre: tabla-rutas
 grupo: redes
 valores:

@@ -1,5 +1,8 @@
 pieza: nacl-regla-ping-salida
 titulo: dejar pasar el ping (salida) en una nacl
+describe: >
+  Añade a una NACL la regla de salida que deja pasar el ping (ICMP) hacia un
+  destino.
 sobre: nacl
 grupo: redes
 valores:

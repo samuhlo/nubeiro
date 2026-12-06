@@ -1,5 +1,8 @@
 pieza: igw-crear
 titulo: crear un internet gateway
+describe: >
+  Crea un internet gateway y lo asocia a una VPC: la puerta por la que sus
+  subredes pueden salir a internet y recibir de fuera.
 sobre: vpc
 grupo: redes
 resumen: la puerta de la vpc a internet

@@ -194,11 +194,31 @@ const (
 type Preferencias struct {
 	// VerOrdenes: con «siempre», las órdenes salen sin pulsar «v».
 	VerOrdenes Cuando `yaml:"ver_ordenes"`
+	// RecetasPor: cómo se agrupan las recetas al abrir su lista: «tema»,
+	// «módulo» o «servicio».
+	RecetasPor string `yaml:"recetas_por"`
+}
+
+// RecetasPorValidos son las maneras de agrupar las recetas.
+var RecetasPorValidos = []string{"tema", "módulo", "servicio"}
+
+// LeerRecetasPor entiende una manera de agrupar, con o sin tilde; vacía es
+// la primera.
+func LeerRecetasPor(texto string) (string, bool) {
+	switch texto {
+	case "", "tema":
+		return "tema", true
+	case "modulo", "módulo":
+		return "módulo", true
+	case "servicio":
+		return "servicio", true
+	}
+	return "", false
 }
 
 // LeerPreferencias lee preferencias.yaml; si no existe, valen las de serie.
 func LeerPreferencias(r Rutas) (Preferencias, error) {
-	p := Preferencias{VerOrdenes: APeticion}
+	p := Preferencias{VerOrdenes: APeticion, RecetasPor: RecetasPorValidos[0]}
 	datos, err := os.ReadFile(r.ArchivoPreferencias())
 	if errors.Is(err, fs.ErrNotExist) {
 		return p, nil
@@ -217,5 +237,10 @@ func LeerPreferencias(r Rutas) (Preferencias, error) {
 		return p, fmt.Errorf("%s: ver_ordenes «%s» no vale; es «%s» o «%s»",
 			r.ArchivoPreferencias(), p.VerOrdenes, APeticion, Siempre)
 	}
+	por, vale := LeerRecetasPor(p.RecetasPor)
+	if !vale {
+		return p, fmt.Errorf("%s: recetas_por «%s» no vale; es «tema», «módulo» o «servicio»", r.ArchivoPreferencias(), p.RecetasPor)
+	}
+	p.RecetasPor = por
 	return p, nil
 }

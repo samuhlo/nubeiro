@@ -1,5 +1,8 @@
 pieza: vpc-dns
 titulo: activar nombres dns
+describe: >
+  Activa en una VPC los nombres DNS: sus máquinas reciben un nombre además
+  de la IP.
 sobre: vpc
 grupo: redes
 valores:

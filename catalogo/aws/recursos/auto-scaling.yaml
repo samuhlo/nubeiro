@@ -1,6 +1,9 @@
 # Tipo de recurso «auto-scaling» para el explorador. Formato en docs/design/recetas.md.
 recurso: auto-scaling
 titulo: auto scaling
+que_es: >
+  Un grupo de máquinas iguales que AWS mantiene entre un mínimo y un máximo,
+  y repone si alguna se cae.
 plural: grupos de auto scaling
 grupo: balanceo
 orden: 3

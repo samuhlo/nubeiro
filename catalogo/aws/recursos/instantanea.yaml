@@ -1,6 +1,9 @@
 # Tipo de recurso «instantanea» para el explorador. Formato en docs/design/recetas.md.
 recurso: instantanea
 titulo: instantánea
+que_es: >
+  La copia de un volumen en un momento dado. De ella se puede sacar un
+  volumen nuevo o una AMI.
 plural: instantáneas
 grupo: cómputo
 orden: 3
