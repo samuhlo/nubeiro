@@ -991,7 +991,11 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 			// GUARD -> El plan no escribe nada: el fichero se prepara (así
 			// salen sus errores) y se enseña dónde iría.
 			e.EscribirFichero = func(nombre string, _ []byte) (string, error) { return "ficheros/" + nombre, nil }
-			for _, plantilla := range []string{sp.Existe, sp.OrdenCon(e.Form.Cumple), ordenEspera(sp.Espera)} {
+			existe := sp.Existe
+			if sp.SoloLee() {
+				existe = "" // la misma orden que la del paso: sale una vez
+			}
+			for _, plantilla := range []string{existe, sp.OrdenCon(e.Form.Cumple), ordenEspera(sp.Espera)} {
 				if plantilla == "" {
 					continue
 				}

@@ -669,6 +669,37 @@ pasos:
 	}
 }
 
+// Un paso que solo lee (su «existe» es su misma orden) sale una vez en el
+// plan, como en el guion y en «receta leer».
+func TestElPlanNoRepiteLaOrdenDeUnPasoQueSoloLee(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/ip/receta.yaml": {Data: []byte(`receta: ip
+titulo: ip
+pasos:
+  - id: ip
+    existe: aws ec2 describe-instances --instance-ids i-1
+    guarda_si_existe: { ip: "Reservations[0].Instances[0].PublicIpAddress" }
+    orden: aws ec2 describe-instances --instance-ids i-1
+    guarda: { ip: "Reservations[0].Instances[0].PublicIpAddress" }
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["ip"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	plan, err := b.motor.Plan("ip", f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan) != 1 || len(plan[0].Ordenes) != 1 {
+		t.Errorf("órdenes: %q", plan[0].Ordenes)
+	}
+}
+
 const recetaNacl = `receta: nacl
 titulo: nacl
 valores:
