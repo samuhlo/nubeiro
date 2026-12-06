@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/plano"
@@ -72,11 +73,23 @@ func (a *app) opciones(args []string) int {
 		}
 		return a.enseñarOpcion(o, *comoJSON)
 	}
-	o, err := hogar.CambiarOpcion(a.rutas, sueltos[0], sueltos[1])
+	o, err := a.cambiarOpcion(sueltos[0], sueltos[1])
 	if err != nil {
 		return a.opcionNoVale(err)
 	}
 	return a.enseñarOpcion(o, *comoJSON)
+}
+
+// cambiarOpcion cambia una opción desde cualquier sitio (la orden, la
+// pantalla). Las de ia se miran antes contra los motores, que el hogar no
+// conoce.
+func (a *app) cambiarOpcion(clave, dato string) (hogar.Opcion, error) {
+	if strings.HasPrefix(clave, "ia.") {
+		if err := a.validarIA(clave, dato); err != nil {
+			return hogar.Opcion{}, err
+		}
+	}
+	return hogar.CambiarOpcion(a.rutas, clave, dato)
 }
 
 func filaOpcion(o hogar.Opcion) plano.Fila {
@@ -100,6 +113,10 @@ func (a *app) enseñarOpcion(o hogar.Opcion, comoJSON bool) int {
 // no se puede guardar: es la orden la que no se entiende, así que sale con 2.
 func (a *app) opcionNoVale(err error) int {
 	var nv *hogar.NoVale
+	var eo *errorOrden
+	if errors.As(err, &eo) {
+		return a.informar(err)
+	}
 	if !errors.As(err, &nv) {
 		return a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
 	}

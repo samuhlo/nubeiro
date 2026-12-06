@@ -22,6 +22,8 @@ func (a *app) doctor() int {
 		Ahora:       a.ahora(),
 	})
 
+	filas = append(filas, a.doctorIA()...)
+
 	fmt.Fprintln(a.sal, "nubeiro · doctor · "+version)
 	salida := make([]plano.Fila, len(filas))
 	for i, f := range filas {

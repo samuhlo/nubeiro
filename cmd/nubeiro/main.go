@@ -180,6 +180,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.opciones(args[1:])
 	case "identidad":
 		return a.identidades(args[1:])
+	case "ia":
+		return a.ia(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -235,7 +237,10 @@ func (a *app) ayuda() int {
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
 
-// con ia (el agente de preferencias.yaml; propone, no lanza nada)
+// con ia (propone, no lanza nada)
+  nubeiro ia                  los motores de ia: si su programa está, si su sesión vale y cuál
+                              se usa (--json)
+  nubeiro ia motor <nombre>   elige con cuál se pregunta: claude, openai o uno tuyo
   nubeiro enunciado <fichero> de un enunciado (texto o pdf) saca qué receta lo cubre, qué queda
                               fuera y una hoja de valores con sus nombres (--receta r · -o hoja)
   nubeiro pregunta <texto>    pregunta cómo hacer algo con nubeiro

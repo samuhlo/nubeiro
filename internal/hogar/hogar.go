@@ -34,6 +34,13 @@ func (r Rutas) ArchivoPerfil() string       { return filepath.Join(r.Config, "pe
 func (r Rutas) ArchivoPreferencias() string { return filepath.Join(r.Config, "preferencias.yaml") }
 func (r Rutas) ArchivoContextos() string    { return filepath.Join(r.Config, "contextos.yaml") }
 
+// ArchivoIA son los motores de ia propios, que ganan a los de serie.
+func (r Rutas) ArchivoIA() string { return filepath.Join(r.Config, "ia.yaml") }
+
+// CarpetaIA es la carpeta de un motor de ia: ahí guarda su sesión el programa
+// que no usa la suya de siempre, para no mezclarla con la de otro uso.
+func (r Rutas) CarpetaIA(motor string) string { return filepath.Join(r.Config, "ia", motor) }
+
 // Abrir prepara el hogar: crea las carpetas que falten, escribe perfil y
 // preferencias desde las plantillas si no existen, y los lee. Lo que ya
 // existe no se toca: solo cambia al cambiar una opción (opciones.go).
