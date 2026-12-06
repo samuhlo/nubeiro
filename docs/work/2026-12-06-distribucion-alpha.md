@@ -1,9 +1,9 @@
 # nubeiro · repositorio, instalador y primera alpha
 
-Estado: activo · Rama: distribucion · Tests: `go test ./...` (`make test`); al cerrar T7, `scripts/check.sh` y `scripts/installer-e2e.sh`
-Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo»). Integrar v1 en `main` (D5, sin respuesta) y publicar el tag se preguntan con la candidata lista.
+Estado: activo · Rama: distribucion (integrada en `main` con la PR #1; T15 irá en su propia rama) · Tests: `scripts/check.sh` y `scripts/installer-e2e.sh`
+Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo») y, el mismo día, «Integra y publica».
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
-Siguiente: Samu decide D5 (integrar la PR #1) y pide el tag `v0.1.0-alpha.1`; al publicarse se comprueban T12 y T14.
+Siguiente: T15, el aviso de versión nueva, para la `0.1.0-alpha.2`. Al prepararla, `VERSION` y `bootstrap_tag` de `install.sh` cambian juntos.
 
 Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
 
@@ -27,7 +27,7 @@ De Samu (2026-12-06):
 - **D2 · El número de cuenta del instituto:** sustituido por `<cuenta>` en todo el historial antes del primer push. La copia de antes está en `.git/nubeiro-antes-de-reescribir.bundle`, solo en este equipo.
 - **D3 · Plataformas de la alpha:** `linux-amd64` y `darwin-arm64`, como n_ein. macOS se publica como «comprobado en CI, sin uso diario». El ADR 0004 sigue valiendo: nada se diseña para Windows.
 - **D4 · Licencia:** MIT, también en n_ein («metele el MIT a nein de paso»).
-- **D5 · Cuándo entra v1 en `main`:** sin respuesta. Recomendado: ahora, por PR, sin esperar a T51 ni T38 (necesitan los labs); las notas de la alpha dicen qué está ejecutado en una cuenta real y qué no. Se pregunta en T13.
+- **D5 · Cuándo entra v1 en `main`:** ahora, por PR, sin esperar a T51 ni T38 («Integra y publica»). Las notas de la alpha dicen qué está ejecutado en una cuenta real y qué no; lo pendiente de v1 se hace en ramas desde `main`.
 
 Técnicas, decididas aquí:
 
@@ -58,9 +58,9 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - [x] T9 · README con el estilo de la casa — cabecera `./NUBEIRO.sh`, once secciones y `docs/assets/portada.svg`, sacada de la pantalla real con `scripts/captura.py`; enlaces relativos comprobados. La captura de una receta en pantalla queda para Samu: pide una terminal de verdad.
 - [x] T10 · Repositorio en GitHub — https://github.com/samuhlo/nubeiro público, `main` por defecto, temas, Pages con origen Actions y tags `v*` permitidos en su entorno, aviso de secretos y bloqueo al subir, Dependabot. `LICENSE` MIT en n_ein: PR samuhlo/n_ein#40.
 - [x] T11 · Comprobaciones en GitHub — run 47641101775 de la PR #1 en verde: Ubuntu 24.04 (con shellcheck), macOS 15 arm64, contenedores limpios de Arch y Ubuntu con el mismo binario, y el catálogo contra AWS CLI 2.37.9 de Arch; `main` exige esos cinco trabajos.
-- [ ] T12 · Publicación — `release.yml` y `publish.yml` escritos: el tag tiene que coincidir con `VERSION` y tener notas, se publican los mismos bytes que pasó la matriz, con procedencia firmada, prerelease si es alpha, y Pages después. Blocked by: T11 — espera: solo se ejercita con el primer tag (T14).
-- [ ] T13 · Candidata — notas en `docs/releases/0.1.0-alpha.1.md` y PR #1 abierta de `distribucion` a `main`, revisada (`review`) y corregida. Falta integrar (D5) y el recorrido en el Omarchy de Samu. Blocked by: T12 — espera: visto bueno de Samu para integrar.
-- [ ] T14 · `0.1.0-alpha.1` — tag, release, e instalación desde la URL real en contenedor limpio y en el equipo de Samu; `gh attestation verify` sobre lo descargado. Blocked by: T13 — espera: petición explícita de Samu.
+- [x] T12 · Publicación — run 47641693834 del tag `v0.1.0-alpha.1`: la matriz entera, `publish` y `pages` en verde; la release salió como prerelease y no como `latest`, con cinco adjuntos.
+- [x] T13 · Candidata — PR #1 integrada en `main` (`cea3165`) con sus cinco comprobaciones en verde, tras la revisión y sus correcciones. El recorrido en el Omarchy de Samu se hace ya con la versión publicada.
+- [x] T14 · `0.1.0-alpha.1` — https://github.com/samuhlo/nubeiro/releases/tag/v0.1.0-alpha.1; `curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash` instala la `0.1.0-alpha.1` en un hogar vacío de Omarchy y en un contenedor limpio de Arch con usuario sin privilegios (allí `doctor` dice que falta AWS CLI y la instalación termina bien); `gh attestation verify` acepta el binario, firmado por `publish.yml@refs/tags/v0.1.0-alpha.1`. Falta instalarla en el hogar real de Samu: lo hace él.
 - [ ] T15 · Aviso de versión nueva — la portada y `doctor` consultan las releases del canal sin bloquear, con caché de seis horas, y ofrecen actualizar. Sale en la alpha.2. Blocked by: T14.
 
 ## Registro
@@ -70,3 +70,4 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - 2026-12-06 · Samu: «1 publico 2 lo que recomiendes 3 lo que recomiendes  4 lo que recomiendes ( metele el MIT a nein de paso ). Hazlo». La quinta decisión quedó sin respuesta.
 - 2026-12-06 · Revisión propia antes de la candidata: `--canal` con `--version` se ignoraba en silencio, `desinstalar --todo` borraba lo del usuario sin confirmar, bajar a una versión concreta sacaba de preview y `docs/design/` describía órdenes y carpetas de antes. Corregido en `5df1b93`.
 - 2026-12-06 · Sin comprobar hasta que exista un tag: `release.yml`, `publish.yml`, la procedencia firmada y el despliegue de Pages. No hay forma de ensayarlos sin publicar.
+- 2026-12-06 · Samu: «Integra y publica». Publicada la `0.1.0-alpha.1`. Dependabot abrió las PR #2 a #6 con subidas de versión mayor de acciones; cuatro de ellas (attest, configure-pages, upload-pages-artifact, deploy-pages) solo se ejercitan al publicar, así que su comprobación en verde no las prueba.
