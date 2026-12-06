@@ -39,10 +39,10 @@ func EscribirTarifa(datos []byte, fecha, fuente string, conceptos map[string]Con
 		if n == nil || n.Kind != yaml.MappingNode {
 			return nil, fmt.Errorf("la tarifa no tiene el concepto «%s»", nombre)
 		}
-		quitar(n, "precio")
-		quitar(n, "tramos")
+		// El precio nuevo va donde estaba el viejo (antes de «pide»).
+		donde := min(quitar(n, "precio"), quitar(n, "tramos"))
 		if c.Precio != nil {
-			poner(n, "precio", numeroYAML(*c.Precio))
+			meter(n, donde, "precio", numeroYAML(*c.Precio))
 			continue
 		}
 		// Un concepto escrito en una línea pasa a varias para que sus
@@ -57,7 +57,7 @@ func EscribirTarifa(datos []byte, fecha, fuente string, conceptos map[string]Con
 			m.Content = append(m.Content, escalar("precio"), numeroYAML(tr.Precio))
 			lista.Content = append(lista.Content, m)
 		}
-		poner(n, "tramos", lista)
+		meter(n, donde, "tramos", lista)
 	}
 	var b bytes.Buffer
 	enc := yaml.NewEncoder(&b)
@@ -96,11 +96,19 @@ func poner(m *yaml.Node, clave string, v *yaml.Node) {
 	m.Content = append(m.Content, escalar(clave), v)
 }
 
-func quitar(m *yaml.Node, clave string) {
+// quitar borra una clave de un mapa y da dónde estaba; si no estaba, el final.
+func quitar(m *yaml.Node, clave string) int {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if m.Content[i].Value == clave {
 			m.Content = append(m.Content[:i], m.Content[i+2:]...)
-			return
+			return i
 		}
 	}
+	return len(m.Content)
+}
+
+// meter pone una clave nueva en esa posición del mapa.
+func meter(m *yaml.Node, i int, clave string, v *yaml.Node) {
+	i = min(i, len(m.Content))
+	m.Content = append(m.Content[:i], append([]*yaml.Node{escalar(clave), v}, m.Content[i:]...)...)
 }

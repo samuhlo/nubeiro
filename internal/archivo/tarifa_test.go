@@ -75,3 +75,14 @@ func TestEscribirTarifaPasaDeTramosAPrecio(t *testing.T) {
 		t.Errorf("sin fuente nueva se queda la que había: %q", tf.Fuente)
 	}
 }
+
+func TestEscribirTarifaDejaElPrecioEnSuSitio(t *testing.T) {
+	p := 0.0125
+	datos, err := EscribirTarifa([]byte("tarifa: x\nconceptos:\n  a:\n    unidad: GB\n    precio: 0.01\n    pide: { servicio: S }\n"), "2026-12-06", "", map[string]Concepto{"a": {Precio: &p}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(datos), "unidad: GB\n    precio: 0.0125\n    pide:") {
+		t.Errorf("el precio no está donde estaba:\n%s", datos)
+	}
+}
