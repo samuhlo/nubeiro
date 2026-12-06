@@ -353,7 +353,6 @@ func TestEmuladorArrancarSobreUnoEnMarchaSoloReponeElPerfil(t *testing.T) {
 	p := nuevaPrueba(t)
 	arranca, _ := equipoConDocker(t, p)
 	p.responde(dockerCorre, "d6f1a7f6a303\n")
-	delete(p.doble.Secuencias, "")
 	p.doble.Secuencias = nil
 	if codigo := p.correr("emulador", "arrancar"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
@@ -531,5 +530,32 @@ func TestDoctorMiraElEmuladorSoloSiHayContextoDeEmulador(t *testing.T) {
 	p.hay = func(programa string) bool { return programa != "docker" }
 	if codigo := p.correr("doctor"); codigo != 1 || !strings.Contains(p.err.String()+p.sal.String(), "[ERR] :: FALTA_PROGRAMA :: comprobación: emulador · reason: «docker» no está instalado y el emulador lo necesita") {
 		t.Errorf("sin docker: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+}
+
+// BLINDAJE -> Un perfil «emulador» que ya existía y no apunta a este equipo
+// es de otra cosa, quizá con claves de verdad: arrancar no lo pisa.
+func TestEmuladorArrancarNoPisaUnPerfilAjeno(t *testing.T) {
+	p := nuevaPrueba(t)
+	arranca, _ := equipoConDocker(t, p)
+	p.responde("aws configure list-profiles", "academy\nud4\nemulador\n")
+	p.responde("aws configure get region --profile emulador", "eu-west-1\n")
+	p.falla(endpointEmulador, 1, "")
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 {
+		t.Errorf("código %d\n%s", codigo, p.sal)
+	}
+	if got, want := p.err.String(), "[ERR] :: EMULADOR_SIN_PERFIL :: paso: perfil · reason: ya hay un perfil «emulador» que no es de un emulador y nubeiro no lo pisa; bórralo o renómbralo en ~/.aws\n"; got != want {
+		t.Errorf("errores = %q", got)
+	}
+	if p.pedida(arranca) || slices.ContainsFunc(p.doble.Pedidas, func(l string) bool { return strings.HasPrefix(l, "aws configure set") }) {
+		t.Errorf("no tenía que arrancar ni escribir: %q", p.doble.Pedidas)
+	}
+
+	// El suyo, aunque haya perdido el endpoint, sí lo rehace: es el arreglo
+	// que nubeiro aconseja.
+	escribirPropia(t, p, "contextos.yaml", "contextos:\n  emulador:\n    proveedor: aws\n    perfil: emulador\n    region: us-east-1\n    clase: emulador\n    real: no\n")
+	p.responde(endpointEmulador, "https://127.0.0.1:9297\n")
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 || !p.pedida(arranca) {
+		t.Errorf("el suyo sí: código %d\n%s%s", codigo, p.sal, p.err)
 	}
 }

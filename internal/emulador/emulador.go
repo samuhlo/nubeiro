@@ -43,6 +43,9 @@ type Motor struct {
 	Dormir   func(ctx context.Context, d time.Duration) error
 	Ahora    func() time.Time
 	Leer     func(ruta string) ([]byte, error)
+	// Conocido: ya hay guardado un contexto de emulador con ese perfil, así
+	// que el perfil es suyo y se puede rehacer.
+	Conocido bool
 	// Avisar recibe lo que tarda mientras pasa (construir la imagen).
 	Avisar func(contexto.Paso)
 }
@@ -267,6 +270,12 @@ func (m *Motor) Arrancar(ctx context.Context, reconstruir bool) ([]contexto.Paso
 	if err := m.faltan(); err != nil {
 		return nil, c.Guardado, err
 	}
+	// BLINDAJE -> Un perfil con ese nombre que nubeiro no puso y que no apunta
+	// aquí es de otra cosa, quizá con claves de verdad: no se pisa.
+	if clase := m.Proveedor.Contextos.Clases[m.Def.Clase]; !m.Conocido && contexto.PerfilAjeno(ctx, m.Libre, m.Proveedor, clase, c.Perfil) {
+		return nil, c.Guardado, &Fallo{Codigo: "EMULADOR_SIN_PERFIL", Clave: "paso", Valor: "perfil",
+			Razon: "ya hay un perfil «" + c.Perfil + "» que no es de un emulador y nubeiro no lo pisa; bórralo o renómbralo en " + m.Def.Perfil.Donde}
+	}
 	origen := m.Def.Programas[0]
 	var pasos []contexto.Paso
 	corria, mostrada, err := m.corre(ctx)
@@ -402,7 +411,7 @@ func (m *Motor) perfil(ctx context.Context, c contexto.Contexto) (contexto.Paso,
 	}
 	datos, err := m.Leer(ruta)
 	if err != nil {
-		return mal("no se leen las claves de este arranque: " + err.Error())
+		return mal("no se leen las claves de este arranque: " + err.Error() + " · si lo arrancó otro, «nubeiro emulador vaciar» lo deja tuyo")
 	}
 	pegado, err := contexto.LeerPegado(string(datos), d.Claves)
 	if err != nil {

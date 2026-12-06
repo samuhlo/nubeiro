@@ -592,7 +592,7 @@ contextos:
 ```
 
 - La sesión de un contexto así dice `en marcha`, `parado`, `perfil de otro arranque` o `sin endpoint`, y no se conecta: `nubeiro conectar` contesta `NO_SE_CONECTA`.
-- Antes de cada orden del programa que nombre ese perfil, nubeiro pregunta el `endpoint`. Si no es `127.0.0.1`, `localhost` o `::1`, la orden no sale. Lo mirado vale diez segundos.
+- Antes de cada orden del programa que nombre ese perfil, nubeiro pregunta el `endpoint`. Si no es `127.0.0.1`, `localhost` o `::1`, la orden no sale. Lo mirado vale diez segundos. Si `contextos.yaml` no se puede leer, no sale ninguna orden que nombre un perfil.
 - Sin sesión, el fallo es `EMULADOR_PARADO` (no contesta) o `EMULADOR_SIN_PERFIL` (las claves o el certificado son de otro arranque, o el perfil no tiene endpoint), y los dos dicen cómo arrancarlo.
 - Un paso cuya orden empieza por un programa de `no_lanza` falla con `NO_SE_LANZA` y su porqué. Una comprobación así no falla: queda «a mano». `nubeiro entrar` y `copiar` contestan `NO_SE_LANZA`.
 
@@ -710,6 +710,7 @@ siembra:                      # lo que se crea tras cada arranque: el emulador n
 - En las órdenes se cambian `{home}`, `{carpeta}`, `{ficheros}`, `{puerto}`, `{imagen}`, `{contenedor}`, `{memoria}`, `{reposo}`, `{paquete}`, `{perfil}`, `{region}`, `{uid}`, `{gid}` y `{usuario}`; en `perfil.escribe`, además, cada clave de `credenciales`. Se sustituye argumento a argumento: una ruta con espacios sigue siendo un argumento.
 - `nubeiro emulador arrancar` hace, por este orden: `corre`; si no corría, `imagen.hay` (y `construye` si falta o con `--reconstruir`), `prepara` y `arranca`; `salud` hasta que diga lo suyo o pase `espera`; `perfil.escribe`; `siembra`, solo si lo arrancó él; y quién soy. Deja el contexto en `contextos.yaml` sin elegirlo.
 - Las órdenes del emulador y las que escriben el perfil no pasan por el guardia de los contextos de emulador (son las que dejan el perfil apuntando aquí); la siembra y el quién soy, sí.
+- Si AWS CLI ya tiene un perfil con el nombre de `contexto` que no apunta a este equipo y nubeiro no lo conoce como emulador, `arrancar` se niega (`EMULADOR_SIN_PERFIL`): es de otra cosa y no se pisa.
 - Las claves de un arranque son secretas: con `--ordenes` salen como `<oculto>`.
 - `siembra` se escribe como las órdenes de una receta: nubeiro les añade el perfil y la región.
 - Sus fallos: `FALTA_PROGRAMA`, `EMULADOR_NO_SE_MIRA`, `EMULADOR_NO_SE_CONSTRUYE`, `EMULADOR_NO_ARRANCA`, `EMULADOR_NO_CONTESTA` (para lo que arrancó y dice lo último del registro), `EMULADOR_SIN_PERFIL`, `EMULADOR_SIN_SEMBRAR` y `EMULADOR_NO_PARA`.

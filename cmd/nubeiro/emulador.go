@@ -127,8 +127,14 @@ func (a *app) motorEmulador() (*emulador.Motor, error) {
 			libre = a.lanzador
 		}
 		eq := a.equipo()
+		conocido := false
+		if arch, err := contexto.LeerArchivo(a.rutas.ArchivoContextos()); err == nil {
+			g, ok := arch.Contextos[n.Emulador.Valor.Contexto]
+			conocido = ok && g.Perfil == n.Emulador.Valor.Contexto && g.Clase == n.Emulador.Valor.Clase
+		}
 		return &emulador.Motor{
-			Def: n.Emulador.Valor, Proveedor: n.Proveedor,
+			Conocido: conocido,
+			Def:      n.Emulador.Valor, Proveedor: n.Proveedor,
 			Lanzador: a.lanzador, Libre: libre, Equipo: eq,
 			Hay:    a.tiene,
 			Dormir: a.esperar,

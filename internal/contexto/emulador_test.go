@@ -203,3 +203,24 @@ func TestElGuardiaTambienVeElPerfilEscritoConIgual(t *testing.T) {
 		t.Errorf("err = %v, pedidas = %q", err, d.Pedidas)
 	}
 }
+
+// Si no se sabe qué contextos hay, no se sabe cuál es de emulador: no sale
+// ninguna orden que nombre un perfil.
+func TestElGuardiaSeNiegaSiNoPuedeLeerLosContextos(t *testing.T) {
+	lab := "aws ec2 describe-vpcs --profile academy --region us-east-1 --output json"
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		lab:                           {Salida: []byte(`{"Vpcs":[]}`)},
+		"aws configure list-profiles": {Salida: []byte("academy\n")},
+	}}
+	g := guardiaDePrueba(d)
+	g.Contextos = func() (Archivo, error) {
+		return Archivo{}, errors.New("contextos.yaml: línea 1: el yaml no se entiende")
+	}
+	if _, err := g.Lanzar(context.Background(), orden.Peticion{Args: strings.Fields(lab)}); err == nil || !strings.Contains(err.Error(), "no se lanza nada") || slices.Contains(d.Pedidas, lab) {
+		t.Errorf("err = %v, pedidas = %q", err, d.Pedidas)
+	}
+	// Lo que no nombra ningún perfil sigue saliendo.
+	if _, err := g.Lanzar(context.Background(), orden.Peticion{Args: []string{"aws", "configure", "list-profiles"}}); err != nil {
+		t.Errorf("sin perfil: %v", err)
+	}
+}

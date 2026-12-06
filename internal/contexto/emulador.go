@@ -2,8 +2,10 @@ package contexto
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -75,7 +77,12 @@ func (g *Guardia) vigilar(ctx context.Context, p orden.Peticion) error {
 		if perfil == "" {
 			return nil
 		}
-		clase, es := g.claseEmulador(prov, perfil)
+		clase, es, err := g.claseEmulador(prov, perfil)
+		if err != nil {
+			// BLINDAJE -> Sin saber qué contextos hay no se sabe cuál es de
+			// emulador: lo que nombra un perfil no sale.
+			return fmt.Errorf("no se pueden leer los contextos (%w); no se lanza nada", err)
+		}
 		if !es {
 			return nil
 		}
@@ -85,20 +92,20 @@ func (g *Guardia) vigilar(ctx context.Context, p orden.Peticion) error {
 }
 
 // claseEmulador dice si ese perfil es el de un contexto de emulador.
-func (g *Guardia) claseEmulador(prov archivo.Proveedor, perfil string) (archivo.Clase, bool) {
+func (g *Guardia) claseEmulador(prov archivo.Proveedor, perfil string) (archivo.Clase, bool, error) {
 	arch, err := g.Contextos()
 	if err != nil {
-		return archivo.Clase{}, false
+		return archivo.Clase{}, false, err
 	}
 	for _, c := range arch.Contextos {
 		if c.Proveedor != prov.Proveedor || c.Perfil != perfil {
 			continue
 		}
 		if clase := prov.Contextos.Clases[c.Clase]; clase.Emulador {
-			return clase, true
+			return clase, true, nil
 		}
 	}
-	return archivo.Clase{}, false
+	return archivo.Clase{}, false, nil
 }
 
 func (g *Guardia) apuntaAqui(ctx context.Context, clase archivo.Clase, perfil string) error {
@@ -127,6 +134,20 @@ func (g *Guardia) apuntaAqui(ctx context.Context, clase archivo.Clase, perfil st
 	g.mirado[perfil] = g.Ahora()
 	g.mu.Unlock()
 	return nil
+}
+
+// PerfilAjeno dice si el programa ya tiene un perfil con ese nombre que no
+// apunta a este equipo: uno que no es de un emulador.
+func PerfilAjeno(ctx context.Context, l orden.Lanzador, p archivo.Proveedor, clase archivo.Clase, perfil string) bool {
+	perfiles, err := lineas(ctx, l, p.Contextos.Perfiles, perfil)
+	if err != nil || !slices.Contains(perfiles, perfil) {
+		return false
+	}
+	endpoint := ""
+	if r, err := lineas(ctx, l, clase.Endpoint, perfil); err == nil && len(r) > 0 {
+		endpoint = r[0]
+	}
+	return !EsEsteEquipo(endpoint)
 }
 
 // EsEsteEquipo dice si una dirección («https://127.0.0.1:9297») es de este
