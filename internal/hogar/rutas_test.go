@@ -37,3 +37,14 @@ func TestRutasIgnoranXDGRelativo(t *testing.T) {
 		t.Errorf("config = %q", r.Config)
 	}
 }
+
+func TestRutasDelPrograma(t *testing.T) {
+	r := RutasDe(entorno(map[string]string{"HOME": "/home/samu"}))
+	if r.Programa != "/home/samu/.local/share/nubeiro" || r.Enlaces != "/home/samu/.local/bin" {
+		t.Errorf("rutas = %+v", r)
+	}
+	r = RutasDe(entorno(map[string]string{"HOME": "/home/samu", "XDG_DATA_HOME": "/x/data"}))
+	if r.Programa != "/x/data/nubeiro" || r.Enlaces != "/home/samu/.local/bin" {
+		t.Errorf("rutas = %+v", r)
+	}
+}

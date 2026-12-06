@@ -21,6 +21,7 @@ import (
 
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
+	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/plano"
@@ -42,6 +43,7 @@ type app struct {
 	editor     string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
 	hay        func(programa string) bool                       // nil: lo busca en PATH
 	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
+	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
 
 	lector   *bufio.Reader
 	lectorDe io.Reader
@@ -69,6 +71,7 @@ func main() {
 			}
 		}
 	}
+	a.entrega = instaladorDelSistema(a.rutas)
 	a.tty = term.IsTerminal(os.Stdout.Fd())
 	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
 		a.leerOculto = func() (string, error) {
@@ -124,6 +127,12 @@ func (a *app) ejecutar(args []string) int {
 		return a.borrar(args[1:])
 	case "tarifa":
 		return a.tarifa(args[1:])
+	case "instalar", "actualizar":
+		return a.instalar(args[0], args[1:])
+	case "volver":
+		return a.volver(args[1:])
+	case "desinstalar":
+		return a.desinstalar(args[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -168,6 +177,11 @@ func (a *app) ayuda() int {
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)
   nubeiro doctor              programa de cada nube y su versión, reloj, carpetas
+  nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
+      --canal preview|estable · --version <v> · --en-seco
+  nubeiro volver              vuelve a la versión anterior
+  nubeiro instalar            lo mismo que actualizar, también si aún no está instalado
+  nubeiro desinstalar         quita el programa; --todo quita además configuración y ejecuciones
   nubeiro version             la versión de nubeiro
   nubeiro ayuda               esto
 `)
