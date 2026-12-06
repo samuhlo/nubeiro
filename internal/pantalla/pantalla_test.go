@@ -35,6 +35,12 @@ type falsa struct {
 	renombradas [][2]string
 	noVale      error // lo que contesta CambiarOpcion, si algo
 
+	instalado bool // este nubeiro viene del instalador
+	anterior  string
+	novedad   Novedad
+	miradas   []Mirar // cómo se pidió cada Novedad
+	reabrir   bool
+
 	motoresIA    []MotorIA
 	modelosIA    []string
 	libreIA      bool
@@ -141,11 +147,23 @@ func (f *falsa) Inicio() DatosInicio {
 	}
 	return d
 }
+func (f *falsa) Novedad(m Mirar) Novedad {
+	f.miradas = append(f.miradas, m)
+	return f.novedad
+}
+func (f *falsa) Reabrir() bool { return f.reabrir }
 func (f *falsa) Sistema() DatosSistema {
 	d := DatosSistema{Falta: f.falta, Filas: []FilaSistema{
 		{Marca: "·", Clave: "nubeiro", Valor: "0.1.0", Origen: "sin instalador"},
 		{Marca: "✓", Clave: "aws", Valor: "2.37.9 · mínima 2.15", Origen: "aws --version"},
 	}}
+	if f.instalado {
+		d.Instalado, d.Anterior = true, f.anterior
+		d.Filas[0] = FilaSistema{Marca: "✓", Clave: "nubeiro", Valor: "0.1.0-alpha.3 · canal preview", Origen: "~/.local/share/nubeiro"}
+		if f.anterior != "" {
+			d.Filas[0].Valor += " · anterior " + f.anterior
+		}
+	}
 	if f.falta != "" {
 		d.Filas[1] = FilaSistema{Marca: "✗", Clave: "aws", Valor: "no instalado", Origen: "aws --version", Razon: "aws no está instalado o no está en PATH"}
 	}

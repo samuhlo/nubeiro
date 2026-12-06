@@ -84,6 +84,9 @@ func (h *Hogar) Opciones() []Opcion {
 		Opcion{Clave: "recetas_por", Dato: pr.RecetasPor, Origen: escrito(pr.datos, "preferencias", "recetas_por"), Apartado: "comportamiento",
 			Vale: RecetasPorValidos,
 			Que:  "Cómo se agrupan las recetas al abrir su lista. En la pantalla, m cambia de una a otra."},
+		Opcion{Clave: "mirar_versiones", Dato: siNo(pr.MiraVersiones()), Origen: escrito(pr.datos, "preferencias", "mirar_versiones"), Apartado: "comportamiento",
+			Vale: []string{"sí", "no"},
+			Que:  "Si al abrir la pantalla nubeiro mira si hay una versión más nueva en tu canal y lo dice. Es una petición a GitHub, como mucho cada seis horas."},
 		Opcion{Clave: "ia.motor", Dato: pr.IA.Motor, Origen: escrito(pr.datos, "preferencias", "ia", "motor"), Apartado: "ia",
 			Que: "Con qué programa de ia pregunta nubeiro (nubeiro ia). Vacío: no llama a ninguno."},
 		Opcion{Clave: "ia.modelo", Dato: pr.IA.Modelo, Origen: escrito(pr.datos, "preferencias", "ia", "modelo"), Apartado: "ia",
@@ -121,6 +124,13 @@ func (h *Hogar) SinOpcion(clave string) error {
 		return err
 	}
 	return &NoVale{Clave: clave, Desconocida: true, Razon: "no hay ninguna opción con ese nombre; mira «nubeiro opciones»"}
+}
+
+func siNo(b bool) string {
+	if b {
+		return "sí"
+	}
+	return "no"
 }
 
 // escrito dice de dónde sale un dato: de su archivo si la clave está escrita
@@ -380,6 +390,14 @@ func (h *Hogar) dondeVa(clave, dato string) (cambio, error) {
 		if !vale || dato == "" {
 			return noVale(c, "vale «tema», «módulo» o «servicio»")
 		}
+		return c, nil
+	case clave == "mirar_versiones":
+		c := cambio{prefs: true, ruta: []string{clave}, dato: dato}
+		v, err := archivo.LeerSiNo(dato)
+		if err != nil {
+			return noVale(c, "vale «sí» o «no»")
+		}
+		c.dato = siNo(bool(v))
 		return c, nil
 	case clave == "agente":
 		return cambio{prefs: true, ruta: []string{clave}, dato: dato}, nil

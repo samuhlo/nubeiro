@@ -220,6 +220,9 @@ type Preferencias struct {
 	Agente string `yaml:"agente"`
 	// IA es el motor de IA elegido, con su modelo y su esfuerzo.
 	IA IA `yaml:"ia"`
+	// MirarVersiones dice si al abrir la pantalla se pregunta al canal por
+	// una versión más nueva; sin poner, sí.
+	MirarVersiones *archivo.SiNo `yaml:"mirar_versiones"`
 
 	datos map[string]any // el archivo entero, para saber qué está escrito
 }
@@ -230,6 +233,11 @@ type IA struct {
 	Motor    string `yaml:"motor"`
 	Modelo   string `yaml:"modelo"`
 	Esfuerzo string `yaml:"esfuerzo"`
+}
+
+// MiraVersiones dice si se puede preguntar al canal por una versión nueva.
+func (p Preferencias) MiraVersiones() bool {
+	return p.MirarVersiones == nil || bool(*p.MirarVersiones)
 }
 
 // RecetasPorValidos son las maneras de agrupar las recetas.

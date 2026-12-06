@@ -39,6 +39,7 @@ type Inicio struct {
 	linea   string
 	real    bool
 	version string
+	novedad Novedad
 }
 
 type inicioCargado struct {
@@ -46,6 +47,7 @@ type inicioCargado struct {
 	linea   string
 	real    bool
 	version string
+	novedad Novedad
 }
 
 func (v *Inicio) Nombre() string { return "inicio" }
@@ -55,12 +57,24 @@ func (v *Inicio) Cargar(a *App) tea.Msg {
 	// guardada; al revés se preguntaría dos veces.
 	datos := a.F.Inicio()
 	linea, real := a.F.Linea()
-	return inicioCargado{datos: datos, linea: linea, real: real, version: a.F.Version()}
+	return inicioCargado{datos: datos, linea: linea, real: real, version: a.F.Version(), novedad: a.F.Novedad(LoSabido)}
+}
+
+// aviso es lo que el inicio dice bajo la línea de contexto: lo que falta para
+// trabajar o, si no falta nada, que hay una versión nueva.
+func (v *Inicio) aviso() string {
+	if v.datos.Aviso != "" || !v.novedad.Hay {
+		return v.datos.Aviso
+	}
+	return "nubeiro " + v.novedad.Version + " disponible · s para actualizar"
 }
 
 // entradas es el menú, en el orden de las vistas de arriba (el de tab).
 func (v *Inicio) entradas() []entradaInicio {
 	d := v.datos
+	if d.Aviso == "" && v.novedad.Hay {
+		d.Sistema = "hay " + v.novedad.Version
+	}
 	return []entradaInicio{
 		{"montar", "Recetas", d.Recetas, "r", "recetas",
 			"Una práctica entera, paso a paso: eliges la receta, cambias lo que pide el enunciado y nubeiro la monta. Cada una dice qué servicios usa y lleva su esquema."},
@@ -79,14 +93,19 @@ func (v *Inicio) entradas() []entradaInicio {
 		{"ajustes", "Opciones", d.Opciones, "o", "opciones",
 			"Tu nubeiro, sin abrir archivos: quién eres y con qué identidad, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto y con qué ia preguntas."},
 		{"ajustes", "Sistema", d.Sistema, "s", "sistema",
-			"El equipo: aws cli y su versión, el reloj, las carpetas y la versión de nubeiro. Instala lo que falta y actualiza."},
+			"El equipo: aws cli y su versión, el reloj, las carpetas y la versión de nubeiro. Instala lo que falta, dice si hay versión nueva y actualiza o vuelve a la anterior."},
 	}
 }
 
 func (v *Inicio) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case inicioCargado:
-		v.datos, v.linea, v.real, v.version, v.cargado = m.datos, m.linea, m.real, m.version, true
+		v.datos, v.linea, v.real, v.version, v.novedad, v.cargado = m.datos, m.linea, m.real, m.version, m.novedad, true
+		// La versión nueva se pregunta aparte, y solo si lo sabido es viejo:
+		// el inicio no espera a la red.
+		return func() tea.Msg { return novedadMirada{a.F.Novedad(SiHaceFalta)} }
+	case novedadMirada:
+		v.novedad = m.novedad
 	case tea.KeyPressMsg:
 		es := v.entradas()
 		tecla := m.String()
@@ -136,6 +155,7 @@ func (v *Inicio) Pintar(a *App) string {
 	if v.real {
 		linea = amarillo(v.linea)
 	}
+	aviso := v.aviso()
 	conLogo := a.Alto <= 0 || a.Alto >= altoConLogo
 	fijas := 5
 	if conLogo {
@@ -152,8 +172,8 @@ func (v *Inicio) Pintar(a *App) string {
 		b.WriteString("\n\n")
 		b.WriteString(centrar(texto(lema), total) + "\n")
 		b.WriteString(centrar(linea, total) + "\n")
-		if v.datos.Aviso != "" {
-			b.WriteString(centrar(amarillo(v.datos.Aviso), total) + "\n")
+		if aviso != "" {
+			b.WriteString(centrar(amarillo(aviso), total) + "\n")
 		}
 	} else {
 		// La misma cabecera que las demás vistas, que acorta el nombre del
@@ -163,11 +183,11 @@ func (v *Inicio) Pintar(a *App) string {
 			texto = "mirando el contexto…"
 		}
 		b.WriteString(a.cabecera("inicio", texto, v.real) + "\n")
-		if v.datos.Aviso != "" {
-			b.WriteString("  " + amarillo(v.datos.Aviso) + "\n")
+		if aviso != "" {
+			b.WriteString("  " + amarillo(aviso) + "\n")
 		}
 	}
-	if v.datos.Aviso != "" {
+	if aviso != "" {
 		fijas++
 	}
 	b.WriteString("\n")
@@ -192,7 +212,7 @@ func (v *Inicio) Pintar(a *App) string {
 			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
 		estado := texto(recortar(e.estado, 20))
-		if e.vista == "sistema" && v.datos.Aviso != "" {
+		if e.vista == "sistema" && aviso != "" {
 			estado = amarillo(recortar(e.estado, 20))
 		}
 		lineas = append(lineas, "  "+marca+gris(e.atajo)+"  "+rellenar(texto(e.titulo), aTitulo+3)+rellenar(estado, aEstado))

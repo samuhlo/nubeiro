@@ -7,6 +7,10 @@ ver_ordenes: a petición
 # en la pantalla, m cambia de una a otra.
 recetas_por: tema
 
+# al abrir la pantalla, nubeiro mira si hay una versión más nueva en tu canal
+# y lo dice (una petición a github, como mucho cada seis horas). «no»: no mira.
+mirar_versiones: sí
+
 # la ia que nubeiro usa cuando le pides ayuda (nubeiro pregunta, arreglo,
 # enunciado…) se elige con «nubeiro ia» o desde opciones, y queda apuntada
 # aquí debajo: el motor, su modelo y cuánto esfuerzo pone.

@@ -37,6 +37,9 @@ type fuente struct {
 	linea string
 	real  bool
 	hay   bool // ya se ha calculado la línea
+	// versionAlLanzar es la versión que estaba en uso al pedir actualizar o
+	// volver desde la vista de sistema.
+	versionAlLanzar string
 }
 
 func (f *fuente) Version() string { return version }
@@ -265,7 +268,7 @@ func (f *fuente) Sistema() pantalla.DatosSistema {
 	var d pantalla.DatosSistema
 	instalacion := pantalla.FilaSistema{Marca: "·", Clave: "nubeiro", Valor: pantalla.VersionCorta(version), Origen: "sin instalador"}
 	if e, hay, err := f.a.entrega.Estado(); err == nil && hay {
-		d.Instalado = true
+		d.Instalado, d.Anterior = true, e.Anterior
 		instalacion = pantalla.FilaSistema{Marca: "✓", Clave: "nubeiro", Valor: version + " · canal " + string(e.Canal), Origen: f.a.conTilde(f.a.entrega.Raiz)}
 		if e.Anterior != "" {
 			instalacion.Valor += " · anterior " + e.Anterior
@@ -367,20 +370,28 @@ func soloRazon(err error) error {
 }
 
 // OrdenSistema lanza este mismo nubeiro en la terminal para instalar el
-// programa de la nube que falta o para actualizarse, y espera a un enter
-// para volver a la pantalla.
+// programa de la nube que falta, para actualizarse o para volver a la
+// versión anterior, y espera a un enter para volver a la pantalla.
 func (f *fuente) OrdenSistema(que string) (*exec.Cmd, error) {
 	yo, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"actualizar"}
-	if que == "instalar" {
+	args := []string{que}
+	switch que {
+	case "instalar":
 		falta := f.Sistema().Falta
 		if falta == "" {
 			return nil, errors.New("no falta nada por instalar")
 		}
 		args = []string{"instalar", falta}
+	case "actualizar", "volver":
+		// Para saber, al volver, si la versión en uso ha cambiado.
+		if e, hay, err := f.a.entrega.Estado(); err == nil && hay {
+			f.versionAlLanzar = e.Version
+		}
+	default:
+		return nil, errors.New("no sé hacer «" + que + "» desde aquí")
 	}
 	guion := `"$0" "$@"; printf '\n  enter para volver '; read -r _`
 	return exec.Command("bash", append([]string{"-c", guion, yo}, args...)...), nil
@@ -535,8 +546,15 @@ func (a *app) pantallaCompleta(args []string) int {
 		}
 		return 0
 	}
-	if err := pantalla.Ejecutar(f, *vista); err != nil {
+	reabrir, err := pantalla.Ejecutar(f, *vista)
+	if err != nil {
 		return a.fallo(1, "PANTALLA_FALLA", "reason", err.Error())
+	}
+	if reabrir {
+		// Solo vuelve de aquí si no pudo lanzar la versión nueva.
+		if err := a.reabrirse(); err != nil {
+			return a.fallo(1, "NO_SE_REABRE", "reason", err.Error()+"; la versión nueva ya está en uso: vuelve a abrir nubeiro")
+		}
 	}
 	return 0
 }

@@ -39,7 +39,7 @@ var ayuda = []struct {
 		{"ejecuciones", "lo hecho: ver, seguir una a medias, limpiar lo creado"},
 		{"contexto", "la cuenta y la región: usar, pegar credenciales, sso"},
 		{"opciones", "tu perfil y tus preferencias: identidad, nombres, etiquetas, ia"},
-		{"sistema", "aws cli, reloj y carpetas; instalar lo que falta, actualizar"},
+		{"sistema", "aws cli, reloj y carpetas; instalar lo que falta, actualizar, volver"},
 	}},
 	{"sin pantalla", [][2]string{
 		{"nubeiro ayuda", "todas las órdenes del modo plano, para guiones y agentes"},

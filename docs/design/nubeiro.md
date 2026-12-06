@@ -91,12 +91,13 @@ catalogo/ia.yaml       los motores de ia de serie
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
-  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; ia: motor, modelo y esfuerzo; agente: una orden de ia escrita a mano, o nada)
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio; mirar_versiones: sí | no; ia: motor, modelo y esfuerzo; agente: una orden de ia escrita a mano, o nada)
   ia.yaml                motores de ia propios, si los hay
   ia/<motor>/            la sesión del programa de un motor que la guarda aparte (pi)
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/
+  novedad.json           lo último que se supo de las versiones publicadas en el canal
   encargos/              un encargo por archivo, y cuál está abierto
   ejecuciones/0007/
     ejecucion.json       receta, valores, pasos con estado e ids, horas

@@ -36,7 +36,7 @@ El programa tiene nueve vistas de arriba, en tres secciones, y el inicio las ens
 | revisar | ejecuciones | lo hecho: ver, seguir y limpiar | `e` |
 | ajustes | contexto | la cuenta y la región de trabajo | `c` |
 | ajustes | opciones | tu perfil y tus preferencias, sin abrir archivos | `o` |
-| ajustes | sistema | aws cli, versión y actualizar | `s` |
+| ajustes | sistema | aws cli, versión, actualizar y volver | `s` |
 
 Reglas de todas las vistas:
 
@@ -112,6 +112,7 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
 - «Lo último» va delante en la ficha: es lo que ayuda a acordarse, y lo que no debe quedar fuera si la ficha no cabe.
 - Con 30 filas o más, arriba van el logo, el lema y la línea de contexto centrados, como en n_ein; con menos, la cabecera de una línea de las demás vistas y el lema en el pie, para que quepan el menú y su ficha. Pintando una vez (`-once`) va siempre con logo.
 - Si falta el programa de la nube, debajo de la línea de contexto sale en amarillo `falta aws cli · s para instalarlo`, y el estado de Sistema dice `falta aws cli`.
+- Si no falta nada y hay una versión más nueva en el canal, en ese mismo sitio sale `nubeiro 0.1.1 disponible · s para actualizar`, y el estado de Sistema dice `hay 0.1.1`. El inicio pregunta por ella aparte y solo si lo que sabía tiene más de seis horas: nunca espera a la red, y sin red no dice nada.
 - Mientras mira la sesión, la línea de contexto dice `mirando el contexto…`. La pantalla no llama a la nube al pintar: la sesión se mira al cargar cada vista y al conectar.
 - El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas. El lema es una propuesta.
 - Una versión construida en casa sin número propio sale como `0.1.0-alpha.1 · en desarrollo`, sin la fecha ni el commit.
@@ -693,25 +694,28 @@ Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
 
   // 012  SISTEMA
 
-  ✓ nubeiro         0.1.0 · canal estable · anterior 0.1.0-rc.1   [~/.local/share/nubeiro]
-  ✗ aws             no instalado                                  [aws --version]
+  ✓ nubeiro           0.1.0 · canal estable · anterior 0.1.0-rc.1   [~/.local/share/nubeiro]
+  · actualizaciones   0.1.1 disponible · u para actualizar          [canal estable]
+  ✗ aws               no instalado                                  [aws --version]
       aws no está instalado o no está en PATH; instálalo con: nubeiro instalar aws
-  ✓ reloj           sincronizado · 18:00                          [timedatectl]
-  ✓ configuración   ~/.config/nubeiro                             [hogar]
-  ✓ estado          ~/.local/state/nubeiro                        [hogar]
-  ✓ perfil          alumno samuel_l · región us-east-1            [perfil]
-  ✓ preferencias    ver órdenes a petición                        [hogar]
-  ✓ ia              claude · sesión abierta · pro · modelo opus
+  ✓ reloj             sincronizado · 18:00                          [timedatectl]
+  ✓ configuración     ~/.config/nubeiro                             [hogar]
+  ✓ estado            ~/.local/state/nubeiro                        [hogar]
+  ✓ perfil            alumno samuel_l · región us-east-1            [perfil]
+  ✓ preferencias      ver órdenes a petición                        [hogar]
+  ✓ ia                claude · sesión abierta · pro · modelo opus
 
   1 cosa pide arreglo
 
-  i instalar aws · r repetir · u actualizar nubeiro · esc inicio · q salir
+  i instalar aws · r repetir · u actualizar a 0.1.1 · a volver a 0.1.0-rc.1 · esc inicio · q salir
 ```
 
 - La primera fila es la instalación de nubeiro: versión, canal y la anterior guardada; si no viene del instalador, `· nubeiro   0.1.0-alpha.2 · en desarrollo   [sin instalador]`.
 - Debajo de lo que está mal sale qué pasa y cómo se arregla. Sin nada mal, `todo listo`.
 - `i` solo sale si falta el programa de la nube: suelta la terminal, lanza `nubeiro instalar aws` y, al volver con enter, mira otra vez.
-- `u` solo sale si nubeiro viene del instalador: suelta la terminal y lanza `nubeiro actualizar`.
+- La segunda fila, `actualizaciones`, solo sale si nubeiro viene del instalador. Dice si hay una versión más nueva en el canal: `0.1.1 disponible · u para actualizar` en amarillo, `al día · mirado hoy 10:42`, `no se pudo mirar · sin red`, `no se mira: mirar_versiones está en «no»`, o `mirando si hay versión nueva…` mientras pregunta. Preguntar va aparte: la vista se pinta con lo que se sabía y la fila cambia cuando llega la respuesta. Lo sabido vale seis horas; `r` pregunta siempre (`docs/distribucion.md`, «Actualizar desde la pantalla»).
+- `u` solo sale si nubeiro viene del instalador: suelta la terminal y lanza `nubeiro actualizar`; con una versión nueva, el pie dice a cuál. `a` solo sale si hay una versión anterior guardada: lanza `nubeiro volver`.
+- Si al volver de `u` o de `a` la versión en uso es otra, nubeiro sale y se abre la nueva en esta misma vista: no hace falta cerrar y volver a entrar.
 - La última fila es la ia elegida: el motor con su sesión, su modelo y su esfuerzo; sin sesión o sin motor va con `·` y dice cómo entrar, que no es un fallo del equipo.
 - Esta vista no llama a la nube.
 

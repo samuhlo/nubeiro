@@ -22,6 +22,8 @@ Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AW
 | `nubeiro desinstalar` | Quita el programa, y el AWS CLI si lo instaló nubeiro, y deja tu configuración y tus ejecuciones. |
 | `nubeiro desinstalar --todo` | Las quita también, tras escribir `nubeiro` (`--confirmar nubeiro` sin teclado). |
 
+Desde la pantalla no hace falta escribir nada de esto: al abrirla, nubeiro mira si hay una versión más nueva en tu canal y, si la hay, lo dice en el inicio (`nubeiro 0.1.0 disponible · s para actualizar`). En la vista de sistema, `u` la baja y la pone en uso, y nubeiro se vuelve a abrir ya en la versión nueva; `a` vuelve a la anterior. Mira como mucho cada seis horas, sin parar la pantalla, y sin red no dice nada. Si prefieres que no mire, `nubeiro opciones mirar_versiones no`.
+
 El detalle de versiones, canales y comprobaciones está en [distribucion.md](distribucion.md).
 
 ## Contextos: dónde caen las operaciones

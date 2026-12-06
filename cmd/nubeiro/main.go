@@ -50,6 +50,12 @@ type app struct {
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
 
+	// ejecutable dice qué fichero es este proceso (nil: os.Executable) y
+	// reabrir lo cambia por otro nubeiro (nil: lo lanza en su lugar). Las
+	// pruebas los sustituyen.
+	ejecutable func() (string, error)
+	reabrir    func(args []string) error
+
 	// identidad es la identidad pedida para esta sola orden (--identidad);
 	// vacía, vale la del encargo abierto o la que está en uso.
 	identidad string

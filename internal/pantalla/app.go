@@ -82,8 +82,15 @@ type Fuente interface {
 	// reloj y carpetas. No llama a la nube.
 	Sistema() DatosSistema
 	// OrdenSistema es la orden que arregla algo del equipo en la terminal:
-	// «instalar» el programa que falta o «actualizar» nubeiro.
+	// «instalar» el programa que falta, «actualizar» nubeiro o «volver» a la
+	// versión anterior.
 	OrdenSistema(que string) (*exec.Cmd, error)
+	// Novedad dice si hay una versión más nueva publicada en el canal. Mirar
+	// dice si puede preguntarlo fuera: lo que ya se sabe no llama a nadie.
+	Novedad(m Mirar) Novedad
+	// Reabrir dice si, tras actualizar o volver desde aquí, la versión en uso
+	// ya no es la de este proceso: toca salir y abrir la nueva.
+	Reabrir() bool
 	// Opciones son las claves del perfil y de las preferencias, por
 	// apartados, cada una con su dato y de dónde sale.
 	Opciones() ([]hogar.Opcion, error)
@@ -121,6 +128,24 @@ type DatosInicio struct {
 	Fichas map[string][]Par
 }
 
+// Mirar es cuánto se molesta Novedad en saber si hay versión nueva.
+type Mirar int
+
+const (
+	LoSabido    Mirar = iota // solo lo que quedó apuntado: no llama a nadie
+	SiHaceFalta              // pregunta si lo apuntado es viejo
+	Ahora                    // pregunta siempre
+)
+
+// Novedad es lo que se sabe de las versiones publicadas en el canal.
+type Novedad struct {
+	Sabe    bool   // se ha mirado alguna vez con esta instalación
+	Hay     bool   // hay una más nueva que la que está en uso
+	Version string // la más nueva del canal
+	Canal   string
+	Texto   string // «0.1.0 disponible», «al día · mirado hoy 10:42», «no se pudo mirar · …»
+}
+
 // Par es una línea «clave   valor» de una ficha.
 type Par struct{ Clave, Valor string }
 
@@ -131,6 +156,8 @@ type DatosSistema struct {
 	Falta string
 	// Instalado dice si este nubeiro viene del instalador (se puede actualizar).
 	Instalado bool
+	// Anterior es la versión guardada a la que se puede volver; vacía si no hay.
+	Anterior string
 }
 
 // FilaSistema es una cosa mirada del equipo.
@@ -177,6 +204,9 @@ type App struct {
 	// recorta corta las líneas al ancho de la terminal; sin terminal no se
 	// corta nada: lo que se pinta una vez es también para leerlo entero.
 	recorta bool
+	// Reabrir queda puesto al salir porque la versión en uso cambió desde la
+	// vista de sistema: quien abrió la pantalla lanza la nueva.
+	Reabrir bool
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
@@ -467,15 +497,16 @@ func UnaVez(w io.Writer, f Fuente, vista string, ancho int, tty bool) error {
 	return err
 }
 
-// Ejecutar abre la pantalla completa hasta que se sale.
-func Ejecutar(f Fuente, vista string) error {
+// Ejecutar abre la pantalla completa hasta que se sale. reabrir dice que se
+// salió para abrir otra versión de nubeiro, recién puesta en uso.
+func Ejecutar(f Fuente, vista string) (reabrir bool, err error) {
 	a, err := Nueva(f, vista)
 	if err != nil {
-		return err
+		return false, err
 	}
 	a.recorta = true
 	_, err = tea.NewProgram(a).Run()
-	return err
+	return a.Reabrir, err
 }
 
 // mover lleva un cursor con j/k, flechas y g/G; dice si la tecla era de mover.

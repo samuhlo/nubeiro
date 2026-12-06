@@ -52,6 +52,7 @@ func TestOpcionesEnseñaLoQueHayPorApartados(t *testing.T) {
 		"// comportamiento\n" +
 		"[ok]   ver_ordenes                a petición                [preferencias]\n" +
 		"[ok]   recetas_por                tema                      [preferencias]\n" +
+		"[ok]   mirar_versiones            sí                        [preferencias]\n" +
 		"// ia\n" +
 		"[ok]   ia.motor                   \"\"                        [serie]\n" +
 		"[ok]   ia.modelo                  \"\"                        [serie]\n" +
