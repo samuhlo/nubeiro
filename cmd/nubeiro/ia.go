@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/ia"
+	"github.com/samuhlo/nubeiro/internal/orden"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
@@ -81,7 +83,11 @@ type estadoMotor struct {
 }
 
 func (a *app) mirarMotor(m ia.Motor, pr hogar.Preferencias) estadoMotor {
-	e := a.sitioIA().Mirar(context.Background(), m)
+	return estadoDe(m, a.sitioIA().Mirar(context.Background(), m), pr)
+}
+
+// estadoDe junta lo mirado de un motor con lo elegido en las preferencias.
+func estadoDe(m ia.Motor, e ia.Estado, pr hogar.Preferencias) estadoMotor {
 	em := estadoMotor{Motor: m.Nombre, Titulo: m.Titulo, Programa: m.Programa, Instalado: e.Instalado, Sesion: e.Sesion, Dice: e.Dice,
 		sinSesionQueMirar: m.Sesion.Orden == "", propio: m.Propio}
 	if pr.IA.Motor == m.Nombre {
@@ -147,8 +153,153 @@ func (a *app) ia(args []string) int {
 			return a.opcionNoVale(err)
 		}
 		return a.enseñarOpcion(o, comoJSON)
+	case "entrar":
+		return a.iaEntrar(sueltos[1:])
+	case "salir":
+		return a.iaSalir(sueltos[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", "ia "+sueltos[0], "reason", usoIA)
+}
+
+// motorPedido es el motor que se nombra o, si no se nombra y se admite, el
+// elegido.
+func (a *app) motorPedido(args []string, verbo, preposicion string, valeElegido bool) (ia.Motor, *hogar.Hogar, int) {
+	h, err := a.hogar()
+	if err != nil {
+		return ia.Motor{}, nil, a.fallo(1, "HOGAR_ROTO", "reason", err.Error())
+	}
+	ms, err := a.motoresIA()
+	if err != nil {
+		return ia.Motor{}, nil, a.informar(err)
+	}
+	nombre := ""
+	switch {
+	case len(args) == 1:
+		nombre = args[0]
+	case len(args) == 0 && valeElegido && h.Preferencias.IA.Motor != "":
+		nombre = h.Preferencias.IA.Motor
+	default:
+		return ia.Motor{}, nil, a.fallo(2, "OPCION_NO_VALE", "reason", "di "+preposicion+" cuál: nubeiro ia "+verbo+" <motor>; están "+strings.Join(ms.Nombres, ", "))
+	}
+	m, ok := ms.Motor(nombre)
+	if !ok {
+		return ia.Motor{}, nil, a.informar(motorDesconocido(ms, nombre))
+	}
+	return m, h, 0
+}
+
+// iaEntrar suelta la terminal al inicio de sesión del programa del motor y,
+// al volver, mira si la sesión vale. El primero con el que se entra queda
+// elegido.
+//
+//	nubeiro ia entrar <motor>
+func (a *app) iaEntrar(args []string) int {
+	m, h, codigo := a.motorPedido(args, "entrar", "con", false)
+	if codigo != 0 {
+		return codigo
+	}
+	mirado, err := a.entrarEnMotor(m, func(linea string) {
+		fmt.Fprintln(a.sal, "nubeiro · ia · entrar · "+m.Nombre)
+		fmt.Fprintln(a.sal, "       $ "+linea)
+	})
+	if err != nil {
+		return a.informar(err)
+	}
+	elegido, err := a.elegirSiNoHay(m, h.Preferencias)
+	if err != nil {
+		return a.opcionNoVale(err)
+	}
+	pr := h.Preferencias
+	if elegido {
+		pr.IA.Motor = m.Nombre
+	}
+	texto, _ := estadoDe(m, mirado, pr).texto(strings.TrimSpace(pr.Agente) != "")
+	plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Ok, Clave: m.Nombre, Valor: texto}})
+	if otro := pr.IA.Motor; otro != m.Nombre {
+		fmt.Fprintln(a.sal, "se sigue usando "+otro+" · para cambiar: nubeiro ia motor "+m.Nombre)
+	}
+	return 0
+}
+
+// entrarEnMotor lanza el inicio de sesión del motor en la terminal y mira,
+// al volver, que la sesión vale. antes recibe la orden que se va a lanzar,
+// para enseñarla.
+func (a *app) entrarEnMotor(m ia.Motor, antes func(linea string)) (ia.Estado, error) {
+	if !a.tiene(m.Programa) {
+		return ia.Estado{}, &errorOrden{1, "FALTA_PROGRAMA", []string{"motor", m.Nombre, "programa", m.Programa, "reason", "no está instalado; instálalo y vuelve a entrar"}}
+	}
+	if m.Entrar != "" {
+		args, err := a.ordenDeEntrar(m)
+		if err != nil {
+			return ia.Estado{}, err
+		}
+		if antes != nil {
+			antes(orden.Mostrar(args, nil))
+		}
+		// El resultado lo dice la sesión, no la salida del programa: hay
+		// inicios de sesión que terminan bien sin haber entrado.
+		if _, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: args, Interactiva: true}); err != nil {
+			return ia.Estado{}, &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", err.Error()}}
+		}
+	}
+	mirado := a.sitioIA().Mirar(context.Background(), m)
+	if !mirado.Sesion {
+		return mirado, &errorOrden{1, "SIN_SESION", []string{"motor", m.Nombre, "reason", "el inicio de sesión no terminó; repite: nubeiro ia entrar " + m.Nombre}}
+	}
+	return mirado, nil
+}
+
+// ordenDeEntrar es la orden de inicio de sesión del motor, con su carpeta
+// ya creada si la usa.
+// MOTIVO -> La carpeta guarda la sesión del programa: solo la lee su dueño.
+func (a *app) ordenDeEntrar(m ia.Motor) ([]string, error) {
+	if strings.Contains(m.Entrar, "{carpeta}") {
+		if err := os.MkdirAll(a.rutas.CarpetaIA(m.Nombre), 0o700); err != nil {
+			return nil, &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
+		}
+	}
+	return a.sitioIA().Args(m, m.Entrar, ia.Eleccion{}), nil
+}
+
+// elegirSiNoHay deja elegido el motor si no había ninguno.
+func (a *app) elegirSiNoHay(m ia.Motor, pr hogar.Preferencias) (bool, error) {
+	if pr.IA.Motor != "" {
+		return false, nil
+	}
+	_, err := a.cambiarOpcion("ia.motor", m.Nombre)
+	return err == nil, err
+}
+
+// iaSalir cierra la sesión del motor que se diga o, si no, del elegido.
+//
+//	nubeiro ia salir [motor]
+func (a *app) iaSalir(args []string) int {
+	m, _, codigo := a.motorPedido(args, "salir", "de", true)
+	if codigo != 0 {
+		return codigo
+	}
+	if err := a.salirDeMotor(m); err != nil {
+		return a.informar(err)
+	}
+	plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Ok, Clave: m.Nombre, Valor: "sesión cerrada"}})
+	return 0
+}
+
+func (a *app) salirDeMotor(m ia.Motor) error {
+	if m.Salir == "" {
+		return &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", "este motor no dice cómo se cierra su sesión"}}
+	}
+	if !a.tiene(m.Programa) {
+		return &errorOrden{1, "FALTA_PROGRAMA", []string{"motor", m.Nombre, "programa", m.Programa, "reason", "no está instalado"}}
+	}
+	r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: a.sitioIA().Args(m, m.Salir, ia.Eleccion{})})
+	switch {
+	case err != nil:
+		return &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", err.Error()}}
+	case r.Codigo != 0:
+		return &errorOrden{1, "AGENTE_FALLA", []string{"motor", m.Nombre, "reason", m.Programa + " terminó con salida " + strconv.Itoa(r.Codigo) + ": " + strings.TrimSpace(string(r.Error))}}
+	}
+	return nil
 }
 
 // iaEstado enseña cada motor: si su programa está, si su sesión vale y cuál

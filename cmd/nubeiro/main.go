@@ -240,6 +240,9 @@ func (a *app) ayuda() int {
 // con ia (propone, no lanza nada)
   nubeiro ia                  los motores de ia: si su programa está, si su sesión vale y cuál
                               se usa (--json)
+  nubeiro ia entrar <motor>   entra con tu cuenta: suelta la terminal al inicio de sesión del
+                              programa del motor (abre el navegador) y comprueba la sesión
+  nubeiro ia salir [motor]    cierra su sesión
   nubeiro ia motor <nombre>   elige con cuál se pregunta: claude, openai o uno tuyo
   nubeiro enunciado <fichero> de un enunciado (texto o pdf) saca qué receta lo cubre, qué queda
                               fuera y una hoja de valores con sus nombres (--receta r · -o hoja)

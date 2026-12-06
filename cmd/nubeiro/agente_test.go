@@ -66,15 +66,22 @@ func TestAlAgenteNoLeLleganCredenciales(t *testing.T) {
 	}
 }
 
-func TestSinAgenteSeDiceComoPonerlo(t *testing.T) {
+// Sin motor elegido ni agente escrito a mano no se llama a nadie, y se dice
+// cómo entrar con los programas que haya instalados.
+func TestSinAgenteSeDiceComoEntrar(t *testing.T) {
 	p := nuevaPrueba(t)
-	p.hay = func(programa string) bool { return programa == "claude" }
-	if codigo := p.correr("pregunta", "hola"); codigo != 1 {
-		t.Errorf("código %d", codigo)
-	}
-	want := "[ERR] :: SIN_AGENTE :: reason: no hay ningún agente puesto; tienes claude: añade a ~/.config/nubeiro/preferencias.yaml la línea «agente: claude -p --tools \"\"»\n"
-	if p.err.String() != want {
-		t.Errorf("errores:\n%s\nquiero:\n%s", p.err, want)
+	for _, c := range []struct {
+		hay  func(string) bool
+		want string
+	}{
+		{func(programa string) bool { return programa == "claude" }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; entra con «nubeiro ia entrar claude»\n"},
+		{func(string) bool { return true }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida; entra con «nubeiro ia entrar claude» o «nubeiro ia entrar openai»\n"},
+		{func(string) bool { return false }, "[ERR] :: SIN_AGENTE :: reason: no hay ninguna ia elegida ni programa con el que entrar (claude, pi); mira «nubeiro ia»\n"},
+	} {
+		p.hay = c.hay
+		if codigo := p.correr("pregunta", "hola"); codigo != 1 || p.err.String() != c.want {
+			t.Errorf("código %d\nerrores: %squiero:  %s", codigo, p.err, c.want)
+		}
 	}
 	if len(p.doble.Pedidas) != 0 {
 		t.Errorf("sin agente no se lanza nada: %v", p.doble.Pedidas)
