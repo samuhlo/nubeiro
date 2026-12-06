@@ -148,6 +148,7 @@ func (a *app) recetaComprobar(args []string) int {
 				contar(len(n.Recursos), "tipo de recurso", "tipos de recurso"),
 				contar(len(n.Listas), "lista", "listas"),
 				contar(len(n.Tarifas), "tarifa", "tarifas"),
+				contar(len(n.Simulacros), "simulacro", "simulacros"),
 			}, " · ")})
 			avisos = append(avisos, n.ValidarTodo(op)...)
 		}

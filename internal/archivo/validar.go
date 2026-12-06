@@ -124,6 +124,9 @@ func (n *Nube) ValidarTodo(op OpcionesValidar) []Aviso {
 			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "la lista no dice con qué orden se pide"})
 		}
 	}
+	for _, nombre := range claves(n.Simulacros) {
+		avisos = append(avisos, n.validarSimulacro(n.Simulacros[nombre])...)
+	}
 	for _, nombre := range claves(n.Tarifas) {
 		avisos = append(avisos, n.validarTarifa(n.Tarifas[nombre])...)
 	}

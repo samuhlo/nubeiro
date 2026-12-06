@@ -162,6 +162,16 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 
 vpc · subred · tabla de rutas · internet gateway · nat gateway · ip elástica · grupo de seguridad · nacl · endpoint · peering · máquina · volumen · instantánea · imagen · par de claves · plantilla de lanzamiento · grupo de destino · balanceador · auto scaling · bucket · punto de acceso multirregión · efs · repositorio ecr · clúster ecs · definición de tarea · tarea · entorno batch · cola · definición de trabajo · trabajo · programación · alarma · presupuesto · tema de sns
 
+## Simulacros
+
+Enunciados al estilo de los puntuables, con otros nombres y otros números, para practicar sin instrucciones. Cada uno se corrige con la receta que lo resolvería.
+
+| Simulacro | Se parece a | Receta |
+|---|---|---|
+| `servidor-desde-imagen` | MP5161 · A1 | 3 servidor web |
+| `web-que-escala` | MP5161 · A2 | 4 web balanceada |
+| `red-con-bastion` | MP5163 · laboratorio de VPC | 1 red pública y privada |
+
 ## Valores que cambian entre enunciados
 
 Son los que el formulario pone delante. El resto va en «avanzado».

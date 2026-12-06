@@ -183,6 +183,17 @@ nubeiro comprobar 7 --informe             # las de la ejecución 7, con un infor
 
 Vale aunque se haya montado a mano. Dice qué está bien, qué falta y qué tiene que mirar una persona.
 
+## Simulacros: practicar sin instrucciones
+
+```bash
+nubeiro simulacros                                 # los enunciados que hay
+nubeiro simulacro servidor-desde-imagen            # el enunciado: qué tiene que quedar, no cómo
+nubeiro simulacro servidor-desde-imagen --corregir # mira lo que has montado y dice qué cumple
+nubeiro simulacro servidor-desde-imagen --solucion # cómo lo haría nubeiro, sin lanzar nada
+```
+
+Un simulacro es un enunciado al estilo de los puntuables, con otros nombres y otros números. Móntalo como quieras (en la consola, con `aws` o con nubeiro): al corregir, nubeiro busca cada cosa por su nombre en la cuenta. Los tuyos van en `~/.config/nubeiro/aws/simulacros/`.
+
 ## Costes
 
 ```bash

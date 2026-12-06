@@ -389,6 +389,31 @@ El catálogo trae los 34 tipos de `catalogo.md`; una prueba compila todas sus ex
 
 Las acciones de un recurso son las piezas que declaran `sobre:` ese tipo, más etiquetar y borrar.
 
+## Simulacro
+
+Un enunciado para practicar sin instrucciones. Dice qué tiene que quedar montado y no cómo; lo corrige la receta que lo resolvería, con los valores del simulacro, sobre lo que haya en la cuenta.
+
+```yaml
+simulacro: servidor-desde-imagen
+titulo: un servidor web lanzado desde una imagen
+origen: al estilo de MP5161 · A1
+tiempo: 60 min
+receta: servidor-web          # con qué se corrige y cuál es su solución
+variante: a1                  # opcional: de qué variante parte
+valores:                      # los nombres y números del enunciado, en el orden en que se ponen
+  maquina_nombre: srv-molde
+  ami: sí
+  copia: sí
+enunciado: |
+  ENCARGO …
+  REQUISITOS
+  01 …
+```
+
+- Vive en `<proveedor>/simulacros/<nombre>.yaml`. `receta comprobar` mira que la receta exista y tenga esa variante y esos valores.
+- Los valores van en orden: un sí/no antes que lo que depende de él (`ami` antes que `copia`).
+- El enunciado no nombra la receta ni las órdenes. Los nombres que fija son los que busca la corrección, así que tienen que estar todos en `valores`.
+
 ## Tarifa y cálculo
 
 Para estimar costes. Una tarifa es un archivo con precios de lista; un paso `calcula` multiplica cantidades por esos precios. Una receta cuyos pasos son todos `calcula` es un cálculo: sale en la calculadora (`nubeiro coste`), no en la lista de recetas, y no deja ejecución. No hay fórmulas en las recetas: lo único que el motor sabe hacer es cantidad × precio por tramos, y sumar.

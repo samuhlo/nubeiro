@@ -1,0 +1,57 @@
+# Simulacro al estilo de una actividad puntuable de EC2: dice qué tiene que
+# quedar, no cómo. Formato en docs/design/recetas.md.
+simulacro: servidor-desde-imagen
+titulo: un servidor web lanzado desde una imagen
+origen: al estilo de MP5161 · A1
+tiempo: 60 min
+receta: servidor-web
+valores:
+  zona: us-east-1a
+  maquina_nombre: srv-molde
+  tipo: t2.micro
+  grupo_nombre: SG-Molde
+  base_web: no
+  segundo_disco: sí
+  disco2_nombre: datos-web
+  disco2_gib: 6
+  disco2_punto: /srv/datos
+  disco2_fs: ext4
+  ampliar_disco2: sí
+  disco2_gib_nuevo: 10
+  cambiar_tipo: sí
+  tipo_nuevo: t2.medium
+  ami: sí
+  ami_nombre: img-web-v1
+  copia: sí
+  copia_nombre: srv-web-01
+  grupo_copia: SG-Web-01
+  puertos_copia: ["22", "80"]
+  cambios_en_copia: sí
+  proyecto: simulacro-servidor
+  funcion_base: molde
+  funcion_copia: web
+enunciado: |
+  ENCARGO
+  Una tienda quiere un servidor web que pueda clonar cuando haga falta.
+  Prepara una máquina molde, saca de ella una imagen y lanza desde la imagen
+  el servidor que atenderá al público. Región us-east-1, zona us-east-1a.
+
+  REQUISITOS
+  01  Molde. Una máquina srv-molde con Amazon Linux 2023, t2.micro, que deje
+      Apache instalado y en marcha en su primer arranque, sin entrar a mano.
+  02  Disco de datos. Un volumen gp3 de 6 GiB llamado datos-web, adjunto a
+      srv-molde, con ext4 y montado en /srv/datos de manera que siga montado
+      tras reiniciar.
+  03  Seguridad del molde. Su grupo, SG-Molde, solo deja entrar por SSH.
+  04  Imagen. img-web-v1, sacada de srv-molde con su disco de datos.
+  05  Servidor. srv-web-01, lanzado desde img-web-v1, con el grupo SG-Web-01,
+      que deja entrar por SSH y por HTTP.
+  06  Más capacidad, en srv-web-01 y no en el molde: su disco de datos pasa a
+      10 GiB y el sistema de archivos lo aprovecha; la máquina pasa a
+      t2.medium.
+  07  Etiquetas. Máquinas y volúmenes llevan proyecto=simulacro-servidor y
+      funcion=molde o funcion=web.
+
+  EVIDENCIAS
+  La web de srv-web-01 contesta por HTTP desde tu equipo. Dentro de
+  srv-web-01, «df -h /srv/datos» enseña 10 GiB y «nproc», 2.

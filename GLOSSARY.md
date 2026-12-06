@@ -27,6 +27,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **tarifa** — archivo con precios de lista de un servicio, con fecha y fuente. Se edita o se refresca desde la nube (`nubeiro tarifa actualizar`).
 - **calculadora** — la parte de nubeiro que estima costes: una entrada propia del menú y `nubeiro coste`. Enseña los cálculos, que no son recetas para quien usa nubeiro ni dejan ejecución.
 - **cálculo** — paso que multiplica cantidades por una tarifa, y también el archivo cuyos pasos son todos así (`coste-s3`), que es lo que ofrece la calculadora. No toca la nube. Sus **escenarios** son alternativas que se comparan (clases de almacenamiento), no se suman.
+- **simulacro** — un enunciado para practicar sin instrucciones: dice qué tiene que quedar montado, no cómo. Lo corrige la receta que lo resolvería, sobre lo que haya en la cuenta.
 - **explica** — el texto de un paso que dice qué es y por qué se hace.
 - **ficha** — lo que la pantalla enseña a la derecha de una lista sobre lo señalado: qué es, sin pulsar nada. La hay de receta, de servicio, de acción, de tipo de recurso, de ejecución y de cada entrada del inicio.
 - **esquema** — el dibujo, en texto, de lo que monta una receta. Está en su archivo y se ve en su ficha, al leerla y en el informe.

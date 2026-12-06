@@ -80,7 +80,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 - [ ] T19 · Catálogo de lo que viene — piezas y tipos de recurso básicos de RDS, DynamoDB e IAM. Pedidos: P4. Blocked by: none — en vivo espera: lab de Samu.
 
 ### B6 · practicar
-- [ ] T20 · Simulacros — un enunciado como archivo, con sus requisitos y comprobaciones y sin receta, que `comprobar` corrige sobre lo montado como sea. Pedidos: P5. Blocked by: none.
+- [x] T20 · Simulacros — `go test ./cmd/nubeiro -run Simulacro` en verde: `nubeiro simulacros` los lista; `simulacro <nombre>` enseña el enunciado sin nombrar receta ni órdenes; `--corregir` pasa las comprobaciones de su receta con los valores del simulacro sobre lo que haya en la cuenta (se busca por nombre: da igual cómo se montó); `--solucion` enseña la receta en seco. Tres de serie: `servidor-desde-imagen` (A1), `web-que-escala` (A2) y `red-con-bastion` (lab de VPC). Cambio sobre el plan: el simulacro no trae comprobaciones propias, usa las de una receta; así no hay dos sitios que mantener. Corregir uno montado a mano — espera: lab de Samu.
 - [ ] T21 · Cronología de un escalado — alarmas y actividades de un auto scaling en orden, para leerlas o capturarlas. Pedidos: P4. Blocked by: none.
 
 ## Orden sugerido

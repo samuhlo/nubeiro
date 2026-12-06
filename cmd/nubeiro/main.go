@@ -154,6 +154,10 @@ func (a *app) ejecutar(args []string) int {
 		return a.buscar(args[1:])
 	case "llega":
 		return a.llega(args[1:])
+	case "simulacros":
+		return a.simulacros(args[1:])
+	case "simulacro":
+		return a.simulacro(args[1:])
 	case "entrar":
 		return a.entrar(args[1:])
 	case "copiar":
@@ -211,6 +215,12 @@ func (a *app) ayuda() int {
       --variante · --valor · --si · --ordenes (enseña las cuentas) · --informe
   nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
       --contexto c · --si · --ordenes
+
+// practicar
+  nubeiro simulacros          lista los enunciados para practicar sin instrucciones
+  nubeiro simulacro <nombre>  el enunciado: qué tiene que quedar montado, no cómo
+      --corregir              pasa sus comprobaciones sobre lo que hayas montado, como sea
+      --solucion              enseña cómo lo haría nubeiro, sin lanzar nada
 
 // revisar
   nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno

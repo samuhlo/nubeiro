@@ -74,7 +74,9 @@ type Nube struct {
 	Recursos  map[string]Entrada[Recurso]
 	Listas    map[string]Entrada[Lista]
 	Tarifas   map[string]Entrada[Tarifa]
-	Errores   []ErrorArchivo
+	// Simulacros son los enunciados para practicar.
+	Simulacros map[string]Entrada[Simulacro]
+	Errores    []ErrorArchivo
 }
 
 // Catalogo son las nubes por nombre de proveedor.
@@ -130,6 +132,7 @@ func Cargar(fuentes ...Fuente) *Catalogo {
 			leerSueltos(n.Recursos, n, f, nombre, "recursos", LeerRecurso)
 			leerSueltos(n.Listas, n, f, nombre, "listas", LeerLista)
 			leerSueltos(n.Tarifas, n, f, nombre, "tarifas", LeerTarifa)
+			leerSueltos(n.Simulacros, n, f, nombre, "simulacros", LeerSimulacro)
 		}
 		// GUARD -> Las variantes, cuando ya están todas las recetas: una
 		// guardada vale también para la receta de serie.
@@ -150,6 +153,8 @@ func (c *Catalogo) nube(nombre string) *Nube {
 		Recursos: map[string]Entrada[Recurso]{},
 		Listas:   map[string]Entrada[Lista]{},
 		Tarifas:  map[string]Entrada[Tarifa]{},
+
+		Simulacros: map[string]Entrada[Simulacro]{},
 	}
 	c.Nubes[nombre] = n
 	return n

@@ -856,6 +856,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
 | `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
+| `nubeiro simulacros` | lista los simulacros: nombre, título, tiempo, a qué práctica se parece |
+| `nubeiro simulacro <nombre> [--corregir\|--solucion]` | el enunciado, sin su solución; con `--corregir`, las comprobaciones de su receta con los valores del simulacro sobre lo que haya en la cuenta (como `comprobar`: `--json`, `--ordenes`, sale con 1 si algo no cumple); con `--solucion`, la receta en seco y la orden para que la monte nubeiro |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
 | `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |
