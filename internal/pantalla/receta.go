@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -63,6 +64,11 @@ type Receta interface {
 	SoloCalcula() bool
 	// Tarifa es el archivo de tarifas que usa, para enseñarlo.
 	Tarifa() (nombre string, datos []byte, err error)
+	// ActualizarTarifa es la orden que pide sus precios a la nube en la
+	// terminal (nubeiro tarifa actualizar); Recargar vuelve a leer el
+	// catálogo después, para calcular con lo guardado.
+	ActualizarTarifa() (*exec.Cmd, error)
+	Recargar() error
 	// Informe escribe informe.md de la ejecución y da su ruta.
 	Informe(ej *ejecucion.Ejecucion) (string, error)
 	// Comprobar pasa las comprobaciones contra lo que hay (ej nil) o contra

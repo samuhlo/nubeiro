@@ -1,6 +1,6 @@
 # Precios de lista de S3, al mes. Iguales en Virginia y en Oregón.
 # Sacados de la nota del ejercicio de MP5162; se editan a mano o los refresca
-# la pieza «actualizar tarifas».
+# «nubeiro tarifa actualizar s3», que escribe una copia en ~/.config/nubeiro.
 tarifa: s3
 titulo: precios de s3
 moneda: USD
@@ -8,12 +8,36 @@ fecha: 2026-12-04
 fuente: https://aws.amazon.com/s3/pricing/
 tb_en_gb: 1024
 regiones: [us-east-1, us-west-2]
+# Cómo se piden a AWS: la API de precios solo responde en unas pocas regiones
+# (us-east-1 entre ellas) y da cada producto como un texto con JSON dentro.
+actualiza:
+  orden: aws pricing get-products --service-code {servicio} --filters
+  region: us-east-1
+  fuente: aws pricing get-products
+  productos: PriceList
+  tramos: "values(terms.OnDemand)[].values(priceDimensions)[]"
+  desde: beginRange
+  hasta: endRange
+  precio: pricePerUnit.USD
 conceptos:
   almacenamiento.standard:
     unidad: GB-mes
     tramos: [{ gb: 51200, precio: 0.023 }]      # los primeros 50 TB
-  almacenamiento.standard-ia: { unidad: GB-mes, precio: 0.0125 }
-  almacenamiento.deep-archive: { unidad: GB-mes, precio: 0.00099 }
+    pide:
+      servicio: AmazonS3
+      filtros: ["Type=TERM_MATCH,Field=regionCode,Value={region}", "Type=TERM_MATCH,Field=productFamily,Value=Storage", "Type=TERM_MATCH,Field=volumeType,Value=Standard"]
+  almacenamiento.standard-ia:
+    unidad: GB-mes
+    precio: 0.0125
+    pide:
+      servicio: AmazonS3
+      filtros: ["Type=TERM_MATCH,Field=regionCode,Value={region}", "Type=TERM_MATCH,Field=productFamily,Value=Storage", "Type=TERM_MATCH,Field=volumeType,Value=Standard - Infrequent Access"]
+  almacenamiento.deep-archive:
+    unidad: GB-mes
+    precio: 0.00099
+    pide:
+      servicio: AmazonS3
+      filtros: ["Type=TERM_MATCH,Field=regionCode,Value={region}", "Type=TERM_MATCH,Field=productFamily,Value=Storage", "Type=TERM_MATCH,Field=volumeType,Value=Glacier Deep Archive"]
   entrada: { unidad: GB, precio: 0 }
   salida:
     unidad: GB
@@ -22,5 +46,9 @@ conceptos:
       - { gb: 100,   precio: 0 }
       - { gb: 10240, precio: 0.09 }               # los 10 TB siguientes
       - { gb: 40960, precio: 0.085 }              # los 40 TB siguientes
+    pide:
+      servicio: AWSDataTransfer
+      filtros: ["Type=TERM_MATCH,Field=fromRegionCode,Value={region}", "Type=TERM_MATCH,Field=toLocation,Value=External", "Type=TERM_MATCH,Field=transferType,Value=AWS Outbound"]
+      antes: [{ gb: 100, precio: 0 }]           # la franquicia de la cuenta no viene en el producto
   recuperacion.standard:    { unidad: GB, precio: 0 }
   recuperacion.standard-ia: { unidad: GB, precio: 0.01 }

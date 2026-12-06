@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -507,6 +508,8 @@ func TestVerYSeguirUnaAMedias(t *testing.T) {
 }
 func (r *recetaFalsa) SoloCalcula() bool                            { return false }
 func (r *recetaFalsa) Tarifa() (string, []byte, error)              { return "", nil, errors.New("no") }
+func (r *recetaFalsa) ActualizarTarifa() (*exec.Cmd, error)         { return nil, errors.New("no") }
+func (r *recetaFalsa) Recargar() error                              { return nil }
 func (r *recetaFalsa) Informe(*ejecucion.Ejecucion) (string, error) { return "", errors.New("no") }
 func (r *recetaFalsa) Comprobar(_ context.Context, ej *ejecucion.Ejecucion) ([]comprobar.Linea, error) {
 	r.comprobada = ej

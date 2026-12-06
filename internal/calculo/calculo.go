@@ -172,6 +172,9 @@ func costar(l Linea, c archivo.Concepto, ya *gasto) (Celda, error) {
 	inicio := 0.0
 	for _, tr := range c.Tramos {
 		fin := inicio + tr.GB
+		if tr.GB == 0 {
+			fin = math.Inf(1) // el último tramo, sin límite
+		}
 		desde := math.Max(empezado, inicio)
 		if desde < fin && falta > 0 {
 			cabe := math.Min(fin-desde, falta)

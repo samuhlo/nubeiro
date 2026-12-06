@@ -336,13 +336,13 @@ No hay «va a crear» ni nada que limpiar: de los valores se pasa al resultado. 
   los 100 gb gratis de salida son de la cuenta: se gastaron en el bucket 1
   sin contar: recuperación de standard-ia · peticiones · impuestos
 
-  r con recuperación · v ver cuentas · ? explica · t tarifas · m informe · esc inicio
+  r con recuperación · v ver cuentas · ? explica · t tarifas · a actualizar tarifas · m informe · esc inicio
 ```
 
 - Desde los valores, `x` pasa directamente aquí: no hay «va a crear». La cabecera dice `cálculo` en lugar del contexto, porque no toca la nube.
 - `v` aquí enseña las cuentas en vez de órdenes: `5 TB = 5.120 GB · 5.120 × 0,023 = 117,76`.
 - En modo plano, `nubeiro receta coste-s3 --variante ud2-costes --si` pinta la misma tabla al terminar; `--ordenes` añade las cuentas y `--informe` escribe `informe.md` en la ejecución.
-- `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas.
+- `r` añade la fila de recuperación y recalcula. `t` abre el archivo de tarifas. `a` lanza en la terminal `nubeiro tarifa actualizar` con el contexto de la receta: enseña qué cambia, pregunta antes de guardar y, al volver con enter, la tabla se calcula con lo guardado.
 - Las columnas son alternativas; no hay total de totales entre clases.
 - Si las tarifas tienen más de unos meses, la fecha de la cabecera va en amarillo.
 
@@ -609,6 +609,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
+| `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
 | `nubeiro ver [tipo] [nombre]` | explorar: lista de tipos, de recursos, o un recurso |
 | `nubeiro comprobar <receta\|ejecución>` | pasa las comprobaciones |
 | `nubeiro ejecuciones` | lista las ejecuciones: número, receta, cuándo (`hoy 10:42`, `ayer 18:03`), estado con pasos hechos, contexto |

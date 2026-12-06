@@ -341,7 +341,34 @@ conceptos:
 - Los tramos van en orden y cada uno dice cuántos GB abarca. Si una cantidad se sale del último tramo escrito, nubeiro no inventa el precio: lo dice.
 - `de_la_cuenta` es para franquicias y tramos compartidos (los 100 GB gratis de salida): se van gastando en el orden de las líneas.
 - Un `calcula` puede llevar `cuenta_por_grupo: "{valor}"`: con sí, cada grupo gasta sus propios tramos, como si fueran cuentas distintas.
-- La fecha sale siempre junto al resultado. Los precios cambian; el archivo se edita como cualquier otro, o lo refresca la pieza «actualizar tarifas».
+- La fecha sale siempre junto al resultado. Los precios cambian; el archivo se edita como cualquier otro, o lo refresca `nubeiro tarifa actualizar <tarifa>`.
+- Un tramo sin `gb` no tiene límite; solo puede ser el último.
+
+Para refrescarla desde la nube, la tarifa dice cómo se piden los precios (`actualiza`) y cada concepto que se pide, con qué (`pide`):
+
+```yaml
+actualiza:
+  orden: aws pricing get-products --service-code {servicio} --filters
+  region: us-east-1                     # a dónde se pregunta
+  fuente: aws pricing get-products      # lo que se escribe en «fuente»
+  productos: PriceList                  # la lista; un producto que es texto con JSON se abre
+  tramos: "values(terms.OnDemand)[].values(priceDimensions)[]"
+  desde: beginRange                     # en GB
+  hasta: endRange                       # «Inf»: sin límite
+  precio: pricePerUnit.USD
+conceptos:
+  salida:
+    …
+    pide:
+      servicio: AWSDataTransfer
+      filtros: ["Type=TERM_MATCH,Field=fromRegionCode,Value={region}", …]
+      antes: [{ gb: 100, precio: 0 }]   # tramos que el producto no trae y van delante
+```
+
+- Cada filtro es un argumento detrás de la orden; `{region}` es cada región de la tarifa. Los filtros tienen que dar un solo producto; si dan varios o ninguno, ese concepto falla y se queda como está.
+- Un concepto tiene un precio para todas las regiones de la tarifa: si dos regiones contestan distinto, falla y lo dice.
+- Lo que no se pide (`entrada`, gratis) se queda igual. Lo pedido cambia solo su precio o sus tramos; la unidad, `de_la_cuenta` y los comentarios del archivo se quedan.
+- Nada se escribe sin enseñar antes, concepto a concepto, lo de antes y lo de ahora. Una tarifa de serie no se toca: se guarda una copia propia, que gana al cargar.
 
 ```yaml
   - id: coste

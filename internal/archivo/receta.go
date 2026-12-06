@@ -509,7 +509,23 @@ type Tarifa struct {
 	Fuente    string              `yaml:"fuente"`
 	TBenGB    float64             `yaml:"tb_en_gb"`
 	Regiones  []string            `yaml:"regiones"`
+	Actualiza *Actualiza          `yaml:"actualiza"`
 	Conceptos map[string]Concepto `yaml:"conceptos"`
+}
+
+// Actualiza es cómo se piden los precios a la nube: una orden por concepto y
+// región, y dónde están los tramos en lo que contesta.
+type Actualiza struct {
+	Orden  string `yaml:"orden"`  // con {servicio}; los filtros del concepto van detrás
+	Region string `yaml:"region"` // la región a la que se pregunta, si no es la del contexto
+	Fuente string `yaml:"fuente"` // lo que se escribe en «fuente» al actualizar
+	// Productos lleva a la lista de productos; si cada uno es un texto con
+	// JSON dentro, se abre.
+	Productos string `yaml:"productos"`
+	Tramos    string `yaml:"tramos"` // dentro de un producto, la lista de tramos
+	Desde     string `yaml:"desde"`  // dentro de un tramo, dónde empieza (GB)
+	Hasta     string `yaml:"hasta"`  // dónde acaba; «Inf» es sin límite
+	Precio    string `yaml:"precio"`
 }
 
 // Concepto es una cosa que se paga: con un precio fijo o por tramos.
@@ -518,9 +534,22 @@ type Concepto struct {
 	Precio     *float64 `yaml:"precio"`
 	Tramos     []Tramo  `yaml:"tramos"`
 	DeLaCuenta SiNo     `yaml:"de_la_cuenta"`
+	Pide       *Pide    `yaml:"pide"`
 }
 
-// Tramo son tantos GB a ese precio.
+// Pide es lo que se le pregunta a la nube por un concepto.
+type Pide struct {
+	Servicio string `yaml:"servicio"`
+	// Filtros van detrás de la orden, uno por argumento; {region} es cada
+	// región de la tarifa.
+	Filtros []string `yaml:"filtros"`
+	// Antes son tramos que la nube no da en el mismo producto y van delante
+	// (los 100 GB gratis de salida, que son de toda la cuenta).
+	Antes []Tramo `yaml:"antes"`
+}
+
+// Tramo son tantos GB a ese precio. El último puede no decir GB: no tiene
+// límite.
 type Tramo struct {
 	GB     float64 `yaml:"gb"`
 	Precio float64 `yaml:"precio"`

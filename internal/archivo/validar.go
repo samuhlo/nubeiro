@@ -182,8 +182,28 @@ func (n *Nube) validarTarifa(e Entrada[Tarifa]) []Aviso {
 			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "concepto «" + c + "»: tiene precio y tramos; es uno u otro"})
 		}
 		for i, tr := range con.Tramos {
-			if tr.GB <= 0 {
-				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: fmt.Sprintf("concepto «%s»: el tramo %d no dice cuántos GB abarca", c, i+1)})
+			if tr.GB < 0 || tr.GB == 0 && i < len(con.Tramos)-1 {
+				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: fmt.Sprintf("concepto «%s»: el tramo %d no dice cuántos GB abarca (solo el último puede no tener límite)", c, i+1)})
+			}
+		}
+		if con.Pide != nil {
+			switch {
+			case t.Actualiza == nil:
+				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "concepto «" + c + "»: dice «pide» y la tarifa no tiene «actualiza»"})
+			case con.Pide.Servicio == "" && strings.Contains(t.Actualiza.Orden, "{servicio}"):
+				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "concepto «" + c + "»: «pide» no dice el servicio"})
+			}
+		}
+	}
+	if a := t.Actualiza; a != nil {
+		if a.Orden == "" {
+			avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "«actualiza» no tiene orden"})
+		}
+		for _, x := range []struct{ campo, expr string }{{"productos", a.Productos}, {"tramos", a.Tramos}, {"desde", a.Desde}, {"hasta", a.Hasta}, {"precio", a.Precio}} {
+			if x.expr == "" {
+				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: "«actualiza» no dice «" + x.campo + "»"})
+			} else if _, err := jmespath.Compile(x.expr); err != nil {
+				avisos = append(avisos, Aviso{Nivel: NivelError, Ruta: e.Ruta, Texto: fmt.Sprintf("«actualiza.%s»: «%s» no es una expresión válida", x.campo, x.expr)})
 			}
 		}
 	}

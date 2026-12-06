@@ -62,7 +62,7 @@ func TestCosteDeS3EnPantalla(t *testing.T) {
 		"total                            1.039,36 $        985,60 $",
 		"los 100 gb gratis de salida son de la cuenta: se gastaron en bucket 1",
 		"sin contar: la recuperación · peticiones · impuestos",
-		"r con recuperación · v ver cuentas · ? explica · t tarifas · m informe · esc inicio",
+		"r con recuperación · v ver cuentas · ? explica · t tarifas · a actualizar tarifas · m informe · esc inicio",
 	} {
 		if !strings.Contains(ver(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, ver())
@@ -82,5 +82,47 @@ func TestCosteDeS3EnPantalla(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(p.rutas.Ejecuciones, "0002", "informe.md")); err != nil {
 		t.Error(err)
+	}
+}
+
+// Tras «a actualizar tarifas», la receta vuelve a leer el catálogo y calcula
+// con la tarifa propia que se acaba de guardar.
+func TestCosteDeS3CalculaConLaTarifaRecienGuardada(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.falla("aws configure list-profiles", 255, "")
+	f := &fuente{a: p.app}
+	r, err := f.Receta("coste-s3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := r.ActualizarTarifa()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(cmd.Args[3:], " "); !strings.Contains(got, " tarifa actualizar s3") {
+		t.Errorf("orden: %q", cmd.Args)
+	}
+
+	_, datos, err := r.Tarifa()
+	if err != nil {
+		t.Fatal(err)
+	}
+	escribirPropia(t, p, "aws/tarifas/s3.yaml", strings.Replace(string(datos), "fecha: 2026-12-04", "fecha: 2026-12-06", 1))
+	if err := r.Recargar(); err != nil {
+		t.Fatal(err)
+	}
+	ej, err := r.Nueva()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Ejecutar(t.Context(), ej, nil, func() bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	for _, pe := range ej.Pasos {
+		for _, tr := range pe.Tramos {
+			if tr.Calculo != nil && tr.Calculo.Fecha != "2026-12-06" {
+				t.Errorf("calcula con la tarifa del %s", tr.Calculo.Fecha)
+			}
+		}
 	}
 }

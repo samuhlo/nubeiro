@@ -124,6 +124,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.etiquetar(args[1:])
 	case "borrar":
 		return a.borrar(args[1:])
+	case "tarifa":
+		return a.tarifa(args[1:])
 	}
 	return a.fallo(2, "ORDEN_DESCONOCIDA", "orden", args[0], "reason", "mira «nubeiro ayuda»")
 }
@@ -162,6 +164,8 @@ func (a *app) ayuda() int {
   nubeiro pieza <nombre>      una sola operación, con las mismas opciones que receta
   nubeiro etiquetar <tipo> <id> clave=valor|-clave
   nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
+  nubeiro tarifa actualizar <t>  pide los precios a la nube, enseña qué cambia y los guarda
+      --contexto c · --si · --ordenes
   nubeiro ejecuciones         lista las ejecuciones
   nubeiro seguir <n>          retoma una ejecución a medias (--valor para corregir)
   nubeiro limpiar <n>         borra lo que creó, tras escribir su número (--confirmar <n>)

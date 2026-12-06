@@ -251,6 +251,11 @@ func TestElCatalogoCuadraConElAwsCliInstalado(t *testing.T) {
 	for _, e := range nube.Listas {
 		revisar(e.Ruta, e.Valor.Orden)
 	}
+	for _, e := range nube.Tarifas {
+		if a := e.Valor.Actualiza; a != nil {
+			revisar(e.Ruta, a.Orden)
+		}
+	}
 	revisar("proveedor.yaml", nube.Proveedor.QuienSoy.Orden)
 }
 

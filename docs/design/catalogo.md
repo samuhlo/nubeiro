@@ -128,7 +128,7 @@ Lo que hay que saber:
 - Los 100 GB gratis de salida son de la cuenta entera, no de cada bucket. Se gastan en el orden en que se escriben los buckets.
 - Las clases son alternativas: la tabla compara, no suma columnas.
 - No cuenta peticiones, impuestos, mínimos de Standard-IA (128 KB y 30 días) ni replicación. La pantalla lo dice.
-- La pieza «actualizar tarifas» pide los precios con `aws pricing get-products`, que solo responde en unas pocas regiones (us-east-1 entre ellas) y devuelve cada producto como un texto con JSON dentro. No está probado si Learner Lab la deja usar; si no, se queda el archivo con su fecha.
+- `nubeiro tarifa actualizar s3` pide los precios con `aws pricing get-products`, que solo responde en unas pocas regiones (us-east-1 entre ellas) y devuelve cada producto como un texto con JSON dentro. Learner Lab no la deja usar (AccessDenied, 2026-12-05); la cuenta del instituto sí. Sin permiso, se queda el archivo con su fecha.
 
 ## Piezas
 
@@ -142,7 +142,7 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 | almacenamiento | bucket · subir fichero · versionado · vaciar bucket (con sus versiones) · regla de replicación · punto de acceso multirregión (crear, borrar) · leer por el punto de acceso · sistema efs · destino de montaje · access point |
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
-| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · actualizar tarifas |
+| varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto |
 
 ## Tipos de recurso del explorador
 

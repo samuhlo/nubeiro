@@ -33,6 +33,8 @@ type tramoCalculo struct {
 	r       *calculo.Resultado
 }
 
+type tarifaActualizadaMsg struct{}
+
 type calculadoMsg struct {
 	ej  *ejecucion.Ejecucion
 	err error
@@ -72,6 +74,14 @@ func (v *Calculado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				}
 			}
 		}
+	case tarifaActualizadaMsg:
+		// MOTIVO -> La tarifa guardada es una copia propia: hay que volver a
+		// leer el catálogo para que el cálculo la use.
+		if err := v.r.Recargar(); err != nil {
+			a.Aviso = err.Error()
+		}
+		v.ej = nil
+		return func() tea.Msg { return v.Cargar(a) }
 	case tea.KeyPressMsg:
 		switch m.String() {
 		case "q":
@@ -105,6 +115,13 @@ func (v *Calculado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				return nil
 			}
 			return a.F.VerTexto(nombre, datos)
+		case "a":
+			cmd, err := v.r.ActualizarTarifa()
+			if err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			return tea.ExecProcess(cmd, func(error) tea.Msg { return tarifaActualizadaMsg{} })
 		case "m":
 			if v.ej == nil {
 				return nil
@@ -181,6 +198,6 @@ func (v *Calculado) Pintar(a *App) string {
 	} else {
 		b.WriteString("  " + gris("sin contar: peticiones · impuestos") + "\n")
 	}
-	b.WriteString("\n" + pie("r con recuperación", "v ver cuentas", "? explica", "t tarifas", "m informe", "esc inicio") + "\n")
+	b.WriteString("\n" + pie("r con recuperación", "v ver cuentas", "? explica", "t tarifas", "a actualizar tarifas", "m informe", "esc inicio") + "\n")
 	return b.String()
 }

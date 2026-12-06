@@ -21,7 +21,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **seguir** — retomar una ejecución desde el paso que falló.
 - **limpiar** — borrar, en orden inverso, lo que creó una ejecución y nada más.
 - **comprobación** — una pregunta a la nube con una respuesta esperada. Si nubeiro no puede hacerla, es «a mano».
-- **tarifa** — archivo con precios de lista de un servicio, con fecha y fuente. Se edita o se refresca.
+- **tarifa** — archivo con precios de lista de un servicio, con fecha y fuente. Se edita o se refresca desde la nube (`nubeiro tarifa actualizar`).
 - **cálculo** — paso que multiplica cantidades por una tarifa. No toca la nube. Sus **escenarios** son alternativas que se comparan (clases de almacenamiento), no se suman.
 - **explica** — el texto de un paso que dice qué es y por qué se hace.
 - **guion** — una receta exportada como bash con AWS CLI, que corre sin nubeiro.

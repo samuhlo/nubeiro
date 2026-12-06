@@ -168,7 +168,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 
 ## Pendiente de saber
 
-- **`aws pricing` en Learner Lab.** La pieza que refresca las tarifas depende de que el lab deje llamarla; no está probado. Si no deja, las tarifas se mantienen a mano o se refrescan desde otro contexto.
+- **`aws pricing` en Learner Lab.** El lab no deja llamarla (AccessDenied, 2026-12-05). Las tarifas se refrescan desde otro contexto (`nubeiro tarifa actualizar s3 --contexto <otro>`, la cuenta del instituto) o se mantienen a mano.
 - **La práctica de MP5162** (receta 11) está sacada de la memoria entregada, sin el enunciado: falta el grupo de seguridad de las máquinas.
 - **La práctica de ECS** se hizo en la cuenta del instituto (SSO, eu-north-1) porque Learner Lab no deja crear roles. La receta tiene que valer en los dos sitios; hay que confirmar en el lab qué parte funciona con `LabRole`.
 

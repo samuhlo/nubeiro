@@ -430,3 +430,40 @@ func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 	})
 	return fs, nil
 }
+
+// ActualizarTarifa lanza «nubeiro tarifa actualizar» en la terminal con el
+// contexto de la receta y espera a un enter para volver a la pantalla.
+func (r *recetaAbierta) ActualizarTarifa() (*exec.Cmd, error) {
+	nombre := ""
+	for _, p := range r.entrada.Valor.Pasos {
+		if p.Calcula != nil {
+			if e, ok := r.nube.BuscarTarifa(p.Calcula.Tarifa); ok {
+				nombre = e.Nombre
+				break
+			}
+		}
+	}
+	if nombre == "" {
+		return nil, errors.New("esta receta no usa tarifas")
+	}
+	yo, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"tarifa", "actualizar", nombre}
+	if r.t.c.Nombre != "" {
+		args = append(args, "--contexto", r.t.c.Nombre)
+	}
+	guion := `"$0" "$@"; printf '\n  enter para volver '; read -r _`
+	return exec.Command("bash", append([]string{"-c", guion, yo}, args...)...), nil
+}
+
+// Recargar vuelve a leer el catálogo (una tarifa recién guardada).
+func (r *recetaAbierta) Recargar() error {
+	n, ok := r.a.catalogo().Nubes[r.nube.Proveedor.Proveedor]
+	if !ok {
+		return errors.New("el catálogo ya no tiene «" + r.nube.Proveedor.Proveedor + "»")
+	}
+	r.nube, r.m.Nube = n, n
+	return nil
+}
