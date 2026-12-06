@@ -3,7 +3,7 @@
 Estado: activo · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
 Autorización: implementación del plan entero (Samu, 2026-12-06: «Dale con todo»). Fusionar en `main`, tags y publicar siguen esperando a que Samu lo pida.
 Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
-Siguiente: T11 (entrar y copiar), T5 (receta por tramos) y T6 (encargo). T3 espera el lab de Samu y una versión instalada que traiga la skill.
+Siguiente: T19 (piezas de RDS, DynamoDB e IAM) y T8 (el encargo en la pantalla). Lo demás espera a Samu: el ensayo en el lab (T3 y cada «en el lab» de arriba), poner `agente` en sus preferencias y una versión instalada que traiga todo esto.
 
 Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
 
@@ -71,7 +71,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 ### B4 · IA dentro de nubeiro
 - [x] T13 · Cómo llama nubeiro a un agente — ADR 0007 y `go test ./cmd/nubeiro -run 'Agente|Pregunta'` en verde: el agente es la orden de `agente` en `preferencias.yaml` (texto por la entrada, texto por la salida, sin herramientas; vacío de serie); `nubeiro pregunta <texto>` le manda la pregunta, cómo se usa nubeiro y el catálogo; sin agente dice qué línea poner; una prueba mira que no le llegan credenciales. Con un agente de verdad — espera: que Samu ponga `agente: claude -p --tools ""`.
 - [x] T14 · Del enunciado a la hoja de valores — `go test ./cmd/nubeiro -run Enunciado` en verde: `nubeiro enunciado <fichero>` pide al agente la receta y el reparto de requisitos, y después su hoja de valores; cada línea pasa por lo que un `--valor`, lo que no vale se corrige una vez y si no se queda fuera y se dice; una receta inventada no se usa; la hoja resultante vale para `receta --hoja --en-seco`; no lanza nada. Con un agente y un enunciado de verdad — espera: que Samu ponga `agente`.
-- [ ] T15 · Receta nueva desde una descripción — un borrador que pasa `receta comprobar` y se ve en seco. Pedidos: P3. Blocked by: T13.
+- [x] T15 · Receta nueva desde una descripción — `go test ./cmd/nubeiro -run RecetaNueva` en verde: `receta nueva <nombre> --desde <descripción o fichero>` manda al agente el formato (que va dentro del ejecutable), la plantilla, un ejemplo y las piezas con lo que piden y guardan; guarda lo que vuelve con el nombre pedido, lo pasa por el validador, devuelve los errores una vez y, si quedan, sale con 1 y lo dice; la receta buena se ve en seco; no pisa una que existe. Con un agente de verdad — espera: que Samu ponga `agente`.
 - [x] T16 · Arreglo ante un fallo — `go test ./cmd/nubeiro -run Arreglo` en verde: un fallo sin arreglo en la receta dice `pregunta: nubeiro arreglo <n>`; `arreglo` manda al agente el paso, la orden y el error, enseña causa y arreglo y, si propone un valor, mira que valga para la receta antes de ofrecer `seguir --valor`; no sigue solo.
 
 ### B5 · resolver y encontrar

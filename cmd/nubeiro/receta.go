@@ -367,7 +367,13 @@ var reNombre = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 // recetaNueva crea una receta desde la plantilla del proveedor y la abre.
 func (a *app) recetaNueva(args []string) int {
 	if len(args) == 0 {
-		return a.fallo(2, "FALTA_RECETA", "reason", "di cómo se llama: nubeiro receta nueva <nombre>")
+		return a.fallo(2, "FALTA_RECETA", "reason", "di cómo se llama: nubeiro receta nueva <nombre> [--desde <descripción o fichero>]")
+	}
+	if len(args) > 1 {
+		if args[1] != "--desde" || len(args) < 3 {
+			return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro receta nueva <nombre> [--desde <descripción o fichero>]")
+		}
+		return a.recetaNuevaDesde(args[0], args[2:])
 	}
 	ruta, err := a.crearReceta(args[0])
 	if err != nil {
