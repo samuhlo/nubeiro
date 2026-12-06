@@ -63,6 +63,11 @@ func centrar(s string, total int) string {
 // el nombre del contexto, que es lo que puede ser largo: región, cuenta y
 // tiempo se quedan a la vista.
 func (a *App) cabecera(vista, linea string, real bool) string {
+	// El encargo abierto va en la línea de contexto de todas las vistas: lo
+	// que se lance desde cualquiera de ellas queda dentro.
+	if e := a.encargo(); e != "" && linea != "" {
+		linea += " · encargo " + e
+	}
 	izquierda := "  " + texto("nubeiro") + "   " + rellenar(texto(vista), 16)
 	if sobra := ancho(izquierda) + ancho(linea) - a.Ancho; a.recorta && sobra > 0 {
 		nombre, resto, hay := strings.Cut(linea, " · ")
@@ -75,6 +80,14 @@ func (a *App) cabecera(vista, linea string, real bool) string {
 		ctx = amarillo(linea)
 	}
 	return izquierda + ctx
+}
+
+// encargo es el encargo abierto, si la fuente lo sabe decir.
+func (a *App) encargo() string {
+	if f, ok := a.F.(interface{ EncargoAbierto() string }); ok {
+		return f.EncargoAbierto()
+	}
+	return ""
 }
 
 // titulo es «  // 001  CONTEXTO», con las barras en amarillo; detalle va

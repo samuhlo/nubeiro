@@ -423,6 +423,9 @@ func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
 // TrasEditar dice cómo ha quedado una receta.
 func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
 
+// EncargoAbierto es el encargo abierto, o nada.
+func (f *fuente) EncargoAbierto() string { return f.a.encargos().Abierto() }
+
 // Coincide busca como «nubeiro buscar»: con las palabras del catálogo o con
 // las de la consola del proveedor.
 func (f *fuente) Coincide(texto, buscado string) bool {

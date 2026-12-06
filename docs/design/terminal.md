@@ -58,6 +58,8 @@ Dónde está cada una: 001 contexto (`v`, `V`: la orden de quién soy de cada un
 
 ## La línea de contexto
 
+Con un encargo abierto, la línea de contexto de todas las vistas termina en `· encargo a1`: lo que se lance desde cualquiera queda dentro. En ejecuciones (010), la ficha de cada una dice su encargo y `e` deja a la vista solo las del encargo abierto.
+
 Va en la cabecera de todas las vistas. Dice dónde va a caer lo que hagas.
 
 ```

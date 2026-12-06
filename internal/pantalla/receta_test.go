@@ -543,6 +543,49 @@ func (r *recetaLimpia) Limpiar(_ context.Context, ej *ejecucion.Ejecucion, conf 
 	return nil
 }
 
+// conEncargo es una fuente con un encargo abierto.
+type conEncargo struct{ conEjecuciones }
+
+func (f *conEncargo) EncargoAbierto() string { return "a1" }
+
+func TestElEncargoAbiertoSeVeYFiltraLasEjecuciones(t *testing.T) {
+	ejs := ejecucionesDePrueba(t)
+	ejs[0].Encargo = "a1"
+	f := &conEncargo{conEjecuciones{conReceta: conReceta{r: nuevaRecetaFalsa(t)}, ejs: ejs}}
+	a := abrir(t, f, "ejecuciones")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		" · encargo a1\n", // al final de la línea de contexto de cualquier vista
+		"encargo    a1",   // en la ficha de la ejecución señalada
+		"e solo el encargo",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, p)
+		}
+	}
+	if !strings.Contains(p, "0006  servidor web") {
+		t.Fatalf("antes de filtrar salen todas:\n%s", p)
+	}
+	teclaTodo(a, "e")
+	p = pantalla(a)
+	if strings.Contains(p, "0006  servidor web") || !strings.Contains(p, "0007  red pública y privada") || !strings.Contains(p, "// 010  EJECUCIONES · encargo a1") {
+		t.Errorf("solo las del encargo:\n%s", p)
+	}
+	teclaTodo(a, "e")
+	if !strings.Contains(pantalla(a), "0006  servidor web") {
+		t.Errorf("e otra vez las enseña todas:\n%s", pantalla(a))
+	}
+}
+
+// Sin encargo abierto, ni se nombra ni se ofrece.
+func TestSinEncargoNoSeOfrece(t *testing.T) {
+	f := &conEjecuciones{conReceta: conReceta{r: nuevaRecetaFalsa(t)}, ejs: ejecucionesDePrueba(t)}
+	a := abrir(t, f, "ejecuciones")
+	if p := pantalla(a); strings.Contains(p, "encargo") {
+		t.Errorf("sin encargo:\n%s", p)
+	}
+}
+
 func ejecucionesDePrueba(t *testing.T) []*ejecucion.Ejecucion {
 	ahora := time.Now()
 	hecha := ejecucion.NuevaEn(t.TempDir(), "0007", []*ejecucion.Paso{
