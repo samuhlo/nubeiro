@@ -39,19 +39,20 @@ nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y 
 
 ### El emulador: ensayar sin gastar lab
 
-`emulador` es un contexto que no es una cuenta: es [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html), el emulador oficial de AWS, en un contenedor. No corre en el equipo donde usas nubeiro, que puede no aguantarlo, sino en uno del homelab al que entres por ssh sin contraseña y que tenga docker. En ese equipo no hay que instalar nada de nubeiro.
+`emulador` es un contexto que no es una cuenta: es [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html), el emulador oficial de AWS, en un contenedor. No corre en el equipo donde usas nubeiro, que puede no aguantarlo, sino en el Mac mini del homelab, y en ningún otro sitio. Hace falta entrar en él por ssh sin contraseña (`ssh macmini`); allí no hay que instalar nada de nubeiro.
 
 ```bash
-nubeiro emulador arrancar --en macmini   # la primera vez dices dónde y construye allí la imagen (un minuto)
-nubeiro emulador arrancar         # después ya lo sabe: unos cinco segundos
-nubeiro emulador                  # en marcha o parado, y en qué equipo
+nubeiro emulador arrancar         # unos cinco segundos; la primera vez construye allí la imagen (un minuto)
+nubeiro emulador                  # su estado: en marcha o parado, el túnel, la salud y el contexto
 nubeiro receta bucket --contexto emulador     # una orden suelta ahí…
 nubeiro contexto emulador         # …o todo lo que lances a partir de ahora
 nubeiro emulador vaciar           # lo deja como recién arrancado
 nubeiro emulador parar            # lo creado se pierde: vive en memoria
 ```
 
-- `--en` es el nombre con el que entras por ssh (el de `~/.ssh/config`). Sin haberlo dicho nunca, `arrancar` pregunta dónde y no arranca nada; `--en aqui` lo arranca en este equipo, con su docker.
+- Mientras arranca se ve por dónde va: cada paso sale en cuanto termina (`[ok]`), y lo que va para largo se avisa antes (`[..] imagen construyendo…`). En la pantalla, `a` sobre el emulador hace lo mismo, paso a paso.
+- Su estado está en `nubeiro emulador`, en `nubeiro contexto` («en marcha» o «parado»), en la lista de contextos de la pantalla y, si trabajas en él, en la línea de arriba de todas las vistas.
+- El equipo lo dice el catálogo (`equipo: macmini` en `emulador.yaml`); no hay opción para llevarlo a otro.
 - nubeiro lanza docker allí por ssh, se trae las claves y el certificado de ese arranque y abre un túnel: el emulador solo escucha en el `127.0.0.1` de su equipo, y aquí lo tienes en tu `127.0.0.1:9297`. `parar` cierra el túnel.
 - Las órdenes son las mismas que en el lab; lo único que cambia es a dónde apunta el perfil `emulador` de AWS CLI, que nubeiro escribe en cada arranque. Si ese perfil no apunta a tu equipo, nubeiro no lanza nada.
 - Arranca con lo que el Learner Lab trae puesto: `LabRole`, `LabInstanceProfile` y `vockey`.

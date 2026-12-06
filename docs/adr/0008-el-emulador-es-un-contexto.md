@@ -14,7 +14,7 @@ Tres reglas van con él:
 
 ## Dónde corre
 
-En el homelab, no en el equipo donde se usa nubeiro: un portátil no lo aguanta (Samu, 2026-12-06). `nubeiro emulador arrancar --en <equipo>` lo arranca en ese equipo lanzando allí por `ssh` las mismas órdenes que lanzaría aquí, se trae las claves y el certificado, y abre un túnel que deja el puerto del emulador en el `127.0.0.1` de este equipo. El equipo queda guardado en el contexto. Sin saber dónde, `arrancar` no arranca nada: correr en este equipo hay que pedirlo (`--en aqui`).
+En el Mac mini del homelab y en ningún otro sitio: el equipo donde se usa nubeiro, un portátil, no lo aguanta (Samu, 2026-12-06, dos veces). El equipo es un dato del catálogo (`equipo: macmini` en `emulador.yaml`), no una opción: no hay manera de arrancarlo en el equipo donde se usa nubeiro. `nubeiro emulador arrancar` lanza allí por `ssh` las órdenes de la imagen y del contenedor, se trae las claves y el certificado, y abre un túnel que deja el puerto del emulador en el `127.0.0.1` de este equipo.
 
 El perfil no cambia según dónde corra: siempre apunta a `127.0.0.1`, y por eso el guardia sigue valiendo tal cual.
 
@@ -31,4 +31,5 @@ El perfil no cambia según dónde corra: siempre apunta a `127.0.0.1`, y por eso
 - El perfil se rehace en cada arranque: las claves y el certificado son nuevos cada vez. Con las de otro arranque AWS CLI da `InvalidClientTokenId`, y parado da «Could not connect to the endpoint URL»; nubeiro traduce los dos a «arráncalo».
 - El certificado solo vale para `localhost` y `127.0.0.1`, y el emulador solo escucha en el `127.0.0.1` de su equipo, como pide AWS: desde otro equipo se llega por un túnel, nunca abriendo el puerto. El túnel es un proceso de `ssh` que queda abierto hasta `parar`; si el emulador se para solo, el túnel sigue ahí hasta entonces y nubeiro lo da por parado.
 - Pasar en el emulador no prueba el lab: no niega nada por permisos, no separa regiones, y las comprobaciones que piden una web o una sesión quedan a mano. La regla de `AGENTS.md` sigue: una receta está hecha cuando corrió y se limpió en una cuenta real.
-- nubeiro usa dos programas más fuera: `ssh` aquí y `docker` en el equipo del emulador (o `docker` aquí, con `--en aqui`). En ese equipo no se instala nada de nubeiro.
+- nubeiro usa dos programas más fuera: `ssh` aquí y `docker` en el equipo del emulador. En ese equipo no se instala nada de nubeiro.
+- Si el nombre del equipo cambia, se cambia en el catálogo (o en una copia propia de `emulador.yaml`).

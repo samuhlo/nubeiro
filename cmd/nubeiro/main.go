@@ -47,11 +47,7 @@ type app struct {
 	hay        func(programa string) bool                       // nil: lo busca en PATH
 	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
-	// so, arq, uid y gid son este equipo visto por el emulador; sin so, los
-	// del sistema.
-	so, arq  string
-	uid, gid int
-	zocalos  string // carpeta del fichero del túnel del emulador; vacío: la del sistema
+	zocalos    string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
@@ -277,11 +273,11 @@ func (a *app) ayuda() int {
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)
-  nubeiro emulador            el emulador de aws: en marcha o parado, y en qué equipo
-      arrancar --en <equipo>  lo arranca en docker en ese equipo (el del homelab, con el
-                              nombre con el que entras por ssh), abre el túnel, escribe
-                              su perfil y deja el contexto «emulador» listo. El equipo
-                              queda dicho: después basta «arrancar». «--en aqui», en este
+  nubeiro emulador            el emulador de aws, que corre en el mac mini del homelab:
+                              en marcha o parado, el túnel y su contexto
+      arrancar                lo arranca allí por ssh, abre el túnel, escribe su perfil y
+                              deja el contexto «emulador» listo; cada paso sale según
+                              termina. La primera vez construye la imagen (un minuto)
       --reconstruir           construye la imagen otra vez, con el paquete más nuevo
       parar · vaciar          lo para (lo creado se pierde) · lo para y lo arranca vacío
       --ordenes · --en-seco   enseña las órdenes lanzadas · las enseña y no lanza nada

@@ -1,4 +1,5 @@
-# AWS Emulator, el emulador oficial de aws, en un contenedor de este equipo
+# AWS Emulator, el emulador oficial de aws, en un contenedor del equipo del
+# homelab: nunca en el equipo donde se usa nubeiro, que puede no aguantarlo
 # (ADR 0008). Lo que aquí hay está probado con la 1.0.1046 y viene de su guía:
 # docs/research/2026-12-06-aws-emulator.md.
 emulador: aws-emulator
@@ -6,15 +7,18 @@ titulo: AWS Emulator
 contexto: emulador            # el contexto que crea y el perfil de aws cli que escribe
 clase: emulador               # su clase en proveedor.yaml
 region: us-east-1
+# el equipo donde corre, con el nombre con el que se entra por ssh sin
+# contraseña: el mac mini de casa. No hay opción que lo lleve a otro sitio.
+equipo: macmini
 puerto: 9297
-programas: [docker, curl, mkdir]
+programas: [docker, curl, mkdir, ssh, cat]
 # donde el emulador deja las claves y el certificado de cada arranque; los
 # borra él al parar
 carpeta: "{home}/.aws/emulator"
 ficheros: "{carpeta}/{puerto}"
 
-# aws no publica imagen: se construye aquí con el paquete de la arquitectura
-# del equipo. El dockerfile entra por la entrada estándar.
+# aws no publica imagen: se construye en el equipo con el paquete de su
+# arquitectura. El dockerfile entra por la entrada estándar.
 imagen:
   nombre: nubeiro-aws-emulator
   paquete:
@@ -35,8 +39,8 @@ imagen:
     patron: 'Version: ([0-9.]+)'
 
 # solo escucha en 127.0.0.1, sin telemetría, y se para solo tras «reposo»
-# segundos sin llamadas. Con más memoria de la del tope, docker lo mata y se
-# pierde lo creado.
+# segundos sin llamadas. Con más memoria de la del tope (el de «remoto»),
+# docker lo mata y se pierde lo creado.
 contenedor:
   nombre: nubeiro-emulador
   memoria: 2g
@@ -60,21 +64,20 @@ contenedor:
   # lo último que dijo, para la razón si no llega a contestar
   registro: docker logs --tail 5 {contenedor}
 
-# en otro equipo (--en <equipo>, el nombre con el que entras por ssh): las
-# órdenes de la imagen y del contenedor se lanzan allí, las claves y el
-# certificado se traen aquí y el puerto llega por un túnel, porque el emulador
-# solo escucha en el 127.0.0.1 de su equipo y su certificado solo vale ahí.
+# cómo se llega al equipo: las órdenes de la imagen y del contenedor se
+# lanzan allí, las claves y el certificado se traen aquí y el puerto llega
+# por un túnel, porque el emulador solo escucha en el 127.0.0.1 de su equipo
+# y su certificado solo vale ahí.
 remoto:
-  programas: [ssh, cat]
   # la orden va como guion por la entrada de «sh -s»: así da igual la shell
   # que tenga el equipo
   lanza: ssh -o BatchMode=yes -o ConnectTimeout=10 {equipo} sh -s
   # donde está docker en macos, que una orden por ssh no mira
   camino: /usr/local/bin:/opt/homebrew/bin
   # contesta, una por línea: home, sistema, arquitectura, uid y gid
-  equipo: 'echo "$HOME"; uname -s; uname -m; id -u; id -g'
-  # un equipo que hace más cosas: tope más bajo que el de la guía. En las
-  # pruebas el emulador no pasó de 420 MiB
+  como_es: 'echo "$HOME"; uname -s; uname -m; id -u; id -g'
+  # el equipo hace más cosas (su docker tiene 3 GiB para todo): tope más
+  # bajo que el de la guía. En las pruebas el emulador no pasó de 420 MiB
   memoria: 1g
   trae: [emulator_credentials, ca.pem]
   lee: cat {fichero}

@@ -42,6 +42,16 @@ func TestContextoEnsenaElEmuladorYLoArrancaYLoPara(t *testing.T) {
 	if !strings.Contains(pantalla(a), "// 001  CONTEXTO · emulador · arrancar") || !strings.Contains(pantalla(a), "la primera vez construye la imagen y tarda un minuto") {
 		t.Errorf("mientras arranca:\n%s", pantalla(a))
 	}
+	// Lo que Samu preguntó: se ve por dónde va. Primero lo que tarda…
+	_, cmd = a.Update(cmd())
+	if !strings.Contains(pantalla(a), "· imagen   construyendo nubeiro-aws-emulator en macmini") {
+		t.Errorf("lo que tarda:\n%s", pantalla(a))
+	}
+	// …y cada paso en cuanto termina, sin esperar al último.
+	_, cmd = a.Update(cmd())
+	if p := pantalla(a); !strings.Contains(p, "✓ emulador   en marcha · AWS Emulator 1.0.1046") || strings.Contains(p, "✓ contexto") || strings.Contains(p, "construyendo") {
+		t.Errorf("tras el primer paso:\n%s", p)
+	}
 	correr(a, cmd)
 	p = pantalla(a)
 	if !slices.Equal(f.emulados, []string{"emulador arrancar"}) ||

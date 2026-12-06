@@ -1,13 +1,13 @@
 // =============================================================================
 // [CORE] EMULADOR
-// Arranca, para y mira el emulador de una nube, en este equipo o en otro al
-// que se entra por ssh. Todo lo que hace es lanzar las órdenes de
-// emulador.yaml: aquí no hay nada de docker, de ssh ni de ninguna nube (ADR
-// 0002 y 0008).
+// Arranca, para y mira el emulador de una nube. El emulador no corre en el
+// equipo donde se usa nubeiro sino en el del homelab, al que se entra por ssh
+// (ADR 0008). Todo lo que hace este motor es lanzar las órdenes de
+// emulador.yaml: aquí no hay nada de docker, de ssh ni de ninguna nube.
 //
-// En otro equipo, las órdenes de la imagen y del contenedor van allí; la
-// salud, el perfil, la siembra y el quién soy siguen saliendo de aquí, por el
-// túnel, con las claves y el certificado traídos a la misma ruta de siempre.
+// Las órdenes de la imagen y del contenedor van a ese equipo; la salud, el
+// perfil, la siembra y el quién soy salen de este, por el túnel, con las
+// claves y el certificado de cada arranque traídos aquí.
 // =============================================================================
 
 package emulador
@@ -27,7 +27,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
-// Equipo es dónde corre el emulador.
+// Equipo es cómo es el equipo donde corre el emulador.
 type Equipo struct {
 	Home string
 	SO   string // linux, darwin
@@ -45,24 +45,40 @@ type Motor struct {
 	// emulador y las que escriben el perfil, que es lo que la guardia mira.
 	Lanzador orden.Lanzador
 	Libre    orden.Lanzador
-	Equipo   Equipo
+	Home     string // el de este equipo: aquí quedan las claves traídas
 	Hay      func(programa string) bool
 	Dormir   func(ctx context.Context, d time.Duration) error
 	Ahora    func() time.Time
 	Leer     func(ruta string) ([]byte, error)
+	Escribir func(ruta string, datos []byte) error // deja aquí un fichero traído
+	Quitar   func(ruta string) error
+	// Zocalo es el fichero por el que se maneja el túnel.
+	Zocalo string
 	// Conocido: ya hay guardado un contexto de emulador con ese perfil, así
 	// que el perfil es suyo y se puede rehacer.
 	Conocido bool
-	// En es el equipo donde corre, con el nombre con el que se entra por ssh;
-	// vacío, este. Zocalo es el fichero por el que se maneja su túnel.
-	En       string
-	Zocalo   string
-	Escribir func(ruta string, datos []byte) error // deja aquí un fichero traído
-	Quitar   func(ruta string) error
+	// Progreso recibe lo que tarda, mientras pasa; Hecho, cada paso según
+	// termina. Sin ellos, todo llega al final.
+	Progreso func(clave, texto string)
+	Hecho    func(contexto.Paso)
 
-	alla *Equipo // el equipo de En, una vez preguntado
-	// Avisar recibe lo que tarda mientras pasa (construir la imagen).
-	Avisar func(contexto.Paso)
+	alla *Equipo // el equipo del emulador, una vez preguntado
+}
+
+// En es el equipo donde corre el emulador, con el nombre con el que se entra.
+func (m *Motor) En() string { return m.Def.Equipo }
+
+// Origen es de dónde salen las filas del emulador: el programa que lo maneja.
+func (m *Motor) Origen() string { return programaDe(m.Def.Contenedor.Corre) }
+
+// Claves son las claves de los pasos de arrancar, en su orden: quien los
+// pinta según llegan sabe así su ancho de antemano.
+func (m *Motor) Claves() []string {
+	claves := []string{"imagen", "emulador", "túnel", "salud", "perfil"}
+	for _, s := range m.Def.Siembra {
+		claves = append(claves, s.Titulo)
+	}
+	return append(claves, "contexto")
 }
 
 // Fallo es algo que no dejó terminar, con el código fijo de su línea [ERR].
@@ -83,7 +99,7 @@ const cada = 500 * time.Millisecond
 // -----------------------------------------------------------------------------
 
 // valores son las sustituciones de las órdenes que se lanzan en este equipo.
-func (m *Motor) valores() map[string]string { return m.valoresDe(m.Equipo) }
+func (m *Motor) valores() map[string]string { return m.valoresDe(Equipo{Home: m.Home}) }
 
 // valoresDe son las sustituciones vistas desde un equipo: su home, su
 // arquitectura y su usuario.
@@ -101,18 +117,16 @@ func (m *Motor) valoresDe(eq Equipo) map[string]string {
 		"region":     d.Region,
 		"uid":        strconv.Itoa(eq.UID),
 		"gid":        strconv.Itoa(eq.GID),
-		"equipo":     m.En,
+		"equipo":     m.En(),
 		"zocalo":     m.Zocalo,
 	}
-	if m.remoto() && d.Remoto.Memoria != "" {
+	if d.Remoto.Memoria != "" {
 		v["memoria"] = d.Remoto.Memoria
 	}
 	v["carpeta"] = cambiar(d.Carpeta, v)
 	v["ficheros"] = cambiar(d.Ficheros, v)
 	return v
 }
-
-func (m *Motor) remoto() bool { return m.En != "" }
 
 func cambiar(texto string, v map[string]string) string {
 	for k, x := range v {
@@ -124,7 +138,9 @@ func cambiar(texto string, v map[string]string) string {
 // args parte una orden del archivo y la sustituye argumento a argumento, para
 // que una ruta con espacios siga siendo un solo argumento. «{usuario}» son
 // varios, o ninguno, según el sistema del equipo.
-func (m *Motor) args(plantilla string) ([]string, error) { return m.argsDe(plantilla, m.Equipo, nil) }
+func (m *Motor) args(plantilla string) ([]string, error) {
+	return m.argsDe(plantilla, Equipo{Home: m.Home}, nil)
+}
 
 func (m *Motor) argsDe(plantilla string, eq Equipo, mas map[string]string) ([]string, error) {
 	partes, err := orden.Partir(plantilla)
@@ -167,20 +183,17 @@ const marcaEntrada = "NUBEIRO"
 
 // equipoDeAlla pregunta, una vez, cómo es el equipo donde corre.
 func (m *Motor) equipoDeAlla(ctx context.Context) (Equipo, error) {
-	if !m.remoto() {
-		return m.Equipo, nil
-	}
 	if m.alla != nil {
 		return *m.alla, nil
 	}
-	r, _, err := m.guion(ctx, m.Def.Remoto.Equipo, "")
+	r, _, err := m.guion(ctx, m.Def.Remoto.ComoEs, "")
 	lineas := strings.Split(strings.TrimSpace(string(r.Salida)), "\n")
 	if err != nil || r.Codigo != 0 || len(lineas) < 5 {
 		motivo := razon(r, err)
 		if err == nil && r.Codigo == 0 {
 			motivo = "no dice cómo es: contestó «" + strings.TrimSpace(string(r.Salida)) + "»"
 		}
-		return Equipo{}, &Fallo{Codigo: "EQUIPO_NO_CONTESTA", Clave: "equipo", Valor: m.En, Razon: ultimaLinea(motivo)}
+		return Equipo{}, &Fallo{Codigo: "EQUIPO_NO_CONTESTA", Clave: "equipo", Valor: m.En(), Razon: ultimaLinea(motivo)}
 	}
 	eq := Equipo{Home: lineas[0], SO: strings.ToLower(lineas[1]), Arq: lineas[2]}
 	switch eq.Arq {
@@ -226,9 +239,6 @@ func (m *Motor) lanzarAlla(ctx context.Context, plantilla string, entrada []byte
 }
 
 func (m *Motor) lanzarAllaCon(ctx context.Context, plantilla string, entrada []byte, mas map[string]string) (orden.Respuesta, string, error) {
-	if !m.remoto() {
-		return m.lanzar(ctx, plantilla, entrada)
-	}
 	eq, err := m.equipoDeAlla(ctx)
 	if err != nil {
 		return orden.Respuesta{}, plantilla, err
@@ -259,7 +269,7 @@ func (m *Motor) tunelAbierto(ctx context.Context) (bool, string) {
 }
 
 func (m *Motor) dondeTunel() string {
-	return "127.0.0.1:" + strconv.Itoa(m.Def.Puerto) + " → " + m.En
+	return "127.0.0.1:" + strconv.Itoa(m.Def.Puerto) + " → " + m.En()
 }
 
 // tunel deja abierto el túnel por el que llega el puerto del emulador.
@@ -336,20 +346,13 @@ func razon(r orden.Respuesta, err error) string {
 	return fmt.Sprintf("salida %d sin mensaje", r.Codigo)
 }
 
-// faltan mira que estén los programas que el emulador usa: en este equipo
-// todos; si corre en otro, aquí los de llegar hasta él y allí los suyos.
+// faltan mira que estén los programas que el emulador usa: aquí los de
+// llegar hasta su equipo y mirar su salud, y allí los suyos.
 func (m *Motor) faltan(ctx context.Context) error {
 	falta := func(p, donde string) error {
 		return &Fallo{Codigo: "FALTA_PROGRAMA", Clave: "programa", Valor: p, Razon: "«" + p + "» no está instalado" + donde + " y el emulador lo necesita"}
 	}
-	aqui := m.Def.Programas
-	if m.remoto() {
-		if m.Def.Remoto.Lanza == "" {
-			return &Fallo{Codigo: "EMULADOR_NO_ARRANCA", Clave: "paso", Valor: "emulador", Razon: "este emulador no dice cómo correr en otro equipo («remoto» en emulador.yaml)"}
-		}
-		aqui = append([]string{programaDe(m.Def.Salud.Orden)}, programaDe(m.Def.Remoto.Lanza), programaDe(m.Def.Remoto.Tunel.Abre))
-	}
-	for _, p := range aqui {
+	for _, p := range []string{programaDe(m.Def.Remoto.Lanza), programaDe(m.Def.Remoto.Tunel.Abre), programaDe(m.Def.Salud.Orden)} {
 		if m.Hay != nil && !m.Hay(p) {
 			return falta(p, "")
 		}
@@ -358,14 +361,12 @@ func (m *Motor) faltan(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if m.remoto() {
-		r, _, err := m.guion(ctx, "for p in "+strings.Join(m.programasDeAlla(), " ")+`; do command -v "$p" >/dev/null || echo "$p"; done`, "")
-		if err != nil || r.Codigo != 0 {
-			return &Fallo{Codigo: "EQUIPO_NO_CONTESTA", Clave: "equipo", Valor: m.En, Razon: ultimaLinea(razon(r, err))}
-		}
-		if p := primeraLinea(string(r.Salida)); p != "" {
-			return falta(p, " en "+m.En)
-		}
+	r, _, err := m.guion(ctx, "for p in "+strings.Join(m.programasDeAlla(), " ")+`; do command -v "$p" >/dev/null || echo "$p"; done`, "")
+	if err != nil || r.Codigo != 0 {
+		return &Fallo{Codigo: "EQUIPO_NO_CONTESTA", Clave: "equipo", Valor: m.En(), Razon: ultimaLinea(razon(r, err))}
+	}
+	if p := primeraLinea(string(r.Salida)); p != "" {
+		return falta(p, " en "+m.En())
 	}
 	if m.Def.Imagen.Paquete[eq.Arq] == "" {
 		return &Fallo{Codigo: "EMULADOR_NO_ARRANCA", Clave: "paso", Valor: "imagen", Razon: "no hay paquete del emulador para un equipo " + eq.Arq}
@@ -382,6 +383,23 @@ func (m *Motor) Contexto() contexto.Contexto {
 	return contexto.Contexto{Nombre: m.Def.Contexto, Guardado: contexto.Guardado{
 		Proveedor: m.Proveedor.Proveedor, Perfil: m.Def.Contexto, Region: m.Def.Region, Clase: m.Def.Clase,
 	}}
+}
+
+// progreso avisa de algo que tarda, mientras pasa.
+func (m *Motor) progreso(clave, texto string) {
+	if m.Progreso != nil {
+		m.Progreso(clave, texto)
+	}
+}
+
+// apunta suma un paso hecho y lo avisa: quien mira lo ve según termina.
+func (m *Motor) apunta(pasos *[]contexto.Paso, p ...contexto.Paso) {
+	*pasos = append(*pasos, p...)
+	if m.Hecho != nil {
+		for _, x := range p {
+			m.Hecho(x)
+		}
+	}
 }
 
 // corre dice si el contenedor está en marcha.
@@ -418,10 +436,7 @@ func (m *Motor) titulo(ctx context.Context) string {
 	if v := m.version(ctx); v != "" {
 		t += " " + v
 	}
-	if m.remoto() {
-		t += " · en " + m.En
-	}
-	return t
+	return t + " · en " + m.En()
 }
 
 // sano mira la salud una vez.
@@ -439,24 +454,22 @@ func (m *Motor) Estado(ctx context.Context) ([]contexto.Paso, error) {
 	if err := m.faltan(ctx); err != nil {
 		return nil, err
 	}
-	origen := m.Def.Programas[0]
+	origen := m.Origen()
 	corre, mostrada, err := m.corre(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !corre {
-		return []contexto.Paso{{Estado: contexto.PasoNota, Clave: "emulador", Valor: "parado · arráncalo con " + comoArrancar, Origen: origen, Orden: mostrada}}, nil
+		return []contexto.Paso{{Estado: contexto.PasoNota, Clave: "emulador", Valor: "parado en " + m.En() + " · arráncalo con " + comoArrancar, Origen: origen, Orden: mostrada}}, nil
 	}
 	pasos := []contexto.Paso{{Clave: "emulador", Valor: "en marcha · " + m.titulo(ctx), Origen: origen, Orden: mostrada}}
-	if m.remoto() {
-		t := contexto.Paso{Clave: "túnel", Origen: programaDe(m.Def.Remoto.Tunel.Esta)}
-		abierto, mostrada := m.tunelAbierto(ctx)
-		t.Orden, t.Valor = mostrada, "abierto · "+m.dondeTunel()
-		if !abierto {
-			t.Estado, t.Valor = contexto.PasoNota, "cerrado · se repone con "+comoArrancar
-		}
-		pasos = append(pasos, t)
+	tunel := contexto.Paso{Clave: "túnel", Origen: programaDe(m.Def.Remoto.Tunel.Esta)}
+	abierto, mostrada := m.tunelAbierto(ctx)
+	tunel.Orden, tunel.Valor = mostrada, "abierto · "+m.dondeTunel()
+	if !abierto {
+		tunel.Estado, tunel.Valor = contexto.PasoNota, "cerrado · se repone con "+comoArrancar
 	}
+	pasos = append(pasos, tunel)
 	salud := contexto.Paso{Clave: "salud", Origen: programaDe(m.Def.Salud.Orden)}
 	sano, mostrada := m.sano(ctx)
 	salud.Orden = mostrada
@@ -513,20 +526,20 @@ func (m *Motor) Arrancar(ctx context.Context, reconstruir bool) ([]contexto.Paso
 		return nil, c.Guardado, &Fallo{Codigo: "EMULADOR_SIN_PERFIL", Clave: "paso", Valor: "perfil",
 			Razon: "ya hay un perfil «" + c.Perfil + "» que no es de un emulador y nubeiro no lo pisa; bórralo o renómbralo en " + m.Def.Perfil.Donde}
 	}
-	origen := m.Def.Programas[0]
+	origen := m.Origen()
 	var pasos []contexto.Paso
 	corria, mostrada, err := m.corre(ctx)
 	if err != nil {
 		return nil, c.Guardado, err
 	}
 	if corria {
-		pasos = append(pasos, contexto.Paso{Clave: "emulador", Valor: "ya estaba en marcha · " + m.titulo(ctx), Origen: origen, Orden: mostrada})
+		m.apunta(&pasos, contexto.Paso{Clave: "emulador", Valor: "ya estaba en marcha · " + m.titulo(ctx), Origen: origen, Orden: mostrada})
 	} else {
 		p, err := m.imagen(ctx, reconstruir)
 		if err != nil {
 			return pasos, c.Guardado, err
 		}
-		pasos = append(pasos, p)
+		m.apunta(&pasos, p)
 		var mostradas []string
 		for _, plantilla := range append(append([]string{}, m.Def.Contenedor.Prepara...), m.Def.Contenedor.Arranca) {
 			r, mostrada, err := m.lanzarAlla(ctx, plantilla, nil)
@@ -535,40 +548,38 @@ func (m *Motor) Arrancar(ctx context.Context, reconstruir bool) ([]contexto.Paso
 				return pasos, c.Guardado, &Fallo{Codigo: "EMULADOR_NO_ARRANCA", Clave: "paso", Valor: "emulador", Razon: razon(r, err)}
 			}
 		}
-		pasos = append(pasos, contexto.Paso{Clave: "emulador", Valor: "en marcha · " + m.titulo(ctx), Origen: origen, Orden: strings.Join(mostradas, "\n")})
+		m.apunta(&pasos, contexto.Paso{Clave: "emulador", Valor: "en marcha · " + m.titulo(ctx), Origen: origen, Orden: strings.Join(mostradas, "\n")})
 	}
 
-	if m.remoto() {
-		t, err := m.tunel(ctx)
-		if err != nil {
-			// GUARD -> Sin túnel no se llega a él: lo que arrancó este motor
-			// no se queda encendido en el otro equipo.
-			var f *Fallo
-			if !corria && errors.As(err, &f) {
-				m.lanzarAlla(ctx, m.Def.Contenedor.Para, nil)
-				f.Razon += "; el emulador se ha parado"
-			}
-			return pasos, c.Guardado, err
+	tunel, err := m.tunel(ctx)
+	if err != nil {
+		// GUARD -> Sin túnel no se llega a él: lo que arrancó este motor no
+		// se queda encendido en el otro equipo.
+		var f *Fallo
+		if !corria && errors.As(err, &f) {
+			m.lanzarAlla(ctx, m.Def.Contenedor.Para, nil)
+			f.Razon += "; el emulador se ha parado"
 		}
-		pasos = append(pasos, t)
+		return pasos, c.Guardado, err
 	}
+	m.apunta(&pasos, tunel)
 
 	p, err := m.esperar(ctx, !corria)
 	if err != nil {
 		return pasos, c.Guardado, err
 	}
-	pasos = append(pasos, p)
+	m.apunta(&pasos, p)
 
 	if p, err = m.perfil(ctx, c); err != nil {
 		return pasos, c.Guardado, err
 	}
-	pasos = append(pasos, p)
+	m.apunta(&pasos, p)
 
 	// MOTIVO -> Solo se siembra lo recién arrancado: en uno que ya corría,
 	// lo sembrado sigue ahí y crearlo otra vez fallaría.
 	if !corria {
 		sembrado, err := m.sembrar(ctx, c)
-		pasos = append(pasos, sembrado...)
+		m.apunta(&pasos, sembrado...)
 		if err != nil {
 			return pasos, c.Guardado, err
 		}
@@ -583,7 +594,7 @@ func (m *Motor) Arrancar(ctx context.Context, reconstruir bool) ([]contexto.Paso
 		return pasos, c.Guardado, &Fallo{Codigo: "EMULADOR_SIN_PERFIL", Clave: "paso", Valor: "contexto", Razon: "arrancado, pero su perfil no vale: " + motivo}
 	}
 	c.Cuenta = s.Cuenta
-	pasos = append(pasos, contexto.Paso{Clave: "contexto", Origen: m.Proveedor.QuienSoy.Origen, Orden: s.Orden, Valor: contexto.Linea(c, s)})
+	m.apunta(&pasos, contexto.Paso{Clave: "contexto", Origen: m.Proveedor.QuienSoy.Origen, Orden: s.Orden, Valor: contexto.Linea(c, s)})
 	return pasos, c.Guardado, nil
 }
 
@@ -597,9 +608,7 @@ func (m *Motor) imagen(ctx context.Context, reconstruir bool) (contexto.Paso, er
 		p.Valor = d.Nombre + " · ya construida"
 		return p, nil
 	}
-	if m.Avisar != nil {
-		m.Avisar(contexto.Paso{Clave: "imagen", Valor: "construyendo " + d.Nombre + ": baja el paquete y tarda un minuto"})
-	}
+	m.progreso("imagen", "construyendo "+d.Nombre+" en "+m.En()+": baja el paquete y tarda un minuto")
 	eq, err := m.equipoDeAlla(ctx)
 	if err != nil {
 		return p, err
@@ -627,10 +636,13 @@ func (m *Motor) esperar(ctx context.Context, propio bool) (contexto.Paso, error)
 	if espera <= 0 {
 		espera = 30 * time.Second
 	}
-	// En otro equipo, la salud se mira con el certificado de este arranque:
-	// primero hay que traerlo.
-	traido := !m.remoto()
+	// La salud se mira con el certificado de este arranque: primero hay que
+	// traerlo, y recién arrancado puede no estar escrito todavía.
+	traido := false
 	for llevado := time.Duration(0); ; llevado += cada {
+		if llevado == cada {
+			m.progreso("salud", "esperando a que conteste")
+		}
 		traido = traido || m.traer(ctx)
 		sano, mostrada := false, ""
 		if traido {
@@ -658,9 +670,7 @@ func (m *Motor) esperar(ctx context.Context, propio bool) (contexto.Paso, error)
 			}
 		}
 		m.lanzarAlla(ctx, m.Def.Contenedor.Para, nil)
-		if m.remoto() {
-			m.cerrarTunel(ctx)
-		}
+		m.cerrarTunel(ctx)
 		motivo += "; se ha parado"
 	}
 	return p, &Fallo{Codigo: "EMULADOR_NO_CONTESTA", Clave: "paso", Valor: "salud", Razon: motivo}
@@ -718,17 +728,13 @@ func (m *Motor) Parar(ctx context.Context) ([]contexto.Paso, error) {
 	if err := m.faltan(ctx); err != nil {
 		return nil, err
 	}
-	origen := m.Def.Programas[0]
+	origen := m.Origen()
 	corre, mostrada, err := m.corre(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !corre {
-		pasos := []contexto.Paso{{Estado: contexto.PasoNota, Clave: "emulador", Valor: "ya estaba parado", Origen: origen, Orden: mostrada}}
-		if m.remoto() {
-			pasos = append(pasos, m.cerrarTunel(ctx))
-		}
-		return pasos, nil
+		return []contexto.Paso{{Estado: contexto.PasoNota, Clave: "emulador", Valor: "ya estaba parado", Origen: origen, Orden: mostrada}, m.cerrarTunel(ctx)}, nil
 	}
 	r, mostrada, err := m.lanzarAlla(ctx, m.Def.Contenedor.Para, nil)
 	if err != nil || r.Codigo != 0 {
@@ -745,11 +751,7 @@ func (m *Motor) Parar(ctx context.Context) ([]contexto.Paso, error) {
 			break
 		}
 	}
-	pasos := []contexto.Paso{{Clave: "emulador", Valor: "parado · lo que había creado ya no está", Origen: origen, Orden: mostrada}}
-	if m.remoto() {
-		pasos = append(pasos, m.cerrarTunel(ctx))
-	}
-	return pasos, nil
+	return []contexto.Paso{{Clave: "emulador", Valor: "parado · lo que había creado ya no está", Origen: origen, Orden: mostrada}, m.cerrarTunel(ctx)}, nil
 }
 
 // -----------------------------------------------------------------------------
@@ -775,11 +777,9 @@ func (m *Motor) Plan() []string {
 		alla(plantilla, nil)
 	}
 	alla(d.Contenedor.Arranca, nil)
-	if m.remoto() {
-		una(d.Remoto.Tunel.Abre)
-		for _, f := range d.Remoto.Trae {
-			alla(d.Remoto.Lee, map[string]string{"fichero": m.valoresDe(Equipo{Home: "~"})["ficheros"] + "/" + f})
-		}
+	una(d.Remoto.Tunel.Abre)
+	for _, f := range d.Remoto.Trae {
+		alla(d.Remoto.Lee, map[string]string{"fichero": m.valoresDe(Equipo{Home: "~"})["ficheros"] + "/" + f})
 	}
 	una(d.Salud.Orden)
 	for _, plantilla := range d.Perfil.Escribe {
@@ -801,12 +801,8 @@ func (m *Motor) Plan() []string {
 // planAlla apunta en out una orden de las que corren donde el emulador.
 func (m *Motor) planAlla(out *[]string) func(plantilla string, mas map[string]string) {
 	return func(plantilla string, mas map[string]string) {
-		eq, despues := m.Equipo, ""
-		if m.remoto() {
-			eq, despues = Equipo{Home: "~"}, "   # en "+m.En
-		}
-		if args, err := m.argsDe(plantilla, eq, mas); err == nil {
-			*out = append(*out, orden.Mostrar(args, nil)+despues)
+		if args, err := m.argsDe(plantilla, Equipo{Home: "~"}, mas); err == nil {
+			*out = append(*out, orden.Mostrar(args, nil)+"   # en "+m.En())
 		}
 	}
 }
@@ -815,10 +811,8 @@ func (m *Motor) planAlla(out *[]string) func(plantilla string, mas map[string]st
 func (m *Motor) PlanParar() []string {
 	var out []string
 	m.planAlla(&out)(m.Def.Contenedor.Para, nil)
-	if m.remoto() {
-		if args, err := m.args(m.Def.Remoto.Tunel.Cierra); err == nil {
-			out = append(out, orden.Mostrar(args, nil))
-		}
+	if args, err := m.args(m.Def.Remoto.Tunel.Cierra); err == nil {
+		out = append(out, orden.Mostrar(args, nil))
 	}
 	return out
 }

@@ -145,10 +145,10 @@ func TestOnceConVistaContexto(t *testing.T) {
 	for _, trozo := range []string{
 		"  nubeiro   contexto        academy · us-east-1 · 4712…8830\n",
 		"  // 001  CONTEXTO\n",
-		"  ▸ academy    perfil · us-east-1     conectado         [~/.aws]\n",
-		"    ud4        sso · eu-north-1       sesión caducada   [~/.aws]\n",
-		// El emulador se ofrece aunque nunca se haya arrancado.
-		"    emulador   emulador · us-east-1   sin arrancar      [catálogo]\n",
+		"  ▸ academy    perfil · us-east-1     conectado                   [~/.aws]\n",
+		"    ud4        sso · eu-north-1       sesión caducada             [~/.aws]\n",
+		// El emulador se ofrece aunque nunca se haya arrancado, con su equipo.
+		"    emulador   emulador · us-east-1   sin arrancar · en macmini   [catálogo]\n",
 	} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)

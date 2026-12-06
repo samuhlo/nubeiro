@@ -38,8 +38,10 @@ type Fuente interface {
 	// (sso); nil si se conecta pegando.
 	Sesion(nombre string) (*exec.Cmd, error)
 	TrasSesion(nombre string) ([]contexto.Paso, error)
-	// Emulador arranca o para («arrancar», «parar») el emulador de ese contexto.
-	Emulador(nombre, que string) ([]contexto.Paso, error)
+	// Emulador arranca o para («arrancar», «parar») el emulador de ese
+	// contexto. Por aviso llega cada paso según termina y, con tarda, lo que
+	// va para largo mientras pasa.
+	Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error)
 
 	// Recetas son las recetas que montan algo; Calculos, lo que solo calcula:
 	// la calculadora.

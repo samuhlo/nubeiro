@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
@@ -227,44 +228,67 @@ func TestEnElEmuladorNoSeEntraNiSeConecta(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
-// nubeiro emulador
+// nubeiro emulador: siempre en el equipo del homelab, por ssh
 // -----------------------------------------------------------------------------
 
 const (
-	dockerCorre  = "docker ps -q --filter name=^nubeiro-emulador$"
-	dockerHay    = "docker image inspect nubeiro-aws-emulator"
-	dockerHace   = "docker build -t nubeiro-aws-emulator -"
-	dockerPara   = "docker stop nubeiro-emulador"
-	dockerQueda  = "docker ps -aq --filter name=^nubeiro-emulador$"
-	dockerVer    = "docker run --rm nubeiro-aws-emulator -v"
+	allaComoEs  = `macmini$ echo "$HOME"; uname -s; uname -m; id -u; id -g`
+	allaFaltan  = "macmini$ for p in docker mkdir cat; do command -v \"$p\" >/dev/null || echo \"$p\"; done"
+	allaCorre   = "macmini$ docker ps -q --filter 'name=^nubeiro-emulador$'"
+	allaQueda   = "macmini$ docker ps -aq --filter 'name=^nubeiro-emulador$'"
+	allaHay     = "macmini$ docker image inspect nubeiro-aws-emulator"
+	allaHace    = "macmini$ docker build -t nubeiro-aws-emulator - <<'NUBEIRO'"
+	allaVer     = "macmini$ docker run --rm nubeiro-aws-emulator -v"
+	allaCarpeta = "macmini$ mkdir -p /Users/samu/.aws/emulator"
+	allaPara    = "macmini$ docker stop nubeiro-emulador"
+	allaDijo    = "macmini$ docker logs --tail 5 nubeiro-emulador"
+	allaArranca = "macmini$ docker run -d --rm --name nubeiro-emulador --memory=1g --memory-swap=1g" +
+		" -p 127.0.0.1:9297:9297 -e HOME=/Users/samu -v /Users/samu/.aws/emulator:/Users/samu/.aws/emulator" +
+		" nubeiro-aws-emulator -p 9297 --telemetry off --idle-timeout 3600"
+	allaClaves   = "macmini$ cat /Users/samu/.aws/emulator/9297/emulator_credentials"
+	allaCert     = "macmini$ cat /Users/samu/.aws/emulator/9297/ca.pem"
 	siembraRol   = `aws iam create-role --role-name LabRole --assume-role-policy-document {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":["ec2.amazonaws.com","ecs-tasks.amazonaws.com","batch.amazonaws.com","scheduler.amazonaws.com"]},"Action":"sts:AssumeRole"}]}` + awsEmulador
 	siembraClave = "aws ec2 create-key-pair --key-name vockey" + awsEmulador
 )
 
-// equipoConDocker prepara un equipo linux de 64 bits con docker y el emulador
-// sin arrancar ni construir. Devuelve la orden que lo arranca y la de salud.
-func equipoConDocker(t *testing.T, p *prueba) (arranca, salud string) {
+// macmini son las órdenes de este equipo que dependen de su home: la salud y
+// las del túnel.
+type macmini struct{ salud, abre, esta, cierra string }
+
+// conMacmini prepara el equipo del homelab (macos, arm64, con docker y sin
+// emulador ni imagen) y este equipo con ssh y sin nada del emulador.
+func conMacmini(t *testing.T, p *prueba) macmini {
 	t.Helper()
 	conPerfiles(p)
 	p.hay = func(string) bool { return true }
-	p.so, p.arq, p.uid, p.gid = "linux", "amd64", 1000, 1000
 	p.dormir = func(context.Context, time.Duration) error { return nil }
-	carpeta := p.home + "/.aws/emulator"
-	arranca = "docker run -d --rm --name nubeiro-emulador --memory=2g --memory-swap=2g --user 1000:1000" +
-		" -p 127.0.0.1:9297:9297 -e HOME=" + p.home + " -v " + carpeta + ":" + carpeta +
-		" nubeiro-aws-emulator -p 9297 --telemetry off --idle-timeout 3600"
-	salud = "curl -s -m 2 --cacert " + carpeta + "/9297/ca.pem https://127.0.0.1:9297/__admin/health"
-	p.responde(dockerCorre, "")
-	p.falla(dockerHay, 1, "Error response from daemon: No such image: nubeiro-aws-emulator")
-	p.responde(dockerHace, "")
-	p.responde(dockerVer, "Version: 1.0.1046\nRelease date: 2026.12.04\n")
-	p.responde(arranca, "d6f1a7f6a303\n")
-	p.responde("mkdir -p "+carpeta, "")
-	p.responde("docker logs --tail 5 nubeiro-emulador", "")
-	p.responde(dockerPara, "nubeiro-emulador\n")
-	p.responde(dockerQueda, "")
-	p.doble.Secuencias = map[string][]orden.Respuesta{salud: {{Codigo: 7}, {Codigo: 7}}}
-	p.responde(salud, "ok")
+	p.zocalos = p.home
+	carpeta, zocalo := p.home+"/.aws/emulator", p.home+"/nubeiro-emulador-9297.sock"
+	m := macmini{
+		salud:  "curl -s -m 2 --cacert " + carpeta + "/9297/ca.pem https://127.0.0.1:9297/__admin/health",
+		abre:   "ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -M -S " + zocalo + " -f -N -L 127.0.0.1:9297:127.0.0.1:9297 macmini",
+		esta:   "ssh -S " + zocalo + " -O check macmini",
+		cierra: "ssh -S " + zocalo + " -O exit macmini",
+	}
+	p.responde(allaComoEs, "/Users/samu\nDarwin\narm64\n501\n20\n")
+	p.responde(allaFaltan, "")
+	p.responde(allaCorre, "")
+	p.responde(allaQueda, "")
+	p.falla(allaHay, 1, "Error response from daemon: No such image: nubeiro-aws-emulator")
+	p.responde(allaHace, "")
+	p.responde(allaVer, "Version: 1.0.1046\nRelease date: 2026.12.04\n")
+	p.responde(allaCarpeta, "")
+	p.responde(allaArranca, "b78e682705df\n")
+	p.responde(allaPara, "nubeiro-emulador\n")
+	p.responde(allaDijo, "")
+	p.responde(allaClaves, "[default]\naws_access_key_id = EMULATORAAAABBBBCCCC\naws_secret_access_key = C56AD318secreto\n")
+	p.responde(allaCert, "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
+	p.falla(m.esta, 255, "Control socket connect: No such file or directory")
+	p.responde(m.abre, "")
+	p.responde(m.cierra, "Exit request sent.\n")
+	// Recién arrancado, la salud tarda un par de miradas en contestar.
+	p.doble.Secuencias = map[string][]orden.Respuesta{m.salud: {{Codigo: 7}, {Codigo: 7}}}
+	p.responde(m.salud, "ok")
 	for _, o := range []string{
 		"aws configure set endpoint_url https://127.0.0.1:9297 --profile emulador",
 		"aws configure set ca_bundle " + carpeta + "/9297/ca.pem --profile emulador",
@@ -281,22 +305,25 @@ func equipoConDocker(t *testing.T, p *prueba) (arranca, salud string) {
 	}
 	p.responde(endpointEmulador, "https://127.0.0.1:9297\n")
 	p.responde(quienSoyEmulador, `{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:user/emulator"}`)
-	// Lo que el emulador deja al arrancar.
-	if err := os.MkdirAll(carpeta+"/9297", 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(carpeta+"/9297/emulator_credentials", []byte("[default]\naws_access_key_id = EMULATORAAAABBBBCCCC\naws_secret_access_key = C56AD318secreto\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	p.zocalos = p.home
-	p.lanzador = p.conGuardia(alla{p.doble})
-	return arranca, salud
+	p.lanzador = p.conGuardia(alla{d: p.doble})
+	return m
+}
+
+// enMarcha deja el emulador corriendo allí y el túnel abierto aquí.
+func (p *prueba) enMarcha(m macmini) {
+	p.responde(allaCorre, "b78e682705df\n")
+	p.responde(m.esta, "Master running (pid=1)\n")
+	p.doble.Secuencias = nil
 }
 
 // alla hace de ssh para el doble: una orden que va a otro equipo como guion
 // por la entrada de «sh -s» se busca como «<equipo>$ <orden>», sin la línea
 // del PATH; lo que lleve por su entrada (un dockerfile) queda apuntado.
-type alla struct{ d *orden.Doble }
+type alla struct {
+	d *orden.Doble
+	// alPedir, si está, ve cada orden justo antes de lanzarla.
+	alPedir func(linea string)
+}
 
 func (a alla) Lanzar(ctx context.Context, p orden.Peticion) (orden.Respuesta, error) {
 	n := len(p.Args)
@@ -308,337 +335,20 @@ func (a alla) Lanzar(ctx context.Context, p orden.Peticion) (orden.Respuesta, er
 		guion = resto
 	}
 	linea, entrada, _ := strings.Cut(guion, "\n")
+	if a.alPedir != nil {
+		a.alPedir(p.Args[n-3] + "$ " + linea)
+	}
 	return a.d.Lanzar(ctx, orden.Peticion{Args: []string{p.Args[n-3] + "$", linea}, Entrada: []byte(entrada)})
 }
 
 func (p *prueba) pedida(linea string) bool { return slices.Contains(p.doble.Pedidas, linea) }
 
-func TestEmuladorArrancarDesdeCero(t *testing.T) {
-	p := nuevaPrueba(t)
-	arranca, _ := equipoConDocker(t, p)
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 0 {
-		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	for _, linea := range []string{
-		"nubeiro · emulador · arrancar\n",
-		"[..]   imagen   construyendo nubeiro-aws-emulator: baja el paquete y tarda un minuto\n",
-		"[ok]   imagen                          nubeiro-aws-emulator · construida",
-		"[ok]   emulador                        en marcha · AWS Emulator 1.0.1046",
-		"[ok]   salud                           ok · https://127.0.0.1:9297",
-		"[ok]   perfil                          claves y certificado de este arranque en «emulador»",
-		"[ok]   LabRole                         creado",
-		"[ok]   vockey                          creado",
-		"[ok]   contexto                        emulador · us-east-1 · 0000…0000",
-		"\ntrabaja ahí con «nubeiro contexto emulador», o añade «--contexto emulador» a una orden\n",
-	} {
-		if !strings.Contains(p.sal.String(), linea) {
-			t.Errorf("falta %q en:\n%s", linea, p.sal)
-		}
-	}
-	// La imagen se construye con el paquete de la arquitectura del equipo.
-	if df := p.doble.Entradas[dockerHace]; !strings.Contains(df, "ADD https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-x86_64.rpm /tmp/aws-emulator.rpm") {
-		t.Errorf("dockerfile:\n%s", df)
-	}
-	if !p.pedida(arranca) || !p.pedida(siembraClave) {
-		t.Errorf("pedidas: %q", p.doble.Pedidas)
-	}
-	// BLINDAJE -> La carpeta se crea antes: si la crea docker, es de root y
-	// el emulador no puede dejar ahí sus claves.
-	if carpeta := slices.Index(p.doble.Pedidas, "mkdir -p "+p.home+"/.aws/emulator"); carpeta < 0 || carpeta > slices.Index(p.doble.Pedidas, arranca) {
-		t.Errorf("la carpeta no se crea antes de arrancar: %q", p.doble.Pedidas)
-	}
-	// Crea el contexto y no cambia el elegido.
-	escrito := p.leer(t, "contextos.yaml")
-	for _, trozo := range []string{"  emulador:\n", "    perfil: emulador", "    clase: emulador", "    real: no", "    region: us-east-1", "    cuenta: \"000000000000\""} {
-		if !strings.Contains(escrito, trozo) {
-			t.Errorf("contextos.yaml sin %q:\n%s", trozo, escrito)
-		}
-	}
-	if strings.Contains(escrito, "actual: emulador") {
-		t.Errorf("arrancar no elige el contexto:\n%s", escrito)
-	}
-	// Las claves no salen ni pidiendo las órdenes.
-	p.responde(dockerCorre, "d6f1a7f6a303\n")
-	p.correr("emulador", "arrancar", "--en", "aqui", "--ordenes")
-	if strings.Contains(p.sal.String(), "C56AD318secreto") || strings.Contains(p.sal.String(), "EMULATORAAAABBBBCCCC") {
-		t.Errorf("las claves salen en pantalla:\n%s", p.sal)
-	}
-	if !strings.Contains(p.sal.String(), "       $ aws configure set aws_secret_access_key '<oculto>' --profile emulador") {
-		t.Errorf("órdenes:\n%s", p.sal)
-	}
-}
+// sinColumnas deja un solo espacio donde la salida alinea con varios.
+func sinColumnas(s string) string { return regexp.MustCompile(` +`).ReplaceAllString(s, " ") }
 
-func TestEmuladorArrancarSobreUnoEnMarchaSoloReponeElPerfil(t *testing.T) {
-	p := nuevaPrueba(t)
-	arranca, _ := equipoConDocker(t, p)
-	p.responde(dockerCorre, "d6f1a7f6a303\n")
-	p.doble.Secuencias = nil
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 0 {
-		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	if !strings.Contains(p.sal.String(), "[ok]   emulador   ya estaba en marcha · AWS Emulator 1.0.1046") ||
-		!strings.Contains(p.sal.String(), "[ok]   perfil     claves y certificado de este arranque en «emulador»") {
-		t.Errorf("salida:\n%s", p.sal)
-	}
-	if p.pedida(arranca) || p.pedida(dockerHace) || p.pedida(siembraClave) {
-		t.Errorf("no tenía que construir, arrancar ni sembrar: %q", p.doble.Pedidas)
-	}
-}
-
-func TestEmuladorPararYVaciar(t *testing.T) {
-	p := nuevaPrueba(t)
-	arranca, _ := equipoConDocker(t, p)
-	if codigo := p.correr("emulador", "parar", "--en", "aqui"); codigo != 0 || !strings.Contains(p.sal.String(), "[--]   emulador   ya estaba parado") || p.pedida(dockerPara) {
-		t.Errorf("parado: código %d\n%s%q", codigo, p.sal, p.doble.Pedidas)
-	}
-	p.responde(dockerCorre, "d6f1a7f6a303\n")
-	if codigo := p.correr("emulador", "parar", "--en", "aqui"); codigo != 0 || !strings.Contains(p.sal.String(), "[ok]   emulador   parado · lo que había creado ya no está") || !p.pedida(dockerPara) {
-		t.Errorf("en marcha: código %d\n%s%q", codigo, p.sal, p.doble.Pedidas)
-	}
-
-	// Vaciar es parar y arrancar: nace vacío y se siembra otra vez.
-	p.doble.Pedidas = nil
-	// BLINDAJE -> docker tarda un momento en quitar el contenedor parado: hasta
-	// entonces su nombre sigue cogido y no se puede arrancar otro.
-	p.doble.Secuencias = map[string][]orden.Respuesta{
-		dockerCorre: {{Salida: []byte("d6f1\n")}, {}},
-		dockerQueda: {{Salida: []byte("d6f1\n")}, {Salida: []byte("d6f1\n")}},
-	}
-	p.responde(dockerHay, "[{}]")
-	if codigo := p.correr("emulador", "vaciar", "--en", "aqui"); codigo != 0 {
-		t.Fatalf("vaciar: código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	para, arr, siembra := slices.Index(p.doble.Pedidas, dockerPara), slices.Index(p.doble.Pedidas, arranca), slices.Index(p.doble.Pedidas, siembraClave)
-	if para < 0 || arr < para || siembra < arr || p.pedida(dockerHace) {
-		t.Errorf("pedidas: %q", p.doble.Pedidas)
-	}
-	quedaba := 0
-	for i, l := range p.doble.Pedidas {
-		if l == dockerQueda && i < arr {
-			quedaba++
-		}
-	}
-	if quedaba != 3 {
-		t.Errorf("antes de arrancar tenía que esperar a que no quedara contenedor (3 miradas): %d", quedaba)
-	}
-}
-
-func TestEmuladorEstado(t *testing.T) {
-	p := nuevaPrueba(t)
-	equipoConDocker(t, p)
-	p.falla(quienSoyEmulador, 255, noConecta)
-	if codigo := p.correr("emulador", "--en", "aqui"); codigo != 0 || p.sal.String() != "nubeiro · emulador\n[--]   emulador   parado · arráncalo con «nubeiro emulador arrancar»   [docker]\n" {
-		t.Errorf("parado: código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	p.responde(dockerCorre, "d6f1a7f6a303\n")
-	p.responde(quienSoyEmulador, `{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:user/emulator"}`)
-	p.doble.Secuencias = nil
-	p.correr("emulador", "arrancar", "--en", "aqui")
-	if codigo := p.correr("emulador", "estado", "--en", "aqui"); codigo != 0 {
-		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	if got := p.sal.String(); !strings.Contains(got, "[ok]   emulador   en marcha · AWS Emulator 1.0.1046") || !strings.Contains(got, "[ok]   contexto   emulador · us-east-1 · 0000…0000") || !strings.Contains(got, "[ok]   salud      ok · https://127.0.0.1:9297") {
-		t.Errorf("salida:\n%s", got)
-	}
-}
-
-func TestEmuladorDiceLoQueFalta(t *testing.T) {
-	p := nuevaPrueba(t)
-	arranca, salud := equipoConDocker(t, p)
-
-	p.hay = func(programa string) bool { return programa != "docker" }
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: FALTA_PROGRAMA :: programa: docker · reason: «docker» no está instalado y el emulador lo necesita\n") {
-		t.Errorf("sin docker: código %d · %q", codigo, p.err)
-	}
-	p.hay = func(string) bool { return true }
-
-	p.falla(arranca, 125, "docker: Error response from daemon: driver failed programming external connectivity: Bind for 127.0.0.1:9297 failed: port is already allocated.")
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_ARRANCA :: paso: emulador · reason: docker: Error response from daemon: driver failed programming external connectivity: Bind for 127.0.0.1:9297 failed: port is already allocated.\n") {
-		t.Errorf("puerto ocupado: código %d · %q", codigo, p.err)
-	}
-	p.responde(arranca, "d6f1\n")
-
-	// No contesta nunca: se dice, y no se queda un contenedor a medias.
-	p.doble.Secuencias = nil
-	p.falla(salud, 7, "")
-	p.responde("docker logs --tail 5 nubeiro-emulador", "arrancando\nError: Permission denied (os error 13)\n\n")
-	p.doble.Pedidas = nil
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_CONTESTA :: paso: salud · reason: no contestó en 30 s: Error: Permission denied (os error 13); se ha parado\n") || !p.pedida(dockerPara) {
-		t.Errorf("no contesta: código %d · %q · %q", codigo, p.err, p.doble.Pedidas)
-	}
-}
-
-func TestEmuladorEnSecoNoLanzaNada(t *testing.T) {
-	p := nuevaPrueba(t)
-	arranca, _ := equipoConDocker(t, p)
-	p.doble.Pedidas = nil
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui", "--en-seco"); codigo != 0 {
-		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	if len(p.doble.Pedidas) > 0 {
-		t.Errorf("en seco lanzó: %q", p.doble.Pedidas)
-	}
-	for _, linea := range []string{"en seco · no se lanza nada", "$ " + dockerHace, "$ " + arranca, "$ aws configure set aws_secret_access_key '<la de este arranque>' --profile emulador", "$ aws ec2 create-key-pair --key-name vockey --profile emulador --region us-east-1 --output json --no-cli-pager"} {
-		if !strings.Contains(p.sal.String(), linea) {
-			t.Errorf("falta %q en:\n%s", linea, p.sal)
-		}
-	}
-}
-
-func TestEmuladorOrdenQueNoExiste(t *testing.T) {
-	p := nuevaPrueba(t)
-	equipoConDocker(t, p)
-	if codigo := p.correr("emulador", "reiniciar"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: ORDEN_NO_VALE ::") {
-		t.Errorf("código %d · %q", codigo, p.err)
-	}
-}
-
-// -----------------------------------------------------------------------------
-// la pantalla y doctor
-// -----------------------------------------------------------------------------
-
-func TestLaPantallaEnsenaElEmuladorAunqueNoSeHayaArrancadoNunca(t *testing.T) {
-	p := nuevaPrueba(t)
-	equipoConDocker(t, p)
-	if codigo := p.correr("-once", "-vista", "contexto"); codigo != 0 {
-		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	if !regexp.MustCompile(`(?m)^    emulador +emulador · us-east-1 +sin arrancar +\[catálogo\]$`).MatchString(p.sal.String()) {
-		t.Errorf("pantalla:\n%s", p.sal)
-	}
-
-	// Arrancado desde la pantalla, queda como un contexto más, con su estado.
-	// Desde la pantalla tampoco se arranca sin saber dónde.
-	f := &fuente{a: p.app}
-	if _, err := f.Emulador("emulador", "arrancar"); err == nil || !strings.Contains(err.Error(), "di en qué equipo corre el emulador") || len(p.localPedido()) > 0 {
-		t.Fatalf("sin saber dónde: %v · %q", err, p.localPedido())
-	}
-	p.correr("emulador", "arrancar", "--en", "aqui")
-	p.correr("emulador", "parar")
-	p.doble.Secuencias = nil
-	pasos, err := f.Emulador("emulador", "arrancar")
-	if err != nil || len(pasos) == 0 || pasos[len(pasos)-1].Clave != "contexto" {
-		t.Fatalf("arrancar: %v · %+v", err, pasos)
-	}
-	p.responde(dockerCorre, "d6f1\n")
-	p.responde("aws configure list-profiles", "academy\nud4\nemulador\n")
-	p.responde("aws configure get region --profile emulador", "us-east-1\n")
-	p.correr("-once", "-vista", "contexto")
-	if !regexp.MustCompile(`(?m)^    emulador +emulador · us-east-1 +en marcha +\[~/.aws\]$`).MatchString(p.sal.String()) || strings.Contains(p.sal.String(), "[catálogo]") {
-		t.Errorf("tras arrancar:\n%s", p.sal)
-	}
-	if _, err := f.Emulador("emulador", "parar"); err != nil || !p.pedida(dockerPara) {
-		t.Errorf("parar: %v", err)
-	}
-	// Un fallo llega con su razón, no con su código.
-	p.hay = func(programa string) bool { return programa != "docker" }
-	if _, err := f.Emulador("emulador", "arrancar"); err == nil || err.Error() != "«docker» no está instalado y el emulador lo necesita" {
-		t.Errorf("sin docker: %v", err)
-	}
-}
-
-func TestDoctorMiraElEmuladorSoloSiHayContextoDeEmulador(t *testing.T) {
-	p := nuevaPrueba(t)
-	equipoConDocker(t, p)
-	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.8 Linux/7.2 source/x86_64\n")
-	p.correr("doctor")
-	if strings.Contains(p.sal.String(), "emulador") || p.pedida(dockerHay) {
-		t.Errorf("sin contexto de emulador, doctor no lo mira:\n%s", p.sal)
-	}
-
-	p.correr("emulador", "arrancar", "--en", "aqui")
-	p.responde(dockerHay, "[{}]")
-	p.correr("doctor")
-	if !regexp.MustCompile(`(?m)^\[ok\]   emulador +AWS Emulator 1\.0\.1046 · imagen nubeiro-aws-emulator +\[docker\]$`).MatchString(p.sal.String()) {
-		t.Errorf("con contexto de emulador:\n%s%s", p.sal, p.err)
-	}
-
-	p.hay = func(programa string) bool { return programa != "docker" }
-	if codigo := p.correr("doctor"); codigo != 1 || !strings.Contains(p.err.String()+p.sal.String(), "[ERR] :: FALTA_PROGRAMA :: comprobación: emulador · reason: «docker» no está instalado y el emulador lo necesita") {
-		t.Errorf("sin docker: código %d\n%s%s", codigo, p.sal, p.err)
-	}
-}
-
-// BLINDAJE -> Un perfil «emulador» que ya existía y no apunta a este equipo
-// es de otra cosa, quizá con claves de verdad: arrancar no lo pisa.
-func TestEmuladorArrancarNoPisaUnPerfilAjeno(t *testing.T) {
-	p := nuevaPrueba(t)
-	arranca, _ := equipoConDocker(t, p)
-	p.responde("aws configure list-profiles", "academy\nud4\nemulador\n")
-	p.responde("aws configure get region --profile emulador", "eu-west-1\n")
-	p.falla(endpointEmulador, 1, "")
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 1 {
-		t.Errorf("código %d\n%s", codigo, p.sal)
-	}
-	if got, want := p.err.String(), "[ERR] :: EMULADOR_SIN_PERFIL :: paso: perfil · reason: ya hay un perfil «emulador» que no es de un emulador y nubeiro no lo pisa; bórralo o renómbralo en ~/.aws\n"; got != want {
-		t.Errorf("errores = %q", got)
-	}
-	if p.pedida(arranca) || slices.ContainsFunc(p.doble.Pedidas, func(l string) bool { return strings.HasPrefix(l, "aws configure set") }) {
-		t.Errorf("no tenía que arrancar ni escribir: %q", p.doble.Pedidas)
-	}
-
-	// El suyo, aunque haya perdido el endpoint, sí lo rehace: es el arreglo
-	// que nubeiro aconseja.
-	escribirPropia(t, p, "contextos.yaml", "contextos:\n  emulador:\n    proveedor: aws\n    perfil: emulador\n    region: us-east-1\n    clase: emulador\n    real: no\n")
-	p.responde(endpointEmulador, "https://127.0.0.1:9297\n")
-	if codigo := p.correr("emulador", "arrancar", "--en", "aqui"); codigo != 0 || !p.pedida(arranca) {
-		t.Errorf("el suyo sí: código %d\n%s%s", codigo, p.sal, p.err)
-	}
-}
-
-// -----------------------------------------------------------------------------
-// en otro equipo
-// -----------------------------------------------------------------------------
-
-const (
-	ssh         = "ssh -o BatchMode=yes -o ConnectTimeout=10 macmini sh -s"
-	allaEquipo  = `macmini$ echo "$HOME"; uname -s; uname -m; id -u; id -g`
-	allaCorre   = "macmini$ docker ps -q --filter 'name=^nubeiro-emulador$'"
-	allaQueda   = "macmini$ docker ps -aq --filter 'name=^nubeiro-emulador$'"
-	allaHay     = "macmini$ docker image inspect nubeiro-aws-emulator"
-	allaHace    = "macmini$ docker build -t nubeiro-aws-emulator - <<'NUBEIRO'"
-	allaVer     = "macmini$ docker run --rm nubeiro-aws-emulator -v"
-	allaPara    = "macmini$ docker stop nubeiro-emulador"
-	allaFaltan  = "macmini$ for p in docker mkdir cat; do command -v \"$p\" >/dev/null || echo \"$p\"; done"
-	allaArranca = "macmini$ docker run -d --rm --name nubeiro-emulador --memory=1g --memory-swap=1g" +
-		" -p 127.0.0.1:9297:9297 -e HOME=/Users/samu -v /Users/samu/.aws/emulator:/Users/samu/.aws/emulator" +
-		" nubeiro-aws-emulator -p 9297 --telemetry off --idle-timeout 3600"
-	allaClaves = "macmini$ cat /Users/samu/.aws/emulator/9297/emulator_credentials"
-	allaCert   = "macmini$ cat /Users/samu/.aws/emulator/9297/ca.pem"
-)
-
-// conMacmini prepara un equipo «macmini» (macos, arm64) con docker y sin
-// emulador, y este equipo sin nada dicho de dónde corre. Devuelve las órdenes
-// del túnel: abrir, mirar y cerrar.
-func conMacmini(t *testing.T, p *prueba) (abre, esta, cierra string) {
-	t.Helper()
-	equipoConDocker(t, p)
-	os.RemoveAll(p.home + "/.aws")
-	zocalo := p.home + "/nubeiro-emulador-9297.sock"
-	abre = "ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -M -S " + zocalo + " -f -N -L 127.0.0.1:9297:127.0.0.1:9297 macmini"
-	esta = "ssh -S " + zocalo + " -O check macmini"
-	cierra = "ssh -S " + zocalo + " -O exit macmini"
-	p.responde(allaEquipo, "/Users/samu\nDarwin\narm64\n501\n20\n")
-	p.responde(allaFaltan, "")
-	p.responde(allaCorre, "")
-	p.responde(allaQueda, "")
-	p.falla(allaHay, 1, "Error response from daemon: No such image: nubeiro-aws-emulator")
-	p.responde(allaHace, "")
-	p.responde(allaVer, "Version: 1.0.1046\n")
-	p.responde("macmini$ mkdir -p /Users/samu/.aws/emulator", "")
-	p.responde(allaArranca, "b78e682705df\n")
-	p.responde(allaPara, "nubeiro-emulador\n")
-	p.responde("macmini$ docker logs --tail 5 nubeiro-emulador", "")
-	p.falla(esta, 255, "Control socket connect: No such file or directory")
-	p.responde(abre, "")
-	p.responde(cierra, "Exit request sent.\n")
-	p.responde(allaClaves, "[default]\naws_access_key_id = EMULATORAAAABBBBCCCC\naws_secret_access_key = C56AD318secreto\n")
-	p.responde(allaCert, "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
-	return abre, esta, cierra
-}
-
-// localPedido dice qué órdenes de docker o mkdir salieron en este equipo.
-func (p *prueba) localPedido() []string {
+// enEsteEquipo son las órdenes de docker o de carpetas que salieron aquí: el
+// emulador no corre en el equipo donde se usa nubeiro, así que ninguna.
+func (p *prueba) enEsteEquipo() []string {
 	var out []string
 	for _, l := range p.doble.Pedidas {
 		if strings.HasPrefix(l, "docker ") || strings.HasPrefix(l, "mkdir ") {
@@ -648,60 +358,53 @@ func (p *prueba) localPedido() []string {
 	return out
 }
 
-// Lo que Samu pidió: el emulador va en el homelab. Sin que se diga dónde,
-// arrancar no lo levanta en este equipo.
-func TestEmuladorSinSaberDondeNoArrancaEnEsteEquipo(t *testing.T) {
+func TestEmuladorArrancarDesdeCero(t *testing.T) {
 	p := nuevaPrueba(t)
-	conMacmini(t, p)
-	p.doble.Pedidas = nil
-	for _, que := range []string{"arrancar", "vaciar", "parar"} {
-		if codigo := p.correr("emulador", que); codigo != 2 {
-			t.Errorf("%s: código %d\n%s", que, codigo, p.sal)
-		}
-		if got, want := p.err.String(), "[ERR] :: FALTA_EQUIPO :: reason: di en qué equipo corre el emulador: «nubeiro emulador arrancar --en <equipo>», con el nombre con el que entras por ssh; «--en aqui» es este equipo\n"; got != want {
-			t.Errorf("%s: errores = %q", que, got)
-		}
-	}
-	if codigo := p.correr("emulador"); codigo != 0 || !strings.Contains(p.sal.String(), "[--]   emulador   sin arrancar · di dónde con «nubeiro emulador arrancar --en <equipo>»") {
-		t.Errorf("estado: código %d\n%s%s", codigo, p.sal, p.err)
-	}
-	if len(p.doble.Pedidas) > 0 {
-		t.Errorf("no tenía que lanzar nada: %q", p.doble.Pedidas)
-	}
-}
-
-func TestEmuladorArrancarEnOtroEquipo(t *testing.T) {
-	p := nuevaPrueba(t)
-	abre, _, cierra := conMacmini(t, p)
-	if codigo := p.correr("emulador", "arrancar", "--en", "macmini"); codigo != 0 {
+	m := conMacmini(t, p)
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	for _, linea := range []string{
-		"nubeiro · emulador · arrancar · macmini\n",
-		"nubeiro-aws-emulator · construida",
-		"en marcha · AWS Emulator 1.0.1046 · en macmini",
-		"[ok]   túnel                           abierto · 127.0.0.1:9297 → macmini",
-		"[ok]   salud                           ok · https://127.0.0.1:9297",
-		"[ok]   perfil                          claves y certificado de este arranque en «emulador»",
-		"[ok]   vockey                          creado",
-		"[ok]   contexto                        emulador · us-east-1 · 0000…0000",
-	} {
-		if !strings.Contains(p.sal.String(), linea) {
-			t.Errorf("falta %q en:\n%s", linea, p.sal)
-		}
+	// Cada paso, en su orden, con lo que tarda avisado antes.
+	want := "nubeiro · emulador · arrancar · macmini\n" +
+		"[..] imagen construyendo nubeiro-aws-emulator en macmini: baja el paquete y tarda un minuto\n" +
+		"[ok] imagen nubeiro-aws-emulator · construida [docker]\n" +
+		"[ok] emulador en marcha · AWS Emulator 1.0.1046 · en macmini [docker]\n" +
+		"[ok] túnel abierto · 127.0.0.1:9297 → macmini [ssh]\n" +
+		"[..] salud esperando a que conteste\n" +
+		"[ok] salud ok · https://127.0.0.1:9297 [curl]\n" +
+		"[ok] perfil claves y certificado de este arranque en «emulador» [~/.aws]\n" +
+		"[ok] LabRole creado [IAM]\n" +
+		"[ok] LabInstanceProfile creado [IAM]\n" +
+		"[ok] LabRole en LabInstanceProfile creado [IAM]\n" +
+		"[ok] vockey creado [EC2]\n" +
+		"[ok] contexto emulador · us-east-1 · 0000…0000 [STS]\n" +
+		"trabaja ahí con «nubeiro contexto emulador», o añade «--contexto emulador» a una orden\n"
+	if got := sinColumnas(p.sal.String()); got != want {
+		t.Errorf("salida:\n%s\nquiero:\n%s", got, want)
 	}
-	// En este equipo no corre ni docker ni se crea su carpeta: todo eso va allí.
-	if local := p.localPedido(); len(local) > 0 {
-		t.Errorf("salió en este equipo: %q", local)
+	// Las claves van a un ancho fijo: las filas salen alineadas aunque
+	// lleguen de una en una.
+	if !strings.Contains(p.sal.String(), "[ok]   imagen                          nubeiro") || !strings.Contains(p.sal.String(), "[ok]   LabRole en LabInstanceProfile   creado") {
+		t.Errorf("sin alinear:\n%s", p.sal)
+	}
+	// Lo que Samu pidió: en este equipo no corre ni docker ni se crea su
+	// carpeta. Todo eso va al del homelab.
+	if aqui := p.enEsteEquipo(); len(aqui) > 0 {
+		t.Errorf("salió en este equipo: %q", aqui)
 	}
 	// Allí: el paquete de su arquitectura, sin --user (es macos) y con su tope.
-	if df := p.doble.Entradas[allaHace]; !strings.Contains(df, "aws-emulator-aarch64.rpm") || !strings.Contains(df, "\nNUBEIRO") {
+	if df := p.doble.Entradas[allaHace]; !strings.Contains(df, "ADD https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator-aarch64.rpm /tmp/aws-emulator.rpm") || !strings.Contains(df, "\nNUBEIRO") {
 		t.Errorf("dockerfile de allí:\n%s", df)
 	}
-	for _, o := range []string{allaArranca, abre, allaClaves, allaCert, siembraClave} {
+	for _, o := range []string{allaArranca, m.abre, allaClaves, allaCert, siembraClave} {
 		if !p.pedida(o) {
 			t.Errorf("no se pidió %q", o)
 		}
+	}
+	// BLINDAJE -> La carpeta se crea antes: si la crea docker, es de root y
+	// el emulador no puede dejar ahí sus claves.
+	if carpeta := slices.Index(p.doble.Pedidas, allaCarpeta); carpeta < 0 || carpeta > slices.Index(p.doble.Pedidas, allaArranca) {
+		t.Errorf("la carpeta no se crea antes de arrancar")
 	}
 	// Las claves y el certificado quedan aquí, donde el perfil los busca.
 	for fichero, trozo := range map[string]string{"emulator_credentials": "EMULATORAAAABBBBCCCC", "ca.pem": "BEGIN CERTIFICATE"} {
@@ -714,79 +417,235 @@ func TestEmuladorArrancarEnOtroEquipo(t *testing.T) {
 			t.Errorf("%s: permisos %v", fichero, info.Mode().Perm())
 		}
 	}
-	// Queda dicho dónde corre: las siguientes órdenes no lo preguntan.
-	if escrito := p.leer(t, "contextos.yaml"); !strings.Contains(escrito, "    en: macmini") || !strings.Contains(escrito, "    clase: emulador") {
-		t.Errorf("contextos.yaml:\n%s", escrito)
+	// Crea el contexto y no cambia el elegido.
+	escrito := p.leer(t, "contextos.yaml")
+	for _, trozo := range []string{"  emulador:\n", "    perfil: emulador", "    clase: emulador", "    real: no", "    region: us-east-1", "    cuenta: \"000000000000\""} {
+		if !strings.Contains(escrito, trozo) {
+			t.Errorf("contextos.yaml sin %q:\n%s", trozo, escrito)
+		}
 	}
+	if strings.Contains(escrito, "actual: emulador") {
+		t.Errorf("arrancar no elige el contexto:\n%s", escrito)
+	}
+	// Las claves no salen ni pidiendo las órdenes.
+	p.enMarcha(m)
+	p.correr("emulador", "arrancar", "--ordenes")
+	if strings.Contains(p.sal.String(), "C56AD318secreto") || strings.Contains(p.sal.String(), "EMULATORAAAABBBBCCCC") {
+		t.Errorf("las claves salen en pantalla:\n%s", p.sal)
+	}
+	if !strings.Contains(p.sal.String(), "       $ aws configure set aws_secret_access_key '<oculto>' --profile emulador") {
+		t.Errorf("órdenes:\n%s", p.sal)
+	}
+}
 
+// Lo que Samu preguntó: mientras arranca se ve por dónde va. Cada paso sale
+// en cuanto termina, antes de empezar el siguiente, y lo largo se avisa.
+func TestEmuladorArrancarEnsenaCadaPasoSegunTermina(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMacmini(t, p)
+	visto := map[string]string{}
+	p.lanzador = p.conGuardia(alla{d: p.doble, alPedir: func(linea string) {
+		if _, ya := visto[linea]; !ya {
+			visto[linea] = sinColumnas(p.sal.String())
+		}
+	}})
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	// Al ir a construir, ya está dicho que va para largo.
+	if antes := visto[allaHace]; !strings.HasSuffix(antes, "[..] imagen construyendo nubeiro-aws-emulator en macmini: baja el paquete y tarda un minuto\n") {
+		t.Errorf("al construir se veía:\n%s", antes)
+	}
+	// Al ir a arrancar el contenedor, la imagen ya sale hecha; y aún no hay nada de después.
+	if antes := visto[allaArranca]; !strings.HasSuffix(antes, "[ok] imagen nubeiro-aws-emulator · construida [docker]\n") || strings.Contains(antes, "túnel") {
+		t.Errorf("al arrancar se veía:\n%s", antes)
+	}
+	// Al traer las claves, el emulador y el túnel ya salen hechos.
+	if antes := visto[allaClaves]; !strings.Contains(antes, "[ok] emulador en marcha") || !strings.HasSuffix(antes, "[ok] túnel abierto · 127.0.0.1:9297 → macmini [ssh]\n") {
+		t.Errorf("al traer las claves se veía:\n%s", antes)
+	}
+}
+
+func TestEmuladorArrancarSobreUnoEnMarchaReponeElTunelYLasClaves(t *testing.T) {
+	p := nuevaPrueba(t)
+	m := conMacmini(t, p)
 	p.responde(allaCorre, "b78e682705df\n")
-	p.responde("ssh -S "+p.home+"/nubeiro-emulador-9297.sock -O check macmini", "Master running (pid=1)\n")
 	p.doble.Secuencias = nil
-	if codigo := p.correr("emulador"); codigo != 0 || !strings.Contains(p.sal.String(), "en marcha · AWS Emulator 1.0.1046 · en macmini") || !strings.Contains(p.sal.String(), "[ok]   túnel      abierto · 127.0.0.1:9297 → macmini") {
-		t.Errorf("estado: código %d\n%s%s", codigo, p.sal, p.err)
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	if codigo := p.correr("emulador", "parar"); codigo != 0 {
-		t.Fatalf("parar: código %d\n%s%s", codigo, p.sal, p.err)
+	if got := sinColumnas(p.sal.String()); !strings.Contains(got, "[ok] emulador ya estaba en marcha · AWS Emulator 1.0.1046 · en macmini") ||
+		!strings.Contains(got, "[ok] perfil claves y certificado de este arranque en «emulador»") ||
+		!p.pedida(m.abre) || !p.pedida(allaClaves) {
+		t.Errorf("salida:\n%s", p.sal)
 	}
-	if !p.pedida(allaPara) || !p.pedida(cierra) || !strings.Contains(p.sal.String(), "[ok]   túnel      cerrado") {
-		t.Errorf("parar:\n%s%q", p.sal, p.doble.Pedidas)
+	if p.pedida(allaArranca) || p.pedida(allaHace) || p.pedida(siembraClave) {
+		t.Errorf("no tenía que construir, arrancar ni sembrar: %q", p.doble.Pedidas)
+	}
+}
+
+func TestEmuladorPararYVaciar(t *testing.T) {
+	p := nuevaPrueba(t)
+	m := conMacmini(t, p)
+	if codigo := p.correr("emulador", "parar"); codigo != 0 || !strings.Contains(p.sal.String(), "[--]   emulador   ya estaba parado") || p.pedida(allaPara) {
+		t.Errorf("parado: código %d\n%s%q", codigo, p.sal, p.doble.Pedidas)
+	}
+	p.correr("emulador", "arrancar")
+	p.enMarcha(m)
+	if codigo := p.correr("emulador", "parar"); codigo != 0 || !strings.Contains(p.sal.String(), "[ok]   emulador   parado · lo que había creado ya no está") ||
+		!strings.Contains(p.sal.String(), "[ok]   túnel      cerrado") || !p.pedida(allaPara) || !p.pedida(m.cierra) {
+		t.Errorf("en marcha: código %d\n%s%q", codigo, p.sal, p.doble.Pedidas)
 	}
 	// BLINDAJE -> Las claves traídas son de un arranque que ya no existe.
 	if _, err := os.Stat(p.home + "/.aws/emulator/9297/emulator_credentials"); err == nil {
 		t.Error("las claves traídas siguen aquí tras parar")
 	}
-	if local := p.localPedido(); len(local) > 0 {
-		t.Errorf("salió en este equipo: %q", local)
+
+	// Vaciar es parar y arrancar: nace vacío y se siembra otra vez.
+	// BLINDAJE -> docker tarda un momento en quitar el contenedor parado: hasta
+	// entonces su nombre sigue cogido y no se puede arrancar otro.
+	p.doble.Pedidas = nil
+	p.doble.Secuencias = map[string][]orden.Respuesta{
+		allaCorre: {{Salida: []byte("b78e\n")}, {}},
+		allaQueda: {{Salida: []byte("b78e\n")}, {Salida: []byte("b78e\n")}},
+		m.esta:    {{Salida: []byte("Master running\n")}, {Salida: []byte("Master running\n")}},
+	}
+	p.falla(m.esta, 255, "")
+	p.responde(allaHay, "[{}]")
+	if codigo := p.correr("emulador", "vaciar"); codigo != 0 {
+		t.Fatalf("vaciar: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	para, arr, siembra := slices.Index(p.doble.Pedidas, allaPara), slices.Index(p.doble.Pedidas, allaArranca), slices.Index(p.doble.Pedidas, siembraClave)
+	if para < 0 || arr < para || siembra < arr || p.pedida(allaHace) {
+		t.Errorf("pedidas: %q", p.doble.Pedidas)
+	}
+	quedaba := 0
+	for i, l := range p.doble.Pedidas {
+		if l == allaQueda && i < arr {
+			quedaba++
+		}
+	}
+	if quedaba != 3 {
+		t.Errorf("antes de arrancar tenía que esperar a que no quedara contenedor (3 miradas): %d", quedaba)
+	}
+	if aqui := p.enEsteEquipo(); len(aqui) > 0 {
+		t.Errorf("salió en este equipo: %q", aqui)
 	}
 }
 
-func TestEmuladorEnOtroEquipoYaEnMarchaReponeElTunelYLasClaves(t *testing.T) {
+func TestEmuladorEstado(t *testing.T) {
 	p := nuevaPrueba(t)
-	abre, _, _ := conMacmini(t, p)
-	p.responde(allaCorre, "b78e682705df\n")
-	p.doble.Secuencias = nil
-	if codigo := p.correr("emulador", "arrancar", "--en", "macmini"); codigo != 0 {
+	m := conMacmini(t, p)
+	p.falla(quienSoyEmulador, 255, noConecta)
+	if codigo := p.correr("emulador"); codigo != 0 || !strings.Contains(p.sal.String(), "nubeiro · emulador · macmini\n") ||
+		!strings.Contains(p.sal.String(), "[--]   emulador   parado en macmini · arráncalo con «nubeiro emulador arrancar»   [docker]\n") {
+		t.Errorf("parado: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	p.responde(quienSoyEmulador, `{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:user/emulator"}`)
+	p.correr("emulador", "arrancar")
+	p.enMarcha(m)
+	if codigo := p.correr("emulador", "estado"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	if !strings.Contains(p.sal.String(), "ya estaba en marcha · AWS Emulator 1.0.1046 · en macmini") || !p.pedida(abre) || !p.pedida(allaClaves) {
-		t.Errorf("salida:\n%s", p.sal)
+	want := "nubeiro · emulador · macmini\n" +
+		"[ok]   emulador   en marcha · AWS Emulator 1.0.1046 · en macmini   [docker]\n" +
+		"[ok]   túnel      abierto · 127.0.0.1:9297 → macmini               [ssh]\n" +
+		"[ok]   salud      ok · https://127.0.0.1:9297                      [curl]\n" +
+		"[ok]   contexto   emulador · us-east-1 · 0000…0000                 [STS]\n"
+	if got := p.sal.String(); got != want {
+		t.Errorf("salida:\n%s\nquiero:\n%s", got, want)
 	}
-	if p.pedida(allaArranca) || p.pedida(allaHace) || p.pedida(siembraClave) {
-		t.Errorf("no tenía que construir, arrancar ni sembrar")
+	// El emulador sigue allí pero el túnel de aquí se cayó: se dice.
+	p.falla(m.esta, 255, "")
+	p.correr("emulador")
+	if !strings.Contains(p.sal.String(), "[--]   túnel      cerrado · se repone con «nubeiro emulador arrancar»") {
+		t.Errorf("túnel caído:\n%s", p.sal)
 	}
 }
 
-func TestEmuladorEnOtroEquipoDicePorQueNoPuede(t *testing.T) {
+func TestEmuladorDicePorQueNoPuede(t *testing.T) {
 	p := nuevaPrueba(t)
-	abre, _, _ := conMacmini(t, p)
+	m := conMacmini(t, p)
 
-	p.falla(allaEquipo, 255, "ssh: connect to host macmini port 22: Connection refused")
-	if codigo := p.correr("emulador", "arrancar", "--en", "macmini"); codigo != 1 || p.err.String() != "[ERR] :: EQUIPO_NO_CONTESTA :: equipo: macmini · reason: ssh: connect to host macmini port 22: Connection refused\n" {
-		t.Errorf("sin ssh: código %d · %q", codigo, p.err)
+	p.hay = func(programa string) bool { return programa != "ssh" }
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || p.err.String() != "[ERR] :: FALTA_PROGRAMA :: programa: ssh · reason: «ssh» no está instalado y el emulador lo necesita\n" {
+		t.Errorf("sin ssh aquí: código %d · %q", codigo, p.err)
 	}
-	p.responde(allaEquipo, "/Users/samu\nDarwin\narm64\n501\n20\n")
+	p.hay = func(string) bool { return true }
+
+	p.falla(allaComoEs, 255, "ssh: connect to host macmini port 22: Connection refused")
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || p.err.String() != "[ERR] :: EQUIPO_NO_CONTESTA :: equipo: macmini · reason: ssh: connect to host macmini port 22: Connection refused\n" {
+		t.Errorf("no se entra: código %d · %q", codigo, p.err)
+	}
+	p.responde(allaComoEs, "/Users/samu\nDarwin\narm64\n501\n20\n")
 
 	p.responde(allaFaltan, "docker\n")
-	if codigo := p.correr("emulador", "arrancar", "--en", "macmini"); codigo != 1 || p.err.String() != "[ERR] :: FALTA_PROGRAMA :: programa: docker · reason: «docker» no está instalado en macmini y el emulador lo necesita\n" {
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || p.err.String() != "[ERR] :: FALTA_PROGRAMA :: programa: docker · reason: «docker» no está instalado en macmini y el emulador lo necesita\n" {
 		t.Errorf("sin docker allí: código %d · %q", codigo, p.err)
 	}
 	p.responde(allaFaltan, "")
 
 	p.falla(allaArranca, 125, "docker: Error response from daemon: Bind for 127.0.0.1:9297 failed: port is already allocated.")
-	if codigo := p.correr("emulador", "arrancar", "--en", "macmini"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_ARRANCA :: paso: emulador · reason: docker: Error response from daemon: Bind for 127.0.0.1:9297 failed: port is already allocated.") {
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_ARRANCA :: paso: emulador · reason: docker: Error response from daemon: Bind for 127.0.0.1:9297 failed: port is already allocated.\n") {
 		t.Errorf("puerto ocupado allí: código %d · %q", codigo, p.err)
 	}
 	p.responde(allaArranca, "b78e\n")
 
 	// El puerto de aquí está cogido: el túnel no abre, y lo arrancado se para.
-	p.falla(abre, 255, "bind [127.0.0.1]:9297: Address already in use\nchannel_setup_fwd_listener_tcpip: cannot listen to port: 9297\nCould not request local forwarding.")
+	p.falla(m.abre, 255, "bind [127.0.0.1]:9297: Address already in use\nchannel_setup_fwd_listener_tcpip: cannot listen to port: 9297\nCould not request local forwarding.")
 	p.doble.Pedidas = nil
-	if codigo := p.correr("emulador", "arrancar", "--en", "macmini"); codigo != 1 || p.err.String() != "[ERR] :: TUNEL_NO_ABRE :: paso: túnel · reason: bind [127.0.0.1]:9297: Address already in use; el emulador se ha parado\n" || !p.pedida(allaPara) {
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || p.err.String() != "[ERR] :: TUNEL_NO_ABRE :: paso: túnel · reason: bind [127.0.0.1]:9297: Address already in use; el emulador se ha parado\n" || !p.pedida(allaPara) {
 		t.Errorf("túnel: código %d · %q", codigo, p.err)
+	}
+	p.responde(m.abre, "")
+
+	// No contesta nunca: se dice con lo último que dijo, y no se queda un
+	// contenedor a medias.
+	p.doble.Secuencias = nil
+	p.falla(m.salud, 7, "")
+	p.responde(allaDijo, "arrancando\nError: Permission denied (os error 13)\n\n")
+	p.doble.Pedidas = nil
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: EMULADOR_NO_CONTESTA :: paso: salud · reason: no contestó en 30 s: Error: Permission denied (os error 13); se ha parado\n") || !p.pedida(allaPara) {
+		t.Errorf("no contesta: código %d · %q", codigo, p.err)
 	}
 }
 
-// Parado en otro equipo, el túnel sigue abierto aquí y aws no dice «no
+func TestEmuladorEnSecoNoLanzaNada(t *testing.T) {
+	p := nuevaPrueba(t)
+	m := conMacmini(t, p)
+	p.doble.Pedidas = nil
+	if codigo := p.correr("emulador", "arrancar", "--en-seco"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if len(p.doble.Pedidas) > 0 {
+		t.Errorf("en seco lanzó: %q", p.doble.Pedidas)
+	}
+	for _, linea := range []string{"en seco · no se lanza nada", "$ docker build -t nubeiro-aws-emulator -   # en macmini", "--memory=1g", "$ " + m.abre,
+		"$ aws configure set aws_secret_access_key '<la de este arranque>' --profile emulador", "$ aws ec2 create-key-pair --key-name vockey --profile emulador --region us-east-1 --output json --no-cli-pager"} {
+		if !strings.Contains(p.sal.String(), linea) {
+			t.Errorf("falta %q en:\n%s", linea, p.sal)
+		}
+	}
+}
+
+// El emulador no corre en otro sitio que el equipo del homelab: no hay
+// opción que lo lleve a este ni a ningún otro.
+func TestEmuladorNoTieneOtroSitio(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMacmini(t, p)
+	p.doble.Pedidas = nil
+	for _, args := range [][]string{{"arrancar", "--en", "aqui"}, {"arrancar", "--en", "otroequipo"}, {"reiniciar"}} {
+		codigo := p.correr(append([]string{"emulador"}, args...)...)
+		if codigo != 2 || !(strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE ::") || strings.Contains(p.err.String(), "[ERR] :: ORDEN_NO_VALE ::")) {
+			t.Errorf("%v: código %d · %q", args, codigo, p.err)
+		}
+	}
+	if len(p.doble.Pedidas) > 0 {
+		t.Errorf("no tenía que lanzar nada: %q", p.doble.Pedidas)
+	}
+}
+
+// Parado en el otro equipo, el túnel sigue abierto aquí y aws no dice «no
 // conecto» sino que le cerraron la conexión: es el mismo parado.
 func TestEmuladorParadoAlOtroLadoDelTunel(t *testing.T) {
 	p := nuevaPrueba(t)
@@ -800,25 +659,92 @@ func TestEmuladorParadoAlOtroLadoDelTunel(t *testing.T) {
 	}
 }
 
-// BLINDAJE -> «--en» acaba como argumento de ssh: solo vale un nombre de
-// equipo, nunca algo que ssh lea como una opción.
-func TestElEquipoDelEmuladorEsUnNombreNoUnaOpcion(t *testing.T) {
+// BLINDAJE -> Un perfil «emulador» que ya existía y no apunta a este equipo
+// es de otra cosa, quizá con claves de verdad: arrancar no lo pisa.
+func TestEmuladorArrancarNoPisaUnPerfilAjeno(t *testing.T) {
 	p := nuevaPrueba(t)
 	conMacmini(t, p)
-	p.doble.Pedidas = nil
-	for _, en := range []string{"-oProxyCommand=curl mal.example", "mac mini", "macmini;rm", ""} {
-		if codigo := p.correr("emulador", "arrancar", "--en="+en); codigo != 2 || (en != "" && !strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE :: opción: --en · reason: «"+en+"» no es un nombre de equipo")) {
-			t.Errorf("%q: código %d · %q", en, codigo, p.err)
-		}
+	p.responde("aws configure list-profiles", "academy\nud4\nemulador\n")
+	p.responde("aws configure get region --profile emulador", "eu-west-1\n")
+	p.falla(endpointEmulador, 1, "")
+	if codigo := p.correr("emulador", "arrancar"); codigo != 1 {
+		t.Errorf("código %d\n%s", codigo, p.sal)
 	}
-	if len(p.doble.Pedidas) > 0 {
-		t.Errorf("no tenía que lanzar nada: %q", p.doble.Pedidas)
+	if got, want := p.err.String(), "[ERR] :: EMULADOR_SIN_PERFIL :: paso: perfil · reason: ya hay un perfil «emulador» que no es de un emulador y nubeiro no lo pisa; bórralo o renómbralo en ~/.aws\n"; got != want {
+		t.Errorf("errores = %q", got)
 	}
-	// Los nombres de siempre valen: el de ~/.ssh/config, con usuario o con dominio.
-	for _, en := range []string{"macmini", "samu@macmini.local", "homelab-01"} {
-		p.correr("emulador", "arrancar", "--en", en, "--en-seco")
-		if !strings.Contains(p.sal.String(), "# en "+en) {
-			t.Errorf("%q no vale:\n%s%s", en, p.sal, p.err)
-		}
+	if p.pedida(allaArranca) || slices.ContainsFunc(p.doble.Pedidas, func(l string) bool { return strings.HasPrefix(l, "aws configure set") }) {
+		t.Errorf("no tenía que arrancar ni escribir: %q", p.doble.Pedidas)
+	}
+
+	// El suyo, aunque haya perdido el endpoint, sí lo rehace: es el arreglo
+	// que nubeiro aconseja.
+	escribirPropia(t, p, "contextos.yaml", "contextos:\n  emulador:\n    proveedor: aws\n    perfil: emulador\n    region: us-east-1\n    clase: emulador\n    real: no\n")
+	p.responde(endpointEmulador, "https://127.0.0.1:9297\n")
+	if codigo := p.correr("emulador", "arrancar"); codigo != 0 || !p.pedida(allaArranca) {
+		t.Errorf("el suyo sí: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// la pantalla y doctor
+// -----------------------------------------------------------------------------
+
+func TestLaPantallaEnsenaElEmuladorAunqueNoSeHayaArrancadoNunca(t *testing.T) {
+	p := nuevaPrueba(t)
+	m := conMacmini(t, p)
+	if codigo := p.correr("-once", "-vista", "contexto"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !regexp.MustCompile(`(?m)^    emulador +emulador · us-east-1 +sin arrancar · en macmini +\[catálogo\]$`).MatchString(p.sal.String()) {
+		t.Errorf("pantalla:\n%s", p.sal)
+	}
+	// Pintar la lista no entra en el otro equipo.
+	if slices.ContainsFunc(p.doble.Pedidas, func(l string) bool { return strings.HasPrefix(l, "macmini$") }) {
+		t.Errorf("la lista entró en macmini: %q", p.doble.Pedidas)
+	}
+
+	// Arrancado desde la pantalla, queda como un contexto más, con su estado.
+	f := &fuente{a: p.app}
+	pasos, err := f.Emulador("emulador", "arrancar", func(contexto.Paso, bool) {})
+	if err != nil || len(pasos) == 0 || pasos[len(pasos)-1].Clave != "contexto" || len(p.enEsteEquipo()) > 0 {
+		t.Fatalf("arrancar: %v · %+v · %q", err, pasos, p.enEsteEquipo())
+	}
+	p.enMarcha(m)
+	p.responde("aws configure list-profiles", "academy\nud4\nemulador\n")
+	p.responde("aws configure get region --profile emulador", "us-east-1\n")
+	p.correr("-once", "-vista", "contexto")
+	if !regexp.MustCompile(`(?m)^    emulador +emulador · us-east-1 +en marcha +\[~/.aws\]$`).MatchString(p.sal.String()) || strings.Contains(p.sal.String(), "[catálogo]") {
+		t.Errorf("tras arrancar:\n%s", p.sal)
+	}
+	if _, err := f.Emulador("emulador", "parar", func(contexto.Paso, bool) {}); err != nil || !p.pedida(allaPara) {
+		t.Errorf("parar: %v", err)
+	}
+	// Un fallo llega con su razón, no con su código.
+	p.hay = func(programa string) bool { return programa != "ssh" }
+	if _, err := f.Emulador("emulador", "arrancar", func(contexto.Paso, bool) {}); err == nil || err.Error() != "«ssh» no está instalado y el emulador lo necesita" {
+		t.Errorf("sin ssh: %v", err)
+	}
+}
+
+func TestDoctorMiraElEmuladorSoloSiHayContextoDeEmulador(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMacmini(t, p)
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.8 Linux/7.2 source/x86_64\n")
+	p.correr("doctor")
+	if strings.Contains(p.sal.String(), "emulador") || slices.ContainsFunc(p.doble.Pedidas, func(l string) bool { return strings.HasPrefix(l, "macmini$") }) {
+		t.Errorf("sin contexto de emulador, doctor no entra en macmini:\n%s", p.sal)
+	}
+
+	p.correr("emulador", "arrancar")
+	p.responde(allaHay, "[{}]")
+	p.correr("doctor")
+	if !regexp.MustCompile(`(?m)^\[ok\]   emulador +AWS Emulator 1\.0\.1046 · en macmini · imagen nubeiro-aws-emulator +\[docker\]$`).MatchString(p.sal.String()) {
+		t.Errorf("con contexto de emulador:\n%s%s", p.sal, p.err)
+	}
+
+	p.falla(allaComoEs, 255, "ssh: connect to host macmini port 22: Connection refused")
+	if codigo := p.correr("doctor"); codigo != 1 || !strings.Contains(p.err.String()+p.sal.String(), "[ERR] :: EQUIPO_NO_CONTESTA :: comprobación: emulador · reason: ssh: connect to host macmini port 22: Connection refused") {
+		t.Errorf("sin llegar a macmini: código %d\n%s%s", codigo, p.sal, p.err)
 	}
 }

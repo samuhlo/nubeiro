@@ -6,12 +6,12 @@ set -euo pipefail
 # docs/emulador.md. Pide docker, así que no va en check.sh ni en CI. Trabaja
 # en un home propio: no toca ~/.aws ni tus ejecuciones.
 #
-#   ENSAYO_EN=macmini scripts/ensayo-emulador.sh                todas las recetas y variantes
-#   ENSAYO_EN=macmini scripts/ensayo-emulador.sh bucket lotes   solo esas; la tabla no se escribe
-#   ENSAYO_TOPE=600                                             segundos por pasada (240)
+#   scripts/ensayo-emulador.sh                 todas las recetas y variantes
+#   scripts/ensayo-emulador.sh bucket lotes    solo esas; la tabla no se escribe
+#   ENSAYO_TOPE=600 scripts/ensayo-emulador.sh    segundos por pasada (240)
 #
-# ENSAYO_EN es el equipo donde corre el emulador, con el nombre con el que se
-# entra por ssh; «aqui» es este, y entonces hace falta docker.
+# El emulador corre donde dice el catálogo, en el equipo del homelab: hace
+# falta entrar en él por ssh sin contraseña. En este equipo no arranca nada.
 #
 # Prueba que el emulador acepta los pasos, no que AWS los acepte: una receta
 # sigue estando hecha solo cuando corrió y se limpió en una cuenta real.
@@ -22,8 +22,6 @@ falla() { printf 'FALLA: %s\n' "$1" >&2; exit 1; }
 # pasa del tope está esperando algo que el emulador no hace.
 tope="${ENSAYO_TOPE:-240}"   # segundos por pasada
 
-en="${ENSAYO_EN:?di en qué equipo corre el emulador: ENSAYO_EN=<equipo de ssh>, o ENSAYO_EN=aqui}"
-[[ "$en" != aqui ]] || command -v docker >/dev/null || falla 'hace falta docker'
 # El puerto del emulador cogido aquí es un emulador o su túnel: el ensayo
 # arranca el suyo y lo vacía a cada pasada, así que no se mete con otro.
 if (exec 3<>/dev/tcp/127.0.0.1/9297) 2>/dev/null; then
@@ -81,7 +79,8 @@ mas() {
 mapfile -t pasadas < <("$nubeiro" recetas --json | variantes "$@")
 ((${#pasadas[@]} > 0)) || falla "no hay ninguna receta: $*"
 
-"$nubeiro" emulador arrancar --en "$en" >"$area/arranque" 2>&1 || { cat "$area/arranque" >&2; falla 'el emulador no arranca'; }
+"$nubeiro" emulador arrancar >"$area/arranque" 2>&1 || { cat "$area/arranque" >&2; falla 'el emulador no arranca'; }
+en="$(sed -n '1s/.* · //p' "$area/arranque")"
 if grep -q 'ya estaba en marcha' "$area/arranque"; then
   # GUARD -> Corría en ese equipo sin túnel aquí: es de otro, y no se para.
   trap 'rm -rf "$area"' EXIT
@@ -89,8 +88,7 @@ if grep -q 'ya estaba en marcha' "$area/arranque"; then
 fi
 "$nubeiro" contexto emulador >/dev/null
 version="$(sed -n 's/.*en marcha · \([^·]*[0-9]\) .*/\1/p' "$area/arranque" | head -1)"
-donde='en este equipo'
-[[ "$en" == aqui ]] || donde="en $en"
+donde="en $en"
 
 filas=()
 pasan=0

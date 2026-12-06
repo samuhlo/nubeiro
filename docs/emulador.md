@@ -1,6 +1,6 @@
 # nubeiro · qué pasa en el emulador
 
-Qué recetas se pueden ensayar en AWS Emulator, el emulador oficial de AWS que nubeiro arranca en el homelab con `nubeiro emulador arrancar --en macmini` (ADR 0008), y por qué no las demás. La tabla la escribe `scripts/ensayo-emulador.sh`; lo de alrededor, a mano.
+Qué recetas se pueden ensayar en AWS Emulator, el emulador oficial de AWS que nubeiro arranca en el Mac mini del homelab con `nubeiro emulador arrancar` (ADR 0008), y por qué no las demás. La tabla la escribe `scripts/ensayo-emulador.sh`; lo de alrededor, a mano.
 
 Que una receta pase aquí dice que el emulador acepta sus pasos en ese orden. No dice que AWS los acepte: el emulador no niega nada por permisos, no separa regiones y no tiene máquinas de verdad. Una receta sigue estando hecha solo cuando corrió y se limpió en una cuenta real.
 

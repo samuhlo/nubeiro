@@ -378,19 +378,16 @@ func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
 	wg.Wait()
 	// MOTIVO -> El emulador se ofrece aunque no se haya arrancado nunca y aún
 	// no tenga contexto: si no, desde la pantalla no habría por dónde empezar.
-	if m, err := f.a.emuladorDelCatalogo(); err == nil && !slices.ContainsFunc(filas, func(fc pantalla.FilaContexto) bool { return fc.Nombre == m.Def.Contexto }) {
+	if m, err := f.a.motorEmulador(); err == nil && !slices.ContainsFunc(filas, func(fc pantalla.FilaContexto) bool { return fc.Nombre == m.Def.Contexto }) {
 		filas = append(filas, pantalla.FilaContexto{Nombre: m.Def.Contexto, Resumen: m.Def.Clase + " · " + m.Def.Region,
-			Estado: "sin arrancar", Origen: "catálogo", Emulador: true})
+			Estado: "sin arrancar · en " + m.En(), Origen: "catálogo", Emulador: true})
 	}
 	return filas, nil
 }
 
 // Emulador arranca o para el emulador desde la pantalla.
-func (f *fuente) Emulador(nombre, que string) ([]contexto.Paso, error) {
-	m, err := f.a.motorEmulador("")
-	if eo, ok := falloEmulador(err); ok {
-		return nil, eo
-	}
+func (f *fuente) Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error) {
+	m, err := f.a.motorEmulador()
 	if err != nil {
 		return nil, err
 	}
@@ -403,8 +400,10 @@ func (f *fuente) Emulador(nombre, que string) ([]contexto.Paso, error) {
 		pasos, err = m.Parar(ctx)
 	} else {
 		var g contexto.Guardado
+		m.Hecho = func(p contexto.Paso) { aviso(p, false) }
+		m.Progreso = func(clave, texto string) { aviso(contexto.Paso{Clave: clave, Valor: texto}, true) }
 		if pasos, g, err = m.Arrancar(ctx, false); err == nil {
-			err = f.a.guardarEmulador(m, g)
+			err = f.a.guardarEmulador(m.Def.Contexto, g)
 		}
 	}
 	f.refrescar()

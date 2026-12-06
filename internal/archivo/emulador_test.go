@@ -19,8 +19,9 @@ titulo: AWS Emulator
 contexto: emulador
 clase: emulador
 region: us-east-1
+equipo: macmini
 puerto: 9297
-programas: [docker, curl]
+programas: [docker, curl, ssh, cat]
 carpeta: "{home}/.aws/emulator"
 ficheros: "{carpeta}/{puerto}"
 imagen:
@@ -39,6 +40,15 @@ perfil:
   credenciales: "{ficheros}/claves"
   claves: [{ nombre: clave }]
   escribe: ["aws configure set clave {clave} --profile {perfil}"]
+remoto:
+  lanza: ssh {equipo} sh -s
+  como_es: 'echo "$HOME"; uname -s; uname -m; id -u; id -g'
+  trae: [claves]
+  lee: cat {fichero}
+  tunel:
+    abre: ssh -M -S {zocalo} -f -N -L 127.0.0.1:{puerto}:127.0.0.1:{puerto} {equipo}
+    esta: ssh -S {zocalo} -O check {equipo}
+    cierra: ssh -S {zocalo} -O exit {equipo}
 `
 
 func nubeConEmulador(t *testing.T, emulador string) *Nube {
@@ -75,7 +85,10 @@ func TestElEmuladorMalEscritoSeDice(t *testing.T) {
 		"clase que no es de emulador": {"clase: emulador", "clase: learner lab", "«clase: learner lab» no es una clase de emulador de aws"},
 		"sin puerto":                  {"puerto: 9297", "puerto: 0", "«puerto: 0» no es un puerto"},
 		"sin cómo se para":            {"  para: docker stop {contenedor}\n", "", "falta «contenedor.para»"},
-		"un programa sin declarar":    {"programas: [docker, curl]", "programas: [docker]", "la orden «curl …» usa un programa que no está en «programas»"},
+		"un programa sin declarar":    {"programas: [docker, curl, ssh, cat]", "programas: [docker, ssh, cat]", "la orden «curl …» usa un programa que no está en «programas»"},
+		"sin decir en qué equipo":     {"equipo: macmini\n", "", "«equipo: » no es un nombre de equipo"},
+		"un equipo que es una opción": {"equipo: macmini", "equipo: \"-oProxyCommand=curl mal.example\"", "no es un nombre de equipo"},
+		"sin cómo se llega":           {"  lanza: ssh {equipo} sh -s\n", "", "falta «remoto.lanza»"},
 		"una clave que no existe":     {"region: us-east-1", "region: us-east-1\nredes: 3", "clave desconocida «redes»"},
 	}
 	for nombre, c := range casos {

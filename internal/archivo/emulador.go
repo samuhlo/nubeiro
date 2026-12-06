@@ -9,10 +9,10 @@ import (
 
 // =============================================================================
 // [DATA] EMULADOR
-// emulador.yaml dice cómo corre el emulador de una nube en un equipo: con qué
-// se construye su imagen, cómo se arranca y se para, cómo se sabe que
-// contesta, cómo se escribe su perfil y qué hay que dejarle puesto. El motor
-// (internal/emulador) no sabe nada de ninguno.
+// emulador.yaml dice en qué equipo del homelab corre el emulador de una nube
+// y cómo: con qué se construye su imagen, cómo se arranca y se para, cómo se
+// llega a él, cómo se sabe que contesta, cómo se escribe su perfil y qué hay
+// que dejarle puesto. El motor (internal/emulador) no sabe nada de ninguno.
 //
 // En sus órdenes se cambian «{home}», «{carpeta}», «{ficheros}», «{puerto}»,
 // «{imagen}», «{contenedor}», «{memoria}», «{reposo}», «{paquete}»,
@@ -22,11 +22,15 @@ import (
 
 // Emulador es el contenido de emulador.yaml.
 type Emulador struct {
-	Nombre    string   `yaml:"emulador"`
-	Titulo    string   `yaml:"titulo"`
-	Contexto  string   `yaml:"contexto"` // el contexto que crea y el perfil que escribe
-	Clase     string   `yaml:"clase"`    // su clase en proveedor.yaml
-	Region    string   `yaml:"region"`
+	Nombre   string `yaml:"emulador"`
+	Titulo   string `yaml:"titulo"`
+	Contexto string `yaml:"contexto"` // el contexto que crea y el perfil que escribe
+	Clase    string `yaml:"clase"`    // su clase en proveedor.yaml
+	Region   string `yaml:"region"`
+	// Equipo es el equipo del homelab donde corre, con el nombre con el que
+	// se entra por ssh. El emulador no corre en el equipo donde se usa
+	// nubeiro: sus órdenes van a este.
+	Equipo    string   `yaml:"equipo"`
 	Puerto    int      `yaml:"puerto"`
 	Programas []string `yaml:"programas"`
 	Carpeta   string   `yaml:"carpeta"`  // donde deja sus ficheros; se monta en el contenedor
@@ -38,25 +42,24 @@ type Emulador struct {
 	Perfil     PerfilEmulador     `yaml:"perfil"`
 	// Siembra es lo que se crea tras cada arranque: el emulador nace vacío.
 	Siembra []ComprobacionClase `yaml:"siembra"`
-	// Remoto dice cómo se maneja cuando corre en otro equipo.
+	// Remoto dice cómo se llega a Equipo y cómo se trae su puerto.
 	Remoto RemotoEmulador `yaml:"remoto"`
 }
 
-// RemotoEmulador dice cómo corre el emulador en otro equipo, al que se entra
-// por ssh: las órdenes de la imagen y del contenedor se lanzan allí, los
-// ficheros de cada arranque se traen aquí y el puerto llega por un túnel.
+// RemotoEmulador dice cómo se maneja el emulador en su equipo, al que se
+// entra por ssh: las órdenes de la imagen y del contenedor se lanzan allí,
+// los ficheros de cada arranque se traen aquí y el puerto llega por un túnel.
 type RemotoEmulador struct {
-	Programas []string `yaml:"programas"`
 	// Lanza recibe por la entrada un guion de sh con la orden: así da igual
 	// qué shell tenga el equipo. «{equipo}» es el nombre con el que se entra.
 	Lanza string `yaml:"lanza"`
 	// Camino se pone delante del PATH de ese guion: donde suele estar lo que
 	// una orden por ssh no encuentra.
 	Camino string `yaml:"camino"`
-	// Equipo es un guion que contesta, una por línea: home, sistema,
+	// ComoEs es un guion que contesta, una por línea: home, sistema,
 	// arquitectura, uid y gid del equipo.
-	Equipo  string `yaml:"equipo"`
-	Memoria string `yaml:"memoria"` // el tope allí, si no es el de siempre
+	ComoEs  string `yaml:"como_es"`
+	Memoria string `yaml:"memoria"` // el tope allí, si no es el de «contenedor»
 	// Trae son los ficheros de cada arranque que se traen a «{ficheros}» de
 	// aquí; Lee contesta uno («{fichero}» es su ruta allí).
 	Trae  []string      `yaml:"trae"`
@@ -120,6 +123,8 @@ type PerfilEmulador struct {
 	Escribe      []string          `yaml:"escribe"`
 }
 
+var nombreDeEquipo = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.@-]*$`)
+
 // LeerEmulador lee un emulador.yaml.
 func LeerEmulador(datos []byte) (Emulador, error) { return leer[Emulador](datos) }
 
@@ -168,10 +173,15 @@ func (n *Nube) validarEmulador(e Entrada[Emulador]) []Aviso {
 	for _, s := range em.Siembra {
 		ordenes = append(ordenes, s.Orden)
 	}
-	// Sin «remoto» el emulador solo corre en este equipo; con él, entero.
-	if r := em.Remoto; r.Lanza != "" || len(r.Programas) > 0 {
+	// BLINDAJE -> El equipo acaba como argumento de ssh: un nombre, nunca
+	// algo que ssh lea como una opción.
+	if !nombreDeEquipo.MatchString(em.Equipo) {
+		mal("«equipo: %s» no es un nombre de equipo: el de ~/.ssh/config, o usuario@equipo", em.Equipo)
+	}
+	{
+		r := em.Remoto
 		for _, f := range []struct{ clave, valor string }{
-			{"remoto.lanza", r.Lanza}, {"remoto.equipo", r.Equipo}, {"remoto.lee", r.Lee},
+			{"remoto.lanza", r.Lanza}, {"remoto.como_es", r.ComoEs}, {"remoto.lee", r.Lee},
 			{"remoto.tunel.abre", r.Tunel.Abre}, {"remoto.tunel.esta", r.Tunel.Esta}, {"remoto.tunel.cierra", r.Tunel.Cierra},
 		} {
 			if strings.TrimSpace(f.valor) == "" {
@@ -184,7 +194,6 @@ func (n *Nube) validarEmulador(e Entrada[Emulador]) []Aviso {
 		ordenes = append(ordenes, r.Lanza, r.Lee, r.Tunel.Abre, r.Tunel.Esta, r.Tunel.Cierra)
 	}
 	permitidos := append([]string{n.Proveedor.Programa}, em.Programas...)
-	permitidos = append(permitidos, em.Remoto.Programas...)
 	for _, o := range ordenes {
 		campos := strings.Fields(o)
 		if len(campos) == 0 {

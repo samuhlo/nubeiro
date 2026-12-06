@@ -31,8 +31,14 @@ type falsa struct {
 	emulados  []string // lo pedido a Emulador
 }
 
-func (f *falsa) Emulador(nombre, que string) ([]contexto.Paso, error) {
+func (f *falsa) Emulador(nombre, que string, aviso func(p contexto.Paso, tarda bool)) ([]contexto.Paso, error) {
 	f.emulados = append(f.emulados, nombre+" "+que)
+	if que == "arrancar" {
+		aviso(contexto.Paso{Clave: "imagen", Valor: "construyendo nubeiro-aws-emulator en macmini"}, true)
+		for _, p := range f.pasos {
+			aviso(p, false)
+		}
+	}
 	return f.pasos, nil
 }
 
