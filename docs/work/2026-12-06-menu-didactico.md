@@ -3,7 +3,7 @@
 Estado: activo · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
 Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: T7.
+Siguiente: T8.
 
 ## Pedidos
 
@@ -104,7 +104,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 - [x] T4 · Esquemas — 13 dibujos de hasta 44 columnas (todas las recetas que montan algo); a 80×24 la ficha de «red pública y privada» enseña la VPC con sus dos subredes; salen en `receta leer` y en `informe.md`; `receta comprobar` avisa de la que no lo tiene.
 - [x] T5 · Textos del catálogo — `describe` en las 88 piezas y `que_es` en los 34 tipos de recurso, contrastados con las órdenes de cada pieza; catálogo de serie sin avisos; Explorar va por servicio y la ficha del tipo dice qué es, cuáles hay enteros y qué se puede hacer (visto a 80×24 con la cuenta real).
 - [x] T6 · Calculadora — entrada «Calculadora» (`p`) y vista 014; `nubeiro coste s3 --variante ud2-costes --si` da 1.039,36 $ y 985,60 $; «coste de s3» ya no sale en Recetas ni en `nubeiro recetas`, y no queda ninguna ejecución; `nubeiro receta coste-s3` sigue valiendo con aviso.
-- [ ] T7 · Inicio y «qué hice» — inicio con ficha y lo último hecho; ficha en Ejecuciones con receta, valores cambiados y lo creado. Blocked by: T2.
+- [x] T7 · Inicio y «qué hice» — a 80×24 el inicio es menú más ficha con «lo último» delante, y con 30 filas o más lleva el logo; en Ejecuciones la ficha de la 0033 dice variante, `cambiaste privada=no…` y cada paso con su id; pruebas de `pantalla` y `cmd`.
 - [ ] T8 · Cierre — `terminal.md`, glosario (servicio, ficha, esquema, calculadora), guía, portada del README, notas de la 0.1.0-alpha.2; maquetas contra lo construido a 80×24 y a 120×40; `check.sh`, e2e y revisión. Blocked by: T3–T7.
 
 ## Registro

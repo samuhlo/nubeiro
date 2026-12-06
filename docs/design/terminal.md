@@ -68,38 +68,48 @@ Contexto, región, cuenta (cuatro primeras y cuatro últimas cifras) y tiempo de
 
 ## 000 · inicio
 
+El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué es y lo que hay ahora mismo.
+
+```
+  nubeiro   inicio          academy · us-east-1 · 4712…8830 · 3 h 12 min
+
+  montar                                   │  RECETAS
+  ▸ r  Recetas       14 · 16 variantes     │  una práctica entera, paso a paso:
+    a  Acciones      88 · 15 servicios     │  eliges la receta, cambias lo que
+    p  Calculadora   s3                    │  pide el enunciado y nubeiro la
+  revisar                                  │  monta. cada una dice qué servicios
+    x  Explorar      us-east-1             │  usa y lleva su esquema.
+    b  Comprobar     14 recetas            │
+    e  Ejecuciones   1 a medias            │  lo último  red pública y privada ·
+  ajustes                                  │             ayer 12:49
+    c  Contexto      academy · conectado   │             servidor web · ayer 11:01
+    s  Sistema       listo                 │  módulos    AWS Academy 2 · MP5160 1
+                                           │             · MP5161 3 · MP5162 2 · …
+                                           │  servicios  VPC 3 · ELB 1 · EC2 5 · …
+
+  j/k mover · enter abrir · tab vistas · ? ayuda · q salir
+  nubeiro 0.1.0 · el que lleva las nubes
 ```
 
-                              █                ▀
-              █▀▀▀▄   █   █   █▀▀▀▄   ▄▀▀▀▄   ▀█    █▄▀▀▀   ▄▀▀▀▄
-              █   █   █   █   █   █   █▀▀▀▀    █    █       █   █
-              ▀   ▀    ▀▀▀    ▀▀▀▀     ▀▀▀    ▀▀▀   ▀        ▀▀▀
+- Cada entrada lleva su atajo delante, su nombre y cómo está ahora: cuántas recetas y variantes, cuántas acciones y en cuántos servicios, los cálculos que hay, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, y si el equipo está listo.
+- La ficha sigue al cursor. Dice qué es esa parte de nubeiro y lo que hay ahora, sin llamar a la nube:
 
+  | Entrada | Lo que dice su ficha |
+  |---|---|
+  | Recetas | las últimas recetas que ejecutaste y cuándo; cuántas hay por módulo y por servicio |
+  | Acciones | las últimas acciones que lanzaste; cuántas hay por servicio |
+  | Calculadora | los cálculos que hay y la fecha de sus tarifas |
+  | Explorar | en qué contexto y región va a mirar |
+  | Comprobar | cuántas recetas se pueden comprobar |
+  | Ejecuciones | las que están a medias, con sus pasos hechos, y las tres últimas con su estado |
+  | Contexto | el contexto actual, de qué clase es, su sesión y la cuenta |
+  | Sistema | si está AWS CLI y la versión de nubeiro |
 
-                             el que lleva las nubes
-                  academy · us-east-1 · 4712…8830 · 3 h 12 min
-
-   montar
- ▸ Recetas       una práctica entera, paso a paso      12 · 17 variantes     r
-   Acciones      una sola operación, sin receta        88 · 22 grupos        a
-   revisar
-   Explorar      lo que hay en la cuenta, y cambiarlo  us-east-1             x
-   Comprobar     una receta contra lo que hay          12 recetas            b
-   Ejecuciones   lo hecho: ver, seguir y limpiar       1 a medias            e
-   ajustes
-   Contexto      la cuenta y la región de trabajo      academy · conectado   c
-   Sistema       aws cli, versión y actualizar         listo                 s
-
-            j/k mover · enter abrir · tab vistas · ? ayuda · q salir
-                                 nubeiro 0.1.0
-```
-
-- Cada entrada dice qué es, cómo está ahora y su atajo. El estado es un dato: cuántas recetas y variantes, cuántas acciones y en cuántos grupos, la región que mira el explorador, las ejecuciones a medias, el contexto y su sesión, y si el equipo está listo.
+- «Lo último» va delante en la ficha: es lo que ayuda a acordarse, y lo que no debe quedar fuera si la ficha no cabe.
+- Con 30 filas o más, arriba van el logo, el lema y la línea de contexto centrados, como en n_ein; con menos, la cabecera de una línea de las demás vistas y el lema en el pie, para que quepan el menú y su ficha. Pintando una vez (`-once`) va siempre con logo.
 - Si falta el programa de la nube, debajo de la línea de contexto sale en amarillo `falta aws cli · s para instalarlo`, y el estado de Sistema dice `falta aws cli`.
-- En una terminal de menos de 79 columnas el menú se queda sin la columna de en medio.
 - Mientras mira la sesión, la línea de contexto dice `mirando el contexto…`. La pantalla no llama a la nube al pintar: la sesión se mira al cargar cada vista y al conectar.
-- El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas.
-- El lema es una propuesta.
+- El logo usa la gramática de medios bloques del de n_ein; la `n`, la `e` y la `i` son las suyas. El lema es una propuesta.
 - Una versión construida en casa sin número propio sale como `0.1.0-alpha.1 · en desarrollo`, sin la fecha ni el commit.
 
 ## 001 · contexto
@@ -558,13 +568,25 @@ En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ord
 ```
   // 010  EJECUCIONES
 
-  ▸ 0007   red pública y privada    hoy 10:42    hecha · 9 de 9        academy
-    0006   servidor web             ayer 18:03   a medias · 4 de 7     academy
-    0005   web balanceada           ayer 16:20   limpiada              academy
+    0034  reiniciar la máquina             │  RED PÚBLICA Y PRIVADA
+  ▸ 0033  red pública y privada            │  ejecución  0033 · ayer 12:49
+    0032  bucket con ficheros              │  estado     limpiada
+    0031  abrir un puerto a mi ip          │  dónde      academy · us-east-1 ·
+    0030  windows con rdp                  │             1373…8140
+    ↓ 29 más                               │  variante   lab-9-pasos
+                                           │  cambiaste  privada=no · bucket=no
+                                           │
+                                           │  lo que hizo
+                                           │  ✓ vpc · vpc-01f37268b4a5f8a55
+                                           │  ✓ subred pública · subnet-0286950…
+                                           │  …
 
-  enter ver · s seguir · b comprobar · o órdenes · L limpiar · esc inicio · q salir
+  enter ver · s seguir · b comprobar · o órdenes · L limpiar · esc inicio
+  q salir
 ```
 
+- La lista lleva el número y la receta; una a medias va en amarillo. La ficha es para acordarse de qué se hizo: cuándo, cómo quedó, en qué contexto, región y cuenta, con qué variante, **qué valores cambiaste tú** y lo que hizo cada paso, con sus ids (`✓` hecho, `✗` falló, `·` pendiente).
+- Los cálculos de la calculadora no salen aquí: no son ejecuciones.
 - `enter` en una hecha abre su 006 (para las capturas); en una a medias, sus pasos con el fallo (`s` la sigue desde ahí).
 - `s` sigue con los valores que tenía; `o` abre su `ordenes.sh` en el paginador (`$PAGER`, o `less`).
 

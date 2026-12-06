@@ -3,6 +3,7 @@ package pantalla
 import (
 	"context"
 	"errors"
+	"github.com/charmbracelet/x/ansi"
 	"os"
 	"os/exec"
 	"strings"
@@ -509,12 +510,17 @@ func TestEjecucionesUnaVez(t *testing.T) {
 		t.Fatal(err)
 	}
 	hoy := ejecucion.Cuando(ejs[0].Inicio, time.Now())
-	otro := ejecucion.Cuando(ejs[1].Inicio, time.Now())
 	for _, trozo := range []string{
 		"  // 010  EJECUCIONES\n",
-		"  ▸ 0007   red pública y privada   " + hoy,
-		"hecha · 2 de 2      academy\n",
-		"    0006   servidor web            " + otro + "   a medias · 1 de 2   academy\n",
+		// la lista: número, receta y cuándo; lo demás, en la ficha
+		"  ▸ 0007  red pública y privada  │",
+		"    0006  servidor web           │",
+		"│  RED PÚBLICA Y PRIVADA\n",
+		"│  ejecución  0007 · " + hoy + "\n",
+		"│  estado     hecha · 2 de 2\n",
+		"│  dónde      academy",
+		"│  lo que hizo\n",
+		"│  ✓ vpc · vpc-0a1b2c3d\n",
 		"enter ver · s seguir · b comprobar · o órdenes · L limpiar · esc inicio · q salir",
 	} {
 		if !strings.Contains(b.String(), trozo) {
@@ -703,5 +709,35 @@ func TestEditarYNuevaDesdeLaLista(t *testing.T) {
 	_, cmd = a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd == nil {
 		t.Error("enter lanza el editor con la receta nueva")
+	}
+}
+
+// La ficha de una ejecución dice con qué variante se hizo y qué valores
+// cambiaste tú, y marca el paso que falló.
+func TestLaFichaDeUnaEjecucionDiceLoQueCambiaste(t *testing.T) {
+	e := &ejecucion.Ejecucion{Numero: "0006", Titulo: "servidor web", Contexto: "academy", Region: "us-east-1", Cuenta: "471200008830",
+		Variante: "practica-02", Estado: ejecucion.AMedias, Inicio: time.Now(),
+		Valores: []ejecucion.ValorGuardado{
+			{Nombre: "tipo", Dato: archivo.Dato{Texto: "t3.small"}, Origen: "tú"},
+			{Nombre: "puertos", Dato: archivo.Dato{Lista: []string{"22", "80"}, EsLista: true}, Origen: "tú"},
+			{Nombre: "zona", Dato: archivo.Dato{Texto: "us-east-1a"}, Origen: "detectado"},
+		},
+		Pasos: []*ejecucion.Paso{{Titulo: "grupo", Estado: ejecucion.Hecho}, {Titulo: "máquina", Estado: ejecucion.Fallado}, {Titulo: "alarma", Estado: ejecucion.Pendiente}},
+	}
+	got := ansi.Strip(strings.Join(fichaEjecucion(e, time.Now(), 60), "\n"))
+	for _, trozo := range []string{
+		"SERVIDOR WEB\n",
+		"estado     a medias · 1 de 3\n",
+		"dónde      academy · us-east-1 · 4712…8830\n",
+		"variante   practica-02\n",
+		"cambiaste  tipo=t3.small · puertos=22, 80\n",
+		"lo que hizo\n✓ grupo\n✗ máquina\n· alarma",
+	} {
+		if !strings.Contains(got, trozo) {
+			t.Errorf("falta %q en:\n%s", trozo, got)
+		}
+	}
+	if strings.Contains(got, "zona") {
+		t.Errorf("enseña un valor que no cambiaste:\n%s", got)
 	}
 }

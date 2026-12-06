@@ -129,7 +129,7 @@ func TestSinOrdenPintaElInicioUnaVezSinTerminal(t *testing.T) {
 		variantes += len(e.Valor.Variantes.Claves)
 	}
 	cuantas := fmt.Sprintf("%d · %d variantes", recetas, variantes)
-	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ Recetas ", "Calculadora   cuánto cuesta, antes de montar        s3 ", "Contexto      la cuenta y la región de trabajo      academy · conectado", cuantas, "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
+	for _, trozo := range []string{"el que lleva las nubes", "academy · us-east-1 · 4712…8830", "▸ r  Recetas ", "p  Calculadora   s3 ", "c  Contexto      academy · conectado", "│  RECETAS", "│  módulos ", cuantas, "ninguna", "nubeiro " + version, "[terminal] vista única · sin TTY"} {
 		if !strings.Contains(p.sal.String(), trozo) {
 			t.Errorf("falta %q en:\n%s", trozo, p.sal)
 		}

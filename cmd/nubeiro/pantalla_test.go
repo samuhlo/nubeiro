@@ -221,3 +221,31 @@ func TestAccionesAgrupadas(t *testing.T) {
 		t.Error("sin acciones de máquina")
 	}
 }
+
+// El inicio se acuerda de lo último que se hizo: en la ficha de Recetas y en
+// la de Ejecuciones.
+func TestElInicioDiceLoUltimoQueSeHizo(t *testing.T) {
+	p := nuevaPrueba(t)
+	conReceta(t, p)
+	p.cuentaVacia("cloud-samu")
+	f := &fuente{a: p.app}
+	if d := f.Inicio(); d.Fichas["ejecuciones"][0] != (pantalla.Par{Clave: "últimas", Valor: "todavía ninguna"}) {
+		t.Errorf("sin ejecuciones: %+v", d.Fichas["ejecuciones"])
+	}
+	if codigo := p.correr("receta", "red", "--variante", "lab", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	d := f.Inicio()
+	if r := d.Fichas["recetas"]; len(r) < 3 || r[0] != (pantalla.Par{Clave: "lo último", Valor: "red de prueba · hoy 18:00"}) || r[1].Clave != "módulos" || r[2].Clave != "servicios" {
+		t.Errorf("ficha de recetas: %+v", r)
+	}
+	if e := d.Fichas["ejecuciones"]; len(e) != 1 || e[0] != (pantalla.Par{Clave: "últimas", Valor: "0001 red de prueba · hoy 18:00 · hecha"}) {
+		t.Errorf("ficha de ejecuciones: %+v", e)
+	}
+	if c := d.Fichas["calculadora"]; len(c) != 2 || c[0].Valor != "coste de s3" || !strings.HasPrefix(c[1].Valor, "s3 · del 20") {
+		t.Errorf("ficha de la calculadora: %+v", c)
+	}
+	if a := d.Fichas["acciones"]; len(a) != 1 || !strings.Contains(a[0].Valor, "VPC ") || !strings.Contains(a[0].Valor, "S3 ") {
+		t.Errorf("ficha de acciones: %+v", a)
+	}
+}

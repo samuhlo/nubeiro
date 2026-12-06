@@ -38,6 +38,10 @@ func (f *falsa) Inicio() DatosInicio {
 	if f.falta != "" {
 		d.Sistema, d.Aviso = "falta aws cli", "falta aws cli · s para instalarlo"
 	}
+	d.Fichas = map[string][]Par{
+		"recetas":     {{"lo último", "red pública y privada · ayer 12:49"}, {"módulos", "MP5161 3 · MP5163 2"}},
+		"ejecuciones": {{"a medias", "0006 servidor web · 4 de 7"}, {"últimas", "0007 red pública y privada · hoy 10:42 · hecha"}},
+	}
 	return d
 }
 func (f *falsa) Sistema() DatosSistema {
@@ -108,17 +112,17 @@ func TestInicioUnaVez(t *testing.T) {
                              el que lleva las nubes
                   academy · us-east-1 · 4712…8830 · 3 h 12 min
 
-   montar
- ▸ Recetas       una práctica entera, paso a paso      12 · 17 variantes     r
-   Acciones      una sola operación, sin receta        88 · 15 servicios     a
-   Calculadora   cuánto cuesta, antes de montar        s3                    p
-   revisar
-   Explorar      lo que hay en la cuenta, y cambiarlo  us-east-1             x
-   Comprobar     una receta contra lo que hay          12 recetas            b
-   Ejecuciones   lo hecho: ver, seguir y limpiar       1 a medias            e
-   ajustes
-   Contexto      la cuenta y la región de trabajo      academy · conectado   c
-   Sistema       aws cli, versión y actualizar         listo                 s
+  montar                                  │  RECETAS
+  ▸ r  Recetas       12 · 17 variantes    │  una práctica entera, paso a paso:
+    a  Acciones      88 · 15 servicios    │  eliges la receta, cambias lo que
+    p  Calculadora   s3                   │  pide el enunciado y nubeiro la
+  revisar                                 │  monta. cada una dice qué servicios
+    x  Explorar      us-east-1            │  usa y lleva su esquema.
+    b  Comprobar     12 recetas           │
+    e  Ejecuciones   1 a medias           │  lo último  red pública y privada ·
+  ajustes                                 │             ayer 12:49
+    c  Contexto      academy · conectado  │  módulos    MP5161 3 · MP5163 2
+    s  Sistema       listo                │
 
             j/k mover · enter abrir · tab vistas · ? ayuda · q salir
                                  nubeiro 0.1.0
@@ -427,7 +431,7 @@ func TestSistema(t *testing.T) {
 
 	f = &falsa{falta: "aws"}
 	a = abrir(t, f, "inicio")
-	contiene(t, pantalla(a), "falta aws cli · s para instalarlo", "falta aws cli         s")
+	contiene(t, pantalla(a), "falta aws cli · s para instalarlo", "    s  Sistema       falta aws cli")
 	tecla(a, "s")
 	contiene(t, pantalla(a),
 		"  ✗ aws       no instalado",
@@ -614,7 +618,7 @@ func TestEnLaTerminalNadaSeSaleDelAncho(t *testing.T) {
 // La calculadora es una vista propia: lo que solo calcula, con su ficha.
 func TestCalculadora(t *testing.T) {
 	a := abrir(t, &falsa{}, "inicio")
-	contiene(t, pantalla(a), "   Calculadora   cuánto cuesta, antes de montar        s3                    p\n")
+	contiene(t, pantalla(a), "    p  Calculadora   s3 ")
 	tecla(a, "p")
 	p := pantalla(a)
 	contiene(t, p,
@@ -632,4 +636,37 @@ func TestCalculadora(t *testing.T) {
 	if strings.Contains(pantalla(a), "por módulo") {
 		t.Errorf("m agrupa la calculadora:\n%s", pantalla(a))
 	}
+}
+
+// En una terminal de 24 filas el inicio va sin logo: el menú a la izquierda
+// y, a la derecha, la ficha de la entrada señalada, con lo último que se hizo.
+func TestElInicioConSuFicha(t *testing.T) {
+	a := abrir(t, &falsa{}, "inicio")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p := pantalla(a)
+	contiene(t, p,
+		"  nubeiro   inicio          academy · us-east-1 · 4712…8830 · 3 h 12 min\n",
+		"  montar                                  │  RECETAS\n",
+		"  ▸ r  Recetas       12 · 17 variantes    │  una práctica entera, paso a paso:",
+		"│  lo último  red pública y privada ·",
+		"│  módulos    MP5161 3 · MP5163 2",
+		"  nubeiro 0.1.0 · el que lleva las nubes\n",
+	)
+	if strings.Contains(p, "█") || strings.Count(p, "\n") > 24 {
+		t.Errorf("el inicio de 24 filas lleva logo o no cabe:\n%s", p)
+	}
+	// La ficha sigue al cursor: en Ejecuciones dice lo que hay a medias.
+	for i := 0; i < 5; i++ {
+		tecla(a, "j")
+	}
+	contiene(t, pantalla(a),
+		"  ▸ e  Ejecuciones   1 a medias ",
+		"│  EJECUCIONES\n",
+		"│  lo que has hecho con nubeiro: qué",
+		"│  a medias  0006 servidor web · 4 de",
+		"│  últimas   0007 red pública y",
+	)
+	// Con alto de sobra, el logo vuelve.
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})
+	contiene(t, pantalla(a), "█▀▀▀▄", "│  EJECUCIONES\n")
 }

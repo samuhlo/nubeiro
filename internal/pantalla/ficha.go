@@ -111,6 +111,27 @@ func elemento(s string, n int) []string {
 	return ls
 }
 
+// pares pinta líneas «clave   valor» de una ficha: la clave en gris y el
+// valor en claro, que si no cabe sigue debajo, alineado.
+func pares(ps []Par, n int) []string {
+	aClave := 0
+	for _, p := range ps {
+		aClave = max(aClave, ancho(p.Clave))
+	}
+	aClave += 2
+	var out []string
+	for _, p := range ps {
+		for i, l := range partir(p.Valor, max(n-aClave, 10)) {
+			clave := ""
+			if i == 0 {
+				clave = p.Clave
+			}
+			out = append(out, rellenar(gris(clave), aClave)+texto(l))
+		}
+	}
+	return out
+}
+
 // cabeceraFicha es el principio de una ficha: el título entero, en
 // mayúsculas, y los servicios; en la misma línea si caben.
 func cabeceraFicha(titulo string, servicios []string, n int) []string {

@@ -91,7 +91,13 @@ type DatosInicio struct {
 	Recetas, Acciones, Calculadora, Explorar, Comprobar, Ejecuciones, Contexto, Sistema string
 	// Aviso es lo que pide atención antes de trabajar («falta aws cli»).
 	Aviso string
+	// Fichas son los datos de la ficha de cada entrada, por vista: lo que
+	// hay ahora mismo («por módulo», «lo último»). No llaman a la nube.
+	Fichas map[string][]Par
 }
+
+// Par es una línea «clave   valor» de una ficha.
+type Par struct{ Clave, Valor string }
 
 // DatosSistema es lo que enseña la vista 012.
 type DatosSistema struct {

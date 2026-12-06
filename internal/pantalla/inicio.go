@@ -25,9 +25,10 @@ var logo = []string{
 const lema = "el que lleva las nubes"
 
 type entradaInicio struct {
-	seccion             string // se pinta encima de la primera entrada que la lleva
-	titulo, que, estado string
-	atajo, vista        string
+	seccion        string // se pinta encima de la primera entrada que la lleva
+	titulo, estado string
+	atajo, vista   string
+	que            string // qué es, para su ficha
 }
 
 // Inicio es la vista 000.
@@ -61,14 +62,22 @@ func (v *Inicio) Cargar(a *App) tea.Msg {
 func (v *Inicio) entradas() []entradaInicio {
 	d := v.datos
 	return []entradaInicio{
-		{"montar", "Recetas", "una práctica entera, paso a paso", d.Recetas, "r", "recetas"},
-		{"montar", "Acciones", "una sola operación, sin receta", d.Acciones, "a", "acciones"},
-		{"montar", "Calculadora", "cuánto cuesta, antes de montar", d.Calculadora, "p", "calculadora"},
-		{"revisar", "Explorar", "lo que hay en la cuenta, y cambiarlo", d.Explorar, "x", "explorar"},
-		{"revisar", "Comprobar", "una receta contra lo que hay", d.Comprobar, "b", "comprobar"},
-		{"revisar", "Ejecuciones", "lo hecho: ver, seguir y limpiar", d.Ejecuciones, "e", "ejecuciones"},
-		{"ajustes", "Contexto", "la cuenta y la región de trabajo", d.Contexto, "c", "contexto"},
-		{"ajustes", "Sistema", "aws cli, versión y actualizar", d.Sistema, "s", "sistema"},
+		{"montar", "Recetas", d.Recetas, "r", "recetas",
+			"Una práctica entera, paso a paso: eliges la receta, cambias lo que pide el enunciado y nubeiro la monta. Cada una dice qué servicios usa y lleva su esquema."},
+		{"montar", "Acciones", d.Acciones, "a", "acciones",
+			"Una sola operación, sin receta: crear algo suelto o tocar lo que ya hay. Van por servicio de aws, y cada una dice qué hace."},
+		{"montar", "Calculadora", d.Calculadora, "p", "calculadora",
+			"Cuánto cuesta algo al mes, con precios de lista, antes de montarlo. No crea nada ni llama a la nube."},
+		{"revisar", "Explorar", d.Explorar, "x", "explorar",
+			"Lo que hay ahora en la cuenta, por servicio y tipo de recurso. Se entra en un recurso, se ve con qué está relacionado y se cambia o se borra."},
+		{"revisar", "Comprobar", d.Comprobar, "b", "comprobar",
+			"Pasa las comprobaciones de una receta contra lo que hay en la cuenta, aunque se montara a mano: qué está bien, qué falta y qué hay que mirar a mano."},
+		{"revisar", "Ejecuciones", d.Ejecuciones, "e", "ejecuciones",
+			"Lo que has hecho con nubeiro: qué receta, con qué valores y qué creó. Desde aquí se sigue una a medias y se limpia lo creado."},
+		{"ajustes", "Contexto", d.Contexto, "c", "contexto",
+			"Dónde cae lo que hagas: la cuenta y la región. Aquí se pegan las credenciales del lab o se inicia la sesión de sso."},
+		{"ajustes", "Sistema", d.Sistema, "s", "sistema",
+			"El equipo: aws cli y su versión, el reloj, las carpetas y la versión de nubeiro. Instala lo que falta y actualiza."},
 	}
 }
 
@@ -110,20 +119,14 @@ func VersionCorta(version string) string {
 	return version
 }
 
+// altoConLogo es la terminal más baja en la que el inicio lleva logo y
+// lema; por debajo va una cabecera de una línea, para que quepan el menú y
+// su ficha.
+const altoConLogo = 30
+
 func (v *Inicio) Pintar(a *App) string {
 	var b strings.Builder
 	total := a.Ancho
-	b.WriteString("\n")
-	anchoLogo := 0
-	for _, l := range logo {
-		anchoLogo = max(anchoLogo, ancho(l))
-	}
-	margen := strings.Repeat(" ", max((total-anchoLogo)/2, 0))
-	for _, l := range logo {
-		b.WriteString(margen + amarillo(l) + "\n")
-	}
-	b.WriteString("\n\n")
-	b.WriteString(centrar(texto(lema), total) + "\n")
 	linea := gris(v.linea)
 	if !v.cargado {
 		linea = gris("mirando el contexto…")
@@ -131,44 +134,92 @@ func (v *Inicio) Pintar(a *App) string {
 	if v.real {
 		linea = amarillo(v.linea)
 	}
-	b.WriteString(centrar(linea, total) + "\n")
+	conLogo := a.Alto <= 0 || a.Alto >= altoConLogo
+	fijas := 5
+	if conLogo {
+		fijas = 13
+		b.WriteString("\n")
+		anchoLogo := 0
+		for _, l := range logo {
+			anchoLogo = max(anchoLogo, ancho(l))
+		}
+		margen := strings.Repeat(" ", max((total-anchoLogo)/2, 0))
+		for _, l := range logo {
+			b.WriteString(margen + amarillo(l) + "\n")
+		}
+		b.WriteString("\n\n")
+		b.WriteString(centrar(texto(lema), total) + "\n")
+		b.WriteString(centrar(linea, total) + "\n")
+		if v.datos.Aviso != "" {
+			b.WriteString(centrar(amarillo(v.datos.Aviso), total) + "\n")
+		}
+	} else {
+		// La misma cabecera que las demás vistas, que acorta el nombre del
+		// contexto si no cabe.
+		texto := v.linea
+		if !v.cargado {
+			texto = "mirando el contexto…"
+		}
+		b.WriteString(a.cabecera("inicio", texto, v.real) + "\n")
+		if v.datos.Aviso != "" {
+			b.WriteString("  " + amarillo(v.datos.Aviso) + "\n")
+		}
+	}
 	if v.datos.Aviso != "" {
-		b.WriteString(centrar(amarillo(v.datos.Aviso), total) + "\n")
+		fijas++
 	}
 	b.WriteString("\n")
 
-	// GUARD -> El menú es un bloque de ancho fijo centrado entero, para que
-	// las columnas queden en su sitio aunque los estados cambien de largo.
-	// En una terminal estrecha se queda sin la columna de qué es cada cosa.
-	const aTitulo, aQue, aEstado = 14, 38, 22
-	conQue := total >= 2+aTitulo+aQue+aEstado+1+2
-	bloque := 2 + aTitulo + aEstado + 1
-	if conQue {
-		bloque += aQue
+	// El menú a la izquierda: atajo, título y cómo está ahora. A la derecha,
+	// la ficha de la entrada señalada.
+	es := v.entradas()
+	aTitulo, aEstado := 0, 0
+	for _, e := range es {
+		aTitulo, aEstado = max(aTitulo, ancho(e.titulo)), max(aEstado, min(ancho(e.estado), 20))
 	}
-	izq := strings.Repeat(" ", max((total-bloque)/2, 0))
+	var lineas []string
+	foco := 0
 	seccion := ""
-	for i, e := range v.entradas() {
+	for i, e := range es {
 		if e.seccion != seccion {
 			seccion = e.seccion
-			b.WriteString(izq + "  " + gris(seccion) + "\n")
+			lineas = append(lineas, "  "+gris(seccion))
 		}
 		marca := "  "
 		if i == v.cursor {
-			marca = amarillo("▸") + " "
+			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
-		l := izq + marca + rellenar(texto(e.titulo), aTitulo)
-		if conQue {
-			l += rellenar(gris(e.que), aQue)
-		}
-		estado := texto(recortar(e.estado, aEstado-1))
+		estado := texto(recortar(e.estado, 20))
 		if e.vista == "sistema" && v.datos.Aviso != "" {
-			estado = amarillo(recortar(e.estado, aEstado-1))
+			estado = amarillo(recortar(e.estado, 20))
 		}
-		b.WriteString(l + rellenar(estado, aEstado) + gris(e.atajo) + "\n")
+		lineas = append(lineas, "  "+marca+gris(e.atajo)+"  "+rellenar(texto(e.titulo), aTitulo+3)+rellenar(estado, aEstado))
+	}
+	ficha := func(int) []string { return nil }
+	if v.cursor < len(es) {
+		e := es[v.cursor]
+		ficha = func(n int) []string {
+			out := cabeceraFicha(e.titulo, nil, n)
+			out = append(out, parrafo(strings.ToLower(e.que), n)...)
+			if ps := v.datos.Fichas[e.vista]; len(ps) > 0 {
+				out = append(out, "")
+				out = append(out, pares(ps, n)...)
+			}
+			return out
+		}
+	}
+	for _, l := range a.columnas(lineas, foco, fijas, ficha) {
+		b.WriteString(l + "\n")
 	}
 	b.WriteString("\n")
-	b.WriteString(centrar(gris("j/k mover · enter abrir · tab vistas · ? ayuda · q salir"), total) + "\n")
-	b.WriteString(centrar(gris("nubeiro "+VersionCorta(v.version)), total) + "\n")
+	teclas := "j/k mover · enter abrir · tab vistas · ? ayuda · q salir"
+	version := "nubeiro " + VersionCorta(v.version)
+	if conLogo {
+		b.WriteString(centrar(gris(teclas), total) + "\n")
+		b.WriteString(centrar(gris(version), total) + "\n")
+	} else {
+		b.WriteString("  " + gris(teclas) + "\n")
+		b.WriteString("  " + gris(version+" · "+lema) + "\n")
+	}
 	return b.String()
 }
