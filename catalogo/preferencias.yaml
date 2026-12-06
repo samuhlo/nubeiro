@@ -2,3 +2,7 @@
 
 # «a petición»: las órdenes salen al pulsar v. «siempre»: salen sin pedirlas.
 ver_ordenes: a petición
+
+# cómo se agrupan las recetas al abrir su lista: «tema», «módulo» o «servicio».
+# en la pantalla, m cambia de una a otra.
+recetas_por: tema

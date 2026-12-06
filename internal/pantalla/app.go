@@ -66,6 +66,9 @@ type Fuente interface {
 	// Piezas son las piezas, que la pantalla enseña como acciones; con
 	// tipo, solo las que actúan sobre ese tipo de recurso.
 	Piezas(tipo string) ([]FilaReceta, error)
+	// AgruparRecetas es cómo se agrupan las recetas al abrir: «tema»,
+	// «módulo» o «servicio» (preferencia «recetas_por»).
+	AgruparRecetas() string
 	// Servicios son los servicios de la nube, en el orden del proveedor.
 	Servicios() []Servicio
 	// Sistema mira el equipo: nubeiro instalado, el programa de la nube,
@@ -134,6 +137,9 @@ type App struct {
 	Ancho int
 	Alto  int
 	Aviso string // una línea que sale sobre el pie hasta la siguiente tecla
+	// recetasPor es la última manera de agrupar las recetas elegida en esta
+	// sesión («m»); vacía, vale la de preferencias.
+	recetasPor string
 	// recorta corta las líneas al ancho de la terminal; sin terminal no se
 	// corta nada: lo que se pinta una vez es también para leerlo entero.
 	recorta bool

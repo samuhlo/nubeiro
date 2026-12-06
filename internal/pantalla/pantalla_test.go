@@ -23,6 +23,7 @@ type falsa struct {
 	pasos     []contexto.Paso
 	piezas    []FilaReceta
 	servicios []Servicio
+	por       string   // preferencia de cómo agrupar las recetas
 	falta     string   // el programa de la nube que falta
 	sistema   []string // lo pedido a OrdenSistema
 }
@@ -573,6 +574,7 @@ func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 func (f *falsa) Regiones() []string                  { return nil }
 func (f *falsa) Piezas(string) ([]FilaReceta, error) { return f.piezas, nil }
 func (f *falsa) Servicios() []Servicio               { return f.servicios }
+func (f *falsa) AgruparRecetas() string              { return f.por }
 
 // largo es una Fuente con un contexto de nombre largo, como los de sso.
 type largo struct{ falsa }

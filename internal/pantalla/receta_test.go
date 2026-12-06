@@ -118,11 +118,16 @@ type conReceta struct {
 
 func (f *conReceta) Recetas() ([]FilaReceta, error) {
 	return []FilaReceta{
-		{Nombre: "red", Titulo: "red pública y privada", Grupo: "redes", Resumen: "vpc, subredes, igw, máquinas", Origen: "MP5163", Variantes: 2},
-		{Nombre: "peering", Titulo: "peering entre dos vpc", Grupo: "redes", Resumen: "conexión, rutas, reglas", Origen: "MP5163"},
-		{Nombre: "web", Titulo: "servidor web", Grupo: "cómputo", Resumen: "ec2, disco, ami, copia", Origen: "MP5161"},
+		{Nombre: "red", Titulo: "red pública y privada", Grupo: "redes", Resumen: "vpc, subredes, igw, máquinas", Origen: "MP5163", Variantes: 2,
+			OrigenEntero: "MP5163 · laboratorio VPC en 9 pasos", Servicios: []string{"VPC", "EC2"}, Pasos: 9, NombresVariantes: []string{"lab-9-pasos", "practica-2-5"},
+			Describe: "Una VPC con una subred que sale a internet y otra que no, y una máquina en cada una.",
+			Esquema:  "internet ── igw ── pública ── privada\n                   ec2        ec2\n"},
+		{Nombre: "peering", Titulo: "peering entre dos vpc", Grupo: "redes", Resumen: "conexión, rutas, reglas", Origen: "MP5163", Servicios: []string{"VPC", "EC2"}},
+		{Nombre: "web", Titulo: "servidor web", Grupo: "cómputo", Resumen: "ec2, disco, ami, copia", Origen: "MP5161", Servicios: []string{"EC2"}},
+		{Nombre: "mia", Titulo: "una mía", Grupo: "varios"},
 	}, nil
 }
+func (f *conReceta) Servicios() []Servicio         { return serviciosDePrueba() }
 func (f *conReceta) Receta(string) (Receta, error) { return f.r, nil }
 
 // correrTodo procesa mensajes hasta que no quedan (incluidos los del canal
@@ -177,20 +182,83 @@ func TestRecetasUnaVez(t *testing.T) {
 	want := `  nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 12 min
   recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
 
-  // 002  RECETAS
+  // 002  RECETAS · por tema
 
-    redes
-  ▸ red pública y privada   vpc, subredes, igw, máquinas   MP5163
-    peering entre dos vpc   conexión, rutas, reglas        MP5163
-    cómputo
-    servidor web            ec2, disco, ami, copia         MP5161
+    redes                  │  RED PÚBLICA Y PRIVADA                              VPC · EC2
+  ▸ red pública y privada  │  MP5163 · laboratorio VPC en 9 pasos
+    peering entre dos vpc  │
+    cómputo                │  una vpc con una subred que sale a internet y otra que no, y
+    servidor web           │  una máquina en cada una.
+    varios                 │
+    una mía                │  internet ── igw ── pública ── privada
+                           │                     ec2        ec2
+                           │
+                           │  pasos      9
+                           │  variantes  lab-9-pasos, practica-2-5
+                           │
+                           │  sin pantalla
+                           │  nubeiro receta red
 
-  enter abrir · l leer · e editar · n nueva · f buscar · esc inicio · q salir
+  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir
 
 [terminal] vista única · sin TTY
 `
 	if b.String() != want {
 		t.Errorf("recetas:\n%s\nquiero:\n%s", b.String(), want)
+	}
+}
+
+// «m» recorre las maneras de agrupar y el cursor sigue en la misma receta; la
+// elegida se recuerda al volver a la vista.
+func TestRecetasPorModuloYPorServicio(t *testing.T) {
+	a := abrir(t, &conReceta{}, "recetas")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	teclaTodo(a, "j")
+	teclaTodo(a, "j") // servidor web
+	teclaTodo(a, "m")
+	p := pantalla(a)
+	for _, trozo := range []string{
+		"// 002  RECETAS · por módulo",
+		"    MP5161 ", "  ▸ servidor web ",
+		"    MP5163 ", "    red pública y privada ", "    peering entre dos vpc ",
+		"    sin módulo ", "    una mía ",
+		"│  SERVIDOR WEB",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("por módulo: falta %q en:\n%s", trozo, p)
+		}
+	}
+	if strings.Index(p, "    MP5161 ") > strings.Index(p, "    MP5163 ") || strings.Index(p, "    sin módulo ") < strings.Index(p, "    MP5163 ") {
+		t.Errorf("los módulos no van en orden, con «sin módulo» al final:\n%s", p)
+	}
+	teclaTodo(a, "m")
+	p = pantalla(a)
+	for _, trozo := range []string{
+		"// 002  RECETAS · por servicio",
+		"    VPC ", "    EC2 ", "  ▸ servidor web ", "    sin servicio ", "    una mía ",
+	} {
+		if !strings.Contains(p, trozo) {
+			t.Errorf("por servicio: falta %q en:\n%s", trozo, p)
+		}
+	}
+	// Una receta de dos servicios sale en los dos.
+	if n := strings.Count(p, "red pública y privada "); n != 2 {
+		t.Errorf("«red pública y privada» sale %d veces por servicio:\n%s", n, p)
+	}
+	// Al volver a la vista sigue por servicio.
+	teclaTodo(a, "esc")
+	teclaTodo(a, "r")
+	if !strings.Contains(pantalla(a), "// 002  RECETAS · por servicio") {
+		t.Errorf("no recuerda la agrupación:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "m")
+	if !strings.Contains(pantalla(a), "// 002  RECETAS · por tema") {
+		t.Errorf("m no vuelve a por tema:\n%s", pantalla(a))
+	}
+	// La preferencia dice cómo se abre.
+	b := abrir(t, &conReceta{falsa: falsa{por: "módulo"}}, "recetas")
+	if !strings.Contains(pantalla(b), "// 002  RECETAS · por módulo") {
+		t.Errorf("no abre como dice la preferencia:\n%s", pantalla(b))
 	}
 }
 

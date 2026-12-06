@@ -83,7 +83,7 @@ catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 ```
 ~/.config/nubeiro/
   perfil.yaml            quién soy, patrones, etiquetas, valores por defecto
-  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre)
+  preferencias.yaml      cómo se comporta nubeiro (ver_ordenes: a petición | siempre; recetas_por: tema | módulo | servicio)
   contextos.yaml         contexto → perfil de AWS CLI, región, si es real, endpoint
   aws/…                  recetas, piezas, variantes y tarifas propias o editadas
 ~/.local/state/nubeiro/

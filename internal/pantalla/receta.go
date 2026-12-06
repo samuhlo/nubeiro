@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -43,6 +45,11 @@ type FilaReceta struct {
 	Describe string
 	Pide     []string
 	Pasos    int
+	// OrigenEntero es la práctica con todo su texto; NombresVariantes, las
+	// variantes que trae; Esquema, el dibujo de lo que monta.
+	OrigenEntero     string
+	NombresVariantes []string
+	Esquema          string
 }
 
 // Destino es dónde va a caer una receta.
@@ -101,6 +108,7 @@ type Recetas struct {
 	comprobar bool // la lista de 009: abrir una receta es para comprobarla
 	nueva     bool // escribiendo el nombre de una receta nueva
 	entrada   string
+	por       string // cómo se agrupan: tema, módulo o servicio
 	cursor    int
 	filas     []FilaReceta
 	err       error
@@ -109,13 +117,15 @@ type Recetas struct {
 	cargado   bool
 	linea     string
 	real      bool
+	servicios []Servicio
 }
 
 type recetasCargadas struct {
-	filas []FilaReceta
-	err   error
-	linea string
-	real  bool
+	filas     []FilaReceta
+	servicios []Servicio
+	err       error
+	linea     string
+	real      bool
 }
 
 func (v *Recetas) Nombre() string {
@@ -128,26 +138,121 @@ func (v *Recetas) Nombre() string {
 func (v *Recetas) Cargar(a *App) tea.Msg {
 	fs, err := a.F.Recetas()
 	linea, real := a.F.Linea()
-	return recetasCargadas{fs, err, linea, real}
+	return recetasCargadas{fs, a.F.Servicios(), err, linea, real}
+}
+
+// Maneras de agrupar las recetas, en el orden en que «m» las recorre.
+var agrupaciones = []string{"tema", "módulo", "servicio"}
+
+// sinModulo y sinServicioReceta agrupan las recetas que no dicen el suyo.
+const sinModulo = "sin módulo"
+
+// agrupadas son las recetas con el grupo que les toca según cómo se agrupen.
+// Por tema y por módulo cada receta sale una vez; por servicio, una vez en
+// cada servicio que usa, en el orden de los servicios.
+func agrupadas(fs []FilaReceta, por string, servicios []Servicio) []FilaReceta {
+	out := make([]FilaReceta, 0, len(fs))
+	switch por {
+	case "módulo":
+		for _, f := range fs {
+			f.Grupo = f.Origen
+			if f.Grupo == "" {
+				f.Grupo = sinModulo
+			}
+			out = append(out, f)
+		}
+		// Estable: dentro de un módulo se conserva el orden por tema.
+		sort.SliceStable(out, func(i, j int) bool {
+			if (out[i].Grupo == sinModulo) != (out[j].Grupo == sinModulo) {
+				return out[j].Grupo == sinModulo
+			}
+			return out[i].Grupo < out[j].Grupo
+		})
+	case "servicio":
+		for _, s := range append(append([]Servicio{}, servicios...), Servicio{Titulo: sinServicio}) {
+			for _, f := range fs {
+				if es(f, s.Titulo) {
+					f.Grupo = s.Titulo
+					out = append(out, f)
+				}
+			}
+		}
+	default:
+		out = append(out, fs...)
+	}
+	return out
 }
 
 func (v *Recetas) visibles() []FilaReceta {
+	fs := agrupadas(v.filas, v.por, v.servicios)
 	if v.buscar == "" {
-		return v.filas
+		return fs
 	}
 	var out []FilaReceta
-	for _, f := range v.filas {
-		if strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.Origen), strings.ToLower(v.buscar)) {
+	for _, f := range fs {
+		if strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.OrigenEntero+" "+f.Origen+" "+strings.Join(f.Servicios, " ")), strings.ToLower(v.buscar)) {
 			out = append(out, f)
 		}
 	}
 	return out
 }
 
+// fichaReceta es la ficha de una receta: de dónde sale, qué monta, su
+// esquema y lo que trae.
+func fichaReceta(f FilaReceta, n int) []string {
+	out := cabeceraFicha(f.Titulo, f.Servicios, n)
+	origen := f.OrigenEntero
+	if origen == "" {
+		origen = f.Origen
+	}
+	for _, l := range partir(origen, n) {
+		out = append(out, gris(l))
+	}
+	if que := strings.TrimSpace(f.Describe); que != "" {
+		out = append(out, "")
+		out = append(out, parrafo(strings.ToLower(que), n)...)
+	} else if f.Resumen != "" {
+		out = append(out, "", texto(recortar(f.Resumen, n)))
+	}
+	if e := strings.TrimRight(f.Esquema, "\n "); e != "" {
+		out = append(out, "")
+		for _, l := range strings.Split(e, "\n") {
+			out = append(out, gris(recortar(strings.TrimRight(l, " "), n)))
+		}
+	}
+	out = append(out, "")
+	if f.Pasos > 0 {
+		out = append(out, gris("pasos      ")+texto(fmt.Sprint(f.Pasos)))
+	}
+	variantes := []string{"ninguna"}
+	if len(f.NombresVariantes) > 0 {
+		variantes = partir(strings.Join(f.NombresVariantes, ", "), n-11)
+	}
+	for i, l := range variantes {
+		if i == 0 {
+			out = append(out, gris("variantes  ")+texto(l))
+		} else {
+			out = append(out, strings.Repeat(" ", 11)+texto(l))
+		}
+	}
+	return append(out, "", gris("sin pantalla"), texto(recortar("nubeiro receta "+f.Nombre, n)))
+}
+
 func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case recetasCargadas:
-		v.filas, v.err, v.linea, v.real, v.cargado = m.filas, m.err, m.linea, m.real, true
+		v.filas, v.servicios, v.err, v.linea, v.real, v.cargado = m.filas, m.servicios, m.err, m.linea, m.real, true
+		// La manera de agrupar es la última que se eligió en esta sesión;
+		// si no, la de preferencias.
+		if v.por == "" {
+			v.por = a.recetasPor
+		}
+		if v.por == "" {
+			v.por = a.F.AgruparRecetas()
+		}
+		if !slices.Contains(agrupaciones, v.por) {
+			v.por = agrupaciones[0]
+		}
 	case editadoMsg:
 		a.Aviso = m.aviso
 		return func() tea.Msg { return v.Cargar(a) }
@@ -203,6 +308,20 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return a.Cambiar("inicio")
 		case "f", "/":
 			v.buscando = true
+		case "m":
+			// Cambia la manera de agrupar y deja el cursor en la misma receta.
+			nombre := ""
+			if v.cursor < len(fs) {
+				nombre = fs[v.cursor].Nombre
+			}
+			v.por = agrupaciones[(slices.Index(agrupaciones, v.por)+1)%len(agrupaciones)]
+			a.recetasPor, v.cursor = v.por, 0
+			for i, f := range v.visibles() {
+				if f.Nombre == nombre {
+					v.cursor = i
+					break
+				}
+			}
 		case "l":
 			if len(fs) == 0 {
 				return nil
@@ -239,12 +358,16 @@ func (v *Recetas) escribiendo() bool { return v.buscando || v.nueva }
 
 func (v *Recetas) Pintar(a *App) string {
 	var b strings.Builder
+	por := v.por
+	if por == "" {
+		por = agrupaciones[0]
+	}
 	if v.comprobar {
 		b.WriteString(a.cabecera("comprobar", v.linea, v.real) + "\n\n")
-		b.WriteString(titulo("009", "comprobar", "elige la receta") + "\n\n")
+		b.WriteString(titulo("009", "comprobar", "elige la receta · por "+por) + "\n\n")
 	} else {
 		b.WriteString(a.cabecera("recetas", v.linea, v.real) + "\n\n")
-		b.WriteString(titulo("002", "recetas", "") + "\n\n")
+		b.WriteString(titulo("002", "recetas", "por "+por) + "\n\n")
 	}
 	fs := v.visibles()
 	switch {
@@ -254,10 +377,6 @@ func (v *Recetas) Pintar(a *App) string {
 		b.WriteString("  " + amarillo("✗ "+v.err.Error()) + "\n")
 	case len(fs) == 0:
 		b.WriteString("  " + gris("ninguna") + "\n")
-	}
-	var aT, aR int
-	for _, f := range fs {
-		aT, aR = max(aT, ancho(f.Titulo)), max(aR, ancho(f.Resumen))
 	}
 	var lineas []string
 	foco := 0
@@ -271,13 +390,18 @@ func (v *Recetas) Pintar(a *App) string {
 		if i == v.cursor {
 			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
-		lineas = append(lineas, strings.TrimRight("  "+marca+rellenar(texto(f.Titulo), aT+3)+rellenar(gris(f.Resumen), aR+3)+gris(f.Origen), " "))
+		lineas = append(lineas, "  "+marca+texto(f.Titulo))
+	}
+	ficha := func(int) []string { return nil }
+	if v.cursor < len(fs) {
+		f := fs[v.cursor]
+		ficha = func(n int) []string { return fichaReceta(f, n) }
 	}
 	fijas := 8
 	if v.nueva || v.buscando || v.buscar != "" {
 		fijas += 2
 	}
-	for _, l := range a.ventana(lineas, foco, fijas) {
+	for _, l := range a.columnas(lineas, foco, fijas, ficha) {
 		b.WriteString(l + "\n")
 	}
 	if v.nueva {
@@ -291,9 +415,9 @@ func (v *Recetas) Pintar(a *App) string {
 		b.WriteString("\n")
 	}
 	if v.comprobar {
-		b.WriteString("\n" + a.pie("enter elegir", "l leer", "f buscar", "esc inicio", "q salir") + "\n")
+		b.WriteString("\n" + a.pie("enter elegir", "l leer", "m agrupar", "f buscar", "esc inicio", "q salir") + "\n")
 	} else {
-		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "n nueva", "f buscar", "esc inicio", "q salir") + "\n")
+		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "n nueva", "m agrupar", "f buscar", "esc inicio", "q salir") + "\n")
 	}
 	return b.String()
 }

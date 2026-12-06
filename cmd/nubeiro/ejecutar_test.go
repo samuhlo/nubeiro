@@ -427,3 +427,38 @@ func TestRecetaGuion(t *testing.T) {
 		t.Errorf("bash -n: %v %s", err, out)
 	}
 }
+
+func TestRecetasPorModuloYPorServicio(t *testing.T) {
+	p := nuevaPrueba(t)
+	conReceta(t, p)
+	if codigo := p.correr("recetas", "--por", "modulo"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, patron := range []string{
+		`(?m)^  MP5161\n  servidor-web `,
+		`(?m)^  MP5163\n(  .*\n)*  red-publica-privada +red pública y privada +VPC · EC2 `,
+		`(?m)^  AWS Academy\n`,
+	} {
+		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
+			t.Errorf("por módulo: falta %q en:\n%s", patron, p.sal)
+		}
+	}
+	if strings.Contains(p.sal.String(), "\n  redes\n") {
+		t.Errorf("por módulo siguen los temas:\n%s", p.sal)
+	}
+	if codigo := p.correr("recetas", "--por", "servicio"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	for _, patron := range []string{`(?m)^  VPC\n  red-publica-privada `, `(?m)^  S3\n(  .*\n)*  bucket `, `(?m)^  ECS · Fargate\n  fargate `} {
+		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
+			t.Errorf("por servicio: falta %q en:\n%s", patron, p.sal)
+		}
+	}
+	// Cada receta sale una vez, bajo el primero de sus servicios.
+	if n := strings.Count(p.sal.String(), "\n  red-publica-privada "); n != 1 {
+		t.Errorf("red-publica-privada sale %d veces", n)
+	}
+	if codigo := p.correr("recetas", "--por", "color"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE :: ") {
+		t.Errorf("--por color: código %d, %s", codigo, p.err)
+	}
+}

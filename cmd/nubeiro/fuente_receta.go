@@ -43,8 +43,9 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 			r := e.Valor
 			ordenes[nombre] = r.Orden
 			fs = append(fs, pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
-				Resumen: resumenReceta(r), Origen: strings.SplitN(r.Origen, " · ", 2)[0], Variantes: len(r.Variantes.Claves),
-				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, ""))})
+				Resumen: resumenReceta(r), Origen: moduloDe(r.Origen), Variantes: len(r.Variantes.Claves),
+				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")),
+				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves})
 		}
 	}
 	posicion := func(g string) int {
@@ -65,6 +66,19 @@ func (f *fuente) Recetas() ([]pantalla.FilaReceta, error) {
 		return archivo.AntesEnSuGrupo(ordenes[fs[i].Nombre], fs[i].Nombre, ordenes[fs[j].Nombre], fs[j].Nombre)
 	})
 	return fs, nil
+}
+
+// moduloDe es el módulo de una receta: lo primero de su origen («MP5163 ·
+// laboratorio VPC…» es del MP5163).
+func moduloDe(origen string) string { return strings.SplitN(origen, " · ", 2)[0] }
+
+// AgruparRecetas es cómo se agrupan las recetas al abrir, según preferencias.
+func (f *fuente) AgruparRecetas() string {
+	h, err := f.a.hogar()
+	if err != nil {
+		return hogar.RecetasPorValidos[0]
+	}
+	return h.Preferencias.RecetasPor
 }
 
 // resumenReceta es lo que lleva una receta, en pocas palabras: su «resumen»

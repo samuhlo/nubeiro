@@ -3,14 +3,14 @@
 Estado: activo · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
 Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: T3.
+Siguiente: T4.
 
 ## Pedidos
 
 1. «No hay ni una referencia a que servicio de AWS usan, como EC2, Fargate, S3, VPC» → listas de recetas y acciones, ficha, explorador y `nubeiro recetas|piezas` → cada receta y cada acción enseña sus servicios (`VPC · EC2`); probar: en la lista de recetas, «red pública y privada» dice `VPC · EC2`.
 2. «Igual habría que poner las acciones por servicio de AWS que usan» → vista 011 y `nubeiro piezas` → el primer nivel de Acciones son servicios (VPC, EC2, S3, ECS · Fargate…), no tipos de recurso; probar: «arrancar la máquina» está en EC2 y «crear una subred» en VPC.
 3. «Las descripciones en acciones de lo que hay en cada grupo se cortan y no se ven. Debería ser más resumido, o tener otra forma de verlas» → vista 011 a 80 columnas → ninguna fila lleva un texto cortado con `…`; lo que hay en un grupo se lee entero en la ficha de la derecha; probar: a 80×24 no sale `…` en la lista de servicios.
-4. «las recetas podríamos poner dos vistas, una agrupadas por módulo, y otra como está» → vista 002 y `nubeiro recetas` → una tecla cambia entre «por tema» (la de ahora) y «por módulo» (MP5160… AWS Academy, propias); se recuerda la última; probar: por módulo, «servidor web» sale bajo MP5161.
+4. «las recetas podríamos poner dos vistas, una agrupadas por módulo, y otra como está» → vista 002 y `nubeiro recetas` → una tecla cambia entre «por tema» (la de ahora) y «por módulo» (MP5160… AWS Academy, sin módulo); la elegida vale toda la sesión y la de partida se fija en preferencias (`recetas_por`); probar: por módulo, «servidor web» sale bajo MP5161.
 5. «no hay ninguna explicación digamos de qué hace con sus esquemas de cada receta para entenderla» → ficha de la receta, `receta leer` (008) y el informe → cada receta de serie tiene su esquema dibujado y su explicación a la vista sin pulsar nada; probar: al señalar «red pública y privada» se ve el dibujo de la VPC con sus dos subredes.
 6. «Quiero que en general todo sea algo más didáctico (porque no siempre voy a tener fresco lo que hice, o qué es cada cosa)» → todas las listas → lo señalado siempre tiene al lado qué es y para qué sirve (servicio, tipo de recurso, acción, receta, ejecución); probar: ninguna pieza de serie sin `describe`, ningún servicio ni tipo de recurso sin `que_es`, y una ejecución enseña qué receta fue, con qué valores cambiados y qué creó.
 7. «La receta de los precios no debería ser una receta, debería ser una opción de nubeiro propia, una calculadora de gastos» → menú, vista nueva, `nubeiro coste`, catálogo → «Calculadora» es una entrada del menú; «coste de s3» no sale en Recetas ni deja ejecuciones; probar: las cifras del ejercicio de MP5162 salen iguales desde la calculadora.
@@ -100,7 +100,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 
 - [x] T1 · Servicios en el catálogo — 15 servicios con su «qué es» en `proveedor.yaml`; `nubeiro recetas` dice `VPC · EC2` en «red pública y privada» y `nubeiro piezas` va por servicio («lanzar una máquina» en EC2 aunque sea `sobre subred`); catálogo de serie sin errores ni avisos; `check.sh`.
 - [x] T2 · Ficha y Acciones por servicio — a 80×24 con la cuenta real: 15 servicios por apartado sin un `…` en la lista, la ficha dice qué es VPC y sus acciones; «lanzar una máquina» sale en EC2; a 44 columnas la ficha va debajo; pruebas de `pantalla`.
-- [ ] T3 · Recetas con ficha y agrupación — ficha con explicación, servicios, origen, lo que crea, variantes; `m` cambia entre tema, módulo y servicio y se recuerda en preferencias. Blocked by: T2.
+- [x] T3 · Recetas con ficha y agrupación — la ficha dice servicios, práctica, qué monta, pasos y variantes; `m` recorre tema, módulo y servicio con el cursor en la misma receta («servidor web» bajo MP5161); `nubeiro recetas --por modulo`; pruebas de `pantalla`, `hogar` y `cmd`.
 - [ ] T4 · Esquemas — clave `esquema` en la receta, los 14 dibujos, en la ficha, en `receta leer` y en el informe. Blocked by: T3.
 - [ ] T5 · Textos del catálogo — `describe` en las 88 piezas, `que_es` en los 34 tipos de recurso; avisos en `receta comprobar`; ficha en el explorador (tipos y recurso). Blocked by: T2.
 - [ ] T6 · Calculadora — carpeta `calculos`, vista propia, `nubeiro coste`, sin ejecuciones, compatibilidad de `nubeiro receta coste-s3`. Blocked by: none.

@@ -156,33 +156,36 @@ Con `v` en «identidad»:
 
 ```
   nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
+  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
 
-  // 002  RECETAS
+  // 002  RECETAS · por tema
 
-    redes
-  ▸ red pública y privada          vpc, subredes, igw, máquinas      MP5163
-    peering entre dos vpc          conexión, rutas, reglas           MP5163
-    cómputo
-    servidor web                   ec2, disco, ami, copia            MP5161
-    web balanceada                 alb, plantilla, auto scaling      MP5161
-    windows con rdp                ec2 windows, contraseña           MP5164
-    contenedores y lotes
-    contenedor en fargate          ecr, ecs, efs                     MP5161
-    trabajos por lotes             batch, cola, programación         MP5164
-    almacenamiento
-    bucket en dos regiones         s3, replicación, mrap             MP5162
-    costes
-    coste de s3                    cálculo, no crea nada             MP5162
-    …
+    redes                        │  RED PÚBLICA Y PRIVADA              VPC · EC2
+  ▸ red pública y privada        │  MP5163 · laboratorio VPC en 9 pasos ·
+    peering entre dos vpc        │  práctica 2.5
+    cómputo                      │
+    servidor web                 │  una vpc con una subred que sale a internet y
+    web balanceada               │  otra que no, y una máquina en cada una.
+    windows con rdp              │
+    contenedores y lotes         │   internet ── igw ──┐      vpc 10.0.0.0/16
+    contenedor en fargate        │              ┌──────┴───────┬──────────────┐
+    trabajos por lotes           │              │ pública      │ privada      │
+    almacenamiento               │              │ ec2 · web    │ ec2          │
+    bucket con ficheros          │              └──────────────┴──────────────┘
+    ↓ 6 más                      │
+                                 │  pasos      48
+                                 │  variantes  lab-9-pasos, practica-2.5
 
-  enter abrir · l leer · e editar · n nueva · f buscar · esc inicio · q salir
+  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio
+  q salir
 ```
 
+- La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, qué monta (`describe`), su esquema, cuántos pasos tiene, sus variantes y cómo lanzarla sin pantalla.
+- `m` cambia cómo se agrupan: **por tema** (redes, cómputo…), **por módulo** (MP5160… AWS Academy; al final, «sin módulo») y **por servicio** (una receta sale en cada servicio que usa). El cursor sigue en la misma receta. La manera elegida vale mientras dure la sesión; la de partida se fija en preferencias (`recetas_por: tema|módulo|servicio`).
 - `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor (`$VISUAL`, `$EDITOR` o `nvim`); si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
 - `n` pide el nombre (minúsculas, cifras y guiones) y crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`.
-- En modo plano: `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
-- La columna del medio es el `resumen` de la receta (o los títulos de sus primeros pasos); la última, la práctica de `origen`.
-- `f` filtra mientras escribes; `enter` deja el filtro y `esc` lo quita.
+- En modo plano: `nubeiro recetas --por tema|modulo|servicio`, `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
+- `f` filtra mientras escribes, también por módulo y por servicio (`f` `s3`); `enter` deja el filtro y `esc` lo quita.
 
 ## 003 · receta: los valores
 
@@ -739,7 +742,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
-| `nubeiro recetas` | lista las recetas por tema: nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]` |
+| `nubeiro recetas [--por tema\|modulo\|servicio]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |

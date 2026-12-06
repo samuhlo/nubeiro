@@ -86,8 +86,18 @@ func TestOnceVistaRecetas(t *testing.T) {
 	if codigo := p.correr("-once", "-vista", "recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	if !regexp.MustCompile(`(?m)  // 002  RECETAS\n\n    redes\n[\s\S]*^  [▸ ] red de prueba +vpc, máquina `).MatchString(p.sal.String()) || !regexp.MustCompile(`(?m)^    costes\n    coste de s3 +cálculo, no crea nada +MP5162$`).MatchString(p.sal.String()) {
-		t.Errorf("salida:\n%s", p.sal)
+	// La lista a la izquierda, por tema, y la ficha de la receta señalada a
+	// la derecha, con sus servicios y lo que monta.
+	for _, patron := range []string{
+		`(?m)  // 002  RECETAS · por tema\n\n    redes +│  RED PÚBLICA Y PRIVADA +VPC · EC2\n`,
+		`(?m)^    red de prueba +│`,
+		`(?m)^    costes +│.*\n    coste de s3 +│`,
+		`│  una vpc con una subred que sale a internet`,
+		`│  variantes  lab-9-pasos, practica-2\.5`,
+	} {
+		if !regexp.MustCompile(patron).MatchString(p.sal.String()) {
+			t.Errorf("falta %q", patron)
+		}
 	}
 }
 

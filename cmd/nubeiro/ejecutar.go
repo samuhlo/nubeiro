@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,40 +56,63 @@ func (o *opcionesEjecutar) flags(fs *flag.FlagSet) {
 // RECETAS
 // -----------------------------------------------------------------------------
 
-// recetas lista las recetas por grupos.
-func (a *app) recetas() int {
+// recetas lista las recetas agrupadas: por tema (lo de siempre), por módulo
+// o por servicio. Cada receta sale una vez; por servicio, bajo el primero de
+// los suyos.
+//
+//	nubeiro recetas [--por tema|modulo|servicio]
+func (a *app) recetas(args []string) int {
+	fs := flag.NewFlagSet("recetas", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	pedido := fs.String("por", "tema", "tema, modulo o servicio")
+	sueltos, err := leerOpciones(fs, args)
+	por, vale := hogar.LeerRecetasPor(*pedido)
+	if err != nil || len(sueltos) != 0 || !vale {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro recetas [--por tema|modulo|servicio]")
+	}
 	cat := a.catalogo()
 	type fila struct {
 		grupo, nombre, titulo, servicios, variantes, origen, fuente string
-		orden                                                       int
+		orden, posicion                                             int
 	}
 	var filas []fila
-	var grupos []string
 	for _, prov := range cat.Nombres() {
 		n := cat.Nubes[prov]
+		temas := n.Proveedor.Grupos
 		for nombre, e := range n.Recetas {
 			r := e.Valor
-			grupo := r.Grupo
-			if grupo == "" {
-				grupo = "sin grupo"
+			servicios := n.ServiciosDe(&r.Cabecera, "")
+			f := fila{nombre: nombre, titulo: r.Titulo, servicios: strings.Join(n.TitulosDeServicios(servicios), " · "),
+				variantes: contar(len(r.Variantes.Claves), "variante", "variantes"), origen: r.Origen, fuente: e.Fuente, orden: r.Orden}
+			// posicion ordena los grupos: los temas y los servicios, como
+			// los lista el proveedor; lo que no dice el suyo, al final.
+			switch por {
+			case "módulo":
+				f.grupo = moduloDe(r.Origen)
+				if f.grupo == "" {
+					f.grupo, f.posicion = "sin módulo", 1
+				}
+			case "servicio":
+				f.grupo, f.posicion = "sin servicio", len(n.Proveedor.Servicios)
+				if len(servicios) > 0 {
+					f.grupo = n.TitulosDeServicios(servicios[:1])[0]
+					f.posicion = slices.IndexFunc(n.Proveedor.Servicios, func(s archivo.Servicio) bool { return s.Nombre == servicios[0] })
+				}
+			default:
+				f.grupo, f.posicion = r.Grupo, len(temas)
+				if f.grupo == "" {
+					f.grupo = "sin grupo"
+				}
+				if i := slices.Index(temas, f.grupo); i >= 0 {
+					f.posicion = i
+				}
 			}
-			servicios := strings.Join(n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")), " · ")
-			filas = append(filas, fila{grupo, nombre, r.Titulo, servicios, contar(len(r.Variantes.Claves), "variante", "variantes"), r.Origen, e.Fuente, r.Orden})
+			filas = append(filas, f)
 		}
-		grupos = append(grupos, n.Proveedor.Grupos...)
-	}
-	posicion := func(g string) int {
-		for i, x := range grupos {
-			if x == g {
-				return i
-			}
-		}
-		return len(grupos)
 	}
 	sort.Slice(filas, func(i, j int) bool {
-		pi, pj := posicion(filas[i].grupo), posicion(filas[j].grupo)
-		if pi != pj {
-			return pi < pj
+		if filas[i].posicion != filas[j].posicion {
+			return filas[i].posicion < filas[j].posicion
 		}
 		if filas[i].grupo != filas[j].grupo {
 			return filas[i].grupo < filas[j].grupo

@@ -113,7 +113,7 @@ func (a *app) ejecutar(args []string) int {
 	case "receta":
 		return a.receta(args[1:])
 	case "recetas":
-		return a.recetas()
+		return a.recetas(args[1:])
 	case "seguir":
 		return a.seguir(args[1:])
 	case "limpiar":
@@ -159,7 +159,8 @@ func (a *app) ayuda() int {
       -once                   pinta una vez y sale
 
 // montar
-  nubeiro recetas             lista las recetas
+  nubeiro recetas             lista las recetas, con los servicios que usa cada una
+      --por tema|modulo|servicio  agrupadas por tema (lo normal), por módulo o por servicio
   nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace
       --variante <v>          los valores de una práctica guardada
       --valor clave=dato      cambia un valor (se puede repetir)
