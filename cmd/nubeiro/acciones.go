@@ -16,8 +16,35 @@ import (
 // si dice «sobre», una acción del explorador sobre ese tipo de recurso. Cada
 // pieza sale una vez, bajo el primero de sus servicios; la columna los dice
 // todos.
-func (a *app) piezas() int {
+//
+//	nubeiro piezas [--json]
+func (a *app) piezas(args []string) int {
+	comoJSON, codigo := a.soloJSON("piezas", args)
+	if codigo != 0 {
+		return codigo
+	}
 	cat := a.catalogo()
+	if comoJSON {
+		for _, prov := range cat.Nombres() {
+			n := cat.Nubes[prov]
+			for _, k := range ordenadas(n.Piezas) {
+				p := n.Piezas[k]
+				servicios := n.TitulosDeServicios(n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre))
+				if servicios == nil {
+					servicios = []string{}
+				}
+				m := map[string]any{"tipo": "pieza", "nombre": k, "titulo": p.Valor.Titulo, "servicios": servicios, "fuente": p.Fuente}
+				if p.Valor.Sobre != "" {
+					m["sobre"] = p.Valor.Sobre
+				}
+				if d := strings.Join(strings.Fields(p.Valor.Describe), " "); d != "" {
+					m["describe"] = d
+				}
+				a.escribirJSON(m)
+			}
+		}
+		return 0
+	}
 	fmt.Fprintln(a.sal, "nubeiro · piezas")
 	hay := false
 	for _, prov := range cat.Nombres() {

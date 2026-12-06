@@ -792,6 +792,24 @@ escribe 0007 para borrar: 0007
 
 Cada cosa sale una vez como `borrando`, aunque se borre con varias órdenes (terminar y esperar), y como `borrado` al acabar; con `--ordenes`, sus órdenes van debajo.
 
+### `--json`
+
+Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` y por la salida no sale nada más; los fallos siguen saliendo como `[ERR]` por la salida de errores y los códigos de salida no cambian. Lo admiten las órdenes que leen o ejecutan; las que borran (`limpiar`, `borrar`) no.
+
+| Orden | Líneas |
+|---|---|
+| `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}` |
+| `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
+| `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
+| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error"}` |
+| `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio"}` |
+| `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
+| `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |
+| `ver <tipo> <id> --json` | una sola: `{"tipo":"recurso","recurso","id","nombre","campos":[{"titulo","valor","recurso"}],"listas":[…],"relacionados":[{"titulo","recurso","elementos":[{"id","nombre"}]}],"consola","ejecucion"}` |
+| `comprobar <receta\|n> --json` | una `{"tipo":"comprobacion","estado","titulo","detalle","paso","id"}` por comprobación (`estado`: `bien`, `mal`, `a mano`, `no se puede`) y `{"tipo":"fin","bien","mal","a_mano","no_se_puede"}` |
+
+Una clave sin dato no sale (`sobre` en una pieza que parte de cero, `ejecucion` en un recurso que no creó nubeiro). `ejecucion` es el número de la ejecución que lo creó.
+
 `--confirmar 0007` sirve para no tener que escribirlo (scripts, agentes). Si un borrado falla, lo borrado queda apuntado y `nubeiro limpiar 0007` sigue por ahí.
 
 ## Órdenes
@@ -803,7 +821,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
 | `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
-| `nubeiro recetas [--por tema\|modulo\|servicio]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
+| `nubeiro recetas [--por tema\|modulo\|servicio] [--json]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |

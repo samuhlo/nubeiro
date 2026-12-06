@@ -52,7 +52,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 
 ### B1 · un agente maneja nubeiro
 - [ ] T1 · Skill de nubeiro para n_ein — con un enunciado pegado en n_ein, el agente propone en seco el plan requisito a requisito, lo ejecuta tras el sí, comprueba y dice cómo limpiar, usando la línea de órdenes de hoy. Pedidos: P2. Blocked by: none.
-- [ ] T2 · Lectura en JSON — `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar` y `--en-seco` contestan con `--json`, documentado como contrato. Pedidos: P2. Blocked by: none.
+- [x] T2 · Lectura en JSON — `go test ./cmd/nubeiro -run 'EnJSON|NoAdmiteJSON|OpcionQueNoExiste'` en verde: `recetas`, `piezas`, `ver` en sus tres niveles, `ejecuciones`, `comprobar` y `--en-seco` dan una línea JSON por cosa y nada más; `limpiar` la sigue rechazando; las formas, en `terminal.md`, «`--json`».
 - [ ] T3 · Ensayo con enunciados reales — A1, UD4 y A2 pegados en n_ein contra el lab; cada tropiezo queda como línea de la skill o como tarea nueva, y aquí se decide el MCP. Pedidos: P2. Blocked by: T1 — espera: lab de Samu.
 
 ### B2 · un enunciado nuevo, a mano

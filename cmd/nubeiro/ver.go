@@ -25,6 +25,7 @@ func (a *app) ver(args []string) int {
 	contextoF := fs.String("contexto", "", "contexto")
 	mias := fs.Bool("mias", false, "solo las creadas en una ejecución")
 	ordenes := fs.Bool("ordenes", false, "enseña las órdenes")
+	comoJSON := fs.Bool("json", false, "una línea json por recurso")
 	sueltos, err := leerOpciones(fs, args)
 	if err != nil {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", err.Error())
@@ -43,6 +44,17 @@ func (a *app) ver(args []string) int {
 
 	switch len(sueltos) {
 	case 0:
+		if *comoJSON {
+			for _, tr := range x.Tipos(ctx) {
+				m := map[string]any{"tipo": "tipo_recurso", "nombre": tr.Nombre, "titulo": tr.Titulo, "plural": tr.Plural,
+					"grupo": tr.Grupo, "servicio": tr.Servicio, "cuenta": tr.Cuenta}
+				if tr.Err != "" {
+					m["error"] = tr.Err
+				}
+				a.escribirJSON(m)
+			}
+			return 0
+		}
 		fmt.Fprintln(a.sal, cab)
 		var filas [][]string
 		grupo := ""
@@ -66,6 +78,28 @@ func (a *app) ver(args []string) int {
 			return a.informar(err)
 		}
 		l, err := x.Lista(ctx, tipo, "")
+		if *comoJSON {
+			if err != nil {
+				return a.fallo(1, "NO_SE_PUEDE_MIRAR", "tipo", tipo, "reason", err.Error())
+			}
+			for _, e := range l.Elementos {
+				if *mias && e.Mia == "" {
+					continue
+				}
+				columnas := map[string]string{}
+				for i, c := range l.Columnas {
+					if i < len(e.Columnas) {
+						columnas[c] = e.Columnas[i]
+					}
+				}
+				m := map[string]any{"tipo": "recurso", "recurso": tipo, "id": e.ID, "nombre": e.Nombre, "columnas": columnas}
+				if e.Mia != "" {
+					m["ejecucion"] = e.Mia
+				}
+				a.escribirJSON(m)
+			}
+			return 0
+		}
 		fmt.Fprintln(a.sal, cab+" · "+tipo)
 		if *ordenes {
 			fmt.Fprintln(a.sal, "       $ "+l.Orden)
@@ -99,6 +133,10 @@ func (a *app) ver(args []string) int {
 	d, err := x.Ver(ctx, tipo, sueltos[1])
 	if err != nil {
 		return a.fallo(1, "NO_SE_PUEDE_MIRAR", "tipo", tipo, "id", sueltos[1], "reason", err.Error())
+	}
+	if *comoJSON {
+		a.escribirJSON(detalleJSON(tipo, d))
+		return 0
 	}
 	nombre := d.Nombre
 	if nombre == "" {
@@ -148,6 +186,53 @@ func (a *app) ver(args []string) int {
 		fmt.Fprintln(a.sal, "consola: "+d.Enlace)
 	}
 	return 0
+}
+
+// detalleJSON es un recurso entero con --json: sus campos en orden, sus
+// listas y lo relacionado que no está vacío.
+func detalleJSON(tipo string, d explorar.Detalle) map[string]any {
+	campos := []map[string]string{}
+	for _, c := range d.Campos {
+		if c.Valor == "" {
+			continue
+		}
+		m := map[string]string{"titulo": c.Titulo, "valor": c.Valor}
+		if c.Recurso != "" {
+			m["recurso"] = c.Recurso
+		}
+		campos = append(campos, m)
+	}
+	m := map[string]any{"tipo": "recurso", "recurso": tipo, "id": d.ID, "nombre": d.Nombre, "campos": campos}
+	if d.Mia != "" {
+		m["ejecucion"] = d.Mia
+	}
+	var listas []map[string]any
+	for _, l := range d.Listas {
+		if len(l.Elementos) > 0 {
+			listas = append(listas, map[string]any{"titulo": l.Titulo, "elementos": l.Elementos})
+		}
+	}
+	if listas != nil {
+		m["listas"] = listas
+	}
+	var relacionados []map[string]any
+	for _, r := range d.Relacionados {
+		if len(r.Elementos) == 0 {
+			continue
+		}
+		var es []map[string]string
+		for _, e := range r.Elementos {
+			es = append(es, map[string]string{"id": e.ID, "nombre": e.Nombre})
+		}
+		relacionados = append(relacionados, map[string]any{"titulo": r.Titulo, "recurso": r.Recurso, "elementos": es})
+	}
+	if relacionados != nil {
+		m["relacionados"] = relacionados
+	}
+	if d.Enlace != "" {
+		m["consola"] = d.Enlace
+	}
+	return m
 }
 
 // explorador monta el explorador en el contexto (el dicho o el actual) y la

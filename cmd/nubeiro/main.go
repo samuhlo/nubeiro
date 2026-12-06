@@ -9,6 +9,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -121,13 +122,13 @@ func (a *app) ejecutar(args []string) int {
 	case "limpiar":
 		return a.limpiar(args[1:])
 	case "ejecuciones":
-		return a.ejecuciones()
+		return a.ejecuciones(args[1:])
 	case "comprobar":
 		return a.comprobar(args[1:])
 	case "ver":
 		return a.ver(args[1:])
 	case "piezas":
-		return a.piezas()
+		return a.piezas(args[1:])
 	case "pieza":
 		if len(args) < 2 {
 			return a.fallo(2, "FALTA_PIEZA", "reason", "di qué pieza: nubeiro pieza <nombre>; mira «nubeiro piezas»")
@@ -170,7 +171,8 @@ func (a *app) ayuda() int {
       --si                    no pregunta: valores por defecto y sin confirmar
       --ordenes · --explica   enseña las órdenes lanzadas · el porqué de cada paso
       --en-seco               enseña lo que haría, con sus órdenes, y no lanza nada
-      --json                  una línea json por paso
+      --json                  una línea json por paso; también en recetas, piezas, ver,
+                              ejecuciones, comprobar y --en-seco
       --contexto c · --region r · --confirmar <contexto real>
   nubeiro receta leer <nombre>       la receta como documento, para estudiarla
   nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
@@ -255,6 +257,24 @@ func (a *app) fallo(codigo int, cod string, pares ...string) int {
 	}
 	fmt.Fprintln(a.errs, plano.LineaError(e))
 	return codigo
+}
+
+// escribirJSON escribe una línea JSON: con --json, cada cosa es una línea y
+// no sale nada más por la salida.
+func (a *app) escribirJSON(v any) {
+	b, _ := json.Marshal(v)
+	fmt.Fprintln(a.sal, string(b))
+}
+
+// soloJSON lee las opciones de una orden que solo admite --json.
+func (a *app) soloJSON(orden string, args []string) (bool, int) {
+	fs := flag.NewFlagSet(orden, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	comoJSON := fs.Bool("json", false, "una línea json por cosa")
+	if sueltos, err := leerOpciones(fs, args); err != nil || len(sueltos) != 0 {
+		return false, a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro "+orden+" [--json]")
+	}
+	return *comoJSON, 0
 }
 
 // catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,

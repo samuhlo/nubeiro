@@ -55,7 +55,7 @@ nubeiro receta peering --en-seco                  # lo que haría, con sus órde
 | `--si` | No pregunta. |
 | `--en-seco` | Enseña lo que haría y no lanza nada. |
 | `--ordenes` · `--explica` | Las órdenes de AWS CLI lanzadas · el porqué de cada paso. |
-| `--json` | Una línea JSON por paso, para guiones y agentes. |
+| `--json` | Una línea JSON por paso, para guiones y agentes. También vale al leer: `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar` y `--en-seco`. |
 | `--contexto c` · `--region r` | Otro contexto u otra región para esta vez. |
 | `--confirmar <contexto>` | La confirmación que pide un contexto real, sin teclado. |
 

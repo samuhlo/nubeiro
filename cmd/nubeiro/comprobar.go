@@ -43,6 +43,27 @@ func (a *app) comprobar(args []string) int {
 		return a.informar(err)
 	}
 	ls := q.lanzar(context.Background())
+	if o.json {
+		for _, l := range ls {
+			m := map[string]any{"tipo": "comprobacion", "estado": l.Estado, "titulo": l.Titulo, "detalle": l.Detalle}
+			if l.Paso != "" {
+				m["paso"] = l.Paso
+			}
+			if l.ID != "" {
+				m["id"] = l.ID
+			}
+			if o.ordenes && len(l.Ordenes) > 0 {
+				m["ordenes"] = l.Ordenes
+			}
+			a.escribirJSON(m)
+		}
+		bien, mal, aMano, noSePuede := comprobar.Cuenta(ls)
+		a.escribirJSON(map[string]any{"tipo": "fin", "bien": bien, "mal": mal, "a_mano": aMano, "no_se_puede": noSePuede})
+		if mal > 0 {
+			return 1
+		}
+		return 0
+	}
 
 	fmt.Fprintln(a.sal, "nubeiro · "+q.t.linea()+" · "+q.detalle)
 	if vs := q.entrada.Valor.Variantes.Claves; q.guardados == nil && q.form.Variante == "" && len(vs) > 0 {

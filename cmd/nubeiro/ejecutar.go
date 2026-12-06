@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/samuhlo/nubeiro/internal/archivo"
@@ -67,15 +68,17 @@ func (a *app) recetas(args []string) int {
 	fs := flag.NewFlagSet("recetas", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	pedido := fs.String("por", "tema", "tema, modulo o servicio")
+	comoJSON := fs.Bool("json", false, "una línea json por receta")
 	sueltos, err := leerOpciones(fs, args)
 	por, vale := hogar.LeerRecetasPor(*pedido)
 	if err != nil || len(sueltos) != 0 || !vale {
-		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro recetas [--por tema|modulo|servicio]")
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro recetas [--por tema|modulo|servicio] [--json]")
 	}
 	cat := a.catalogo()
 	type fila struct {
 		grupo, nombre, titulo, servicios, variantes, origen, fuente string
 		orden, posicion                                             int
+		json                                                        map[string]any
 	}
 	var filas []fila
 	for _, prov := range cat.Nombres() {
@@ -113,6 +116,9 @@ func (a *app) recetas(args []string) int {
 					f.posicion = i
 				}
 			}
+			if *comoJSON {
+				f.json = recetaJSON(n, nombre, e)
+			}
 			filas = append(filas, f)
 		}
 	}
@@ -125,6 +131,12 @@ func (a *app) recetas(args []string) int {
 		}
 		return archivo.AntesEnSuGrupo(filas[i].orden, filas[i].nombre, filas[j].orden, filas[j].nombre)
 	})
+	if *comoJSON {
+		for _, f := range filas {
+			a.escribirJSON(f.json)
+		}
+		return 0
+	}
 	fmt.Fprintln(a.sal, "nubeiro · recetas")
 	if len(filas) == 0 {
 		fmt.Fprintln(a.sal, "  ninguna")
@@ -151,6 +163,26 @@ func (a *app) recetas(args []string) int {
 		fmt.Fprintln(a.sal, b.String())
 	}
 	return 0
+}
+
+// recetaJSON es una receta en la lista con --json: lo que hace falta para
+// elegirla sin abrirla.
+func recetaJSON(n *archivo.Nube, nombre string, e archivo.Entrada[archivo.Receta]) map[string]any {
+	r := e.Valor
+	variantes := []map[string]string{}
+	for _, k := range r.Variantes.Claves {
+		variantes = append(variantes, map[string]string{"nombre": k, "describe": r.Variantes.Mapa[k].Describe})
+	}
+	servicios := n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, ""))
+	if servicios == nil {
+		servicios = []string{}
+	}
+	m := map[string]any{"tipo": "receta", "nombre": nombre, "titulo": r.Titulo, "grupo": r.Grupo, "modulo": moduloDe(r.Origen),
+		"origen": r.Origen, "fuente": e.Fuente, "servicios": servicios, "variantes": variantes}
+	if d := strings.Join(strings.Fields(r.Describe), " "); d != "" {
+		m["describe"] = d
+	}
+	return m
 }
 
 // buscarReceta busca una receta por nombre en todas las nubes.
@@ -330,6 +362,20 @@ func (a *app) recetaEjecutar(args []string) int {
 	plan, err := m.Plan(nombre, f)
 	if err != nil {
 		return a.fallo(1, "RECETA_ROTA", "reason", err.Error())
+	}
+	if o.enSeco && o.json {
+		for _, p := range plan {
+			l := map[string]any{"tipo": "plan", "numero": p.Numero, "paso": p.ID, "titulo": p.Titulo, "hace": p.Hace}
+			if e := strings.Join(strings.Fields(p.Explica), " "); e != "" {
+				l["explica"] = e
+			}
+			if p.Hace {
+				l["ordenes"] = p.Ordenes
+			}
+			a.escribirJSON(l)
+		}
+		a.escribirJSON(map[string]any{"tipo": "fin", "estado": "en seco", "receta": nombre, "contexto": t.c.Nombre, "region": t.c.Region, "pasos": len(plan)})
+		return 0
 	}
 	if o.enSeco {
 		fmt.Fprintln(a.sal, "nubeiro · "+contexto.Linea(t.c, t.s)+" · "+nombre)
@@ -737,10 +783,30 @@ func (a *app) limpiar(args []string) int {
 }
 
 // ejecuciones lista las ejecuciones, de la más nueva a la más vieja.
-func (a *app) ejecuciones() int {
+//
+//	nubeiro ejecuciones [--json]
+func (a *app) ejecuciones(args []string) int {
+	comoJSON, codigo := a.soloJSON("ejecuciones", args)
+	if codigo != 0 {
+		return codigo
+	}
 	ejs, err := ejecucion.Ejecuciones(a.rutas.Ejecuciones)
 	if err != nil {
 		return a.fallo(1, "EJECUCIONES_ROTAS", "reason", err.Error())
+	}
+	if comoJSON {
+		for _, e := range ejs {
+			hechos := 0
+			for _, p := range e.Pasos {
+				if p.Estado.Terminado() {
+					hechos++
+				}
+			}
+			a.escribirJSON(map[string]any{"tipo": "ejecucion", "numero": e.Numero, "receta": e.Receta, "titulo": e.Titulo,
+				"estado": e.Estado, "hechos": hechos, "pasos": len(e.Pasos), "contexto": e.Contexto, "region": e.Region,
+				"inicio": e.Inicio.UTC().Format(time.RFC3339)})
+		}
+		return 0
 	}
 	fmt.Fprintln(a.sal, "nubeiro · ejecuciones")
 	if len(ejs) == 0 {
