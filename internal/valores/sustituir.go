@@ -178,6 +178,10 @@ func (e *Entorno) resolver(m archivo.Marca) (valores []string, pendiente bool, e
 		if !e.HayElemento {
 			return nil, false, fmt.Errorf("«{%s}» solo vale en un paso con «repite»", m.Texto)
 		}
+		// MOTIVO -> En el plan el elemento es «<lista>»: su campo tampoco se sabe.
+		if s, ok := e.Elemento.(string); ok && e.Pendiente && m.Campo != "" && strings.HasPrefix(s, "<") {
+			return e.pendiente(m, "")
+		}
 		return uno(campo(e.Elemento, m.Campo))
 	}
 	if g, ok := e.Guardados[m.Nombre]; ok {

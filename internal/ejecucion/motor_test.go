@@ -1451,3 +1451,36 @@ pasos:
 		t.Error(err)
 	}
 }
+
+// En el plan, el campo de un elemento que aún no se sabe sale como
+// «<elemento.Key>», no vacío.
+func TestElPlanEnsenaElCampoDeUnElementoPendiente(t *testing.T) {
+	cat := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml": {Data: []byte(provAws)},
+		"aws/recetas/v/receta.yaml": {Data: []byte(`receta: v
+titulo: v
+pasos:
+  - id: lista
+    orden: aws s3api list-object-versions --bucket b
+    guarda: { vs: "Versions[]" }
+    deshace: "no"
+  - id: cada
+    repite: vs
+    orden: aws s3api head-object --bucket b --key {elemento.Key}
+    deshace: "no"
+`)},
+	}})
+	nube := cat.Nubes["aws"]
+	b := nuevoBanco(t)
+	b.motor.Nube = nube
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["v"]
+	f, _ := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	plan, err := b.motor.Plan("v", f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := plan[1].Ordenes[0]; !strings.Contains(o, "--key '<elemento.Key>'") {
+		t.Errorf("orden: %s", o)
+	}
+}
