@@ -18,12 +18,13 @@ import (
 
 // falsa es una Fuente con datos fijos que apunta lo que se le pide.
 type falsa struct {
-	usados  []string
-	pegados []string
-	pasos   []contexto.Paso
-	piezas  []FilaReceta
-	falta   string   // el programa de la nube que falta
-	sistema []string // lo pedido a OrdenSistema
+	usados    []string
+	pegados   []string
+	pasos     []contexto.Paso
+	piezas    []FilaReceta
+	servicios []Servicio
+	falta     string   // el programa de la nube que falta
+	sistema   []string // lo pedido a OrdenSistema
 }
 
 func (f *falsa) Version() string { return "0.1.0" }
@@ -247,57 +248,122 @@ func TestLasVistasDeArribaEnsenanLasPestanas(t *testing.T) {
 }
 
 func accionesDePrueba() []FilaReceta {
-	fs := []FilaReceta{
-		{Nombre: "vpc-crear", Titulo: "crear una vpc"},
-		{Nombre: "bucket-crear", Titulo: "crear un bucket"},
-		{Nombre: "maquina-parar", Titulo: "parar la máquina", Grupo: "máquinas", Sobre: "maquina"},
-		{Nombre: "maquina-arrancar", Titulo: "arrancar la máquina", Grupo: "máquinas", Sobre: "maquina"},
-		{Nombre: "bucket-vaciar", Titulo: "vaciar un bucket", Resumen: "con todas sus versiones", Grupo: "buckets", Sobre: "bucket"},
+	return []FilaReceta{
+		{Nombre: "vpc-crear", Titulo: "crear una vpc", Servicios: []string{"VPC"}, Describe: "Crea la red privada de la que cuelga todo lo demás.", Pide: []string{"nombre", "cidr"}, Pasos: 1},
+		{Nombre: "bucket-crear", Titulo: "crear un bucket", Servicios: []string{"S3"}},
+		{Nombre: "maquina-parar", Titulo: "parar la máquina", Grupo: "máquinas", Sobre: "maquina", Servicios: []string{"EC2"}},
+		{Nombre: "maquina-crear", Titulo: "lanzar una máquina", Grupo: "subredes", Sobre: "subred", Servicios: []string{"EC2"},
+			Describe: "Lanza una máquina de amazon linux en la subred que digas.", Pide: []string{"subred", "nombre", "tipo"}, Pasos: 2},
+		{Nombre: "bucket-aviso", Titulo: "avisar por sns de los cambios de un bucket", Grupo: "buckets", Sobre: "bucket", Servicios: []string{"S3", "SNS"}},
+		{Nombre: "mia", Titulo: "una pieza mía"},
 	}
-	return fs
 }
 
-func TestAccionesEnDosNiveles(t *testing.T) {
-	a := abrir(t, &falsa{piezas: accionesDePrueba()}, "acciones")
-	contiene(t, pantalla(a),
-		"// 011  ACCIONES · una sola operación, sin receta",
-		"    sin recurso de partida\n  ▸ crear y consultar   2   crear una vpc · crear un bucket",
-		"    sobre un recurso que ya existe\n    máquinas            2   parar la máquina · arrancar la máquina",
-		"    buckets             1   vaciar un bucket",
+func serviciosDePrueba() []Servicio {
+	return []Servicio{
+		{Nombre: "vpc", Titulo: "VPC", Grupo: "redes", QueEs: "Tu red privada dentro de aws."},
+		{Nombre: "ec2", Titulo: "EC2", Grupo: "cómputo", QueEs: "Máquinas virtuales por horas."},
+		{Nombre: "s3", Titulo: "S3", Grupo: "almacenamiento", QueEs: "Almacén de ficheros en buckets."},
+		{Nombre: "sns", Titulo: "SNS", Grupo: "gestión", QueEs: "Avisos."},
+		{Nombre: "efs", Titulo: "EFS", Grupo: "almacenamiento", QueEs: "Disco de red."},
+	}
+}
+
+func TestAccionesPorServicio(t *testing.T) {
+	a := abrir(t, &falsa{piezas: accionesDePrueba(), servicios: serviciosDePrueba()}, "acciones")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p := pantalla(a)
+	contiene(t, p,
+		"// 011  ACCIONES · por servicio",
+		// los servicios, por apartado, con cuántas acciones; a su lado, la ficha
+		"    redes              │  VPC\n",
+		"  ▸ VPC             1  │  tu red privada dentro de aws.\n",
+		"    cómputo",
+		"    EC2             2  │",
+		"    S3              2  │",
+		"    SNS             1  │",
+		"    otros",
+		"    sin servicio    1  │",
+		"de cero\n", "│  crear una vpc\n",
 		"enter abrir · f buscar en todas · esc inicio · q salir",
 	)
-	// El primer nivel no enseña las acciones una a una.
-	if strings.Contains(pantalla(a), "\n    parar la máquina") {
-		t.Errorf("las acciones salen de golpe:\n%s", pantalla(a))
+	// Un servicio sin acciones no sale, y la lista no corta nada con «…».
+	if strings.Contains(p, "EFS") {
+		t.Errorf("sale un servicio sin acciones:\n%s", p)
 	}
+	for _, l := range strings.Split(p, "\n") {
+		if izq, _, hay := strings.Cut(l, "│"); hay && strings.Contains(izq, "…") {
+			t.Errorf("la lista corta un texto: %q", l)
+		}
+	}
+	// EC2: las acciones enteras en la ficha, las de cero y las de sobre algo.
 	tecla(a, "j")
+	contiene(t, pantalla(a), "│  EC2\n", "│  máquinas virtuales por horas.", "│  sobre lo que ya hay\n", "│  parar la máquina\n", "│  lanzar una máquina\n")
+
 	tecla(a, "enter")
-	contiene(t, pantalla(a),
-		"// 011  ACCIONES · máquinas",
-		"  ▸ parar la máquina\n    arrancar la máquina\n",
-		"también salen en explorar, sobre el recurso, con a",
+	p = pantalla(a)
+	contiene(t, p,
+		"// 011  ACCIONES · EC2",
+		"    sobre máquinas",
+		"  ▸ parar la máquina",
+		"    sobre subredes",
+		"    lanzar una máquina",
+		"PARAR LA MÁQUINA", "EC2\n",
+		"parte de   máquinas, ya creado",
+		"│  sin pantalla\n", "│  nubeiro pieza maquina-parar\n",
+		"en explorar: a, sobre el recurso",
 		"enter abrir · l leer · e editar · f buscar · esc volver",
 	)
-	if strings.Contains(pantalla(a), "vaciar un bucket") || strings.Contains(pantalla(a), "recetas · acciones") {
-		t.Errorf("el grupo enseña lo que no es suyo:\n%s", pantalla(a))
+	if strings.Contains(p, "crear una vpc") || strings.Contains(p, "recetas · acciones") {
+		t.Errorf("el servicio enseña lo que no es suyo:\n%s", p)
 	}
+	// La ficha de la acción señalada dice qué hace y qué pregunta.
+	tecla(a, "j")
+	contiene(t, pantalla(a),
+		"LANZAR UNA MÁQUINA",
+		"lanza una máquina de amazon linux en la",
+		"parte de   subredes, ya creado",
+		"pregunta   subred, nombre, tipo",
+		"pasos      2",
+	)
 	tecla(a, "esc")
-	contiene(t, pantalla(a), "  ▸ máquinas ")
+	contiene(t, pantalla(a), "  ▸ EC2 ")
 
-	// Buscar en el primer nivel mira en todas y dice de qué grupo es cada una.
+	// Una acción de dos servicios sale en los dos.
+	tecla(a, "j")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "// 011  ACCIONES · S3", "crear un bucket", "    avisar por sns de los cambios de un b… │")
+	// Un título que no cabe en la lista se lee entero en su ficha.
+	tecla(a, "j")
+	contiene(t, pantalla(a), "│  AVISAR POR SNS DE LOS CAMBIOS DE\n", "│  UN BUCKET\n", "│  S3 · SNS\n")
+	tecla(a, "esc")
+	tecla(a, "j")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), "// 011  ACCIONES · SNS", "avisar por sns de los cambios de un b")
+	tecla(a, "esc")
+
+	// Buscar en el primer nivel mira en todas.
 	tecla(a, "f")
 	for _, r := range "buck" {
 		tecla(a, string(r))
 	}
 	tecla(a, "enter")
-	contiene(t, pantalla(a),
-		"  ▸ crear un bucket    crear y consultar\n    vaciar un bucket   buckets\n",
-		"esc quitar el filtro",
-	)
+	contiene(t, pantalla(a), "  ▸ crear un bucket", "    avisar por sns de los cambios de un b", "CREAR UN BUCKET", "esc quitar el filtro")
 	tecla(a, "esc")
-	contiene(t, pantalla(a), "sin recurso de partida", "// 011  ACCIONES · una sola operación")
+	contiene(t, pantalla(a), "// 011  ACCIONES · por servicio", "sin servicio")
 	tecla(a, "esc")
 	contiene(t, pantalla(a), "el que lleva las nubes")
+}
+
+// En una terminal estrecha la ficha no cabe al lado: va debajo de la lista.
+func TestLaFichaVaDebajoSiNoCabe(t *testing.T) {
+	a := abrir(t, &falsa{piezas: accionesDePrueba(), servicios: serviciosDePrueba()}, "acciones")
+	a.Update(tea.WindowSizeMsg{Width: 44, Height: 30})
+	p := pantalla(a)
+	if strings.Contains(p, "│") {
+		t.Errorf("la ficha sigue al lado en 44 columnas:\n%s", p)
+	}
+	contiene(t, p, "  ▸ VPC             1\n", "\n\n  VPC\n  tu red privada dentro de aws.\n")
 }
 
 func contiene(t *testing.T, texto string, trozos ...string) {
@@ -312,9 +378,9 @@ func contiene(t *testing.T, texto string, trozos ...string) {
 func TestLasListasLargasVanEnVentana(t *testing.T) {
 	var fs []FilaReceta
 	for i := 0; i < 40; i++ {
-		fs = append(fs, FilaReceta{Nombre: fmt.Sprintf("p%02d", i), Titulo: fmt.Sprintf("acción %02d", i), Grupo: "máquinas", Sobre: "maquina"})
+		fs = append(fs, FilaReceta{Nombre: fmt.Sprintf("p%02d", i), Titulo: fmt.Sprintf("acción %02d", i), Grupo: "máquinas", Sobre: "maquina", Servicios: []string{"EC2"}})
 	}
-	a := abrir(t, &falsa{piezas: fs}, "acciones")
+	a := abrir(t, &falsa{piezas: fs, servicios: serviciosDePrueba()}, "acciones")
 	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	tecla(a, "enter")
 	p := pantalla(a)
@@ -506,6 +572,7 @@ func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 }
 func (f *falsa) Regiones() []string                  { return nil }
 func (f *falsa) Piezas(string) ([]FilaReceta, error) { return f.piezas, nil }
+func (f *falsa) Servicios() []Servicio               { return f.servicios }
 
 // largo es una Fuente con un contexto de nombre largo, como los de sso.
 type largo struct{ falsa }

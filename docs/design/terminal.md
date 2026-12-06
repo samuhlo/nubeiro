@@ -42,6 +42,7 @@ Reglas de todas las vistas:
 - **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
 - **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
 - **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
+- **Lista y ficha.** Las listas llevan a la derecha la ficha de lo señalado: qué es, sin pulsar nada. La lista ocupa lo suyo y deja a la ficha al menos 34 columnas; en una terminal de menos de 70 columnas la ficha va debajo, corta.
 - **Nada se sale del ancho.** La cabecera acorta el nombre del contexto si no cabe (`Permisos-Alum… · eu-south-2 · 9666…8967`); el resumen del explorador se corta para que quepa el servicio; lo demás se corta con `…`.
 - **Pintando una vez** (`-once`, o sin terminal) no hay ventana ni recorte: sale todo, para leerlo o para un guion.
 
@@ -578,42 +579,53 @@ En modo plano: `nubeiro comprobar <receta|n> [--variante v] [--valor k=v] [--ord
 
 ## 011 · acciones
 
-Las piezas, vistas como lo que hacen: una sola operación, sin receta. Son muchas (88 de serie), así que van en dos niveles: primero sobre qué, y dentro, las acciones.
+Las piezas, vistas como lo que hacen: una sola operación, sin receta. Van por servicio de AWS, en dos niveles: primero el servicio y, dentro, sus acciones. A la derecha, la ficha de lo señalado.
 
 ```
-  nubeiro   acciones        academy · us-east-1 · 4712…8830 · 2 h 30 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  // 011  ACCIONES · por servicio
 
-  // 011  ACCIONES · una sola operación, sin receta
-
-    sin recurso de partida
-  ▸ crear y consultar        25   crear una vpc · crear una subred · crear un bucket · …
-    sobre un recurso que ya existe
-    buckets                  9    activar el versionado de un bucket · vaciar un bucket · …
-    grupos de seguridad      4    abrir un puerto a mi ip · añadir regla de entrada · …
-    máquinas                 8    arrancar la máquina · parar la máquina · cambiar el tipo · …
-    …
+    redes                       │  VPC
+  ▸ VPC                     28  │  tu red privada dentro de aws. dentro van las
+    ELB                      4  │  subredes, las tablas de rutas que dicen por
+    cómputo                     │  dónde sale el tráfico, las puertas a internet
+    EC2                     21  │  y las reglas de quién entra y quién sale.
+    Auto Scaling             4  │
+    Systems Manager          3  │  de cero
+    contenedores y lotes        │  crear una subred
+    ECS · Fargate            6  │  crear una vpc
+    ECR                      2  │  reservar una ip elástica
+    Batch                    6  │
+    almacenamiento              │  sobre lo que ya hay
+    S3                      14  │  abrir un puerto a mi ip
+    ↓ 5 más                     │  …
 
   enter abrir · f buscar en todas · esc inicio · q salir
 ```
 
 ```
-  // 011  ACCIONES · máquinas
+  // 011  ACCIONES · EC2
 
-  ▸ arrancar la máquina
-    cambiar el tipo de una máquina
-    crear una ami de una máquina
-    parar la máquina
-    …
-
-  también salen en explorar, sobre el recurso, con a
+    sobre máquinas                         │  REINICIAR LA MÁQUINA           EC2
+    alarma de cpu                          │  apaga y enciende la máquina sin
+    arrancar la máquina                    │  cambiarle la ip ni el disco.
+    parar la máquina                       │
+  ▸ reiniciar la máquina                   │  parte de   máquinas, ya creado
+    sobre subredes                         │  pregunta   máquina
+    lanzar una máquina                     │  pasos      1
+    …                                      │
+                                           │  sin pantalla
+                                           │  nubeiro pieza maquina-reiniciar
+                                           │  en explorar: a, sobre el recurso
 
   enter abrir · l leer · e editar · f buscar · esc volver
 ```
 
-- El primer grupo, «crear y consultar», son las piezas que no dicen `sobre`: no parten de un recurso. Los demás son uno por tipo de recurso, con su plural, y cada fila dice cuántas acciones tiene y cuáles.
-- `enter` en un grupo abre sus acciones; `enter` en una acción abre sus valores y sigue como una receta: lo que va a pasar, ejecutar, y queda su ejecución.
-- `f` en el primer nivel busca en todas las acciones a la vez; cada resultado dice a la derecha de qué grupo es. `esc` quita el filtro.
+- Los servicios y sus apartados salen de `proveedor.yaml` (`servicios`), en su orden; solo los que tienen alguna acción. La ficha de un servicio dice qué es y lista sus acciones enteras: las que parten de cero y las que actúan sobre algo que ya existe.
+- Una acción de dos servicios («avisar por sns de los cambios de un bucket») sale en los dos. Una pieza propia que no dice su servicio va al final, en «sin servicio».
+- Dentro de un servicio, las acciones van por el tipo de recurso del que parten. La ficha de una acción dice qué hace (`describe`), de qué parte, qué pregunta y cómo lanzarla sin pantalla.
+- La lista nunca lleva un texto cortado en el primer nivel. Dentro, un título que no cabe en su hueco se corta en la lista y se lee entero en la ficha.
+- `enter` en un servicio abre sus acciones; `enter` en una acción abre sus valores y sigue como una receta: lo que va a pasar, ejecutar, y queda su ejecución.
+- `f` en el primer nivel busca en todas las acciones a la vez. `esc` quita el filtro.
 - `l` lee la pieza como documento (008) y `e` la abre en el editor, igual que una receta.
 - En el explorador, las mismas acciones salen sobre el recurso elegido (`a`), con el recurso ya puesto.
 - `-vista piezas`, el nombre que tuvo esta vista, la sigue abriendo.

@@ -38,6 +38,11 @@ type FilaReceta struct {
 	Sobre string
 	// Servicios son los servicios de la nube que usa, con su título («VPC»).
 	Servicios []string
+	// Describe dice qué hace y cuándo se usa; Pide, los valores que pregunta;
+	// Pasos, cuántos pasos tiene. Son para la ficha.
+	Describe string
+	Pide     []string
+	Pasos    int
 }
 
 // Destino es dónde va a caer una receta.

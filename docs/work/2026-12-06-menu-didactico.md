@@ -3,7 +3,7 @@
 Estado: activo · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
 Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: T2.
+Siguiente: T3.
 
 ## Pedidos
 
@@ -99,7 +99,7 @@ Receta: la lista corta a la izquierda; a la derecha, la ficha con explicación, 
 ## Tareas
 
 - [x] T1 · Servicios en el catálogo — 15 servicios con su «qué es» en `proveedor.yaml`; `nubeiro recetas` dice `VPC · EC2` en «red pública y privada» y `nubeiro piezas` va por servicio («lanzar una máquina» en EC2 aunque sea `sobre subred`); catálogo de serie sin errores ni avisos; `check.sh`.
-- [ ] T2 · Ficha y Acciones por servicio — el componente lista + ficha, con su caída a una columna, y la vista 011 sobre él. Blocked by: T1.
+- [x] T2 · Ficha y Acciones por servicio — a 80×24 con la cuenta real: 15 servicios por apartado sin un `…` en la lista, la ficha dice qué es VPC y sus acciones; «lanzar una máquina» sale en EC2; a 44 columnas la ficha va debajo; pruebas de `pantalla`.
 - [ ] T3 · Recetas con ficha y agrupación — ficha con explicación, servicios, origen, lo que crea, variantes; `m` cambia entre tema, módulo y servicio y se recuerda en preferencias. Blocked by: T2.
 - [ ] T4 · Esquemas — clave `esquema` en la receta, los 14 dibujos, en la ficha, en `receta leer` y en el informe. Blocked by: T3.
 - [ ] T5 · Textos del catálogo — `describe` en las 88 piezas, `que_es` en los 34 tipos de recurso; avisos en `receta comprobar`; ficha en el explorador (tipos y recurso). Blocked by: T2.

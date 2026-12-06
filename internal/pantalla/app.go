@@ -66,6 +66,8 @@ type Fuente interface {
 	// Piezas son las piezas, que la pantalla enseña como acciones; con
 	// tipo, solo las que actúan sobre ese tipo de recurso.
 	Piezas(tipo string) ([]FilaReceta, error)
+	// Servicios son los servicios de la nube, en el orden del proveedor.
+	Servicios() []Servicio
 	// Sistema mira el equipo: nubeiro instalado, el programa de la nube,
 	// reloj y carpetas. No llama a la nube.
 	Sistema() DatosSistema

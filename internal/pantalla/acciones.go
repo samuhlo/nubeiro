@@ -2,6 +2,7 @@ package pantalla
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -10,32 +11,36 @@ import (
 // =============================================================================
 // [UI] 011 · ACCIONES
 // Las piezas, vistas como lo que hacen: una sola operación, sin receta. Van
-// en dos niveles para no salir todas de golpe: primero sobre qué (el tipo de
-// recurso, o nada si se parte de cero) y dentro, las acciones. Buscar en el
+// por servicio de la nube, en dos niveles: primero el servicio y, dentro, sus
+// acciones. A la derecha, la ficha de lo señalado: qué es el servicio y qué
+// se puede hacer con él, o qué hace la acción y qué pregunta. Buscar en el
 // primer nivel mira en todas.
 // =============================================================================
 
-// grupoSinRecurso es el grupo de las acciones que no parten de un recurso.
-const grupoSinRecurso = "crear y consultar"
+// sinServicio es el grupo de las acciones a las que no se les conoce servicio
+// (una pieza propia que no lo dice).
+const sinServicio = "sin servicio"
 
-// Acciones es la vista 011: los grupos o, con grupo, sus acciones.
+// Acciones es la vista 011: los servicios o, con servicio, sus acciones.
 type Acciones struct {
-	grupo    string // vacío: el primer nivel
-	cursor   int
-	filas    []FilaReceta
-	err      error
-	buscar   string
-	buscando bool
-	cargado  bool
-	linea    string
-	real     bool
+	servicio  string // título del servicio abierto; vacío: el primer nivel
+	cursor    int
+	filas     []FilaReceta
+	servicios []Servicio
+	err       error
+	buscar    string
+	buscando  bool
+	cargado   bool
+	linea     string
+	real      bool
 }
 
-// grupoAcciones es una fila del primer nivel.
-type grupoAcciones struct {
-	nombre  string
-	sobre   bool // sus acciones parten de un recurso que ya existe
-	titulos []string
+type accionesCargadas struct {
+	filas     []FilaReceta
+	servicios []Servicio
+	err       error
+	linea     string
+	real      bool
 }
 
 func (v *Acciones) Nombre() string    { return "acciones" }
@@ -44,66 +49,68 @@ func (v *Acciones) escribiendo() bool { return v.buscando }
 func (v *Acciones) Cargar(a *App) tea.Msg {
 	fs, err := a.F.Piezas("")
 	linea, real := a.F.Linea()
-	return recetasCargadas{fs, err, linea, real}
+	return accionesCargadas{fs, a.F.Servicios(), err, linea, real}
 }
 
-func grupoDe(f FilaReceta) string {
-	if f.Sobre == "" {
-		return grupoSinRecurso
+// es dice si una acción es de un servicio (por su título).
+func es(f FilaReceta, servicio string) bool {
+	if len(f.Servicios) == 0 {
+		return servicio == sinServicio
 	}
-	return f.Grupo
+	for _, s := range f.Servicios {
+		if s == servicio {
+			return true
+		}
+	}
+	return false
 }
 
-// grupos son los del primer nivel: primero el de partir de cero, después
-// uno por tipo de recurso, en el orden en que llegan las acciones.
-func (v *Acciones) grupos() []grupoAcciones {
-	var gs []grupoAcciones
-	donde := map[string]int{}
-	for _, f := range v.filas {
-		g := grupoDe(f)
-		i, hay := donde[g]
-		if !hay {
-			i = len(gs)
-			donde[g] = i
-			gs = append(gs, grupoAcciones{nombre: g, sobre: f.Sobre != ""})
+// conAcciones son los servicios que tienen alguna acción, en el orden del
+// proveedor; al final, «sin servicio» si alguna no dice el suyo.
+func (v *Acciones) conAcciones() []Servicio {
+	var out []Servicio
+	for _, s := range append(append([]Servicio{}, v.servicios...), Servicio{Titulo: sinServicio, Grupo: "otros",
+		QueEs: "Acciones que no dicen qué servicio usan. Se arregla con «servicios: […]» en su pieza."}) {
+		for _, f := range v.filas {
+			if es(f, s.Titulo) {
+				out = append(out, s)
+				break
+			}
 		}
-		gs[i].titulos = append(gs[i].titulos, f.Titulo)
-	}
-	// Estable: los de partir de cero, delante.
-	var cero, resto []grupoAcciones
-	for _, g := range gs {
-		if g.sobre {
-			resto = append(resto, g)
-		} else {
-			cero = append(cero, g)
-		}
-	}
-	return append(cero, resto...)
-}
-
-// acciones son las filas que se ven como acciones: las del grupo o, en el
-// primer nivel con algo escrito en buscar, las que casan de todos.
-func (v *Acciones) acciones() []FilaReceta {
-	var out []FilaReceta
-	for _, f := range v.filas {
-		if v.grupo != "" && grupoDe(f) != v.grupo {
-			continue
-		}
-		if v.buscar != "" && !strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+grupoDe(f)), strings.ToLower(v.buscar)) {
-			continue
-		}
-		out = append(out, f)
 	}
 	return out
 }
 
-// enGrupos dice si se está viendo el primer nivel sin buscar.
-func (v *Acciones) enGrupos() bool { return v.grupo == "" && v.buscar == "" }
+// acciones son las que se ven como acciones: las del servicio abierto o, en
+// el primer nivel con algo escrito en buscar, las que casan de todas. Van
+// primero las que no parten de un recurso y después por tipo de recurso.
+func (v *Acciones) acciones() []FilaReceta {
+	var out []FilaReceta
+	for _, f := range v.filas {
+		if v.servicio != "" && !es(f, v.servicio) {
+			continue
+		}
+		if v.buscar != "" && !strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+strings.Join(f.Servicios, " ")), strings.ToLower(v.buscar)) {
+			continue
+		}
+		out = append(out, f)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if (out[i].Sobre == "") != (out[j].Sobre == "") {
+			return out[i].Sobre == ""
+		}
+		return out[i].Grupo < out[j].Grupo
+	})
+	return out
+}
+
+// enServicios dice si se está viendo el primer nivel sin buscar.
+func (v *Acciones) enServicios() bool { return v.servicio == "" && v.buscar == "" }
 
 func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
-	case recetasCargadas:
-		v.filas, v.err, v.linea, v.real, v.cargado = m.filas, m.err, m.linea, m.real, true
+	case accionesCargadas:
+		v.filas, v.servicios, v.err, v.linea, v.real, v.cargado = m.filas, m.servicios, m.err, m.linea, m.real, true
 	case editadoMsg:
 		a.Aviso = m.aviso
 		return func() tea.Msg { return v.Cargar(a) }
@@ -127,8 +134,8 @@ func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		total := len(v.acciones())
-		if v.enGrupos() {
-			total = len(v.grupos())
+		if v.enServicios() {
+			total = len(v.conAcciones())
 		}
 		if mover(&v.cursor, total, tecla) {
 			return nil
@@ -141,7 +148,7 @@ func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				v.buscar, v.cursor = "", 0
 				return nil
 			}
-			if v.grupo != "" {
+			if v.servicio != "" {
 				return a.Volver()
 			}
 			return a.Cambiar("inicio")
@@ -151,11 +158,11 @@ func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			if total == 0 {
 				return nil
 			}
-			if v.enGrupos() {
+			if v.enServicios() {
 				if tecla != "enter" {
 					return nil
 				}
-				return a.Abrir(&Acciones{grupo: v.grupos()[v.cursor].nombre})
+				return a.Abrir(&Acciones{servicio: v.conAcciones()[v.cursor].Titulo})
 			}
 			nombre := v.acciones()[v.cursor].Nombre
 			if tecla == "e" {
@@ -175,11 +182,74 @@ func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	return nil
 }
 
+// fichaServicio es la ficha de un servicio: qué es y qué se puede hacer.
+func (v *Acciones) fichaServicio(s Servicio, n int) []string {
+	out := cabeceraFicha(s.Titulo, nil, n)
+	out = append(out, parrafo(strings.ToLower(s.QueEs), n)...)
+	var cero, sobre []string
+	for _, f := range v.filas {
+		if !es(f, s.Titulo) {
+			continue
+		}
+		if f.Sobre == "" {
+			cero = append(cero, f.Titulo)
+		} else {
+			sobre = append(sobre, f.Titulo)
+		}
+	}
+	for _, bloque := range []struct {
+		titulo string
+		ts     []string
+	}{{"de cero", cero}, {"sobre lo que ya hay", sobre}} {
+		if len(bloque.ts) == 0 {
+			continue
+		}
+		out = append(out, "", gris(bloque.titulo))
+		for _, t := range bloque.ts {
+			out = append(out, texto(recortar(t, n)))
+		}
+	}
+	return out
+}
+
+// fichaAccion es la ficha de una acción: qué hace, de qué parte y qué pregunta.
+func fichaAccion(f FilaReceta, n int) []string {
+	out := cabeceraFicha(f.Titulo, f.Servicios, n)
+	que := f.Describe
+	if que == "" {
+		que = f.Resumen
+	}
+	out = append(out, parrafo(strings.ToLower(que), n)...)
+	out = append(out, "")
+	if f.Sobre != "" {
+		out = append(out, gris("parte de   ")+texto(recortar(f.Grupo+", ya creado", n-11)))
+	} else {
+		out = append(out, gris("parte de   ")+texto("nada: lo crea o lo consulta"))
+	}
+	if len(f.Pide) > 0 {
+		for i, l := range partir(strings.Join(f.Pide, ", "), n-11) {
+			if i == 0 {
+				out = append(out, gris("pregunta   ")+texto(l))
+			} else {
+				out = append(out, strings.Repeat(" ", 11)+texto(l))
+			}
+		}
+	}
+	if f.Pasos > 0 {
+		out = append(out, gris("pasos      ")+texto(fmt.Sprint(f.Pasos)))
+	}
+	out = append(out, "", gris("sin pantalla"), texto(recortar("nubeiro pieza "+f.Nombre, n)))
+	if f.Sobre != "" {
+		out = append(out, gris(recortar("en explorar: a, sobre el recurso", n)))
+	}
+	return out
+}
+
 func (v *Acciones) Pintar(a *App) string {
 	var b strings.Builder
-	detalle := "una sola operación, sin receta"
-	if v.grupo != "" {
-		detalle = v.grupo
+	detalle := "por servicio"
+	if v.servicio != "" {
+		detalle = v.servicio
 	}
 	b.WriteString(a.cabecera("acciones", v.linea, v.real) + "\n\n")
 	b.WriteString(titulo("011", "acciones", detalle) + "\n\n")
@@ -198,55 +268,61 @@ func (v *Acciones) Pintar(a *App) string {
 		}
 		return "  "
 	}
-	if v.enGrupos() {
-		gs := v.grupos()
-		aN, aC := 0, 0
-		for _, g := range gs {
-			aN, aC = max(aN, ancho(g.nombre)), max(aC, ancho(fmt.Sprint(len(g.titulos))))
+	var ficha func(int) []string
+	if v.enServicios() {
+		ss := v.conAcciones()
+		aT := 0
+		for _, s := range ss {
+			aT = max(aT, ancho(s.Titulo))
 		}
-		seccion := ""
-		for i, g := range gs {
-			s := "sin recurso de partida"
-			if g.sobre {
-				s = "sobre un recurso que ya existe"
+		grupo := "\x00"
+		for i, s := range ss {
+			if s.Grupo != grupo {
+				grupo = s.Grupo
+				lineas = append(lineas, "    "+gris(grupo))
 			}
-			if s != seccion {
-				seccion = s
-				lineas = append(lineas, "    "+gris(seccion))
+			cuantas := 0
+			for _, f := range v.filas {
+				if es(f, s.Titulo) {
+					cuantas++
+				}
 			}
-			resto := max(a.Ancho-(4+aN+3+aC+3), 20)
-			l := "  " + marca(i) + rellenar(texto(g.nombre), aN+3) + rellenar(texto(fmt.Sprint(len(g.titulos))), aC+3)
-			lineas = append(lineas, l+gris(recortar(strings.Join(g.titulos, " · "), resto)))
+			lineas = append(lineas, "  "+marca(i)+rellenar(texto(s.Titulo), aT+3)+gris(fmt.Sprintf("%2d", cuantas)))
+		}
+		if v.cursor < len(ss) {
+			s := ss[v.cursor]
+			ficha = func(n int) []string { return v.fichaServicio(s, n) }
 		}
 	} else {
 		fs := v.acciones()
-		aT := 0
-		for _, f := range fs {
-			aT = max(aT, ancho(f.Titulo))
-		}
+		grupo := "\x00"
 		for i, f := range fs {
-			derecha := f.Resumen
-			if v.grupo == "" { // buscando en todas: de qué grupo es
-				derecha = grupoDe(f)
+			g := "de cero"
+			if f.Sobre != "" {
+				g = "sobre " + f.Grupo
 			}
-			l := "  " + marca(i) + texto(f.Titulo)
-			if derecha != "" {
-				l = "  " + marca(i) + rellenar(texto(f.Titulo), aT+3) + gris(derecha)
+			if v.servicio != "" && g != grupo {
+				grupo = g
+				lineas = append(lineas, "    "+gris(grupo))
 			}
-			lineas = append(lineas, l)
+			lineas = append(lineas, "  "+marca(i)+texto(f.Titulo))
 		}
 		if v.cargado && v.err == nil && len(fs) == 0 {
 			lineas = append(lineas, "  "+gris("ninguna"))
 		}
+		if v.cursor < len(fs) {
+			f := fs[v.cursor]
+			ficha = func(n int) []string { return fichaAccion(f, n) }
+		}
+	}
+	if ficha == nil {
+		ficha = func(int) []string { return nil }
 	}
 	fijas := 8
 	if v.buscando || v.buscar != "" {
 		fijas += 2
 	}
-	if v.grupo != "" {
-		fijas += 2 // «también salen en explorar…»
-	}
-	for _, l := range a.ventana(lineas, foco, fijas) {
+	for _, l := range a.columnas(lineas, foco, fijas, ficha) {
 		b.WriteString(l + "\n")
 	}
 	if v.buscando || v.buscar != "" {
@@ -257,14 +333,11 @@ func (v *Acciones) Pintar(a *App) string {
 		b.WriteString("\n")
 	}
 	switch {
-	case v.enGrupos():
+	case v.enServicios():
 		b.WriteString("\n" + a.pie("enter abrir", "f buscar en todas", "esc inicio", "q salir") + "\n")
-	case v.grupo == "":
+	case v.servicio == "":
 		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "esc quitar el filtro", "q salir") + "\n")
 	default:
-		if fs := v.acciones(); len(fs) > 0 && fs[0].Sobre != "" {
-			b.WriteString("\n  " + gris("también salen en explorar, sobre el recurso, con a") + "\n")
-		}
 		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "f buscar", "esc volver") + "\n")
 	}
 	return b.String()

@@ -430,7 +430,8 @@ func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 				continue
 			}
 			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: p.Valor.Titulo, Resumen: p.Valor.Resumen, Sobre: p.Valor.Sobre,
-				Servicios: n.TitulosDeServicios(n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre))}
+				Servicios: n.TitulosDeServicios(n.ServiciosDe(&p.Valor.Cabecera, p.Valor.Sobre)),
+				Describe:  p.Valor.Describe, Pide: pide(&p.Valor.Cabecera), Pasos: len(p.Valor.Pasos)}
 			if fila.Sobre != "" {
 				fila.Grupo = fila.Sobre
 				if e, ok := n.BuscarRecurso(fila.Sobre); ok && e.Valor.Plural != "" {
@@ -450,6 +451,30 @@ func (f *fuente) Piezas(tipo string) ([]pantalla.FilaReceta, error) {
 		return fs[i].Titulo < fs[j].Titulo
 	})
 	return fs, nil
+}
+
+// pide son los títulos de los valores que una receta o una pieza pregunta de
+// entrada: los que no son avanzados ni dependen de un sí/no.
+func pide(cab *archivo.Cabecera) []string {
+	var ts []string
+	for _, k := range cab.Valores.Claves {
+		if v := cab.Valores.Mapa[k]; !bool(v.Avanzado) && v.Cuando == "" && v.Titulo != "" {
+			ts = append(ts, v.Titulo)
+		}
+	}
+	return ts
+}
+
+// Servicios son los servicios de las nubes del catálogo, en su orden.
+func (f *fuente) Servicios() []pantalla.Servicio {
+	cat := f.a.catalogo()
+	var ss []pantalla.Servicio
+	for _, prov := range cat.Nombres() {
+		for _, s := range cat.Nubes[prov].Proveedor.Servicios {
+			ss = append(ss, pantalla.Servicio{Nombre: s.Nombre, Titulo: s.Titulo, Grupo: s.Grupo, QueEs: s.QueEs})
+		}
+	}
+	return ss
 }
 
 // ActualizarTarifa lanza «nubeiro tarifa actualizar» en la terminal con el
