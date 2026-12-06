@@ -43,6 +43,8 @@ consola: "ec2/home?region={region}#InstanceDetails:instanceId={id}"
 borrar:
   - aws ec2 terminate-instances --instance-ids {id}
   - aws ec2 wait instance-terminated --instance-ids {id}
+# La pieza que mira por qué no se llega a una máquina («nubeiro llega»).
+llega: maquina-llega
 # Cómo se entra por ssh («nubeiro entrar», «nubeiro copiar»). vockey es la
 # clave que trae el Learner Lab: su fichero se descarga como labsuser.pem.
 entrar:

@@ -657,6 +657,9 @@ func (v *validador) comprobacion(c Comprobacion, a ambito) {
 		v.error(c.Linea, donde+": tiene más de una de orden, manual, usa y total; es una sola")
 	}
 	v.cuando(donde, c.Linea, c.Cuando)
+	if c.Pista != "" {
+		v.textos(donde, c.Linea, a, c.Pista)
+	}
 	if _, ok := v.cab.Variantes.Mapa[c.Variante]; c.Variante != "" && !ok {
 		v.error(c.Linea, fmt.Sprintf("%s: la receta no tiene ninguna variante «%s»", donde, c.Variante))
 	}

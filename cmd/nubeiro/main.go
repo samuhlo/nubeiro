@@ -152,6 +152,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.orden(args[1:])
 	case "buscar":
 		return a.buscar(args[1:])
+	case "llega":
+		return a.llega(args[1:])
 	case "entrar":
 		return a.entrar(args[1:])
 	case "copiar":
@@ -222,6 +224,8 @@ func (a *app) ayuda() int {
       --guion <fichero>       lanza dentro, como root, un guion de bash tuyo
   nubeiro copiar <máquina> <origen>… <destino>
                               copia por scp; lo que está en la máquina empieza por «:»
+  nubeiro llega <recurso>     por qué no llego a una máquina o a un balanceador: mira, de fuera
+                              adentro, dónde se corta (--puerto n; el 22 si no se dice)
   nubeiro etiquetar <tipo> <id> clave=valor|-clave
   nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
   nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta

@@ -27,6 +27,8 @@ ver:
   listas:
     - { titulo: zonas, elementos: "AvailabilityZones[]", texto: "join(' · ', [ZoneName, SubnetId])" }
     - { titulo: grupos de seguridad, elementos: "SecurityGroups[]", texto: "@" }
+# La pieza que mira por qué no se llega a un balanceador («nubeiro llega»).
+llega: balanceador-llega
 consola: "ec2/home?region={region}#LoadBalancer:loadBalancerArn={id}"
 borrar:
   - aws elbv2 delete-load-balancer --load-balancer-arn {id}

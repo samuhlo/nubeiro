@@ -338,8 +338,23 @@ func resumen(claves []string, g map[string]any) string {
 	return "está"
 }
 
-// comprobacion pasa una comprobación de la receta.
+// comprobacion pasa una comprobación de la receta; si no cumple y trae una
+// pista de qué hacer, la añade a la razón.
 func (c *Comprobador) comprobacion(ctx context.Context, e archivo.Entrada[archivo.Receta], cp archivo.Comprobacion, f *valores.Formulario, g map[string]any, calculos []*calculo.Resultado) Linea {
+	l := c.pasar(ctx, e, cp, f, g, calculos)
+	if l.Estado == Mal && cp.Pista != "" {
+		ent := c.entorno(e.Fichero, f, g, "")
+		ent.Pendiente = true
+		pista := strings.Join(strings.Fields(cp.Pista), " ")
+		if t, err := ent.Texto(pista); err == nil {
+			pista = t
+		}
+		l.Detalle += " · " + pista
+	}
+	return l
+}
+
+func (c *Comprobador) pasar(ctx context.Context, e archivo.Entrada[archivo.Receta], cp archivo.Comprobacion, f *valores.Formulario, g map[string]any, calculos []*calculo.Resultado) Linea {
 	l := Linea{Titulo: cp.Titulo}
 	switch {
 	case cp.Manual != "":

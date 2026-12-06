@@ -165,6 +165,15 @@ nubeiro entrar ec2-web --guion mi-guion.sh                                      
 
 La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
 
+## ¿Por qué no llego?
+
+```bash
+nubeiro llega ec2-web --puerto 80     # a una máquina: encendida, ip pública, ruta, grupo de seguridad, nacl
+nubeiro llega alb-web                 # a un balanceador: activo, listener, grupo de seguridad, destinos sanos
+```
+
+Recorre de fuera adentro lo que tiene que cumplirse y dice dónde se corta, con qué hacer en cada caso. Solo mira: no cambia nada. Si todo cumple y sigue sin contestar, lo que queda es de dentro de la máquina.
+
 ## Comprobar
 
 ```bash

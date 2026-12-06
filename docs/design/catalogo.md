@@ -155,6 +155,7 @@ Cada receta se compone de piezas. Cada pieza se puede lanzar sola, y aparece com
 | contenedores | repositorio ecr · construir y subir imagen · clúster · definición de tarea · nueva revisión · ejecutar tarea · parar tarea · rol de tareas (fuera de Learner Lab) |
 | lotes | entorno de cómputo · cola · definición de trabajo · enviar trabajo · leer sus logs · programación |
 | dentro de la máquina | formatear y montar un disco (fstab por UUID) · agrandar el sistema de archivos tras ampliar un disco · ver la máquina por dentro (cpu, memoria, discos, servicios) · cargar la cpu un rato. Van por Systems Manager; el mismo guion entra por ssh con `nubeiro entrar --pieza` |
+| por qué no llego | a una máquina (encendida y sana, ip pública, ruta a internet, grupo de seguridad, nacl) · a un balanceador (activo, de cara a internet, listener, grupo de seguridad, destinos sanos). Solo miran; son lo que pasa `nubeiro llega` |
 | varios | quién soy · etiquetas (poner, cambiar, quitar) · alarma · orden por ssm (en una máquina o en las de un auto scaling) · presupuesto · tema de sns · correo al tema |
 
 ## Tipos de recurso del explorador

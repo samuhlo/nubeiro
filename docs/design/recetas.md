@@ -377,6 +377,7 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
   ```
 
   Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh.
+- `llega: maquina-llega` señala la pieza que mira por qué no se llega a un recurso de ese tipo. Es una pieza cuyos pasos solo leen (`existe` igual a `orden`, para recoger la subred y los grupos) y cuyo trabajo está en sus `comprobaciones`, cada una con su `pista`. `nubeiro llega <recurso>` la pasa con el recurso puesto en el valor que es de su tipo.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
 - `lista.desde: cluster-ecs` es para lo que AWS solo lista dentro de otro recurso (tareas por clúster, trabajos por cola): el explorador lista cada clúster y, dentro de cada uno, sus tareas con el filtro del `detalle` del clúster, que tiene que existir.
@@ -617,6 +618,8 @@ Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la
    - `orden` (o `usa` una pieza que solo mira): falla → `✗` con el error; si no, se mira lo de `extrae` (o la salida entera) con `contiene`, con `es` (`es: null` quiere decir «que no haya nada») o, sin ninguno, que responda;
    - `total`: el total de ese grupo y escenario del cálculo, con `es` (a medio céntimo).
 3. Lo que depende de algo que no se ha encontrado sale «no se puede» y dice de qué depende. Nunca sale `✓` sin haberlo mirado.
+
+Una comprobación puede llevar `pista`: qué hacer si no cumple. Se añade a su razón, con sus datos puestos (`pista: "ábrelo: nubeiro pieza regla-mi-ip --valor grupo_id={grupo_id} --si"`).
 
 ## Comprobar un archivo
 

@@ -396,10 +396,12 @@ type Comprobacion struct {
 	Con      Ordenado[Dato] `yaml:"con"`
 	Cuando   Cuando         `yaml:"cuando"`
 	Variante string         `yaml:"variante"` // solo se pasa con esa variante (las cifras de un ejercicio)
-	Total    *TotalCalculo  `yaml:"total"`
-	Es       any            `yaml:"-"`
-	HayEs    bool           `yaml:"-"` // «es» estaba escrito, aunque fuera «null»
-	Linea    int            `yaml:"-"`
+	// Pista es qué hacer si no cumple; se añade a su razón.
+	Pista string        `yaml:"pista"`
+	Total *TotalCalculo `yaml:"total"`
+	Es    any           `yaml:"-"`
+	HayEs bool          `yaml:"-"` // «es» estaba escrito, aunque fuera «null»
+	Linea int           `yaml:"-"`
 }
 
 // TotalCalculo señala un total de un cálculo.
@@ -457,6 +459,9 @@ type Recurso struct {
 	// Entrar dice cómo se entra por ssh a un recurso de este tipo (una
 	// máquina). Sin él, «nubeiro entrar» no lo ofrece.
 	Entrar *EntrarRecurso `yaml:"entrar"`
+	// Llega es la pieza que mira por qué no se llega a un recurso de este
+	// tipo: solo lee y trae comprobaciones («nubeiro llega»).
+	Llega string `yaml:"llega"`
 }
 
 // EntrarRecurso es de dónde salen los datos para entrar por ssh a un

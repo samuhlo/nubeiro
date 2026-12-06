@@ -75,7 +75,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 - [ ] T16 · Arreglo ante un fallo — cuando un paso falla sin arreglo en `si_falla`, nubeiro propone uno con su porqué. Pedidos: P3. Blocked by: T13.
 
 ### B5 · resolver y encontrar
-- [ ] T17 · «¿Por qué no llego?» — sobre una máquina o un balanceador mira IP pública, regla del grupo, NACL, ruta, estado y salud del destino, y dice dónde se corta. Pedidos: P4. Blocked by: none.
+- [x] T17 · «¿Por qué no llego?» — `go test ./cmd/nubeiro -run Llega` y `-tags aws ./catalogo` en verde: `nubeiro llega <máquina> --puerto n` dice dónde se corta (encendida, sana, ip pública, ruta al internet gateway por la tabla de su subred o la principal, grupo de seguridad, nacl de ida y de vuelta) y `nubeiro llega <balanceador>` lo suyo (activo, listener, grupo, destinos sanos, contesta); cada fallo trae su pista con la orden que lo arregla. Son piezas que solo leen, señaladas desde el tipo de recurso (`llega:`). Contra una cuenta de verdad — espera: lab de Samu.
 - [x] T18 · Buscar con las palabras de AWS — `go test ./cmd/nubeiro -run Buscar` y `./internal/pantalla -run Buscar` en verde: `nubeiro buscar target group` da la receta `web-balanceada` (por lo que hacen sus pasos), la acción y el tipo de recurso, cada uno con cómo lanzarlo; sin tildes ni mayúsculas; `f` en la pantalla busca igual. Las palabras de la consola van en `proveedor.yaml`.
 - [ ] T19 · Catálogo de lo que viene — piezas y tipos de recurso básicos de RDS, DynamoDB e IAM. Pedidos: P4. Blocked by: none — en vivo espera: lab de Samu.
 

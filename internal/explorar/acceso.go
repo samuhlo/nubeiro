@@ -2,6 +2,7 @@ package explorar
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -56,41 +57,60 @@ func (e *ErrVarios) Error() string {
 	return fmt.Sprintf("hay %d que se llaman así: %s", len(e.IDs), strings.Join(e.IDs, ", "))
 }
 
-// Acceso busca por id o por nombre un recurso al que se pueda entrar.
-func (x *Explorador) Acceso(ctx context.Context, que string) (Acceso, error) {
-	sin := &ErrSinAcceso{Que: que, Titulo: "máquina", Tipo: "maquina"}
-	for _, tipo := range x.ordenados() {
-		r := x.Nube.Recursos[tipo].Valor
-		if r.Entrar == nil {
+// Hallar busca por id o por nombre un recurso entre los tipos que vale diga.
+// titulo es el del último tipo mirado, para decir qué no se encontró.
+func (x *Explorador) Hallar(ctx context.Context, que string, vale func(tipo string) bool) (tipo string, e Elemento, err error) {
+	sin := &ErrSinAcceso{Que: que, Titulo: "recurso"}
+	for _, t := range x.ordenados() {
+		if !vale(t) {
 			continue
 		}
-		sin.Titulo, sin.Tipo = r.Titulo, tipo
-		l, err := x.Lista(ctx, tipo, "")
+		sin.Titulo, sin.Tipo = x.Nube.Recursos[t].Valor.Titulo, t
+		// MOTIVO -> Un tipo que no se puede listar (sin permiso para ese
+		// servicio) no impide encontrar el recurso en otro.
+		l, err := x.Lista(ctx, t, "")
 		if err != nil {
-			return Acceso{}, err
+			continue
 		}
 		var hallados []Elemento
-		for _, e := range l.Elementos {
-			if e.ID == que {
-				hallados = []Elemento{e}
+		for _, el := range l.Elementos {
+			if el.ID == que {
+				hallados = []Elemento{el}
 				break
 			}
-			if e.Nombre == que {
-				hallados = append(hallados, e)
+			if el.Nombre == que {
+				hallados = append(hallados, el)
 			}
 		}
 		switch len(hallados) {
 		case 0:
-			continue
 		case 1:
+			return t, hallados[0], nil
 		default:
 			v := &ErrVarios{Que: que}
-			for _, e := range hallados {
-				v.IDs = append(v.IDs, e.ID)
+			for _, el := range hallados {
+				v.IDs = append(v.IDs, el.ID)
 			}
-			return Acceso{}, v
+			return "", e, v
 		}
-		e, en := hallados[0], r.Entrar
+	}
+	return "", e, sin
+}
+
+// Acceso busca por id o por nombre un recurso al que se pueda entrar.
+func (x *Explorador) Acceso(ctx context.Context, que string) (Acceso, error) {
+	tipo, e, err := x.Hallar(ctx, que, func(t string) bool { return x.Nube.Recursos[t].Valor.Entrar != nil })
+	if err != nil {
+		var sin *ErrSinAcceso
+		if errors.As(err, &sin) && sin.Tipo == "" {
+			sin.Titulo, sin.Tipo = "máquina", "maquina"
+		}
+		return Acceso{}, err
+	}
+	{
+		r := x.Nube.Recursos[tipo].Valor
+		en := r.Entrar
+
 		clave := texto(e.datos, en.Clave)
 		a := Acceso{Tipo: tipo, Titulo: r.Titulo, Servicio: r.Servicio, ID: e.ID, Nombre: e.Nombre,
 			Usuario: en.Usuario, Direccion: texto(e.datos, en.Direccion), Privada: texto(e.datos, en.Privada),
@@ -106,5 +126,4 @@ func (x *Explorador) Acceso(ctx context.Context, que string) (Acceso, error) {
 		}
 		return a, nil
 	}
-	return Acceso{}, sin
 }

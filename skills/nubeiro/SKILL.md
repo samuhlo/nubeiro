@@ -31,6 +31,8 @@ Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered
 
 ## Reference
 
+**When something does not answer.** `nubeiro llega <máquina o balanceador> --puerto <n> --json` walks the path from the user's machine inwards (running, public IP, route to an internet gateway, security group, network ACL; for a load balancer: active, listener, security group, healthy targets) and each failing line carries a hint with the command that fixes it. Run it before guessing.
+
 **Output.** Rows are `[ok] clave valor [origen]`; `[..]` is in progress, `[--]` is skipped or unknown, and failures are `[ERR] :: CODIGO :: clave: valor · reason: …` on stderr. Exit 0 is fine, 1 means something checked or done is wrong, 2 means the command was not understood. With `--json` every line is one JSON object with a `tipo` and nothing else is printed; `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar`, `--en-seco` and runs accept it.
 
 **Values.** Order of precedence: defaults, then `--variante`, then `--hoja`, then `--valor clave=dato`. A hoja with a key the receta lacks, or a value of the wrong type, fails with `HOJA_NO_VALE` and its line before anything runs.
