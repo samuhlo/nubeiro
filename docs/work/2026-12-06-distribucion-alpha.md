@@ -61,7 +61,7 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - [x] T12 · Publicación — run 47641693834 del tag `v0.1.0-alpha.1`: la matriz entera, `publish` y `pages` en verde; la release salió como prerelease y no como `latest`, con cinco adjuntos.
 - [x] T13 · Candidata — PR #1 integrada en `main` (`cea3165`) con sus cinco comprobaciones en verde, tras la revisión y sus correcciones. El recorrido en el Omarchy de Samu se hace ya con la versión publicada.
 - [x] T14 · `0.1.0-alpha.1` — https://github.com/samuhlo/nubeiro/releases/tag/v0.1.0-alpha.1; `curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash` instala la `0.1.0-alpha.1` en un hogar vacío de Omarchy y en un contenedor limpio de Arch con usuario sin privilegios (allí `doctor` dice que falta AWS CLI y la instalación termina bien); `gh attestation verify` acepta el binario, firmado por `publish.yml@refs/tags/v0.1.0-alpha.1`. Falta instalarla en el hogar real de Samu: lo hace él.
-- [ ] T15 · Aviso de versión nueva — la portada y `doctor` consultan las releases del canal sin bloquear, con caché de seis horas, y ofrecen actualizar. Sale en la alpha.2. Blocked by: T14.
+- [ ] T15 · Aviso de versión nueva — la portada y `doctor` consultan las releases del canal sin bloquear, con caché de seis horas, y ofrecen actualizar. No salió en la alpha.2, que se dedicó al instalador de AWS CLI y a la pantalla; queda para la siguiente. Blocked by: T14.
 
 ## Registro
 

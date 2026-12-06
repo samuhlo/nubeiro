@@ -3,7 +3,7 @@
 Estado: cerrado · Rama: interfaz-y-aws-cli · Tests: `scripts/check.sh`
 Autorización: construir el plan entero, T1 a T8 («Creo que todo lo que dices va por buen camino. Dale», 2026-12-06). Tags, release y fusión a `main` siguen esperando a que Samu los pida.
 Objetivo: que la pantalla de nubeiro se entienda sin tener fresco qué es cada cosa: organizada por servicio de AWS, con una ficha que explica lo señalado (qué es, qué crea, su esquema) y con los costes como herramienta propia.
-Siguiente: nada de este trabajo. Samu revisa la rama; fusionar, etiquetar y publicar la 0.1.0-alpha.2 espera a que lo pida.
+Siguiente: nada de este trabajo. Publicado en la 0.1.0-alpha.2.
 
 ## Pedidos
 
@@ -116,3 +116,4 @@ Commits: T1 `67627a5` · T2 `a898915` · T3 `8d05e4f` · T4 `577b16f` · T5 `a78
 - Decisión cambiada en T6: los cálculos se quedan en `recetas/` en vez de ir a `catalogo/aws/calculos/`. Variantes, copia propia al editar, validación y motor cuelgan de la lista de recetas; para quien usa nubeiro el cálculo ya no es una receta en ningún sitio, solo lo es su archivo.
 - Decisión cambiada en T4: en la ficha el esquema va delante de la explicación, porque en 24 filas es lo que no debe cortarse.
 - Queda pendiente, fuera de este trabajo: que Samu repase los textos del catálogo (88 descripciones, 34 «qué es», 13 esquemas), que no se han contrastado con él; el detalle de un recurso en Explorar sigue sin ficha ni ventana; `nubeiro ver` en modo plano sigue por grupo y no por servicio; la instalación de AWS CLI en macOS sigue sin ejecutarse en un Mac.
+- 2026-12-06 · Samu: «Ahora si que si. Fusiona a main y saca nueva version.» PR #7 integrada en `main` (`0f5aa63`) con sus seis comprobaciones en verde; antes hubo que arreglar una prueba que en macOS no encontraba `mkdir` (`0895e95`). Publicada la `0.1.0-alpha.2`: https://github.com/samuhlo/nubeiro/releases/tag/v0.1.0-alpha.2. Comprobado con lo publicado: su `install.sh` instala la `0.1.0-alpha.2` y AWS CLI 2.43.3 en un hogar vacío sin `aws`, `doctor` sale limpio, y la procedencia del binario verifica con `gh attestation verify`. El despliegue de Pages falló tres veces seguidas con «Deployment failed, try again later» y pasó al cuarto intento, minutos después, sin cambiar nada; para reintentar hubo que borrar antes el artefacto `github-pages` de la misma ejecución, que si no choca por nombre.
