@@ -1,0 +1,114 @@
+name: Candidata en cada plataforma
+# Reutilizable: la llaman check.yml (cada push y PR) y release.yml (un tag).
+# Construye una sola vez los bytes candidatos y los prueba en cada sistema.
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Construir y probar (linux-amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Formato, vet, pruebas y guiones
+        run: ./scripts/check.sh
+      - name: Construir los bytes candidatos
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./scripts/build-release.sh "$RELEASE_VERSION"
+      - name: Instalar por curl en un hogar vacío, actualizar, volver y desinstalar
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./scripts/installer-e2e.sh dist/releases "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate
+          path: dist/releases
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: Probar (darwin-arm64)
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Formato, vet, pruebas y guiones
+        run: ./scripts/check.sh
+      - uses: actions/download-artifact@v7
+        with:
+          name: candidate
+          path: candidate
+      - name: El mismo binario de macOS, instalado por curl en un hogar vacío
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./scripts/installer-e2e.sh candidate "$RELEASE_VERSION"
+
+  distros:
+    name: Sistema limpio (${{ matrix.distro }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: arch
+            image: archlinux:base
+          - distro: ubuntu
+            image: ubuntu:24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: candidate
+          path: candidate
+      - name: El mismo binario de Linux en un sistema limpio, con un usuario sin privilegios
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          DISTRO: ${{ matrix.distro }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}'
+          # Python solo lo usa el servidor de pruebas; el instalador pide bash, curl y certificados.
+          docker run --rm --init -e RELEASE_VERSION -e DISTRO -v "$PWD:/work:ro" "$IMAGE" bash -euc '
+            if [[ "$DISTRO" == arch ]]; then
+              pacman -Syu --noconfirm --needed bash curl ca-certificates python diffutils findutils shadow
+            else
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends curl ca-certificates python3 diffutils findutils passwd
+            fi
+            useradd --create-home tester
+            su -s /bin/bash tester -c '\''cd /work && ./scripts/installer-e2e.sh /work/candidate "$RELEASE_VERSION"'\''
+          '
+
+  catalogo-aws:
+    name: Catálogo contra el AWS CLI de Arch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cada orden del catálogo existe en el AWS CLI que instala Arch
+        run: |
+          docker pull archlinux:base
+          docker image inspect archlinux:base --format '{{index .RepoDigests 0}}'
+          docker run --rm --init -v "$PWD:/work:ro" archlinux:base bash -euc '
+            pacman -Syu --noconfirm --needed go aws-cli-v2
+            aws --version
+            cd /work
+            GOFLAGS=-buildvcs=false NUBEIRO_EXIGE_AWS=1 ./scripts/check-catalogo-aws.sh
+          '

@@ -1,0 +1,83 @@
+name: Publicar los adjuntos comprobados
+# Publica exactamente los bytes que pasó la candidata de la misma ejecución:
+# aquí no se construye nada.
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      prerelease:
+        required: true
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: candidate
+          path: candidate
+      - name: Solo lo que se publica, con sus sumas y su versión
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          mkdir release-assets
+          cp candidate/nubeiro-"$RELEASE_VERSION"-* candidate/install.sh release-assets/
+          (cd release-assets && sha256sum -c ./*.sha256)
+          grep -q "^bootstrap_tag=\"v$RELEASE_VERSION\"$" release-assets/install.sh
+          chmod 755 "release-assets/nubeiro-$RELEASE_VERSION-linux-amd64"
+          test "$("release-assets/nubeiro-$RELEASE_VERSION-linux-amd64" version)" = "nubeiro $RELEASE_VERSION"
+          ls -l release-assets
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: 'release-assets/*'
+      - name: Publicar exactamente esos adjuntos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          IS_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          flags=(--latest)
+          if [[ "$IS_PRERELEASE" == true ]]; then flags=(--prerelease --latest=false); fi
+          gh release create "$RELEASE_TAG" --verify-tag "${flags[@]}" \
+            --title "nubeiro $RELEASE_VERSION" --notes-file "docs/releases/$RELEASE_VERSION.md" release-assets/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: publicado
+          path: release-assets/install.sh
+          if-no-files-found: error
+  # La URL corta sirve el install.sh ya publicado, solo después de existir su release.
+  pages:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}install.sh
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: publicado
+          path: site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

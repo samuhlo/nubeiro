@@ -1,0 +1,43 @@
+name: Publicar una versión comprobada
+on:
+  push:
+    tags: ['v[0-9]*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      value: ${{ steps.version.outputs.value }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        name: El tag es la versión de VERSION y tiene sus notas
+        run: |
+          value="${GITHUB_REF_NAME#v}"
+          test "$value" = "$(cat VERSION)"
+          [[ "$value" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          test -s "docs/releases/$value.md"
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+          if [[ "$value" == *-* ]]; then echo 'prerelease=true'; else echo 'prerelease=false'; fi >> "$GITHUB_OUTPUT"
+  candidate:
+    needs: version
+    uses: ./.github/workflows/candidate.yml
+    with:
+      version: ${{ needs.version.outputs.value }}
+  publish:
+    needs: [version, candidate]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      pages: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      version: ${{ needs.version.outputs.value }}
+      tag: ${{ github.ref_name }}
+      prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
