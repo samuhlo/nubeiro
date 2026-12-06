@@ -1,0 +1,94 @@
+# nubeiro · resolver enunciados nuevos, con agentes y con IA dentro
+
+Estado: activo · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
+Autorización: plan y diseño (Samu, 2026-12-06: «Quiero que me hagas un plan», «me parecen bien tus recomendaciones»). La implementación empieza cuando Samu diga por dónde.
+Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
+Siguiente: que Samu diga si se empieza y confirme el orden; lo primero propuesto es T1 (la skill para n_ein) con T4 y T10.
+
+Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
+
+## Pedidos
+
+1. «que tan bueno va ser la herramienta para poder hacer ejercicios del estilo, sin instrucciones cuando me lo pidan en la practica» y «un plan de que pondrias para ayudar a montar y resolver estos ejercicios ( esto tambien valdra para casos reales )» → recetas, piezas, ejecuciones, limpiar, comprobar → el enunciado original de A1 (`MP5161_UD2_Actividad_A1_Enunciado.pdf`) se resuelve entero en el lab sin editar ningún YAML: «En ec2-web ampliar disco_aux de 8 a 12 GiB y cambiar a un tipo con más vCPU y RAM» cae en `ec2-web` y no en `ec2-base`; todo lo creado, con recetas y con piezas sueltas, se limpia con una sola orden y no queda nada.
+2. «Del 11 me parece muy importante ir haciendo una integracion entre nein y nubeiro, un mcp o una skill y que sepa como usarlo nein perfectamente, para desde nein pegarle un enunciado y que me sepa hacerlo» → modo plano, `--json`, una skill de n_ein → en n_ein, con el texto de un enunciado pegado, el agente lo parte en requisitos, enseña en seco qué receta, variante, valores y piezas usa para cada uno y qué queda a mano; tras el sí de Samu lo ejecuta, pasa `comprobar` y dice cómo limpiar. Probado con A1, el lab de UD4 («El lab es no guiado: el enunciado indica resultados y evidencias, no los comandos exactos») y A2. En un contexto real el agente no confirma por Samu.
+3. «podemos integrar la IA dentro de nubeiro, para ayudarme a montar recetas y resolver cosas» → `receta nueva`, la pantalla de valores, el fallo de un paso → desde un enunciado o una descripción, nubeiro propone una hoja de valores o una receta que pasa `receta comprobar`; ante un paso que falla, propone un arreglo. Nada se lanza sin la confirmación de siempre.
+4. «y en general, para facilitar la vida de uso» → explorador, acciones, búsqueda, catálogo → entrar en una máquina y copiarle ficheros con una orden; lo de dentro de la máquina que piden los enunciados (montar con fstab, crecer el sistema de archivos, carga de CPU) como piezas; «¿por qué no llego?» dice dónde se corta; se encuentra una acción buscando «target group».
+5. Practicar sin instrucciones (de la valoración, aceptado con «me parecen bien tus recomendaciones») → `comprobar` → un enunciado escrito como archivo, sin receta detrás, corrige lo montado a mano, por consola, por CLI o con nubeiro.
+
+Lo que ya existe y este trabajo toca, cada cosa con sus pruebas en verde: la salida plana (`[ok]   clave   valor   [origen]`, `[ERR] :: CODIGO :: …`, salida 0, 1 o 2) y los eventos de `--json` al ejecutar; que una pieza deja su ejecución y `limpiar <n>` borra solo lo de esa; `comprobar <receta|n>`; la pieza `ssm-orden`; la búsqueda `f`; y la receta `servidor-web` con sus variantes `practica-02` y `a1`, que tienen que seguir dando lo que dieron en el lab.
+
+Costuras de prueba:
+- El doble de «lanzar programa» de `internal/orden`. `ssh`, `scp` y el programa del agente son procesos, igual que `aws`: se prueban con respuestas grabadas, sin red.
+- El validador sobre el catálogo entero y `go test -tags aws ./catalogo` para toda pieza o receta nueva.
+- Las pantallas, pintadas una vez (`-once`).
+- La skill se prueba con un `aws` falso en el `PATH` (como ya se hizo con `a1`): el agente recorre un enunciado y se mira qué órdenes de nubeiro lanzó. Lo que solo confirma AWS va al lab de Samu y se apunta en la tarea.
+
+## Decisiones
+
+De Samu (2026-12-06):
+
+- nubeiro se usa en las prácticas y en los exámenes. La comprobación en la consola y las capturas son de Samu: nubeiro no las hace.
+- **La IA puede ir dentro de nubeiro.** «En ningun momento pone que no pueda usar la IA en ningun lado por lo que restringirla dentro de una herramienta que podria beneficiarse muchisimo de ella, es tonteria». Sale de «Nunca» en el brief.
+- La integración con n_ein es prioritaria: skill o MCP, lo que haga que n_ein lo maneje bien.
+- Se abre «lo que pasa dentro de las máquinas», solo para entrar, copiar y lanzar piezas cortas. nubeiro sigue sin gestionar la configuración de una máquina.
+- «encargo» para el conjunto de ejecuciones de un mismo ejercicio. Entra en el glosario con la tarea que lo construye.
+
+Propuestas aquí, abiertas a cambio:
+
+- **Dos sentidos, y se construyen por separado.** Un agente maneja nubeiro (n_ein → nubeiro) por la línea de órdenes, que ya es contrato. nubeiro llama a un agente (nubeiro → IA) para que le escriba archivos.
+- **Primero skill, y MCP solo si hace falta.** La salida plana y `--json` ya son el contrato para agentes; un MCP sería un segundo contrato que mantener. Se decide tras el ensayo con enunciados reales (T3): entra si el ensayo enseña algo que la skill no resuelve.
+- **La skill vive en este repositorio** y se instala en n_ein por enlace, como la del second brain: cambia con nubeiro y se prueba con él.
+- **El agente siempre va en seco primero.** Enseña el plan, espera el sí, ejecuta, comprueba. En un contexto real no pasa `--confirmar` por su cuenta.
+- **La lectura también en JSON.** Hoy `--json` solo vale al ejecutar una receta: `ver --json` da `OPCION_NO_VALE`, y `recetas` y `--en-seco` lo ignoran (mirado el 2026-12-06).
+- **La IA de dentro propone y nubeiro decide.** Lo que devuelve es un archivo (hoja de valores, receta, arreglo) que pasa el validador y `--en-seco`, y lo lanza la confirmación de siempre. No lanza órdenes a la nube por su cuenta. No se le mandan credenciales, claves privadas ni el contenido de `~/.aws`.
+- **El agente de dentro es un programa declarado**, como `aws` (ADR 0002 y 0005): nubeiro lo lanza como proceso y sigue siendo un binario sin SDK. Cuál y cómo, en T13, con su ADR.
+- **Lo de dentro de la máquina son piezas**, no un tipo de archivo nuevo: piezas cuya orden corre dentro, por SSM o por SSH. «guion» sigue siendo solo la receta exportada.
+- **El encargo no cambia qué es una ejecución.** Agrupa ejecuciones; cada una sigue pudiendo limpiarse sola.
+- **Diagnósticos y enunciados son comprobaciones en archivos**, sobre un recurso o sobre la cuenta. El motor sigue sin saber nada de AWS.
+
+Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); las capturas y la memoria; un motor de reconciliación; cualquier cosa que haga parecer iguales a las nubes.
+
+## Tareas
+
+### B1 · un agente maneja nubeiro
+- [ ] T1 · Skill de nubeiro para n_ein — con un enunciado pegado en n_ein, el agente propone en seco el plan requisito a requisito, lo ejecuta tras el sí, comprueba y dice cómo limpiar, usando la línea de órdenes de hoy. Pedidos: P2. Blocked by: none.
+- [ ] T2 · Lectura en JSON — `recetas`, `piezas`, `ver`, `ejecuciones`, `comprobar` y `--en-seco` contestan con `--json`, documentado como contrato. Pedidos: P2. Blocked by: none.
+- [ ] T3 · Ensayo con enunciados reales — A1, UD4 y A2 pegados en n_ein contra el lab; cada tropiezo queda como línea de la skill o como tarea nueva, y aquí se decide el MCP. Pedidos: P2. Blocked by: T1 — espera: lab de Samu.
+
+### B2 · un enunciado nuevo, a mano
+- [ ] T4 · Hoja de valores — los valores de una receta salen a un archivo, se rellenan de una vez y la receta se lanza con él. Pedidos: P1, P2. Blocked by: none.
+- [ ] T5 · Receta por tramos — una receta para en el paso que se diga y `seguir` la continúa; un paso puede ser «a mano» en mitad de la receta. Pedidos: P1. Blocked by: none.
+- [ ] T6 · Encargo en modo plano — abrir un encargo, lanzar dentro recetas y piezas, verlo, y limpiar, comprobar y exportar el guion de todo junto. Pedidos: P1. Blocked by: none.
+- [ ] T7 · Lo recién creado se propone — dentro de un encargo, la acción siguiente trae puesto lo que el encargo ya creó (su VPC, su máquina), con su origen a la vista. Pedidos: P1, P4. Blocked by: T6.
+- [ ] T8 · Encargo en pantalla — el encargo abierto en la línea de contexto, su ficha y su entrada en ejecuciones. Pedidos: P1. Blocked by: T6.
+- [ ] T9 · Orden libre apuntada — cualquier `aws …` lanzado dentro del encargo queda en su registro, con su `deshace` si se da. Pedidos: P1. Blocked by: T6.
+- [ ] T10 · A1 fiel a su enunciado — en `servidor-web`, ampliar el disco y cambiar el tipo se eligen sobre la base o sobre la copia, y el punto de montaje es un valor; `practica-02` y `a1` siguen dando lo mismo. Pedidos: P1. Blocked by: none — en vivo espera: lab de Samu.
+
+### B3 · dentro de la máquina
+- [ ] T11 · Entrar y copiar — una orden entra en una máquina con su clave, su usuario y su IP de ahora, saltando por el bastión si es privada; otra le copia ficheros; `v` enseña el `ssh` y el `scp`. Pedidos: P4. Blocked by: none.
+- [ ] T12 · Piezas de máquina — formatear y montar un disco con fstab por UUID, crecer el sistema de archivos y carga de CPU, lanzadas por SSM o por SSH desde un fichero de varias líneas, con lo que contestan. Pedidos: P4. Blocked by: T11.
+
+### B4 · IA dentro de nubeiro
+- [ ] T13 · Cómo llama nubeiro a un agente — qué programa, qué se le manda y qué no, y cómo se enseña en pantalla y en modo plano; con su ADR. Pedidos: P3. Blocked by: none.
+- [ ] T14 · Del enunciado a la hoja de valores — nubeiro lee un enunciado y propone receta, variante y hoja de valores, que se revisa antes de lanzar. Pedidos: P3. Blocked by: T13, T4.
+- [ ] T15 · Receta nueva desde una descripción — un borrador que pasa `receta comprobar` y se ve en seco. Pedidos: P3. Blocked by: T13.
+- [ ] T16 · Arreglo ante un fallo — cuando un paso falla sin arreglo en `si_falla`, nubeiro propone uno con su porqué. Pedidos: P3. Blocked by: T13.
+
+### B5 · resolver y encontrar
+- [ ] T17 · «¿Por qué no llego?» — sobre una máquina o un balanceador mira IP pública, regla del grupo, NACL, ruta, estado y salud del destino, y dice dónde se corta. Pedidos: P4. Blocked by: none.
+- [ ] T18 · Buscar con las palabras de AWS — «launch template» o «target group» encuentran su receta, su acción y su tipo de recurso, en pantalla y en modo plano. Pedidos: P4. Blocked by: none.
+- [ ] T19 · Catálogo de lo que viene — piezas y tipos de recurso básicos de RDS, DynamoDB e IAM. Pedidos: P4. Blocked by: none — en vivo espera: lab de Samu.
+
+### B6 · practicar
+- [ ] T20 · Simulacros — un enunciado como archivo, con sus requisitos y comprobaciones y sin receta, que `comprobar` corrige sobre lo montado como sea. Pedidos: P5. Blocked by: none.
+- [ ] T21 · Cronología de un escalado — alarmas y actividades de un auto scaling en orden, para leerlas o capturarlas. Pedidos: P4. Blocked by: none.
+
+## Orden sugerido
+
+T1, T4 y T10 primero: son lo que más acerca a «pegar un enunciado y que lo haga» con lo que ya hay. Después T3 en el lab, que dice qué falta de verdad. Luego T11, T5 y T6, y el resto por la frontera. El documento de v1 anota exámenes el 9 y 10 de diciembre: antes de esa fecha caben T1, T4, T10 y quizá T11; lo demás, después.
+
+## Registro
+
+- 2026-12-06 · Petición: «Quiero que mires las practicas que hice para el master en el secondbrain. De ellas salen las recetas. Pero me gustaria que me hicieras una valoracion, de que tan bueno va ser la herramienta para poder hacer ejercicios del estilo, sin instrucciones cuando me lo pidan en la practica. Quiero que me hagas un plan de que pondrias para ayudar a montar y resolver estos ejercicios ( esto tambien valdra para casos reales ) y en general, para facilitar la vida de uso.»
+- 2026-12-06 · Corrección: «Si, vamos suponer que se puede usar, es en parte porque lo estoy montando. Los ejercicios luego siempre piden comprobacion en consola, pero de eso ya me encargo yo. Por otro la me parecen bien tus recomendaciones. Del 11 me parece muy importante ir haciendo una integracion entre nein y nubeiro, un mcp o una skill y que sepa como usarlo nein perfectamente, para desde nein pegarle un enunciado y que me sepa hacerlo. Y por cierto, podemos integrar la IA dentro de nubeiro, para ayudarme a montar recetas y resolver cosas. En ningun momento pone que no pueda usar la IA en ningun lado por lo que restringirla dentro de una herramienta que podria beneficiarse muchisimo de ella, es tonteria». Cambia: la IA dentro pasa de «Nunca» a pedido; la integración con n_ein sube al principio; las evidencias de consola salen del plan y queda solo la cronología (T21).
+- 2026-12-06 · Valoración de partida, leyendo enunciados y memorias del vault (`07_Clases/02_Master_Nube`): nubeiro repite bien una práctica hecha y resuelve mal un enunciado nuevo. La receta es una secuencia fija (la variante `a1` amplía y cambia el tipo en la base, no en `ec2-web`, y monta en `/datos` en vez de `/mnt/disco_aux`: leído, no ejecutado); tres de los nueve requisitos de A1 se hacen dentro de la máquina; y la teoría nombra IAM, Lambda, CloudFront, DynamoDB, Route 53 y RDS, de los que el catálogo no tiene nada.
