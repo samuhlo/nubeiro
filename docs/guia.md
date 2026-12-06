@@ -112,6 +112,15 @@ nubeiro encargo cerrar             # lo siguiente ya no es suyo
 
 Cada ejecución sigue siendo la que era: se puede seguir, comprobar o limpiar sola.
 
+Para lo que el catálogo no tiene, una **orden libre** lanza cualquier orden de `aws` y la deja apuntada como una ejecución más, dentro del encargo abierto:
+
+```bash
+nubeiro orden --deshace "aws rds delete-db-instance --db-instance-identifier bd --skip-final-snapshot" \
+  -- aws rds create-db-instance --db-instance-identifier bd --db-instance-class db.t3.micro --engine mariadb …
+```
+
+Va al contexto y a la región de siempre (no hace falta `--profile` ni `--region`), con las opciones de una receta (`--si`, `--en-seco`, `--json`, `--region`). Con `--deshace`, `limpiar` sabe borrarla; sin él, queda apuntada pero se borra a mano.
+
 ## Explorar y actuar sobre lo que hay
 
 ```bash

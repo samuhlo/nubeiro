@@ -39,6 +39,6 @@ Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered
 
 **Learner Lab traps.** No role can be created: use `LabRole` and `LabInstanceProfile`. Only `us-east-1` and `us-west-2`. The key pair `vockey` exists only in `us-east-1`. Few instance types (t2.micro, t2.medium, t3.micro seen). The public IP changes on stop and start. The session lasts a few hours and its credentials change on restart.
 
-**What nubeiro does not hold.** A service with no receta or pieza (`nubeiro piezas --json` is the whole list) cannot be built with it: say so and give the user the `aws` commands instead of improvising a receta. Screenshots and the memoir are the user's.
+**What nubeiro does not hold.** For a service with no receta or pieza (`nubeiro piezas --json` is the whole list), say so and use a free order: `nubeiro orden --deshace "aws <how to delete it>" --si --json -- aws <servicio> <operación> …` runs that exact `aws` command in the current context and region (nubeiro adds the profile, region and output options itself: leave them out) and records it as an ejecución inside the open encargo, so `encargo limpiar` undoes it and `encargo guion` exports it. Show each free order to the user in the dry-run table first (`--en-seco`), like any other step. Screenshots and the memoir are the user's.
 
 **More.** `nubeiro ayuda` lists every command and option; `nubeiro receta guion <receta> --hoja <fichero>` exports the run as a bash script that works without nubeiro.

@@ -49,6 +49,10 @@ type app struct {
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
 
+	// piezaSuelta es una pieza montada al vuelo (una orden libre): se suma al
+	// catálogo mientras dura la orden.
+	piezaSuelta *archivo.Pieza
+
 	lector   *bufio.Reader
 	lectorDe io.Reader
 }
@@ -144,6 +148,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.skill(args[1:])
 	case "encargo":
 		return a.encargo(args[1:])
+	case "orden":
+		return a.orden(args[1:])
 	case "entrar":
 		return a.entrar(args[1:])
 	case "copiar":
@@ -191,6 +197,9 @@ func (a *app) ayuda() int {
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro piezas              lista las piezas: las acciones sueltas del menú «acciones»
   nubeiro pieza <nombre>      una sola acción, con las mismas opciones que receta
+  nubeiro orden -- aws …      lanza una orden de aws tal cual, para lo que el catálogo no tiene:
+                              queda apuntada como una ejecución (y dentro del encargo abierto)
+      --deshace "aws …"       cómo se deshace, para que limpiar la borre (se puede repetir)
   nubeiro coste               la calculadora: lista los cálculos de coste
   nubeiro coste <nombre>      pide las cantidades y calcula con la tarifa; no toca la nube
       --variante · --valor · --si · --ordenes (enseña las cuentas) · --informe
@@ -303,10 +312,16 @@ func (a *app) soloJSON(orden string, args []string) (bool, int) {
 // catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,
 // que ganan si se llaman igual.
 func (a *app) catalogo() *archivo.Catalogo {
-	return archivo.Cargar(
+	cat := archivo.Cargar(
 		archivo.Fuente{Nombre: "serie", FS: catalogo.FS, Raiz: "catalogo"},
 		archivo.Fuente{Nombre: "propia", FS: os.DirFS(a.rutas.Config), Raiz: a.conTilde(a.rutas.Config)},
 	)
+	if pz := a.piezaSuelta; pz != nil {
+		if n := cat.Nubes[pz.Proveedor]; n != nil {
+			n.Piezas[pz.Nombre] = archivo.Entrada[archivo.Pieza]{Valor: *pz, Nombre: pz.Nombre, Fuente: "al vuelo"}
+		}
+	}
+	return cat
 }
 
 // proveedores son los proveedores del catálogo, en orden.

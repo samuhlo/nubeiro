@@ -305,6 +305,11 @@ func (a *app) encargoComprobar(args []string) int {
 		if e.Estado == ejecucion.Limpiada {
 			continue
 		}
+		if e.Receta == ordenLibre {
+			// Una orden libre no sale de ninguna receta: no hay qué comprobar.
+			plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Nada, Clave: "ejecución " + e.Numero, Valor: e.Titulo + " · no trae comprobaciones"}})
+			continue
+		}
 		peor = max(peor, a.comprobar(append([]string{e.Numero}, opciones...)))
 	}
 	return peor

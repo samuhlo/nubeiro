@@ -746,6 +746,9 @@ func (a *app) seguir(args []string) int {
 	case ejecucion.Limpiada:
 		return a.fallo(1, "LIMPIADA", "ejecución", ej.Numero, "reason", "está limpiada; para volver a montarla, lanza la receta otra vez")
 	}
+	if ej.Receta == ordenLibre {
+		return a.fallo(1, "NO_SE_SIGUE", "ejecución", ej.Numero, "reason", "es una orden libre que falló: no creó nada; corrígela y vuelve a lanzarla")
+	}
 	nube := a.catalogo().Nubes[ej.Proveedor]
 	if nube == nil {
 		return a.fallo(1, "SIN_PROVEEDOR", "reason", "no hay proveedor «"+ej.Proveedor+"»")
