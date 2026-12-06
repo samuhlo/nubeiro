@@ -65,7 +65,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 - [x] T10 · A1 fiel a su enunciado — `go test ./catalogo -run 'A1|ServidorWeb'` y `-tags aws` en verde: con `cambios_en_copia` el disco se amplía y el tipo se cambia en la copia, después de lanzarla; el segundo disco se monta donde se diga, con xfs o ext4. `a1` contra `tests/aws-falso`: 25 de 25, `comprobar` da 12 GiB y t2.medium en la copia, y se limpia. `practica-02`, los valores por defecto y `a1` con los cambios en la base lanzan las mismas órdenes que antes. En el lab — espera: lab de Samu.
 
 ### B3 · dentro de la máquina
-- [ ] T11 · Entrar y copiar — una orden entra en una máquina con su clave, su usuario y su IP de ahora, saltando por el bastión si es privada; otra le copia ficheros; `v` enseña el `ssh` y el `scp`. Pedidos: P4. Blocked by: none.
+- [x] T11 · Entrar y copiar — `go test ./cmd/nubeiro -run 'Entrar|Copiar|SiSsh'` y `./internal/pantalla -run Entrar` en verde: `nubeiro entrar <máquina>` arma el ssh con el fichero de su par de claves (el de `vockey`, `labsuser.pem`; le cierra los permisos), su usuario y su ip; `--por` salta por otra; `-- orden` la lanza dentro; `nubeiro copiar` hace el scp; `e` en el explorador entra desde un recurso. Dice por qué no puede: parada, sin ip pública, sin clave, varias con ese nombre, ssh no conecta. Cómo se entra va en el tipo de recurso (`entrar:`), no en el motor. Contra una máquina de verdad — espera: lab de Samu.
 - [ ] T12 · Piezas de máquina — formatear y montar un disco con fstab por UUID, crecer el sistema de archivos y carga de CPU, lanzadas por SSM o por SSH desde un fichero de varias líneas, con lo que contestan. Pedidos: P4. Blocked by: T11.
 
 ### B4 · IA dentro de nubeiro

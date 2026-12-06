@@ -61,6 +61,9 @@ type Fuente interface {
 	NuevaReceta(nombre string) (*exec.Cmd, error)
 	// TrasEditar dice cómo ha quedado una receta.
 	TrasEditar(nombre string) string
+	// Entrar da la orden de ssh para entrar en un recurso (suelta la
+	// terminal) y cómo se enseña.
+	Entrar(region, id string) (*exec.Cmd, string, error)
 	// Explorador mira la cuenta del contexto actual en una región (vacía: la
 	// del contexto); da también la línea de contexto.
 	Explorador(region string) (x *explorar.Explorador, linea string, real bool, err error)

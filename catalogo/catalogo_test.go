@@ -175,6 +175,12 @@ func TestLasExpresionesDeLosRecursosCompilan(t *testing.T) {
 		for _, l := range r.Ver.Listas {
 			exprs = append(exprs, l.Elementos, l.Texto)
 		}
+		if en := r.Entrar; en != nil {
+			exprs = append(exprs, en.Direccion, en.Privada, en.Clave, en.Estado)
+			if en.Usuario == "" || en.Direccion == "" || len(en.Ficheros) == 0 {
+				t.Errorf("%s: a «entrar» le falta el usuario, la dirección o dónde buscar la clave", nombre)
+			}
+		}
 		for _, x := range exprs {
 			if x == "" {
 				continue

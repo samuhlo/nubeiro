@@ -467,6 +467,7 @@ Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nad
 ```
 
 - `→` salta al recurso relacionado. Así se recorre una infraestructura sin copiar ids.
+- `e` entra por ssh en el recurso, si su tipo dice cómo (una máquina): suelta la terminal, y al salir se vuelve aquí. Con las órdenes a la vista (`v`), al volver enseña el `ssh` que se usó. El pie solo ofrece `e entrar por ssh` en esos tipos.
 - Las acciones son las piezas que actúan sobre ese tipo de recurso. Cada tipo tiene las suyas:
 
   | Recurso | Acciones |
@@ -844,6 +845,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro receta hoja <nombre>` | escribe la hoja de valores de una receta o pieza, con `--variante` y `--valor` ya puestos; `-o fichero` |
 | `nubeiro piezas` | lista las piezas por servicio, cada una una vez, bajo el primero de los suyos: nombre, título, servicios, `sobre <tipo>` y `[serie]` o `[propia]` |
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
+| `nubeiro entrar <máquina> [--por <máquina>] [--usuario u] [--clave f] [-- orden…]` | entra por ssh en una máquina, dicha por su nombre o su id, con el fichero de su par de claves, su usuario y su ip de ahora; con `--por`, a través de otra que sí tiene ip pública; con `-- orden`, lanza esa orden dentro y vuelve. `--ordenes` enseña el `ssh`; `--en-seco` no entra. No deja ejecución |
+| `nubeiro copiar <máquina> <origen>… <destino>` | copia por scp con las mismas opciones; lo que está en la máquina empieza por `:` |
 | `nubeiro etiquetar <tipo> <id> clave=valor\|-clave` | pone o quita una etiqueta |
 | `nubeiro borrar <tipo> <id>` | borra un recurso tras escribir su nombre |
 | `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |

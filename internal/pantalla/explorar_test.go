@@ -36,7 +36,10 @@ borrar: aws ec2 delete-vpc --vpc-id {id}
 etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
 `
 
+// La subred hace aquí de tipo al que se entra por ssh (en el catálogo es la
+// máquina): lo que cuenta es que su archivo diga cómo.
 const subredEx = `recurso: subred
+entrar: { usuario: ec2-user, direccion: CidrBlock, ficheros: ["~/.ssh/{clave}.pem"] }
 titulo: subred
 plural: subredes
 grupo: redes
@@ -142,6 +145,29 @@ func TestExplorarTiposListaYRecurso(t *testing.T) {
 	teclaTodo(a, "enter")
 	if !strings.Contains(pantalla(a), "// 007  EXPLORAR · vpc · cloud-samu") {
 		t.Errorf("→ vuelve a la vpc:\n%s", pantalla(a))
+	}
+}
+
+func TestEntrarDesdeUnRecurso(t *testing.T) {
+	f := &conCuenta{}
+	a := abrir(t, f, "explorar")
+	teclaTodo(a, "enter")
+	teclaTodo(a, "enter")
+	// Una vpc no dice cómo se entra: ni lo ofrece ni lo intenta.
+	if strings.Contains(pantalla(a), "e entrar") {
+		t.Errorf("a una vpc no se entra:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "e")
+	if !strings.Contains(pantalla(a), "a esto no se entra") || f.entrado != "" {
+		t.Errorf("e en una vpc:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "enter")
+	if !strings.Contains(pantalla(a), "e entrar por ssh · B borrar · esc volver") {
+		t.Fatalf("la subred sí:\n%s", pantalla(a))
+	}
+	teclaTodo(a, "e")
+	if f.entrado != "|subnet-1" {
+		t.Errorf("entrado = %q", f.entrado)
 	}
 }
 

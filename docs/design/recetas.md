@@ -331,6 +331,23 @@ etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
 desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 ```
 
+- `entrar` dice cómo se entra por ssh a un recurso de ese tipo; solo lo lleva la máquina. Sus datos son expresiones sobre el elemento de la lista:
+
+  ```yaml
+  entrar:
+    usuario: ec2-user
+    direccion: PublicIpAddress
+    privada: PrivateIpAddress        # para entrar a través de otra máquina
+    clave: KeyName                   # el nombre de su par de claves
+    estado: State.Name
+    encendida: running               # el estado en el que se puede entrar
+    ficheros: ["~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem"]   # dónde buscar la clave privada
+    alias: { vockey: labsuser }      # un par cuyo fichero se llama de otra manera
+    si_parada: "arráncala con: nubeiro pieza maquina-arrancar --valor maquina_id={id} --si"
+    si_no_conecta: mira que su grupo de seguridad deje el 22 desde tu ip
+  ```
+
+  Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
 - `lista.desde: cluster-ecs` es para lo que AWS solo lista dentro de otro recurso (tareas por clúster, trabajos por cola): el explorador lista cada clúster y, dentro de cada uno, sus tareas con el filtro del `detalle` del clúster, que tiene que existir.

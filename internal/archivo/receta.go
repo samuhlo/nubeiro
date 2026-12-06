@@ -450,6 +450,29 @@ type Recurso struct {
 	Etiquetar    string `yaml:"etiquetar"`
 	Desetiquetar string `yaml:"desetiquetar"`
 	Explica      string `yaml:"explica"`
+	// Entrar dice cómo se entra por ssh a un recurso de este tipo (una
+	// máquina). Sin él, «nubeiro entrar» no lo ofrece.
+	Entrar *EntrarRecurso `yaml:"entrar"`
+}
+
+// EntrarRecurso es de dónde salen los datos para entrar por ssh a un
+// recurso: expresiones sobre su elemento de la lista.
+type EntrarRecurso struct {
+	Usuario   string `yaml:"usuario"`   // con quién se entra si no se dice otro
+	Direccion string `yaml:"direccion"` // la dirección pública
+	Privada   string `yaml:"privada"`   // la privada, para entrar a través de otra máquina
+	Clave     string `yaml:"clave"`     // el nombre de su par de claves
+	Estado    string `yaml:"estado"`
+	Encendida string `yaml:"encendida"` // el estado en el que se puede entrar
+	// Ficheros son los sitios donde buscar la clave privada; «{clave}» es el
+	// nombre del par (o su alias).
+	Ficheros []string `yaml:"ficheros"`
+	// Alias: un par de claves cuyo fichero se llama de otra manera.
+	Alias map[string]string `yaml:"alias"`
+	// SiParada y SiNoConecta son la pista que se da en cada caso; «{id}» es
+	// el recurso.
+	SiParada    string `yaml:"si_parada"`
+	SiNoConecta string `yaml:"si_no_conecta"`
 }
 
 // VerRecurso dice cómo traer un recurso y qué enseñar de él.

@@ -423,6 +423,19 @@ func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
 // TrasEditar dice cómo ha quedado una receta.
 func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
 
+// Entrar arma el ssh a un recurso y deja listas sus claves.
+func (f *fuente) Entrar(region, id string) (*exec.Cmd, string, error) {
+	ac, err := f.a.prepararAcceso(id, "entrar", opcionesEntrar{region: region})
+	if err != nil {
+		return nil, "", err
+	}
+	if err := f.a.dejarEntrar(ac); err != nil {
+		return nil, "", err
+	}
+	args := append(append([]string{}, ac.opcion...), ac.destino)
+	return exec.Command("ssh", args...), orden.Mostrar(append([]string{"ssh"}, args...), nil), nil
+}
+
 func (f *fuente) Explorador(region string) (*explorar.Explorador, string, bool, error) {
 	h, err := f.a.hogar()
 	if err != nil {

@@ -108,6 +108,18 @@ nubeiro etiquetar vpc vpc-0a1b2c3d Proyecto=web -Borrador   # pone y quita etiqu
 nubeiro borrar vpc vpc-0a1b2c3d   # tras escribir su nombre (--confirmar <nombre>)
 ```
 
+## Entrar en una máquina
+
+```bash
+nubeiro entrar ec2-web                              # ssh con su clave, su usuario y su ip de ahora
+nubeiro entrar ec2-web -- systemctl is-active httpd # lanza esa orden dentro y vuelve
+nubeiro entrar ec2-privada --por ec2-publica        # sin ip pública: salta a través de otra
+nubeiro copiar ec2-web index.html styles.css :/home/ec2-user/   # lo que está en la máquina empieza por «:»
+nubeiro copiar ec2-web :/var/log/cloud-init-output.log .
+```
+
+La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
+
 ## Comprobar
 
 ```bash

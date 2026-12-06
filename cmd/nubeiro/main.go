@@ -142,6 +142,10 @@ func (a *app) ejecutar(args []string) int {
 		return a.tarifa(args[1:])
 	case "skill":
 		return a.skill(args[1:])
+	case "entrar":
+		return a.entrar(args[1:])
+	case "copiar":
+		return a.copiar(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
 	case "volver":
@@ -194,6 +198,12 @@ func (a *app) ayuda() int {
 // revisar
   nubeiro ver [tipo] [id]     explora lo que hay: tipos, recursos de un tipo, o uno
       --region r · --mias · --ordenes
+  nubeiro entrar <máquina>    entra por ssh con su clave, su usuario y su ip de ahora
+      --por <máquina>         a través de otra, si no tiene ip pública
+      --usuario u · --clave <fichero> · --ordenes · --en-seco
+      -- <orden>              lanza esa orden dentro en vez de abrir una sesión
+  nubeiro copiar <máquina> <origen>… <destino>
+                              copia por scp; lo que está en la máquina empieza por «:»
   nubeiro etiquetar <tipo> <id> clave=valor|-clave
   nubeiro borrar <tipo> <id>  tras escribir su nombre (--confirmar <nombre>)
   nubeiro comprobar <receta|n> pasa las comprobaciones contra lo que hay en la cuenta
