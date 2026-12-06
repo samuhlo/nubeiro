@@ -55,6 +55,7 @@ nubeiro emulador parar            # lo creado se pierde: vive en memoria
 - Se para solo tras una hora sin usarlo. Parado, las órdenes fallan con `EMULADOR_PARADO` y dicen cómo arrancarlo.
 - No hay máquinas de verdad: las IP que da son inventadas y en internet son de otro. Por eso `entrar`, `copiar` y las comprobaciones que piden una web no se lanzan ahí: quedan «a mano».
 - No niega nada por permisos ni separa regiones. Que algo pase en el emulador no prueba que el lab lo permita.
+- Qué recetas pasan ahí enteras y por qué no las demás está en [`docs/emulador.md`](emulador.md). Para practicar sin lab, un simulacro también vale: `nubeiro simulacro red-con-bastion`, lo montas en el emulador y `--corregir` lo corrige ahí.
 
 ## Buscar
 
