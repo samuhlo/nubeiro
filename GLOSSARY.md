@@ -26,6 +26,9 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **calculadora** — la parte de nubeiro que estima costes: una entrada propia del menú y `nubeiro coste`. Enseña los cálculos, que no son recetas para quien usa nubeiro ni dejan ejecución.
 - **cálculo** — paso que multiplica cantidades por una tarifa, y también el archivo cuyos pasos son todos así (`coste-s3`), que es lo que ofrece la calculadora. No toca la nube. Sus **escenarios** son alternativas que se comparan (clases de almacenamiento), no se suman.
 - **explica** — el texto de un paso que dice qué es y por qué se hace.
+- **ficha** — lo que la pantalla enseña a la derecha de una lista sobre lo señalado: qué es, sin pulsar nada. La hay de receta, de servicio, de acción, de tipo de recurso, de ejecución y de cada entrada del inicio.
+- **esquema** — el dibujo, en texto, de lo que monta una receta. Está en su archivo y se ve en su ficha, al leerla y en el informe.
+- **módulo** — la asignatura de la que sale una receta: lo primero de su `origen` (`MP5163`, `AWS Academy`). Es una de las maneras de agrupar las recetas.
 - **guion** — una receta exportada como bash con AWS CLI, que corre sin nubeiro.
 - **mías** — recursos creados en una ejecución de nubeiro.
 - **modo plano** — lo mismo sin pantalla completa, línea a línea.

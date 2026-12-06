@@ -20,7 +20,7 @@
   <code style="color:#737373;">// el que lleva las nubes //</code>
 
   <br /><br />
-  <img src="docs/assets/portada.svg" alt="Inicio de nubeiro: el menú en tres secciones (montar, revisar, ajustes) con recetas, acciones, explorar, comprobar, ejecuciones, contexto y sistema, y el estado de cada una" width="560" />
+  <img src="docs/assets/portada.svg" alt="Inicio de nubeiro: a la izquierda el menú (recetas, acciones, calculadora, explorar, comprobar, ejecuciones, contexto y sistema) con el estado de cada entrada; a la derecha, la ficha de la señalada" width="560" />
 
   <br />
 </div>
@@ -59,11 +59,11 @@ nubeiro guarda cada práctica como una receta. Pide solo lo que cambia, hace el 
 | PIEZA | QUÉ ES |
 | :--- | :--- |
 | **Contextos** | Dónde caen las operaciones: un perfil de AWS CLI con su región. Learner Lab pegando las credenciales, SSO o una cuenta propia. Un contexto real avisa y pide confirmación. |
-| **Recetas y piezas** | Una práctica entera o una sola operación. Valores por defecto, patrones de nombres, variantes guardadas y reanudación desde el paso que falló. |
-| **Explorar** | Lo que hay en la cuenta por tipo de recurso, con lo que tiene relacionado, y acciones sobre ello: etiquetar, cambiar, borrar. |
+| **Recetas y acciones** | Una práctica entera o una sola operación, ordenadas por servicio de AWS. Cada receta dice qué servicios usa y lleva su esquema; cada acción, qué hace. Valores por defecto, patrones de nombres, variantes guardadas y reanudación desde el paso que falló. |
+| **Explorar** | Lo que hay en la cuenta por servicio y tipo de recurso, con qué es cada cosa, lo que tiene relacionado y acciones sobre ello: etiquetar, cambiar, borrar. |
 | **Comprobar** | Las comprobaciones de una receta contra lo que hay en la cuenta, aunque se haya montado a mano. Con informe. |
 | **Enseñar** | Las órdenes de cualquier paso, su explicación, la receta como documento o como guion de bash que corre sin nubeiro. |
-| **Costes** | Cantidades por tarifas de lista, comparando alternativas. Empieza por S3. |
+| **Calculadora** | Cuánto cuesta algo al mes: cantidades por tarifas de lista, comparando alternativas. No toca la nube. Empieza por S3. |
 
 ---
 

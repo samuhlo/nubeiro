@@ -116,7 +116,7 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
 
 ```
   nubeiro   contexto        academy · us-east-1 · 4712…8830 · 3 h 12 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 001  CONTEXTO
 
@@ -167,7 +167,7 @@ Con `v` en «identidad»:
 
 ```
   nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 002  RECETAS · por tema
 
@@ -398,7 +398,7 @@ Es la pantalla a la que llega la calculadora (014). No hay «va a crear» ni nad
 
 ```
   nubeiro   explorar        academy · us-east-1 · 4712…8830 · 2 h 58 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 007  EXPLORAR · us-east-1
 
@@ -669,7 +669,7 @@ Lo que mira `nubeiro doctor`, en pantalla, y cómo arreglarlo sin salir.
 
 ```
   nubeiro   sistema         academy · us-east-1 · 4712…8830 · 2 h 30 min
-  recetas · acciones · explorar · comprobar · ejecuciones · contexto · sistema
+  recetas acciones calculadora explorar comprobar ejecuciones contexto sistema
 
   // 012  SISTEMA
 
