@@ -12,7 +12,8 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 ## Where things are
 
 - `docs/design/nubeiro.md`: goal, decisions, scope. Read before proposing features.
-- `docs/design/recetas.md`: the file format of recipes, pieces, resource types, price lists and AI engines (`catalogo/ia.yaml`). Read before editing anything under `catalogo/`.
+- `docs/design/recetas.md`: the file format of recipes, pieces, resource types and price lists. Read before editing anything under `catalogo/aws/`. It is embedded and sent whole to the AI that writes a recipe: keep it about recipes.
+- `docs/design/motores.md`: the format of `catalogo/ia.yaml`, the AI engines. Read before editing it.
 - `docs/design/terminal.md`: every screen. Read before changing `internal/pantalla` or `internal/plano`.
 - `docs/distribucion.md`: versions, channels, installer, release procedure. Read before touching `VERSION`, tags or `.github/workflows`.
 - `docs/adr/`: decisions in force. `docs/work/`: open and closed jobs.

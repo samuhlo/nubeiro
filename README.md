@@ -197,6 +197,7 @@ Cada push y cada PR repiten esas comprobaciones en Ubuntu, macOS y contenedores 
 | [docs/design/nubeiro.md](docs/design/nubeiro.md) | Objetivo, decisiones, forma, horizonte y criterios de éxito |
 | [docs/design/terminal.md](docs/design/terminal.md) | Cómo se ve cada pantalla |
 | [docs/design/recetas.md](docs/design/recetas.md) | El formato de los archivos de recetas, piezas y recursos |
+| [docs/design/motores.md](docs/design/motores.md) | El formato de los motores de IA (`ia.yaml`) |
 | [docs/design/catalogo.md](docs/design/catalogo.md) | Todo el curso convertido en recetas, variantes y piezas |
 | [docs/adr/](docs/adr/) | Go · AWS CLI · archivos · primero mi sistema · proveedores · instalador |
 | [docs/work/](docs/work/) | Los trabajos abiertos, tarea a tarea |
