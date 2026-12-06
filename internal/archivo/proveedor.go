@@ -32,6 +32,9 @@ type Proveedor struct {
 	// Servicios son los servicios de la nube como los enseña su consola, en
 	// el orden en que se listan (ver servicios.go).
 	Servicios []Servicio `yaml:"servicios"`
+	// Palabras son las de la consola del proveedor y cómo dice eso el
+	// catálogo («target group: grupo de destino»), para buscar con ellas.
+	Palabras map[string]string `yaml:"palabras"`
 	// Instalacion dice cómo instala nubeiro el programa cuando falta, por
 	// plataforma («linux-amd64», «darwin-arm64»).
 	Instalacion map[string]InstalacionPrograma `yaml:"instalacion"`

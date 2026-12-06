@@ -423,6 +423,16 @@ func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
 // TrasEditar dice cómo ha quedado una receta.
 func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
 
+// Coincide busca como «nubeiro buscar»: con las palabras del catálogo o con
+// las de la consola del proveedor.
+func (f *fuente) Coincide(texto, buscado string) bool {
+	provs, err := f.a.proveedores()
+	if err != nil || len(provs) == 0 {
+		return archivo.Proveedor{}.Coincide(texto, buscado)
+	}
+	return provs[0].Coincide(texto, buscado)
+}
+
 // Entrar arma el ssh a un recurso y deja listas sus claves.
 func (f *fuente) Entrar(region, id string) (*exec.Cmd, string, error) {
 	ac, err := f.a.prepararAcceso(id, "entrar", opcionesEntrar{region: region})

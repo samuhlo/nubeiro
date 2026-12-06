@@ -150,6 +150,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.encargo(args[1:])
 	case "orden":
 		return a.orden(args[1:])
+	case "buscar":
+		return a.buscar(args[1:])
 	case "entrar":
 		return a.entrar(args[1:])
 	case "copiar":
@@ -176,6 +178,8 @@ func (a *app) ayuda() int {
       -once                   pinta una vez y sale
 
 // montar
+  nubeiro buscar <texto>      busca en recetas, acciones y tipos de recurso a la vez; vale
+                              «target group» y vale «grupo de destino» (--json)
   nubeiro recetas             lista las recetas, con los servicios que usa cada una
       --por tema|modulo|servicio  agrupadas por tema (lo normal), por módulo o por servicio
   nubeiro receta <nombre>     pregunta los valores, enseña lo que va a pasar y lo hace

@@ -76,7 +76,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 
 ### B5 · resolver y encontrar
 - [ ] T17 · «¿Por qué no llego?» — sobre una máquina o un balanceador mira IP pública, regla del grupo, NACL, ruta, estado y salud del destino, y dice dónde se corta. Pedidos: P4. Blocked by: none.
-- [ ] T18 · Buscar con las palabras de AWS — «launch template» o «target group» encuentran su receta, su acción y su tipo de recurso, en pantalla y en modo plano. Pedidos: P4. Blocked by: none.
+- [x] T18 · Buscar con las palabras de AWS — `go test ./cmd/nubeiro -run Buscar` y `./internal/pantalla -run Buscar` en verde: `nubeiro buscar target group` da la receta `web-balanceada` (por lo que hacen sus pasos), la acción y el tipo de recurso, cada uno con cómo lanzarlo; sin tildes ni mayúsculas; `f` en la pantalla busca igual. Las palabras de la consola van en `proveedor.yaml`.
 - [ ] T19 · Catálogo de lo que viene — piezas y tipos de recurso básicos de RDS, DynamoDB e IAM. Pedidos: P4. Blocked by: none — en vivo espera: lab de Samu.
 
 ### B6 · practicar

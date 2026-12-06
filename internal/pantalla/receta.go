@@ -203,7 +203,7 @@ func (v *Recetas) visibles() []FilaReceta {
 	}
 	var out []FilaReceta
 	for _, f := range fs {
-		if strings.Contains(strings.ToLower(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.OrigenEntero+" "+f.Origen+" "+strings.Join(f.Servicios, " ")), strings.ToLower(v.buscar)) {
+		if coincide(f.Nombre+" "+f.Titulo+" "+f.Resumen+" "+f.Describe+" "+f.OrigenEntero+" "+f.Origen+" "+strings.Join(f.Servicios, " "), v.buscar) {
 			out = append(out, f)
 		}
 	}

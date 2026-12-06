@@ -5,6 +5,49 @@ version_minima: "2.15"
 version:
   orden: aws --version
   patron: 'aws-cli/([0-9.]+)'
+# cómo llama la consola de AWS a lo que el catálogo dice en castellano: con
+# esto, buscar «target group» encuentra «grupo de destino».
+palabras:
+  instance: máquina
+  ec2 instance: máquina
+  security group: grupo de seguridad
+  sg: grupo de seguridad
+  subnet: subred
+  route table: tabla de rutas
+  elastic ip: ip elástica
+  eip: ip elástica
+  key pair: par de claves
+  volume: volumen
+  ebs: volumen
+  snapshot: instantánea
+  image: imagen
+  ami: imagen
+  launch template: plantilla
+  load balancer: balanceador
+  alb: balanceador
+  target group: grupo de destino
+  asg: auto scaling
+  scaling policy: política
+  alarm: alarma
+  tag: etiqueta
+  task definition: definición de tarea
+  task: tarea
+  repository: repositorio
+  access point: access point
+  job queue: cola
+  job definition: definición de trabajo
+  compute environment: entorno
+  schedule: programación
+  lifecycle: ciclo de vida
+  replication: replicación
+  versioning: versionado
+  static website: web
+  topic: tema
+  budget: presupuesto
+  resize: ampliar
+  mount: montar
+  filesystem: sistema de archivos
+
 # cómo instala nubeiro AWS CLI cuando falta: como usuario, sin sudo, en su
 # carpeta y con los enlaces junto al de nubeiro. Es el instalador oficial, con
 # las opciones de «instalar sin sudo» de su documentación. «{descarga}» es lo

@@ -158,8 +158,19 @@ type App struct {
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
+// coincide es cómo buscan las listas (f): sin tildes ni mayúsculas y, si la
+// fuente lo sabe, con las palabras de la consola del proveedor («target
+// group» encuentra «grupo de destino»).
+var coincide = archivo.Proveedor{}.Coincide
+
 func Nueva(f Fuente, vista string) (*App, error) {
 	a := &App{F: f, Ancho: 80, Alto: 24}
+	coincide = archivo.Proveedor{}.Coincide
+	if c, ok := f.(interface {
+		Coincide(texto, buscado string) bool
+	}); ok {
+		coincide = c.Coincide
+	}
 	v, err := a.vista(vista)
 	if err != nil {
 		return nil, err

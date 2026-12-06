@@ -596,6 +596,17 @@ instalacion:
 
 En `escribe` y en `ordenes`, `{descarga}` es lo descargado (la carpeta, si era un zip), `{carpeta}` donde queda instalado (`~/.local/share/nubeiro/programas/<programa>`), `{enlaces}` donde van los enlaces (`~/.local/bin`) y `{fichero}` el fichero de `escribe`. Al terminar tiene que haber en `{enlaces}` un enlace con el nombre del programa que apunte a `{carpeta}`; si no, la instalación cuenta como fallida y no deja nada.
 
+Y cómo llama su consola a las cosas, para buscar con esas palabras:
+
+```yaml
+palabras:
+  target group: grupo de destino
+  launch template: plantilla
+  key pair: par de claves
+```
+
+Al buscar, cada palabra de la izquierda que esté en lo buscado se cambia por la de la derecha, que es como lo dice el catálogo. Sin tildes ni mayúsculas.
+
 ## Cómo se comprueba
 
 «Comprobar» (de una ejecución o de una receta contra lo que hay, aunque se montara a mano):

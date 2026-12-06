@@ -269,6 +269,30 @@ func TestRecetasPorModuloYPorServicio(t *testing.T) {
 	}
 }
 
+// palabrasDeFuera es una fuente que sabe cómo llama la consola a las cosas.
+type palabrasDeFuera struct{ conReceta }
+
+func (f *palabrasDeFuera) Coincide(texto, buscado string) bool {
+	return archivo.Proveedor{Palabras: map[string]string{"server": "servidor"}}.Coincide(texto, buscado)
+}
+
+func TestBuscarSinTildesYConLasPalabrasDeLaConsola(t *testing.T) {
+	a := abrir(t, &palabrasDeFuera{}, "recetas")
+	for _, l := range []string{"f", "s", "e", "r", "v", "e", "r", "enter"} {
+		teclaTodo(a, l)
+	}
+	if p := pantalla(a); !strings.Contains(p, "servidor web") || strings.Contains(p, "peering") {
+		t.Errorf("«server» encuentra «servidor web»:\n%s", p)
+	}
+	b := abrir(t, &conReceta{}, "recetas")
+	for _, l := range []string{"f", "P", "Ú", "B", "L", "I", "C", "A", "enter"} {
+		teclaTodo(b, l)
+	}
+	if p := pantalla(b); !strings.Contains(p, "red pública y privada") || strings.Contains(p, "servidor web") {
+		t.Errorf("sin mirar tildes ni mayúsculas:\n%s", p)
+	}
+}
+
 func TestBuscarReceta(t *testing.T) {
 	a := abrir(t, &conReceta{}, "recetas")
 	for _, l := range []string{"f", "w", "e", "b", "enter"} {

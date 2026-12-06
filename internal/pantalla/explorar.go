@@ -139,7 +139,7 @@ func (v *ExplorarTipos) visibles() []explorar.TipoResumen {
 	}
 	var out []explorar.TipoResumen
 	for _, t := range v.tipos {
-		if strings.Contains(strings.ToLower(t.Plural+" "+t.Titulo+" "+t.Resumen), strings.ToLower(v.buscar)) {
+		if coincide(t.Nombre+" "+t.Plural+" "+t.Titulo+" "+t.Resumen, v.buscar) {
 			out = append(out, t)
 		}
 	}

@@ -37,6 +37,15 @@ nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y 
 
 `--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
 
+## Buscar
+
+```bash
+nubeiro buscar target group      # recetas, acciones y tipos de recurso que tienen que ver
+nubeiro buscar ampliar disco
+```
+
+Vale con las palabras de la consola de AWS («target group», «launch template», «key pair») y con las del catálogo («grupo de destino»), sin mirar tildes ni mayúsculas. Cada línea dice cómo lanzarlo. En la pantalla, `f` busca igual en las listas.
+
 ## Recetas: una práctica entera
 
 ```bash
