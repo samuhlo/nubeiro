@@ -11,9 +11,9 @@ if [ "{montar_disco}" = "sí" ]; then
     for i in $(seq 60); do
       for d in /dev/nvme1n1 /dev/xvdf /dev/sdf; do
         if [ -b "$d" ]; then
-          blkid "$d" >/dev/null || mkfs.xfs "$d"
+          blkid "$d" >/dev/null || mkfs.{disco_fs} "$d"
           mkdir -p "{disco_punto}"
-          echo "UUID=$(blkid -s UUID -o value "$d") {disco_punto} xfs defaults,nofail 0 2" >> /etc/fstab
+          echo "UUID=$(blkid -s UUID -o value "$d") {disco_punto} {disco_fs} defaults,nofail 0 2" >> /etc/fstab
           mount -a
           exit 0
         fi

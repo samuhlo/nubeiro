@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+# =============================================================================
+# [FLOW] AWS FALSO
+# Un «aws» de mentira para ensayar una receta entera, o a un agente que maneja
+# nubeiro, sin cuenta ni red. Se pone el primero en el PATH. Contesta lo justo
+# para que el motor avance: la cuenta está vacía (lo que se busca por nombre
+# no existe), lo que se crea recibe un id nuevo y lo que se lee por id sale
+# con datos. Apunta cada orden en $AWS_FALSO_DIR/ordenes.log.
+#
+#   AWS_FALSO_DIR   carpeta de estado (obligatoria): contador, discos, tipos
+#   AWS_FALSO_FALLA «ec2 run-instances=UnauthorizedOperation» hace fallar esa
+#                   operación con ese código, para ensayar un fallo y seguir
+# =============================================================================
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+carpeta = os.environ.get("AWS_FALSO_DIR")
+if not carpeta:
+    sys.exit("aws falso: falta AWS_FALSO_DIR")
+os.makedirs(carpeta, exist_ok=True)
+ruta_estado = os.path.join(carpeta, "estado.json")
+try:
+    with open(ruta_estado) as f:
+        estado = json.load(f)
+except FileNotFoundError:
+    estado = {"n": 0, "discos": {}, "tipos": {}}
+
+with open(os.path.join(carpeta, "ordenes.log"), "a") as f:
+    f.write("aws " + " ".join(args) + "\n")
+
+
+def guardar():
+    with open(ruta_estado, "w") as f:
+        json.dump(estado, f)
+
+
+def nuevo(prefijo):
+    estado["n"] += 1
+    guardar()
+    return "%s-%04d" % (prefijo, estado["n"])
+
+
+def opcion(nombre, defecto=""):
+    return args[args.index(nombre) + 1] if nombre in args else defecto
+
+
+def decir(dato):
+    print(json.dumps(dato))
+    sys.exit(0)
+
+
+if args[:1] == ["--version"]:
+    print("aws-cli/2.37.9 Python/3.13.7 Linux/6.0 exe/x86_64")
+    sys.exit(0)
+if args[:2] == ["configure", "list-profiles"]:
+    print("academy")
+    sys.exit(0)
+if args[:2] == ["configure", "get"]:
+    if args[2] == "region":
+        print("us-east-1")
+        sys.exit(0)
+    sys.exit(1)
+
+servicio, operacion = (args + ["", ""])[:2]
+clave = servicio + " " + operacion
+
+# BLINDAJE -> El fallo pedido va antes que nada: es lo que se quiere ensayar.
+for par in filter(None, os.environ.get("AWS_FALSO_FALLA", "").split(",")):
+    cual, _, codigo = par.partition("=")
+    if cual == clave:
+        sys.stderr.write("\nAn error occurred (%s) when calling the operation: aws falso\n" % codigo)
+        sys.exit(254)
+
+if operacion == "wait":
+    sys.exit(0)
+if clave == "sts get-caller-identity":
+    decir({"Account": "471200008830", "Arn": "arn:aws:sts::471200008830:assumed-role/voclabs/user3141592"})
+
+# Al limpiar, un grupo de seguridad espera a que ninguna tarjeta de red lo use.
+if clave == "ec2 describe-network-interfaces":
+    decir({"NetworkInterfaces": []})
+
+# Lo que se busca con filtros no existe, salvo lo que la cuenta trae de serie.
+filtros = " ".join(args)
+de_serie = "is-default" in filtros or "default-for-az" in filtros
+if "--filters" in args and not de_serie:
+    decir({})
+
+if clave == "ec2 modify-volume":
+    estado["discos"][opcion("--volume-id")] = int(opcion("--size", "8"))
+    guardar()
+    decir({})
+if clave == "ec2 modify-instance-attribute":
+    if "--instance-type" in args:
+        estado["tipos"][opcion("--instance-id")] = opcion("--instance-type").removeprefix("Value=")
+        guardar()
+    decir({})
+if clave == "ec2 create-volume":
+    disco = nuevo("vol")
+    estado["discos"][disco] = int(opcion("--size", "8"))
+    guardar()
+    decir({"VolumeId": disco})
+if clave == "ec2 run-instances":
+    maquina = nuevo("i")
+    estado["tipos"][maquina] = opcion("--instance-type", "t3.micro")
+    guardar()
+    decir({"Instances": [{"InstanceId": maquina}]})
+if clave == "ec2 describe-instances":
+    maquina = opcion("--instance-ids", "i-0000")
+    decir({"Reservations": [{"Instances": [{
+        "InstanceId": maquina, "InstanceType": estado["tipos"].get(maquina, "t3.micro"),
+        "PrivateIpAddress": "172.31.0.10", "PublicIpAddress": "198.51.100.10",
+        "State": {"Name": "running"},
+        "BlockDeviceMappings": [
+            {"DeviceName": "/dev/xvda", "Ebs": {"VolumeId": "vol-raiz-" + maquina}},
+            {"DeviceName": "/dev/sdf", "Ebs": {"VolumeId": "vol-sdf-" + maquina}},
+        ]}]}]})
+if clave == "ec2 describe-volumes":
+    disco = opcion("--volume-ids", "vol-0000")
+    decir({"Volumes": [{"VolumeId": disco, "State": "in-use", "Size": estado["discos"].get(disco, 8)}]})
+
+respuestas = {
+    "ec2 describe-vpcs": {"Vpcs": [{"VpcId": "vpc-serie", "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
+    "ec2 describe-subnets": {"Subnets": [{"SubnetId": "subnet-serie", "CidrBlock": "172.31.0.0/20"}]},
+    "ec2 create-vpc": lambda: {"Vpc": {"VpcId": nuevo("vpc")}},
+    "ec2 create-subnet": lambda: {"Subnet": {"SubnetId": nuevo("subnet")}},
+    "ec2 create-security-group": lambda: {"GroupId": nuevo("sg")},
+    "ec2 create-image": lambda: {"ImageId": nuevo("ami")},
+    "ec2 describe-images": {"Images": [{"ImageId": "ami-0000", "State": "available",
+                                       "BlockDeviceMappings": [{"DeviceName": "/dev/xvda", "Ebs": {"VolumeSize": 8}}]}]},
+    "cloudwatch describe-alarms": {"MetricAlarms": [{"Threshold": 80.0}]},
+}
+r = respuestas.get(clave, {})
+decir(r() if callable(r) else r)

@@ -32,10 +32,12 @@ valores:
   base_web:        { titulo: la máquina abre el 80, tipo: si_no, defecto: sí, explica: "El 22 se abre siempre." }
   origen:          { titulo: desde dónde se entra, tipo: cidr, defecto: 0.0.0.0/0, avanzado: sí }
 
-  segundo_disco:   { titulo: segundo disco, tipo: si_no, defecto: no, explica: "Se crea, se adjunta y el user-data lo formatea y lo monta en /datos." }
+  segundo_disco:   { titulo: segundo disco, tipo: si_no, defecto: no, explica: "Se crea, se adjunta y el user-data lo formatea y lo monta donde digas." }
   disco2_nombre:   { titulo: segundo disco · nombre, defecto: "disco-{perfil.alumno}", cuando: segundo_disco }
   disco2_gib:      { titulo: segundo disco · gib, tipo: numero, defecto: 8, cuando: segundo_disco }
   disco2_tipo:     { titulo: segundo disco · tipo, tipo: eleccion, de: [gp3, gp2], defecto: gp3, cuando: segundo_disco }
+  disco2_punto:    { titulo: segundo disco · dónde se monta, defecto: /datos, cuando: segundo_disco }
+  disco2_fs:       { titulo: segundo disco · sistema de archivos, tipo: eleccion, de: [xfs, ext4], defecto: xfs, cuando: segundo_disco }
   ampliar_raiz:    { titulo: ampliar el disco raíz, tipo: si_no, defecto: no }
   raiz_gib_nuevo:  { titulo: disco raíz · gib nuevos, tipo: numero, defecto: 10, cuando: ampliar_raiz }
   ampliar_disco2:  { titulo: ampliar el segundo disco, tipo: si_no, defecto: no, cuando: segundo_disco }
@@ -51,6 +53,7 @@ valores:
   copia_nombre:    { titulo: copia · nombre, defecto: "{patron:instancia:Copia}", cuando: copia }
   grupo_copia:     { titulo: grupo de la copia · nombre, defecto: "{patron:grupo-seguridad:Copia}", cuando: copia }
   puertos_copia:   { titulo: puertos de la copia, tipo: lista, defecto: ["22", "80"], cuando: copia }
+  cambios_en_copia: { titulo: ampliar y cambiar el tipo en la copia, tipo: si_no, defecto: no, cuando: copia, explica: "A no, los discos se amplían y el tipo se cambia en la máquina, antes de crear la ami. A sí, en la copia, después de lanzarla." }
 
   proyecto:        { titulo: etiqueta proyecto, defecto: "", avanzado: sí }
   responsable:     { titulo: etiqueta responsable, defecto: "", avanzado: sí }
@@ -87,6 +90,8 @@ variantes:
     disco2_nombre: disco_aux
     disco2_gib: 8
     disco2_tipo: gp3
+    disco2_punto: /mnt/disco_aux
+    disco2_fs: ext4
     ampliar_disco2: sí
     disco2_gib_nuevo: 12
     cambiar_tipo: sí
@@ -99,6 +104,7 @@ variantes:
     copia_nombre: ec2-web
     grupo_copia: SG-EC2-Web
     puertos_copia: ["22", "80", "443"]
+    cambios_en_copia: sí
     proyecto: MP5161-UD2
     responsable: Samuel-Lopez-Lopez
     funcion_base: base
@@ -152,6 +158,8 @@ pasos:
       perfil_lab: "{perfil_lab}"
       web_texto: "{maquina_nombre}"
       montar_disco: "{segundo_disco}"
+      disco_punto: "{disco2_punto}"
+      disco_fs: "{disco2_fs}"
     etiquetas: { funcion: "{funcion_base}" }
     guarda: { base_id: maquina_id, base_ip: ip_publica }
 
@@ -173,25 +181,25 @@ pasos:
     explica: >
       Solo se lee: el id del disco raíz de la máquina, que es el que se
       amplía.
-    cuando: ampliar_raiz
+    cuando: [ampliar_raiz, no cambios_en_copia]
     orden: aws ec2 describe-instances --instance-ids {base_id}
     guarda: { raiz_id: "Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId" }
     deshace: "no"
   - id: raiz_ampliar
     titulo: ampliar el disco raíz
-    cuando: ampliar_raiz
+    cuando: [ampliar_raiz, no cambios_en_copia]
     usa: volumen-ampliar
     con: { volumen_id: "{raiz_id}", gib: "{raiz_gib_nuevo}" }
   - id: disco2_ampliar
     titulo: ampliar el segundo disco
-    cuando: ampliar_disco2
+    cuando: [ampliar_disco2, no cambios_en_copia]
     usa: volumen-ampliar
     con: { volumen_id: "{disco2_id}", gib: "{disco2_gib_nuevo}" }
 
   # --- tipo y alarma ---
   - id: tipo
     titulo: cambiar el tipo
-    cuando: cambiar_tipo
+    cuando: [cambiar_tipo, no cambios_en_copia]
     usa: maquina-tipo
     con: { maquina_id: "{base_id}", tipo: "{tipo_nuevo}" }
   - id: ip_nueva
@@ -199,7 +207,7 @@ pasos:
     explica: >
       Al parar y arrancar, la máquina recibe otra IP pública (si no es
       elástica). Se lee la nueva.
-    cuando: cambiar_tipo
+    cuando: [cambiar_tipo, no cambios_en_copia]
     orden: aws ec2 describe-instances --instance-ids {base_id}
     guarda: { base_ip: "Reservations[0].Instances[0].PublicIpAddress" }
     deshace: "no"
@@ -258,6 +266,57 @@ pasos:
       --block-device-mappings file://{fichero:disco2-se-borra.json}
     deshace: "no"
 
+  # --- ampliar y cambiar el tipo, pero en la copia ---
+  # MOTIVO -> El enunciado de A1 lo pide ahí: «En ec2-web ampliar disco_aux de
+  # 8 a 12 GiB y cambiar a un tipo con más vCPU y RAM». Los discos de la copia
+  # son otros que los de la máquina: salen de las instantáneas de la AMI.
+  - id: copia_raiz
+    titulo: disco raíz de la copia
+    explica: >
+      Solo se lee: el id del disco raíz de la copia. No es el de la máquina:
+      la copia tiene discos propios, creados desde las instantáneas de la AMI.
+    cuando: [ampliar_raiz, cambios_en_copia]
+    existe: aws ec2 describe-instances --instance-ids {copia_id}
+    guarda_si_existe: { copia_raiz_id: "Reservations[0].Instances[0].BlockDeviceMappings[?DeviceName!='/dev/sdf'].Ebs.VolumeId | [0]" }
+    orden: aws ec2 describe-instances --instance-ids {copia_id}
+    guarda: { copia_raiz_id: "Reservations[0].Instances[0].BlockDeviceMappings[?DeviceName!='/dev/sdf'].Ebs.VolumeId | [0]" }
+    deshace: "no"
+  - id: copia_raiz_ampliar
+    titulo: ampliar el disco raíz de la copia
+    cuando: [ampliar_raiz, cambios_en_copia]
+    usa: volumen-ampliar
+    con: { volumen_id: "{copia_raiz_id}", gib: "{raiz_gib_nuevo}" }
+  - id: copia_disco2_leer
+    titulo: segundo disco de la copia
+    explica: >
+      Solo se lee: el id del segundo disco de la copia, el que la AMI trae en
+      /dev/sdf. Es el que se amplía, no el de la máquina.
+    cuando: [ampliar_disco2, cambios_en_copia]
+    existe: aws ec2 describe-instances --instance-ids {copia_id}
+    guarda_si_existe: { copia_disco2_id: "Reservations[0].Instances[0].BlockDeviceMappings[?DeviceName=='/dev/sdf'].Ebs.VolumeId | [0]" }
+    orden: aws ec2 describe-instances --instance-ids {copia_id}
+    guarda: { copia_disco2_id: "Reservations[0].Instances[0].BlockDeviceMappings[?DeviceName=='/dev/sdf'].Ebs.VolumeId | [0]" }
+    deshace: "no"
+  - id: copia_disco2_ampliar
+    titulo: ampliar el segundo disco de la copia
+    cuando: [ampliar_disco2, cambios_en_copia]
+    usa: volumen-ampliar
+    con: { volumen_id: "{copia_disco2_id}", gib: "{disco2_gib_nuevo}" }
+  - id: copia_tipo
+    titulo: cambiar el tipo de la copia
+    cuando: [cambiar_tipo, cambios_en_copia]
+    usa: maquina-tipo
+    con: { maquina_id: "{copia_id}", tipo: "{tipo_nuevo}" }
+  - id: copia_ip_nueva
+    titulo: ip pública de la copia tras arrancar
+    explica: >
+      Al parar y arrancar, la copia recibe otra IP pública (si no es
+      elástica). Se lee la nueva.
+    cuando: [cambiar_tipo, cambios_en_copia]
+    orden: aws ec2 describe-instances --instance-ids {copia_id}
+    guarda: { copia_ip: "Reservations[0].Instances[0].PublicIpAddress" }
+    deshace: "no"
+
 comprobaciones:
   - titulo: la máquina responde por http
     cuando: base_web
@@ -273,18 +332,33 @@ comprobaciones:
     extrae: "Volumes[0].State"
     es: in-use
   - titulo: el segundo disco tiene su tamaño
-    cuando: ampliar_disco2
+    cuando: [ampliar_disco2, no cambios_en_copia]
     orden: aws ec2 describe-volumes --volume-ids {disco2_id}
     extrae: "Volumes[0].Size"
     es: "{disco2_gib_nuevo}"
   - titulo: el disco raíz tiene su tamaño
-    cuando: ampliar_raiz
+    cuando: [ampliar_raiz, no cambios_en_copia]
     orden: aws ec2 describe-volumes --volume-ids {raiz_id}
     extrae: "Volumes[0].Size"
     es: "{raiz_gib_nuevo}"
   - titulo: la máquina tiene el tipo nuevo
-    cuando: cambiar_tipo
+    cuando: [cambiar_tipo, no cambios_en_copia]
     orden: aws ec2 describe-instances --instance-ids {base_id}
+    extrae: "Reservations[0].Instances[0].InstanceType"
+    es: "{tipo_nuevo}"
+  - titulo: el segundo disco de la copia tiene su tamaño
+    cuando: [ampliar_disco2, cambios_en_copia]
+    orden: aws ec2 describe-volumes --volume-ids {copia_disco2_id}
+    extrae: "Volumes[0].Size"
+    es: "{disco2_gib_nuevo}"
+  - titulo: el disco raíz de la copia tiene su tamaño
+    cuando: [ampliar_raiz, cambios_en_copia]
+    orden: aws ec2 describe-volumes --volume-ids {copia_raiz_id}
+    extrae: "Volumes[0].Size"
+    es: "{raiz_gib_nuevo}"
+  - titulo: la copia tiene el tipo nuevo
+    cuando: [cambiar_tipo, cambios_en_copia]
+    orden: aws ec2 describe-instances --instance-ids {copia_id}
     extrae: "Reservations[0].Instances[0].InstanceType"
     es: "{tipo_nuevo}"
   - titulo: la alarma está puesta
@@ -299,7 +373,14 @@ comprobaciones:
     es: available
   - titulo: el segundo disco está montado
     cuando: segundo_disco
-    manual: dentro de la máquina (ssh ec2-user@{base_ip}), «df -h /datos» enseña el disco
+    manual: dentro de la máquina (ssh ec2-user@{base_ip}), «df -h {disco2_punto}» enseña el disco
+  - titulo: el sistema de archivos de la copia ocupa el disco ampliado
+    cuando: [ampliar_disco2, cambios_en_copia]
+    manual: >
+      dentro de la copia (ssh ec2-user@{copia_ip}), «lsblk» enseña el disco
+      con los gib nuevos; el sistema de archivos se agranda con «sudo
+      resize2fs /dev/xvdf» si es ext4 o «sudo xfs_growfs {disco2_punto}» si
+      es xfs, y «df -h {disco2_punto}» lo enseña
   - titulo: la partición ocupa el disco ampliado
     cuando: ampliar_raiz
     manual: >

@@ -40,9 +40,10 @@ Conexión, aceptación, etiqueta, rutas en los dos sentidos, reglas de SG y NACL
 
 ### 3 · servidor web
 Máquina con Apache por user-data, grupo de seguridad y etiquetas.
-Sí/no, y también como piezas sueltas después: segundo disco (creado, adjuntado y, en una máquina nueva, formateado y montado por user-data) · ampliar un volumen · cambiar el tipo (parar, cambiar, arrancar) · crear una AMI · lanzar una copia desde la AMI · alarma de CPU en CloudWatch.
+Sí/no, y también como piezas sueltas después: segundo disco (creado, adjuntado y, en una máquina nueva, formateado y montado por user-data, con xfs o ext4 y donde se diga) · ampliar un volumen · cambiar el tipo (parar, cambiar, arrancar) · crear una AMI · lanzar una copia desde la AMI · alarma de CPU en CloudWatch.
+Ampliar los discos y cambiar el tipo cae en la máquina, antes de la AMI, o en la copia, después de lanzarla (`cambios_en_copia`).
 - `practica-02`: `ec2-web-base` · AL2023 · t3.micro · `vockey` · SG 22 y 80 · disco raíz 8→10 GiB · `ami-web-apache` · `ec2-web-copia` con `SG-web` (AWS no deja que un grupo se llame `sg-…`).
-- `a1`: `ec2-base` t2.micro en us-east-1d · `disco_aux` gp3 8→12 GiB · `ami-servidor-web` · `ec2-web` · t2.micro→t2.medium · `SG-EC2-Base` (22), `SG-EC2-Web` (22, 80, 443) · etiquetas `proyecto=MP5161-UD2`, `funcion=…`, `responsable=Samuel-Lopez-Lopez` · alarma CPU > 80 %.
+- `a1`: `ec2-base` t2.micro en us-east-1d · `disco_aux` gp3 de 8 GiB con ext4 en `/mnt/disco_aux` · `ami-servidor-web` · `ec2-web`, y en ella, como dice el enunciado («En ec2-web ampliar disco_aux de 8 a 12 GiB y cambiar a un tipo con más vCPU y RAM»), el disco a 12 GiB y t2.micro→t2.medium · `SG-EC2-Base` (22), `SG-EC2-Web` (22, 80, 443) · etiquetas `proyecto=MP5161-UD2`, `funcion=…`, `responsable=Samuel-Lopez-Lopez` · alarma CPU > 80 %.
 
 ### 4 · web balanceada
 Dos subredes públicas en dos zonas (en VPC nueva o en la por defecto), grupo del balanceador y grupo de los servidores encadenados (80 a los servidores solo desde el SG del ALB), plantilla de lanzamiento, grupo de destino, ALB con su listener.

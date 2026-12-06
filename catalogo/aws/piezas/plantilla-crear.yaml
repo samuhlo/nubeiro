@@ -19,6 +19,7 @@ valores:
   ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público que AWS resuelve al lanzar." }
   montar_disco:     { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí }
   disco_punto:      { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
+  disco_fs:         { titulo: sistema de archivos, tipo: eleccion, de: [xfs, ext4], defecto: xfs, cuando: montar_disco }
 pasos:
   - id: plantilla
     titulo: plantilla de lanzamiento

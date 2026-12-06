@@ -3,7 +3,7 @@
 Estado: activo · Rama: enunciados-nuevos · Tests: `scripts/check.sh`
 Autorización: implementación del plan entero (Samu, 2026-12-06: «Dale con todo»). Fusionar en `main`, tags y publicar siguen esperando a que Samu lo pida.
 Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
-Siguiente: T2 (lectura en JSON) y T10 (A1 fiel a su enunciado); después T1, la skill, que ya puede contar con la hoja.
+Siguiente: T1, la skill de n_ein, que ya cuenta con la hoja, la lectura en JSON y el `aws` falso para ensayarla.
 
 Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
 
@@ -62,7 +62,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 - [ ] T7 · Lo recién creado se propone — dentro de un encargo, la acción siguiente trae puesto lo que el encargo ya creó (su VPC, su máquina), con su origen a la vista. Pedidos: P1, P4. Blocked by: T6.
 - [ ] T8 · Encargo en pantalla — el encargo abierto en la línea de contexto, su ficha y su entrada en ejecuciones. Pedidos: P1. Blocked by: T6.
 - [ ] T9 · Orden libre apuntada — cualquier `aws …` lanzado dentro del encargo queda en su registro, con su `deshace` si se da. Pedidos: P1. Blocked by: T6.
-- [ ] T10 · A1 fiel a su enunciado — en `servidor-web`, ampliar el disco y cambiar el tipo se eligen sobre la base o sobre la copia, y el punto de montaje es un valor; `practica-02` y `a1` siguen dando lo mismo. Pedidos: P1. Blocked by: none — en vivo espera: lab de Samu.
+- [x] T10 · A1 fiel a su enunciado — `go test ./catalogo -run 'A1|ServidorWeb'` y `-tags aws` en verde: con `cambios_en_copia` el disco se amplía y el tipo se cambia en la copia, después de lanzarla; el segundo disco se monta donde se diga, con xfs o ext4. `a1` contra `tests/aws-falso`: 25 de 25, `comprobar` da 12 GiB y t2.medium en la copia, y se limpia. `practica-02`, los valores por defecto y `a1` con los cambios en la base lanzan las mismas órdenes que antes. En el lab — espera: lab de Samu.
 
 ### B3 · dentro de la máquina
 - [ ] T11 · Entrar y copiar — una orden entra en una máquina con su clave, su usuario y su IP de ahora, saltando por el bastión si es privada; otra le copia ficheros; `v` enseña el `ssh` y el `scp`. Pedidos: P4. Blocked by: none.
