@@ -50,15 +50,18 @@ export HOME="$area/casa con espacios"
 mkdir -p "$HOME"
 unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME
 # GUARD -> Solo lo que el instalador declara necesitar: si usa algo más, falla aquí.
-# python3 y ln son de la prueba: hacen el AWS CLI de mentira del paso 011.
 mkdir "$area/path"
-for herramienta in bash sh curl uname mktemp rm chmod cat sed grep head mkdir cp cmp env dirname sha256sum shasum find sort python3 ln; do
+for herramienta in bash sh curl uname mktemp rm chmod cat sed grep head mkdir cp cmp env dirname sha256sum shasum find sort; do
   ruta="$(command -v "$herramienta" || true)"
   [[ -z "$ruta" || "$ruta" != /* ]] || ln -s "$ruta" "$area/path/$herramienta"
 done
 # AWS CLI de mentira: doctor solo le pregunta la versión.
 printf '#!/bin/sh\necho "aws-cli/2.37.9 Python/3.14.0 prueba/x86_64"\n' > "$area/path/aws"
 chmod 755 "$area/path/aws"
+# El AWS CLI de mentira del paso 011 se hace con python3 y su instalador usa
+# ln: se apuntan ahora y solo entran en el PATH en ese paso.
+python3_real="$(command -v python3)"
+ln_real="$(command -v ln)"
 export PATH="$area/path:$HOME/.local/bin"
 if command -v go >/dev/null || command -v nubeiro >/dev/null; then falla 'el entorno de la prueba no está limpio'; fi
 if command -v sha256sum >/dev/null; then suma=(sha256sum); else suma=(shasum -a 256); fi
@@ -148,7 +151,8 @@ paso '011 sin AWS CLI, instalar lo deja puesto y desinstalar se lo lleva'
 if [[ "$plataforma" == linux-amd64 ]]; then
   rm "$area/path/aws"
   # El zip oficial, de mentira: su instalador deja «aws» donde le dicen.
-  python3 - "$area/servido/awscli-exe-linux-x86_64.zip" <<'PY'
+  "$ln_real" -s "$ln_real" "$area/path/ln"
+  "$python3_real" - "$area/servido/awscli-exe-linux-x86_64.zip" <<'PY'
 import sys, zipfile
 guion = """#!/bin/sh
 set -e

@@ -210,9 +210,22 @@ func (a *app) instalarProgramas(nombre string, enSeco bool) int {
 // que arranca. Si ya está, solo lo dice cuando se pidió por su nombre.
 func (a *app) instalarPrograma(p archivo.Proveedor, pedido, enSeco bool) int {
 	ctx := context.Background()
+	// dice escribe cómo ha quedado el programa: su versión, o el fallo en la
+	// salida de errores si no arranca o es anterior a la mínima.
+	dice := func(origen string) int {
+		fila := doctor.Programa(ctx, a.lanzador, p)
+		if fila.Estado == doctor.Mal {
+			return a.fallo(1, fila.Codigo, "programa", p.Programa, "reason", fila.Razon)
+		}
+		if origen != "" {
+			fila.Origen = origen
+		}
+		plano.Escribir(a.sal, []plano.Fila{filaPlana(fila)})
+		return 0
+	}
 	if !a.falta(p.Programa) {
 		if pedido {
-			plano.Escribir(a.sal, []plano.Fila{filaPlana(doctor.Programa(ctx, a.lanzador, p))})
+			return dice("")
 		}
 		return 0
 	}
@@ -244,14 +257,7 @@ func (a *app) instalarPrograma(p archivo.Proveedor, pedido, enSeco bool) int {
 		}
 		return a.fallo(1, "PROGRAMA_NO_SE_INSTALA", "programa", p.Programa, "reason", err.Error())
 	}
-	fila := doctor.Programa(ctx, a.lanzador, p)
-	if fila.Estado == doctor.Mal {
-		plano.Escribir(a.sal, []plano.Fila{filaPlana(fila)})
-		return 1
-	}
-	fila.Origen = a.conTilde(enlace)
-	plano.Escribir(a.sal, []plano.Fila{filaPlana(fila)})
-	return 0
+	return dice(a.conTilde(enlace))
 }
 
 // enElPath dice si la carpeta está entre las del PATH.

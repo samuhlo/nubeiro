@@ -236,6 +236,15 @@ func TestInstalarInstalaElProgramaQueFalta(t *testing.T) {
 		t.Errorf("--solo-nubeiro habla de aws:\n%s", p.sal)
 	}
 
+	// Si AWS CLI no se puede instalar, nubeiro queda instalado y sale con 1.
+	zipBueno := pub.Binarios["awscli-exe-linux-x86_64.zip"]
+	delete(pub.Binarios, "awscli-exe-linux-x86_64.zip")
+	if codigo := p.correr("instalar"); codigo != 1 || p.enUso(t) != "0.1.0-alpha.1" {
+		t.Fatalf("sin descarga de aws: código %d, en uso %q\n%s", codigo, p.enUso(t), p.sal)
+	}
+	contiene(t, p.err.String(), "[ERR] :: SIN_RED :: programa: aws · reason: ")
+	pub.Binarios["awscli-exe-linux-x86_64.zip"] = zipBueno
+
 	if codigo := p.correr("instalar"); codigo != 0 {
 		t.Fatalf("código %d: %s", codigo, p.err)
 	}
@@ -286,6 +295,14 @@ func TestInstalarUnPrograma(t *testing.T) {
 		t.Fatalf("código %d: %s", codigo, p.err)
 	}
 	contiene(t, p.sal.String(), "[ok]   aws", "[~/.local/bin/aws]")
+
+	// Está, pero es anterior a la mínima: [ERR] en la salida de errores y código 1.
+	p.hay = func(string) bool { return true }
+	p.responde("aws --version", "aws-cli/2.9.0 Python/3.9\n")
+	if codigo := p.correr("instalar", "aws"); codigo != 1 || strings.Contains(p.sal.String(), "[ERR]") {
+		t.Fatalf("aws antiguo: código %d\n%s", codigo, p.sal)
+	}
+	contiene(t, p.err.String(), "[ERR] :: VERSION_ANTIGUA :: programa: aws · reason: 2.9.0 es anterior a 2.15")
 
 	if codigo := p.correr("instalar", "gcloud"); codigo != 2 {
 		t.Fatalf("código %d", codigo)

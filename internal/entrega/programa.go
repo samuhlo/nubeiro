@@ -216,8 +216,10 @@ func descomprimir(origen, destino string) error {
 			if err != nil {
 				return err
 			}
-			// GUARD -> Un enlace solo puede apuntar dentro de lo descomprimido.
-			if !filepath.IsLocal(filepath.Join(filepath.Dir(f.Name), string(a))) {
+			// GUARD -> Un enlace solo puede apuntar dentro de lo descomprimido:
+			// lo que viniera detrás en el zip se escribiría a través de él.
+			// Una ruta absoluta nunca vale, aunque al juntarla parezca de dentro.
+			if filepath.IsAbs(string(a)) || !filepath.IsLocal(filepath.Join(filepath.Dir(f.Name), string(a))) {
 				return fallo("PROGRAMA_NO_SE_INSTALA", "el enlace «%s» apunta fuera de su carpeta", f.Name)
 			}
 			if err := os.Symlink(string(a), ruta); err != nil {

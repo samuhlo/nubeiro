@@ -51,6 +51,26 @@ func zipCon(t *testing.T, ficheros map[string]string) []byte {
 	return b.Bytes()
 }
 
+// zipConEnlace es un zip con un enlace simbólico y un fichero detrás de él.
+func zipConEnlace(t *testing.T, nombre, destino string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	h := &zip.FileHeader{Name: nombre}
+	h.SetMode(os.ModeSymlink | 0o777)
+	w, err := z.CreateHeader(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Write([]byte(destino))
+	w, _ = z.Create(nombre + "/dentro")
+	w.Write([]byte("x"))
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 func programaDePrueba(pub *entregaprueba.Publicado) entrega.Programa {
 	return entrega.Programa{
 		Nombre:   "aws",
@@ -150,6 +170,16 @@ func TestInstalarProgramaQueFalla(t *testing.T) {
 	_, err = i.InstalarPrograma(context.Background(), programaDePrueba(pub))
 	if !errors.As(err, &f) || f.Codigo != "PROGRAMA_NO_SE_INSTALA" {
 		t.Errorf("zip con ruta de fuera: %v", err)
+	}
+
+	// Tampoco uno con un enlace que apunta fuera, ni siquiera con ruta absoluta:
+	// lo que viniera detrás se escribiría a través de él.
+	for _, destino := range []string{"/tmp", "../../fuera"} {
+		pub.Binarios["awscli-prueba.zip"] = zipConEnlace(t, "aws/enlace", destino)
+		_, err = i.InstalarPrograma(context.Background(), programaDePrueba(pub))
+		if !errors.As(err, &f) || f.Codigo != "PROGRAMA_NO_SE_INSTALA" || !strings.Contains(f.Motivo, "apunta fuera") {
+			t.Errorf("zip con enlace a %s: %v", destino, err)
+		}
 	}
 
 	// Sin instrucciones para esta plataforma.
