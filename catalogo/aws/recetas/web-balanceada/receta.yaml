@@ -129,6 +129,9 @@ pasos:
     con: { vpc_nombre: "{vpc_nombre}", vpc_cidr: "{vpc_cidr}" }
   - id: vpc_defecto
     titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto en cada región; se busca su id
+      para crear lo demás dentro. No se crea ni se borra.
     cuando: no vpc_nueva
     orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
     guarda: { vpc_id: "Vpcs[0].VpcId" }
@@ -140,6 +143,9 @@ pasos:
     con: { vpc_id: "{vpc_id}", igw_nombre: "{igw_nombre}" }
   - id: igw_defecto
     titulo: internet gateway de la vpc por defecto
+    explica: >
+      La VPC por defecto ya trae su internet gateway; se busca su id para la
+      ruta a internet de las subredes nuevas.
     cuando: [no vpc_nueva, no subredes_defecto]
     orden: aws ec2 describe-internet-gateways --filters Name=attachment.vpc-id,Values={vpc_id}
     guarda: { igw_id: "InternetGateways[0].InternetGatewayId" }
@@ -190,12 +196,17 @@ pasos:
     guarda: { asociacion_b: asociacion_id }
   - id: subred_a_defecto
     titulo: subred por defecto de la zona a
+    explica: >
+      El balanceador necesita subredes en dos zonas. Se usa la subred por
+      defecto de la primera; no se crea ni se borra.
     cuando: subredes_defecto
     orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona_a} Name=default-for-az,Values=true
     guarda: { subred_a_id: "Subnets[0].SubnetId" }
     deshace: "no"
   - id: subred_b_defecto
     titulo: subred por defecto de la zona b
+    explica: >
+      Y la de la segunda zona.
     cuando: subredes_defecto
     orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona_b} Name=default-for-az,Values=true
     guarda: { subred_b_id: "Subnets[0].SubnetId" }

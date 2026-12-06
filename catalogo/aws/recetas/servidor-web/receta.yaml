@@ -106,6 +106,10 @@ pasos:
     deshace: "no"
   - id: subred
     titulo: subred por defecto de la zona
+    explica: >
+      La VPC por defecto trae una subred pública en cada zona, con IP pública
+      automática y ruta a internet. Se usa la de la zona elegida; no se crea
+      ni se borra.
     orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
     guarda: { subred_id: "Subnets[0].SubnetId" }
     deshace: "no"
@@ -156,6 +160,9 @@ pasos:
     con: { volumen_id: "{disco2_id}", maquina_id: "{base_id}", dispositivo: /dev/sdf }
   - id: raiz
     titulo: disco raíz
+    explica: >
+      Solo se lee: el id del disco raíz de la máquina, que es el que se
+      amplía.
     cuando: ampliar_raiz
     orden: aws ec2 describe-instances --instance-ids {base_id}
     guarda: { raiz_id: "Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId" }
@@ -179,6 +186,9 @@ pasos:
     con: { maquina_id: "{base_id}", tipo: "{tipo_nuevo}" }
   - id: ip_nueva
     titulo: ip pública tras arrancar
+    explica: >
+      Al parar y arrancar, la máquina recibe otra IP pública (si no es
+      elástica). Se lee la nueva.
     cuando: cambiar_tipo
     orden: aws ec2 describe-instances --instance-ids {base_id}
     guarda: { base_ip: "Reservations[0].Instances[0].PublicIpAddress" }
@@ -228,6 +238,10 @@ pasos:
   # (visto en el lab con a1).
   - id: copia_disco2
     titulo: el segundo disco de la copia se borra con ella
+    explica: >
+      Al lanzar desde la AMI, el segundo disco de la copia no se borra al
+      terminarla. Se le cambia para que se borre con ella y no quede un
+      disco suelto pagándose.
     cuando: [copia, segundo_disco]
     orden: >
       aws ec2 modify-instance-attribute --instance-id {copia_id}

@@ -7,6 +7,9 @@ valores:
 pasos:
   - id: quitar
     titulo: quitar la etiqueta
+    explica: >
+      Se quita por su clave, tenga el valor que tenga. Quitar una que no
+      está no da error: por eso después se mira cuántas quedan.
     orden: aws ec2 delete-tags --resources {recurso_id} --tags Key={clave}
     deshace: "no"
   - id: ver

@@ -7,7 +7,9 @@ valores:
 pasos:
   - id: arrancar
     titulo: arrancar
-    explica: arrancar la máquina.
+    explica: >
+      Arranca una máquina parada. Si no tiene IP elástica, recibe otra IP
+      pública; la privada y los discos siguen igual.
     orden: aws ec2 start-instances --instance-ids {maquina_id}
     espera: aws ec2 wait instance-running --instance-ids {maquina_id}
     deshace: aws ec2 stop-instances --instance-ids {maquina_id}

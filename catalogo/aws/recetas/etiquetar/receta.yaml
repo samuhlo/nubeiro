@@ -33,6 +33,9 @@ pasos:
     usa: quien-soy
   - id: vpc
     titulo: la vpc
+    explica: >
+      Solo se lee: se busca la VPC por su nombre o por su id, y lo que se
+      etiqueta es su id.
     # MOTIVO -> Por nombre o por id en el mismo «existe»: comprobar solo mira
     # el «existe», y con un id no la encontraba.
     existe: aws ec2 describe-vpcs

@@ -8,8 +8,8 @@ pasos:
     titulo: ami de amazon linux 2023
     explica: >
       AWS publica el id de la última AMI de Amazon Linux en un parámetro
-      público de SSM. Así no hay que buscarlo a mano, y cambia en cada
-      región.
+      público de SSM. Así no hay que buscarlo a mano. El id es distinto en
+      cada región: se pide en la del contexto.
     orden: aws ssm get-parameter --name {ami_parametro}
     guarda: { ami_id: Parameter.Value }
     deshace: "no"

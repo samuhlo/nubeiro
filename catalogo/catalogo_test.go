@@ -260,6 +260,28 @@ func TestLoQueGuardaUnaPiezaNoSeLlamaComoUnValorDeLaReceta(t *testing.T) {
 	}
 }
 
+// Con «?» o --explica, cada paso de una receta dice por qué se hace: lo dice
+// el paso o, si usa una pieza, alguno de los pasos de la pieza.
+func TestCadaPasoDeUnaRecetaSeExplica(t *testing.T) {
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	for nombre, e := range nube.Recetas {
+		for _, p := range e.Valor.Pasos {
+			if p.Explica != "" {
+				continue
+			}
+			explicado := false
+			if pz, ok := nube.Piezas[p.Usa]; ok {
+				for _, sp := range pz.Valor.Pasos {
+					explicado = explicado || sp.Explica != ""
+				}
+			}
+			if !explicado {
+				t.Errorf("%s · %s: el paso no se explica", nombre, p.ID)
+			}
+		}
+	}
+}
+
 // En la cuenta del instituto (eu-south-2), la subred se buscaba en
 // us-east-1a: la zona por defecto salía de la región del perfil y no de la
 // del contexto.

@@ -10,5 +10,9 @@ valores:
 pasos:
   - id: regla
     titulo: quitar la regla
+    explica: >
+      Hay que dar la regla exacta (protocolo, puerto y origen): AWS busca
+      una igual y la quita. Desde ahí no entra nada nuevo por ella; una
+      conexión que ya estaba abierta puede seguir un rato.
     orden: aws ec2 revoke-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --cidr {origen}
     deshace: aws ec2 authorize-security-group-ingress --group-id {grupo_id} --protocol {protocolo} --port {puerto} --cidr {origen}

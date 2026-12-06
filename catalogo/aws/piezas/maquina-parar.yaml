@@ -7,7 +7,10 @@ valores:
 pasos:
   - id: parar
     titulo: parar
-    explica: apagar la máquina; el disco se queda y la ip pública cambia al volver a arrancar.
+    explica: >
+      Apaga la máquina. Mientras está parada no se paga por ella, solo por
+      sus discos, que se quedan. Al volver a arrancar, la IP pública cambia
+      (si no es elástica).
     orden: aws ec2 stop-instances --instance-ids {maquina_id}
     espera: aws ec2 wait instance-stopped --instance-ids {maquina_id}
     deshace: aws ec2 start-instances --instance-ids {maquina_id}

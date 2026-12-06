@@ -70,6 +70,9 @@ variantes:
 pasos:
   - id: vpc
     titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto en cada región; se busca su id
+      para crear lo demás dentro. No se crea ni se borra.
     orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
     guarda: { vpc_id: "Vpcs[0].VpcId" }
     deshace: "no"
@@ -81,6 +84,10 @@ pasos:
     deshace: "no"
   - id: grupo
     titulo: grupo por defecto de la vpc
+    explica: >
+      Cada VPC trae un grupo de seguridad «default». Batch lo pone a sus
+      contenedores: deja salir todo, que es lo que necesitan para bajar la
+      imagen.
     orden: aws ec2 describe-security-groups --filters Name=group-name,Values=default Name=vpc-id,Values={vpc_id}
     guarda: { grupo_id: "SecurityGroups[0].GroupId" }
     deshace: "no"

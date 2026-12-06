@@ -32,11 +32,18 @@ variantes:
 pasos:
   - id: vpc
     titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto en cada región; se busca su id
+      para crear lo demás dentro. No se crea ni se borra.
     orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
     guarda: { vpc_id: "Vpcs[0].VpcId" }
     deshace: "no"
   - id: subred
     titulo: subred por defecto de la zona
+    explica: >
+      La VPC por defecto trae una subred pública en cada zona, con IP pública
+      automática y ruta a internet. Se usa la de la zona elegida; no se crea
+      ni se borra.
     orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
     guarda: { subred_id: "Subnets[0].SubnetId" }
     deshace: "no"

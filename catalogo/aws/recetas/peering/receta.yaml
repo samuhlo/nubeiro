@@ -46,6 +46,9 @@ pasos:
       InvalidVpcID.NotFound: { cambia: vpc_a, dice: no hay ninguna vpc con ese nombre ni ese id }
   - id: vpc_b
     titulo: vpc b
+    explica: >
+      Solo se lee: se busca la VPC b por su nombre o su id. Su CIDR hace falta
+      para las rutas y las reglas de la otra.
     existe: aws ec2 describe-vpcs
     guarda_si_existe: { vpc_b_id: "Vpcs[?VpcId=='{vpc_b}' || Tags[?Key=='Name' && Value=='{vpc_b}']] | [0].VpcId", cidr_b: "Vpcs[?VpcId=='{vpc_b}' || Tags[?Key=='Name' && Value=='{vpc_b}']] | [0].CidrBlock" }
     orden: aws ec2 describe-vpcs --vpc-ids {vpc_b}
@@ -64,11 +67,17 @@ pasos:
   # --- rutas en los dos sentidos, en todas las tablas de cada vpc ---
   - id: tablas
     titulo: tablas de rutas de la vpc a
+    explica: >
+      Se leen todas las tablas de rutas de la VPC a: a cada una se le pone la
+      ruta hacia el CIDR de la b.
     orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_a_id}
     guarda: { tablas_a: "RouteTables[].RouteTableId" }
     deshace: "no"
   - id: tablas_b
     titulo: tablas de rutas de la vpc b
+    explica: >
+      Igual con la VPC b: sin la ruta de vuelta, los paquetes llegan pero la
+      respuesta no.
     orden: aws ec2 describe-route-tables --filters Name=vpc-id,Values={vpc_b_id}
     guarda: { tablas_b: "RouteTables[].RouteTableId" }
     deshace: "no"
@@ -86,6 +95,9 @@ pasos:
   # --- grupos de seguridad ---
   - id: grupo_a
     titulo: grupo de la vpc a
+    explica: >
+      Solo se lee: el grupo de seguridad de las máquinas de la VPC a, que
+      tiene que dejar entrar lo que viene del CIDR de la b.
     cuando: grupos
     existe: aws ec2 describe-security-groups --filters Name=vpc-id,Values={vpc_a_id}
     guarda_si_existe: { grupo_a_id: "SecurityGroups[?GroupId=='{grupo_a}' || GroupName=='{grupo_a}'] | [0].GroupId" }
@@ -97,6 +109,9 @@ pasos:
       InvalidGroup.NotFound: { cambia: grupo_a, dice: no hay ningún grupo con ese nombre en la vpc a ni ese id }
   - id: grupo_b
     titulo: grupo de la vpc b
+    explica: >
+      Igual con el grupo de la VPC b, que deja entrar lo que viene del CIDR de
+      la a.
     cuando: grupos
     existe: aws ec2 describe-security-groups --filters Name=vpc-id,Values={vpc_b_id}
     guarda_si_existe: { grupo_b_id: "SecurityGroups[?GroupId=='{grupo_b}' || GroupName=='{grupo_b}'] | [0].GroupId" }
@@ -130,12 +145,17 @@ pasos:
   # --- nacl: sin estado, cada sentido y su vuelta ---
   - id: nacls
     titulo: nacl de la vpc a
+    explica: >
+      Se leen las NACL de la VPC a. Como no tienen estado, cada una necesita
+      reglas de entrada y de salida para el CIDR de la b.
     cuando: nacl
     orden: aws ec2 describe-network-acls --filters Name=vpc-id,Values={vpc_a_id}
     guarda: { nacls_a: "NetworkAcls[].NetworkAclId" }
     deshace: "no"
   - id: nacls_b
     titulo: nacl de la vpc b
+    explica: >
+      Igual con las NACL de la VPC b, para el CIDR de la a.
     cuando: nacl
     orden: aws ec2 describe-network-acls --filters Name=vpc-id,Values={vpc_b_id}
     guarda: { nacls_b: "NetworkAcls[].NetworkAclId" }

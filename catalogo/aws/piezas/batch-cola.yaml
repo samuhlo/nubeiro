@@ -12,8 +12,8 @@ pasos:
     explica: >
       Los trabajos se envían a una cola y esperan ahí a que el entorno tenga
       capacidad. Con varias colas en el mismo entorno, gana la de más
-      prioridad. Ojo: con una política de reparto FIFO, la prioridad del
-      trabajo va vacía.
+      prioridad. Dentro de la cola, sin política de reparto justo, los
+      trabajos salen por orden de llegada (FIFO).
     existe: aws batch describe-job-queues --job-queues {cola_nombre}
     guarda_si_existe: { cola_arn: "jobQueues[?status!='DELETED' && status!='DELETING'].jobQueueArn | [0]" }
     orden: >
