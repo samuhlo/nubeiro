@@ -70,7 +70,7 @@ Fuera de este trabajo: el emulador (tendrá su documento, como dice el de v1); l
 
 ### B4 · IA dentro de nubeiro
 - [x] T13 · Cómo llama nubeiro a un agente — ADR 0007 y `go test ./cmd/nubeiro -run 'Agente|Pregunta'` en verde: el agente es la orden de `agente` en `preferencias.yaml` (texto por la entrada, texto por la salida, sin herramientas; vacío de serie); `nubeiro pregunta <texto>` le manda la pregunta, cómo se usa nubeiro y el catálogo; sin agente dice qué línea poner; una prueba mira que no le llegan credenciales. Con un agente de verdad — espera: que Samu ponga `agente: claude -p --tools ""`.
-- [ ] T14 · Del enunciado a la hoja de valores — nubeiro lee un enunciado y propone receta, variante y hoja de valores, que se revisa antes de lanzar. Pedidos: P3. Blocked by: T13, T4.
+- [x] T14 · Del enunciado a la hoja de valores — `go test ./cmd/nubeiro -run Enunciado` en verde: `nubeiro enunciado <fichero>` pide al agente la receta y el reparto de requisitos, y después su hoja de valores; cada línea pasa por lo que un `--valor`, lo que no vale se corrige una vez y si no se queda fuera y se dice; una receta inventada no se usa; la hoja resultante vale para `receta --hoja --en-seco`; no lanza nada. Con un agente y un enunciado de verdad — espera: que Samu ponga `agente`.
 - [ ] T15 · Receta nueva desde una descripción — un borrador que pasa `receta comprobar` y se ve en seco. Pedidos: P3. Blocked by: T13.
 - [x] T16 · Arreglo ante un fallo — `go test ./cmd/nubeiro -run Arreglo` en verde: un fallo sin arreglo en la receta dice `pregunta: nubeiro arreglo <n>`; `arreglo` manda al agente el paso, la orden y el error, enseña causa y arreglo y, si propone un valor, mira que valga para la receta antes de ofrecer `seguir --valor`; no sigue solo.
 

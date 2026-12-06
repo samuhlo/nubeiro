@@ -58,6 +58,24 @@ func (a *app) recetaHoja(args []string) int {
 		return codigo
 	}
 
+	texto, err := a.textoHoja(nube, e, f)
+	if err != nil {
+		return a.fallo(1, "HOJA_NO_SALE", "receta", e.Nombre, "reason", err.Error())
+	}
+	if *salida == "" {
+		fmt.Fprint(a.sal, string(texto))
+		return 0
+	}
+	if err := os.WriteFile(*salida, texto, 0o600); err != nil {
+		return a.fallo(1, "HOJA_NO_SE_ESCRIBE", "reason", err.Error())
+	}
+	fmt.Fprintln(a.sal, "hoja: "+a.conTilde(*salida))
+	return 0
+}
+
+// textoHoja escribe la hoja de un formulario: todos sus valores, con qué es
+// cada uno, de dónde sale y cuándo cuenta.
+func (a *app) textoHoja(nube *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.Formulario) ([]byte, error) {
 	titulo := "hoja de valores · " + e.Valor.Titulo
 	if f.Variante != "" {
 		titulo += " · variante " + f.Variante
@@ -82,19 +100,7 @@ func (a *app) recetaHoja(args []string) int {
 		}
 		lineas = append(lineas, archivo.LineaHoja{Clave: v.Nombre, Dato: v.Dato, Comentario: c})
 	}
-	texto, err := archivo.EscribirHoja(cabecera, lineas)
-	if err != nil {
-		return a.fallo(1, "HOJA_NO_SALE", "receta", e.Nombre, "reason", err.Error())
-	}
-	if *salida == "" {
-		fmt.Fprint(a.sal, string(texto))
-		return 0
-	}
-	if err := os.WriteFile(*salida, texto, 0o600); err != nil {
-		return a.fallo(1, "HOJA_NO_SE_ESCRIBE", "reason", err.Error())
-	}
-	fmt.Fprintln(a.sal, "hoja: "+a.conTilde(*salida))
-	return 0
+	return archivo.EscribirHoja(cabecera, lineas)
 }
 
 // ponerHoja aplica los valores de una hoja al formulario.

@@ -154,6 +154,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.buscar(args[1:])
 	case "llega":
 		return a.llega(args[1:])
+	case "enunciado":
+		return a.enunciado(args[1:])
 	case "pregunta":
 		return a.pregunta(args[1:])
 	case "arreglo":
@@ -221,6 +223,8 @@ func (a *app) ayuda() int {
       --contexto c · --si · --ordenes
 
 // con ia (el agente de preferencias.yaml; propone, no lanza nada)
+  nubeiro enunciado <fichero> de un enunciado (texto o pdf) saca qué receta lo cubre, qué queda
+                              fuera y una hoja de valores con sus nombres (--receta r · -o hoja)
   nubeiro pregunta <texto>    pregunta cómo hacer algo con nubeiro
   nubeiro arreglo <n>         por qué falló una ejecución y cómo seguir
 
