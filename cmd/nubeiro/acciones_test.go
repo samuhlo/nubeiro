@@ -99,3 +99,27 @@ func TestEtiquetarYBorrarDesdeModoPlano(t *testing.T) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }
+
+// GUARD -> Visto en el lab: una pieza suelta sin la máquina dicha, y sin
+// ninguna en el encargo, lanzaba la orden con el hueco y era AWS quien
+// contestaba «Invalid id: ""».
+func TestUnaPiezaSinSuRecursoNoLanzaNada(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	if codigo := p.correr("pieza", "maquina-parar", "--si"); codigo != 2 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	want := "[ERR] :: FALTA_VALOR :: valor: maquina_id · reason: falta «máquina»: no se ha dicho y el encargo abierto no lo trae; dilo con --valor maquina_id=<id> (nubeiro ver maquina)\n"
+	if p.err.String() != want {
+		t.Errorf("errores:\n%s\nquiero:\n%s", p.err, want)
+	}
+	for _, l := range p.doble.Pedidas {
+		if strings.Contains(l, "stop-instances") {
+			t.Errorf("se lanzó sin máquina: %s", l)
+		}
+	}
+	// En seco sí se puede mirar qué haría, con el hueco a la vista.
+	if codigo := p.correr("pieza", "maquina-parar", "--en-seco"); codigo != 0 {
+		t.Errorf("en seco: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+}

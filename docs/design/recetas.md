@@ -299,7 +299,7 @@ puertos_copia: [22, 80, 443] # puertos de la copia [variante] · solo si copia
 - **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
 
 - **Parar donde se dice.** Con `--hasta <paso>` la ejecución para tras ese paso aunque queden más, y un paso `manual` la para siempre. No es un fallo: queda «a medias», sale con 0 y `seguir` continúa. Sirve para hacer algo a mano en mitad de una receta: montar hasta la máquina, hacer lo de dentro, y seguir con la AMI.
-- **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite y una espera a medias se retoma sin lanzar otra vez su orden.
+- **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite; un paso que se saltó porque su `cuando` no se cumplía y que con los valores corregidos ya toca, se hace (uno que saltó una persona sigue saltado); y una espera a medias se retoma sin lanzar otra vez su orden.
 - **Limpiar.** Solo tras escribir el número de la ejecución. Borra lo que creó, en orden inverso y cada cosa en su región; las órdenes de un mismo `deshace` van en el orden escrito. Si un borrado falla, para; lo hecho queda apuntado y al volver a limpiar sigue por ahí. Lo que ya no existe (códigos de `errores.no_existe` del proveedor, `*NotFound` vale para todos los que acaban así) cuenta como borrado. Al terminar, la ejecución queda «limpiada».
 
 `~/.local/state/nubeiro/ejecuciones/0007/ejecucion.json` lleva: receta, contexto, perfil, región, cuenta, variante, los valores con su origen, el estado (`sin empezar`, `en marcha`, `a medias`, `hecha`, `limpiada`), los pasos con sus tramos y lo guardado. Se reescribe entero tras cada cambio.
