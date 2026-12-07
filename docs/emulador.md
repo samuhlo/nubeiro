@@ -63,6 +63,6 @@ Ensayo del 2026-12-06 con AWS Emulator 1.0.1046, en macmini: pasan 15 de 29 pasa
 
 ## Lo que no se ha ensayado
 
-- Las piezas sueltas, salvo las que usan las recetas de arriba.
+- Las piezas sueltas, salvo las que usan las recetas de arriba y las de IAM, que el Learner Lab no deja probar: `iam-usuario-crear`, `iam-grupo-crear`, `iam-usuario-a-grupo`, `iam-politica-a-grupo` y `rol-tarea-crear` se hicieron aquí el 2026-12-07, se vieron en el explorador y se limpiaron. El emulador no niega nada por permisos.
 - De los simulacros, solo `red-con-bastion`, a mano: montado con lo que dice su `--solucion`, `--corregir` da 26 bien y 3 a mano. Los otros dos son al estilo de A1 y A2, las variantes que arriba no pasan.
 - Las recetas grandes no han pasado de su tope de memoria: las 29 pasadas corrieron en el Mac mini con 1 GiB. El mismo ensayo con el emulador en main-pc (x86_64, 2 GiB) dio los mismos veredictos.

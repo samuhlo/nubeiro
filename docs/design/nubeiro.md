@@ -32,7 +32,7 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 9 | Estilo de terminal de n_ein | Samu | terminal |
 | 10 | Solo nube: Docker, Git, KVM y cron quedan fuera | Samu | «Lo que queda fuera» |
 | 11 | nubeiro también estima costes, con tarifas en archivo | Samu | catálogo · receta 12 |
-| 12 | La IA puede ir dentro de nubeiro, y n_ein lo maneja con una skill | Samu, 2026-12-06 | ADR 0007 · `docs/work/2026-12-06-enunciados-nuevos.md` |
+| 12 | La IA puede ir dentro de nubeiro, y n_ein lo maneja con una skill | Samu, 2026-12-06 | ADR 0007 · `docs/work/closed/2026-12-06-enunciados-nuevos.md` |
 | 13 | Dentro de las máquinas: entrar, copiar y piezas cortas; nada más | Samu, 2026-12-06 | «Lo que queda fuera» |
 | 14 | Un apartado de opciones: identidades, nombres, etiquetas y valores por defecto, sin abrir archivos | Samu, 2026-12-06 | `docs/work/closed/2026-12-06-opciones-e-ia.md` |
 | 15 | La IA se elige desde opciones: entrar con la suscripción de Claude y de OpenAI, modelo y esfuerzo | Samu, 2026-12-06 | ADR 0007 |
@@ -153,7 +153,7 @@ Todo lo de «Forma», con el catálogo entero de AWS del curso (`catalogo.md`), 
 ### Después
 
 - **Emulador:** contexto con endpoint local, arrancarlo y pararlo, y usarlo para probar recetas sin gastar lab. Ya no es «después»: es el trabajo de `docs/work/closed/2026-12-06-emulador.md`. Hecho con AWS Emulator, el oficial, corriendo en el Mac mini del homelab (`nubeiro emulador arrancar`, ADR 0008; qué recetas pasan, en `docs/emulador.md`).
-- **n_ein e IA dentro:** una skill que enseñe al agente a usar nubeiro, `--json` también al leer, y nubeiro llamando a un agente para montar recetas y resolver fallos. Ya no es «después»: es el trabajo de `docs/work/2026-12-06-enunciados-nuevos.md`.
+- **n_ein e IA dentro:** una skill que enseñe al agente a usar nubeiro, `--json` también al leer, y nubeiro llamando a un agente para montar recetas y resolver fallos. Ya no es «después»: es el trabajo de `docs/work/closed/2026-12-06-enunciados-nuevos.md`.
 - **Second brain:** informes y notas de práctica hacia el vault.
 - **Otras nubes:** Google Cloud cuando el máster llegue ahí; luego las que hagan falta.
 - **Fuera de casa:** pendrive, o web en el VPS hablando con el Mac mini. Sin decidir.
