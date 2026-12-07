@@ -334,3 +334,108 @@ func TestElCatalogoSabeInstalarAWS(t *testing.T) {
 		}
 	}
 }
+
+// logoQuieto es el logo como lo deja la superficie sin color: ya asentado.
+const logoQuieto = "\n\n\n" +
+	"                █              ▀\n" +
+	"  █▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄\n" +
+	"  █   █  █   █  █   █  █▀▀▀▀   █   █      █   █\n" +
+	"  ▀   ▀   ▀▀▀▀  ▀▀▀▀    ▀▀▀   ▀▀▀  ▀       ▀▀▀\n\n"
+
+// conTerminal deja la prueba como en una terminal sin color: sale la
+// superficie por pasos, quieta, y se puede comparar entera.
+func conTerminal(t *testing.T, p *prueba) {
+	t.Helper()
+	t.Setenv("NO_COLOR", "1")
+	p.tty = true
+}
+
+func TestInstalarConTerminalCuentaLosPasos(t *testing.T) {
+	p, pub := pruebaEntrega(t, "0.1.0-alpha.1")
+	conTerminal(t, p)
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.0 prueba/x86_64\n")
+
+	// En seco: el plan, con «·», y nada escrito.
+	if codigo := p.correr("instalar", "--en-seco"); codigo != 0 {
+		t.Fatalf("en seco: código %d: %s", codigo, p.err)
+	}
+	want := logoQuieto +
+		"  instalador · preview · 0.1.0-alpha.1 · hogar ~/.local/share/nubeiro\n" +
+		"  aún no hay ninguna versión estable: se instala la preview\n\n" +
+		"  // 000  PLAN\n\n" +
+		"  · descarga   1/3  nubeiro-0.1.0-alpha.1-linux-amd64 · se bajaría y se comprobaría su SHA-256\n" +
+		"  · en uso     2/3  ~/.local/bin/nubeiro\n" +
+		"  · aws        3/3  2.37.9 · ya está\n\n" +
+		"  en seco: no se ha descargado ni escrito nada\n"
+	if got := p.sal.String(); got != want {
+		t.Errorf("en seco:\n%s\nquiere:\n%s", got, want)
+	}
+	if p.enUso(t) != "" {
+		t.Error("en seco ha instalado")
+	}
+
+	if codigo := p.correr("instalar"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	want = logoQuieto +
+		"  instalador · preview · 0.1.0-alpha.1 · hogar ~/.local/share/nubeiro\n" +
+		"  aún no hay ninguna versión estable: se instala la preview\n\n" +
+		"  // 000  INSTALAR\n\n" +
+		"  ✓ descarga   1/3  nubeiro-0.1.0-alpha.1-linux-amd64 · SHA-256 comprobado\n" +
+		"  ✓ en uso     2/3  ~/.local/bin/nubeiro\n" +
+		"  ✓ aws        3/3  2.37.9 · ya está\n\n" +
+		"  listo. ábrelo con nubeiro\n"
+	if got := p.sal.String(); got != want {
+		t.Errorf("instalar:\n%s\nquiere:\n%s", got, want)
+	}
+	if p.enUso(t) != "0.1.0-alpha.1" {
+		t.Errorf("en uso %q", p.enUso(t))
+	}
+
+	// Al día no hay pasos.
+	if codigo := p.correr("actualizar"); codigo != 0 || p.sal.String() != logoQuieto+"  instalador · preview · 0.1.0-alpha.1 · hogar ~/.local/share/nubeiro\n\n  al día. 0.1.0-alpha.1 es la más nueva del canal preview\n" {
+		t.Errorf("al día: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+
+	// Con una nueva, la cabecera dice de cuál a cuál y queda la anterior; con
+	// --doctor, el doctor es el último paso.
+	pub.Publicar("0.1.0-alpha.2")
+	if codigo := p.correr("actualizar", "--doctor"); codigo != 0 {
+		t.Fatalf("actualizar: código %d: %s", codigo, p.err)
+	}
+	contiene(t, p.sal.String(),
+		"  instalador · preview · 0.1.0-alpha.1 → 0.1.0-alpha.2 · hogar ~/.local/share/nubeiro\n\n  // 000  ACTUALIZAR\n\n",
+		"  ✓ descarga   1/3  nubeiro-0.1.0-alpha.2-linux-amd64 · SHA-256 comprobado\n",
+		"  ✓ en uso     2/3  ~/.local/bin/nubeiro · la anterior, 0.1.0-alpha.1, vuelve con nubeiro volver\n",
+		"  ✓ doctor     3/3  ",
+		"\n\n  listo. ábrelo con nubeiro\n")
+
+	// Un fallo deja su ✗ en el paso y su [ERR] de siempre.
+	pub.Publicar("0.1.0-alpha.3")
+	pub.Sumas[entregaprueba.Adjunto("0.1.0-alpha.3")] = strings.Repeat("0", 64)
+	if codigo := p.correr("actualizar"); codigo != 1 || !strings.Contains(p.sal.String(), "  ✗ descarga   1/2  suma incorrecta\n") || !strings.Contains(p.err.String(), "[ERR] :: SUMA_INCORRECTA ::") || strings.Contains(p.sal.String(), "listo.") {
+		t.Errorf("suma torcida: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if p.enUso(t) != "0.1.0-alpha.2" {
+		t.Errorf("tras el fallo, en uso %q", p.enUso(t))
+	}
+	// Sin poder mirar el canal no hay pasos: el fallo, y ya.
+	pub.Estado = 500
+	if codigo := p.correr("actualizar"); codigo != 1 || !strings.Contains(p.sal.String(), "  ✗ canal      sin red\n") || !strings.Contains(p.err.String(), "[ERR] :: SIN_RED ::") {
+		t.Errorf("sin red: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+}
+
+func TestInstalarConDoctorSinTerminal(t *testing.T) {
+	p, _ := pruebaEntrega(t, "0.1.0-alpha.1")
+	p.responde("aws --version", "aws-cli/2.37.9 Python/3.14.0 prueba/x86_64\n")
+	if codigo := p.correr("instalar", "--doctor"); codigo != 0 {
+		t.Fatalf("código %d: %s", codigo, p.err)
+	}
+	// Las filas planas de siempre y, detrás de una línea en blanco, el doctor.
+	contiene(t, p.sal.String(), "nubeiro · instalar · 0.1.0-alpha.1\n", "[ok]   en uso    ~/.local/bin/nubeiro", "\n\nnubeiro · doctor · ", "[ok]   aws")
+	// En seco no se pasa.
+	if codigo := p.correr("instalar", "--en-seco", "--doctor"); codigo != 0 || strings.Contains(p.sal.String(), "nubeiro · doctor") {
+		t.Errorf("en seco con --doctor: código %d\n%s", codigo, p.sal)
+	}
+}

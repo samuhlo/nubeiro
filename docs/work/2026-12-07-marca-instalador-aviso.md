@@ -18,6 +18,7 @@ Lo que comparte código y tiene que seguir igual: las filas planas de `instalar`
 - El aviso tiene fila propia y sale aunque falte el programa de la nube: son dos cosas distintas y la de la versión no debe taparse.
 - Las novedades se leen del cuerpo de las releases de GitHub (son `docs/releases/<versión>.md`), con la misma consulta que ya hace `actualizar`: ningún servidor nuevo.
 - La superficie del instalador sale solo con terminal y color; sin ellos, las filas planas, que son contrato.
+- `install.sh` ya no lanza `doctor`: pasa `--doctor` a `instalar`, que lo cuenta como último paso (o lo escribe plano sin terminal). Así el doctor entra en la superficie.
 - La marca vive en `internal/marca`: colores, letras, lienzo de medios bloques y la propuesta elegida. Mientras Samu no elija, va la 01 (la recomendada) como provisional.
 - Fuera: marca pequeña distinta para el instalador (usa la grande), sonido, y animaciones en bucle salvo el indicador de trabajo.
 
@@ -25,7 +26,7 @@ Lo que comparte código y tiene que seguir igual: las filas planas de `instalar`
 
 - [x] T0 · Propuestas de marca — cuatro páginas animadas en `docs/design/marca/`, vistas en chromium asentadas y sus fotogramas comprobados como texto.
 - [x] T1 · Aviso de versión como el de n_ein — pruebas de la pantalla (fila, parpadeo, `u`/`n`, los dos avisos a la vez) y de `nubeiro novedades` contra el canal de prueba; la orden, además, contra las releases publicadas (`0.1.0-alpha.5 · al día`).
-- [ ] T2 · Instalador con marca — superficie por pasos con terminal; plano sin ella. Blocked by: none.
+- [x] T2 · Instalador con marca — pruebas con la salida exacta sin color (plan, instalar, al día, actualizar con doctor, suma torcida, sin red); `installer-e2e.sh` 11 pasos sin terminal; y en una terminal (tmux), `curl … | bash` en un hogar vacío contra un servidor local y `actualizar --doctor`, con el logo animado.
 - [ ] T3 · Logo elegido en la portada — animación de apertura única. Blocked by: elección de Samu — espera: Samu elige propuesta.
 
 ## Registro

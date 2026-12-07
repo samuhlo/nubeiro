@@ -8,7 +8,7 @@ Lo que se puede hacer con nubeiro, orden por orden. `nubeiro ayuda` da la lista 
 curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash
 ```
 
-Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: si no está, el instalador lo deja puesto con el instalador oficial, solo para tu usuario. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Al terminar sale `nubeiro doctor`, que dice si falta algo.
+Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 2.15 o posterior: si no está, el instalador lo deja puesto con el instalador oficial, solo para tu usuario. El programa queda en `~/.local/share/nubeiro` con un enlace en `~/.local/bin/nubeiro`, sin sudo. Lo cuenta paso a paso y el último es el doctor, que dice si falta algo.
 
 | Orden | Qué hace |
 | :--- | :--- |

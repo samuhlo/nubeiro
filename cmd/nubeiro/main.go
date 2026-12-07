@@ -343,6 +343,7 @@ func (a *app) ayuda() int {
   nubeiro instalar aws        instala aws cli para tu usuario, si falta
   nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
       --canal preview|estable · --version <v> · --en-seco
+      --doctor                al acabar pasa el doctor; en una terminal va paso a paso
   nubeiro novedades           las notas de las versiones publicadas después de la tuya
       --canal preview|estable · --version <v>
   nubeiro volver              vuelve a la versión anterior
