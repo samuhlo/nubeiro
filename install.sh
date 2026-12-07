@@ -4,7 +4,7 @@ set -euo pipefail
 # Solo descarga un nubeiro de una release fijada y comprueba su SHA-256. Ese
 # binario elige la versión del canal, la baja, la comprueba y la instala, y
 # deja también AWS CLI si falta.
-bootstrap_tag="v0.1.0-alpha.5"
+bootstrap_tag="v0.1.0-alpha.6"
 canal=""
 version=""
 seco=0
