@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
 Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Fusionar y publicar: «Vale, fusiona todo y saca nueva version» (2026-12-07).
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
-Siguiente: solo queda T3, que espera a Samu. `scripts/check.sh` pasa sobre `6b8f26c` (sin shellcheck en este equipo: los guiones, solo `bash -n`). Versión, tag y fusión, cuando Samu los pida.
+Siguiente: publicar la 0.1.0-alpha.7 y dejar el Mac mini listo; los pasos, en «Para seguir», abajo. T3 sigue esperando a Samu.
 
 ## Pedidos
 
@@ -42,6 +42,23 @@ Siguiente: solo queda T3, que espera a Samu. `scripts/check.sh` pasa sobre `6b8f
 - [x] T6 · Borradores: quitar y fijar — pruebas de las órdenes (`borrador_test.go`: nace borrador y se fija, quitar una propia y la copia de una de serie, negarse con una de serie y con una ejecución sin limpiar, editar no fija), del catálogo (`TestLosBorradoresSeLeenConLasRecetas`) y de la pantalla (`TestLosBorradoresVanArribaYSeFijanOSeQuitan`). El repaso, con el binario en un hogar vacío, encontró que un borrador que no se lee no se podía quitar: arreglado (`TestQuitarUnBorradorQueNoSeUsa`). La skill no nombra estas órdenes y no cambia; decisión en ADR 0009.
 - [x] T7 · «Receta nueva» a la vista, a mano o con IA — pruebas de la pantalla (`nueva_test.go`: la entrada y la elección, a mano, con ia desde un pegado, cuando no sale, cancelar, lo que no se lee) y con la fuente de verdad (`TestRecetaNuevaConIAEnPantalla`, `TestLaPantallaPideUnaRecetaALaIA`). En tmux, con el motor de verdad (claude por n_ein) y la configuración aparte: un enunciado de SQS pegado dio en 140 s una receta «corregida una vez · sin errores · sin avisos», con su esquema y el `explica` de sus seis pasos, que pasa `receta comprobar` y sale en seco con el `aws` de mentira. No se ha lanzado en una cuenta.
 - [x] T8 · El editor es siempre nvim, y en herdr en otra pestaña — `editor_test.go` (con `EDITOR` y `VISUAL` a `code` se lanza `nvim`; sin `nvim`, `SIN_EDITOR`; en herdr, pestaña, espera y vuelta; si la pestaña falla, aquí). En herdr de verdad, con `EDITOR="code --wait"`: `receta editar` abrió `nvim` con la receta en la pestaña «nvim · cola-sqs»; al cerrarlo la pestaña desapareció, el foco volvió a la de nubeiro y salió la comprobación.
+
+## Para seguir (sesión cortada el 2026-12-07, 18:20)
+
+Samu pidió: «Vale, fusiona todo y saca nueva version. Despues, quiero que actualices y configures todas las credenciales para poder usarlo bien en el macmini ( lo puedes hacer por ssh )». Tuvo que cerrar el equipo a mitad.
+
+Hecho:
+- `chore(release)` con `VERSION`, `bootstrap_tag` y `docs/releases/0.1.0-alpha.7.md` (en la PR #12). `check.sh`, `build-release.sh` e `installer-e2e.sh` (11 pasos) pasan.
+- PR #12 abierta y sin fusionar: el repositorio no admite fusión automática. Toda la matriz en verde menos «Probar (darwin-arm64)», que falló una vez porque GitHub no asignó máquina de macOS («capacity constraints») y está relanzada, en cola.
+- En el Mac mini (`ssh macmini`, su shell es fish: mandar los guiones a `bash -s`): `~/.aws/config` creado con los perfiles `academy`, `ud4`, `Permisos-Alumnado-966674798967` y la sesión de sso `instituto`, sin secretos. Tiene nubeiro 0.1.0-alpha.4, AWS CLI, nvim, nein, herdr y pdftotext; las sesiones de `claude` y `openai` por n_ein están abiertas; no hay motor de IA elegido; `perfil.yaml` y `preferencias.yaml` son los de plantilla (`alumno: samu`; aquí es `samuh`).
+
+Falta, en orden:
+1. Fusionar la PR #12 con `gh pr merge 12 --merge` cuando «Probar (darwin-arm64)» pase (si vuelve a quedarse sin máquina: `gh run rerun <run> --failed`). Este commit del documento relanza la matriz entera.
+2. `git switch main && git pull`; crear el tag `v0.1.0-alpha.7` en el commit de la fusión y subirlo. `release.yml` repite la matriz y `publish.yml` publica; después, Pages.
+3. Comprobar la release (cinco adjuntos, prerelease) y `nubeiro actualizar` en este equipo.
+4. En el Mac mini: `nubeiro actualizar` (de la alpha.4 a la alpha.7), `nubeiro ia motor claude`, `nubeiro opciones alumno samuh` para que los nombres coincidan con los de este equipo, marcar el contexto de sso como real (`nubeiro contexto Permisos-Alumnado-966674798967 --real sí`) y pasar `nubeiro doctor` y `nubeiro contexto`.
+5. Lo que solo puede hacer Samu: iniciar la sesión de sso (`nubeiro conectar Permisos-Alumnado-966674798967`, pide el navegador) y pegar las credenciales de un Learner Lab cuando abra uno (`nubeiro conectar academy`). Aquí no hay ningún secreto que copiar: todas las credenciales de `~/.aws/credentials` son temporales y están caducadas.
+6. Apuntar la publicación en este documento y en un commit `docs(release)` sobre `main`, como con la alpha.6.
 
 ## Registro
 
