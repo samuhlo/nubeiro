@@ -125,13 +125,22 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
 
   // 001  CONTEXTO
 
-  ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
+  fijos
     instituto     sso · eu-north-1              sesión caducada          [~/.aws]
     personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
     emulador      emulador · us-east-1          parado                   [~/.aws]
+  temporales
+  ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
 
-  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
+  enter usar · p pegar credenciales · d quitar · n nuevo · v ver órdenes · esc inicio · q salir
 ```
+
+### Fijos y temporales
+
+- Los contextos salen en dos grupos: los **fijos** (un perfil propio, uno de sso, el emulador) y, debajo, los **temporales**, los de usar y tirar: un Learner Lab. Qué es cada uno lo dice su clase en `proveedor.yaml`; `nubeiro contexto <nombre> --temporal sí|no` lo cambia en uno.
+- Con el cursor en uno temporal, el pie ofrece `d quitar` en lugar de `s iniciar sso`. La primera `d` pregunta (`d otra vez para quitar «academy»: se borra su perfil, con sus credenciales`); la segunda, sin otra tecla por medio, lo quita: borra su perfil de AWS CLI y lo olvida. En la cuenta no borra nada; si queda alguna ejecución suya sin limpiar, el aviso lo dice.
+- `d` en uno fijo contesta `«instituto» es fijo y no se quita`, con la orden que lo pasaría a temporal; en el emulador, que se para con `x`.
+- `nubeiro contexto` lista igual, con los rótulos `fijos` y `temporales`, y `nubeiro contexto quitar <nombre>` hace lo que la tecla.
 
 ### El emulador
 
@@ -836,8 +845,10 @@ El apartado `ia` hace lo mismo que `nubeiro ia`: con qué motor se pregunta, con
     agente            —                     │  ahora   claude
                                             │  origen  preferencias · preferencias.yaml
                                             │
+                                            │  por n_ein
                                             │  claude       en uso · sesión abierta · pro
                                             │  openai       sesión abierta
+                                            │  sueltos
                                             │  claude-code  sin sesión
                                             │  openai-pi    sin sesión
 
@@ -845,6 +856,7 @@ El apartado `ia` hace lo mismo que `nubeiro ia`: con qué motor se pregunta, con
 ```
 
 - **La ficha de las cuatro líneas** termina con cómo está cada motor: `sesión abierta` con lo que el motor diga de ella (el plan), `sin sesión` (y dónde se abre, si no es desde aquí) o `falta el programa nein`, y `en uso` en el elegido. `claude` y `openai` usan la sesión de n_ein: con n_ein abierto alguna vez, salen listos sin hacer nada. Se mira al abrir la vista y después de tocar algo de la ia, sin parar la pantalla; mientras, dice `mirando la sesión de los motores…`.
+- **Los de n_ein, aparte de los sueltos.** En la ficha y en la lista, los motores que usan la sesión de n_ein van primero, bajo `por n_ein`, y los programas sueltos debajo, bajo `sueltos`: así se ve cuáles son los de diario. En la lista el rótulo lo explica (`por n_ein · con su sesión, sin entrar en ningún sitio más`, `sueltos · cada programa con su propia sesión`) y `ninguno` va al final, bajo `sin ia`. Los rótulos no se eligen: el cursor salta de motor en motor. Qué motor va por quién lo dice `por:` en `ia.yaml`.
 - **`enter` en `motor`** abre la lista de motores, cada uno con su estado, y `ninguno` al final. Elegir uno sin sesión lo deja elegido y dice `claude-code no tiene sesión: pulsa e para entrar`. Al cambiar de motor se quita el modelo, que era del otro.
 - **`e` abre la sesión de un motor que no la tiene.** Suelta la terminal al inicio de sesión de su programa (se abre el navegador o se enseña un código) y, al volver, mira la sesión y dice cómo quedó: `claude-code · en uso · sesión abierta · pro`, o que el inicio no terminó. Con la sesión ya abierta no lanza nada y lo dice (`claude ya tiene la sesión abierta`); con un motor que no se abre desde aquí, dice dónde (`openai no se abre desde aquí: abre n_ein, entra en Pi y escribe /login`). Sobre una línea de `ia` va con el motor elegido; con la lista de motores abierta, con el señalado. El primero con el que se entra queda elegido. **`s` cierra** la sesión del elegido, si es de un programa suelto: la de n_ein no se cierra desde nubeiro.
 - **`enter` en `modelo`** pide los modelos al motor (`pidiendo los modelos…`) y abre su lista, con el cursor en el de ahora. `f` busca mientras escribes, como en las demás listas: deja solo los que casan; `enter` deja el filtro y `esc` lo quita. Arriba va `el de serie`, que quita el modelo elegido; si los modelos del motor son alias (claude), al final va `otro…`, que abre la línea para escribir un nombre entero. Si la lista no llega porque no hay sesión, se dice y no se abre nada.
@@ -929,7 +941,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | Orden | Qué hace |
 |---|---|
 | `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `opciones`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
-| `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
+| `nubeiro contexto [nombre] [--real sí\|no] [--temporal sí\|no] [--region r]` | lista (fijos y temporales) o cambia de contexto; marca uno como real o temporal, o le fija la región |
+| `nubeiro contexto quitar <nombre>` | quita un contexto temporal: borra su perfil de AWS CLI y lo olvida |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro buscar <texto…> [--json]` | busca a la vez en recetas (también en lo que hacen sus pasos), acciones y tipos de recurso, sin mirar tildes ni mayúsculas y con las palabras de la consola del proveedor (`palabras` en `proveedor.yaml`: «target group» encuentra «grupo de destino»). Cada línea dice cómo lanzarlo. Sin nada, lo dice y sale con 0. En la pantalla, `f` busca igual |
 | `nubeiro recetas [--por tema\|modulo\|servicio] [--json]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |

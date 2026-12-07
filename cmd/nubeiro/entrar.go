@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/samuhlo/nubeiro/internal/clave"
 	"github.com/samuhlo/nubeiro/internal/explorar"
 	"github.com/samuhlo/nubeiro/internal/hogar"
 	"github.com/samuhlo/nubeiro/internal/orden"
@@ -270,7 +271,7 @@ func (a *app) prepararAcceso(que, para string, o opcionesEntrar) (*acceso, error
 		if s.Direccion == "" {
 			return nil, &errorOrden{1, "SIN_IP_PUBLICA", []string{"máquina", s.Como(), "reason", "no tiene ip pública: no sirve para saltar a otra"}}
 		}
-		claveSalto, err := a.claveDe(s, "")
+		claveSalto, _, err := a.claveDe(ctx, x, s, "")
 		if err != nil {
 			return nil, err
 		}
@@ -286,15 +287,19 @@ func (a *app) prepararAcceso(que, para string, o opcionesEntrar) (*acceso, error
 	if direccion == "" {
 		return nil, &errorOrden{1, "SIN_IP_PUBLICA", []string{"máquina", m.Como(), "reason", "no tiene ip pública; entra a través de otra que sí: nubeiro " + para + " " + que + " --por <máquina>"}}
 	}
-	clave, err := a.claveDe(m, o.clave)
+	fichero, nota, err := a.claveDe(ctx, x, m, o.clave)
 	if err != nil {
 		return nil, err
 	}
-	ac.claves = append(ac.claves, clave)
-	ac.opcion = append(a.opcionesSSH(clave, m.ID), salto...)
+	ac.claves = append(ac.claves, fichero)
+	ac.opcion = append(a.opcionesSSH(fichero, m.ID), salto...)
 	ac.destino = m.Usuario + "@" + direccion
 	ac.filas = append([]plano.Fila{{Marca: plano.Ok, Clave: m.Titulo, Valor: m.ID + " · " + direccion, Origen: m.Servicio}}, ac.filas...)
-	ac.filas = append(ac.filas, plano.Fila{Marca: plano.Ok, Clave: "clave", Valor: a.conTilde(clave), Origen: m.Clave})
+	enClave := a.conTilde(fichero)
+	if nota != "" {
+		enClave += " · " + nota
+	}
+	ac.filas = append(ac.filas, plano.Fila{Marca: plano.Ok, Clave: "clave", Valor: enClave, Origen: m.Clave})
 	return ac, nil
 }
 
@@ -317,26 +322,67 @@ func (a *app) buscarAcceso(ctx context.Context, x *explorar.Explorador, que stri
 	return m, nil
 }
 
-// claveDe es el fichero de la clave privada de una máquina: el que se diga o
-// el primero que exista de donde su tipo de recurso dice que se busque.
-func (a *app) claveDe(m explorar.Acceso, dicha string) (string, error) {
+// claveDe es el fichero de la clave privada de una máquina: el que se diga
+// o, de donde su tipo de recurso dice que se busque, el que sea de su par de
+// claves. nota dice que se ha comprobado.
+// MOTIVO -> Un fichero con el nombre esperado puede ser de otro lab: ssh
+// contesta «Permission denied» y parece cosa de la red (visto en el lab). Se
+// compara la huella antes de entrar; lo que no se puede comparar sigue como
+// antes, con el primero que exista.
+func (a *app) claveDe(ctx context.Context, x *explorar.Explorador, m explorar.Acceso, dicha string) (ruta, nota string, err error) {
+	var candidatos []string
 	if dicha != "" {
 		if _, err := os.Stat(dicha); err != nil {
-			return "", &errorOrden{1, "SIN_CLAVE", []string{m.Titulo, m.Como(), "reason", "no encuentro «" + dicha + "»"}}
+			return "", "", &errorOrden{1, "SIN_CLAVE", []string{m.Titulo, m.Como(), "reason", "no encuentro «" + dicha + "»"}}
 		}
-		return dicha, nil
+		candidatos = []string{dicha}
 	}
 	for _, f := range m.Ficheros {
+		if dicha != "" {
+			break
+		}
 		ruta := f
 		if strings.HasPrefix(f, "~/") {
 			ruta = filepath.Join(a.home, f[2:])
 		}
-		if _, err := os.Stat(ruta); err == nil {
-			return ruta, nil
+		if _, err := os.Stat(ruta); err != nil {
+			continue
+		}
+		if abs, err := filepath.Abs(ruta); err == nil {
+			ruta = abs
+		}
+		candidatos = append(candidatos, ruta)
+	}
+	if len(candidatos) == 0 {
+		return "", "", &errorOrden{1, "SIN_CLAVE", []string{m.Titulo, m.Como(), "clave", m.Clave,
+			"reason", "no encuentro el fichero de la clave «" + m.Clave + "» (" + strings.Join(m.Ficheros, ", ") + "); dilo con --clave <fichero>"}}
+	}
+	huella := x.HuellaDeClave(ctx, m)
+	if huella == "" {
+		return candidatos[0], "", nil
+	}
+	sinComparar := ""
+	for _, c := range candidatos {
+		datos, err := os.ReadFile(c)
+		coincide, sabe := false, false
+		if err == nil {
+			coincide, sabe = clave.Coincide(datos, huella)
+		}
+		switch {
+		case coincide:
+			return c, "es la de " + m.Clave, nil
+		case !sabe && sinComparar == "":
+			sinComparar = c
 		}
 	}
-	return "", &errorOrden{1, "SIN_CLAVE", []string{m.Titulo, m.Como(), "clave", m.Clave,
-		"reason", "no encuentro el fichero de la clave «" + m.Clave + "» (" + strings.Join(m.Ficheros, ", ") + "); dilo con --clave <fichero>"}}
+	if sinComparar != "" {
+		return sinComparar, "", nil
+	}
+	razon := a.conTilde(candidatos[0]) + " no es la clave «" + m.Clave + "» de esta cuenta: su huella no coincide"
+	if m.SiOtraClave != "" {
+		razon += "; " + m.SiOtraClave
+	}
+	return "", "", &errorOrden{1, "CLAVE_NO_VALE", []string{m.Titulo, m.Como(), "clave", m.Clave, "reason", razon}}
 }
 
 // opcionesSSH son las que comparten ssh y scp. La huella de cada máquina se
@@ -387,7 +433,7 @@ func (a *app) dejarEntrar(ac *acceso) error {
 				return &errorOrden{1, "CLAVE_ABIERTA", []string{"clave", a.conTilde(clave), "reason", "ssh no la acepta con esos permisos y no se pueden cambiar: " + err.Error()}}
 			}
 			for i := range ac.filas {
-				if ac.filas[i].Clave == "clave" && ac.filas[i].Valor == a.conTilde(clave) {
+				if ac.filas[i].Clave == "clave" && strings.HasPrefix(ac.filas[i].Valor, a.conTilde(clave)) {
 					ac.filas[i].Valor += " · permisos a 600"
 				}
 			}

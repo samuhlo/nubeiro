@@ -5,7 +5,7 @@ Qué recetas se pueden ensayar en AWS Emulator, el emulador oficial de AWS que n
 Que una receta pase aquí dice que el emulador acepta sus pasos en ese orden. No dice que AWS los acepte: el emulador no niega nada por permisos, no separa regiones y no tiene máquinas de verdad. Una receta sigue estando hecha solo cuando corrió y se limpió en una cuenta real.
 
 <!-- ensayo:inicio · lo escribe scripts/ensayo-emulador.sh -->
-Ensayo del 2026-12-06 con AWS Emulator 1.0.1046, en macmini: pasan 14 de 29 pasadas (cada receta con sus valores por defecto y con cada variante).
+Ensayo del 2026-12-06 con AWS Emulator 1.0.1046, en macmini: pasan 15 de 29 pasadas (cada receta con sus valores por defecto y con cada variante). `servidor-web` y `web-balanceada` se repasaron el 2026-12-07, tras cambiar sus pasos: sus filas son las de ese día.
 
 | Receta · variante | Veredicto | Ejecutar | Comprobar | Limpiar | Por qué no |
 | --- | --- | --- | --- | --- | --- |
@@ -16,8 +16,8 @@ Ensayo del 2026-12-06 con AWS Emulator 1.0.1046, en macmini: pasan 14 de 29 pasa
 | `peering` · `practica-2.6` | pasa | hecha · 27/27 | 12 bien · 1 a mano | sí |  |
 | `servidor-web` | pasa | hecha · 30/30 | 4 bien · 1 a mano | sí |  |
 | `servidor-web` · `practica-02` | no pasa | cortada · — | 5 bien · 2 mal · 2 a mano | sí | sigue esperando a los 240 s en «agrandar la raíz por dentro · la máquina está en ssm» |
-| `servidor-web` · `a1` | no pasa | a medias · 20/30 | 10 bien · 2 mal · 3 a mano | sí | paso «copia_disco2»: Invalid value '/dev/sdf' for blockDeviceMapping.deviceName. The instance 'i-031467b9f1d28cb67' holds no volume at that device |
-| `web-balanceada` | no pasa | a medias · 4/32 | 0 bien · 6 mal · 1 a mano | sí | paso «subred_a»: la subred no cabe en el cidr de la vpc |
+| `servidor-web` · `a1` | no pasa | a medias · 20/30 | 10 bien · 4 mal · 1 a mano | sí | paso «copia_disco2»: Invalid value '/dev/sdf' for blockDeviceMapping.deviceName. The instance 'i-036aa4c2f7c82a6a0' holds no volume at that device |
+| `web-balanceada` | pasa | hecha · 32/32 | 23 bien · 2 a mano | sí |  |
 | `web-balanceada` · `practica-03` | pasa | hecha · 32/32 | 22 bien · 2 a mano | sí |  |
 | `web-balanceada` · `practica-05` | pasa | hecha · 32/32 | 14 bien · 2 a mano | sí |  |
 | `web-balanceada` · `a2` | no pasa | cortada · — | 23 bien · 3 a mano | sí | sigue esperando a los 240 s en «prueba de carga · las máquinas del grupo están en ssm» |
@@ -53,17 +53,13 @@ Ensayo del 2026-12-06 con AWS Emulator 1.0.1046, en macmini: pasan 14 de 29 pasa
 
 ### Por el emulador
 
-- **Lo de dentro de una máquina.** No hay máquina: el agente de Systems Manager nunca se registra, y la receta se queda esperando a que «la máquina esté en ssm». Afecta a `servidor-web · practica-02` (agrandar el disco por dentro) y a `web-balanceada · a2` (la prueba de carga). Hasta ese paso, todo lo anterior pasa.
+- **Lo de dentro de una máquina.** No hay máquina: el agente de Systems Manager nunca se registra, y la receta se queda esperando a que «la máquina esté en ssm». Afecta a `servidor-web · practica-02` (agrandar el disco por dentro) y a `web-balanceada · a2` (la prueba de carga). Hasta ese paso, todo lo anterior pasa. Por lo mismo, las comprobaciones que miran dentro por Systems Manager (el disco montado, el sistema de archivos agrandado) salen «mal» aquí: en `servidor-web · a1` son dos de las cuatro.
 - **Los trabajos de Batch no corren.** El entorno, la cola y la definición se crean; el trabajo enviado acaba en `FAILED` porque no hay contenedor que lo ejecute. Afecta a `lotes` y a sus tres variantes.
 - **docker no se lanza.** Subir la imagen iría al registro de AWS de verdad, así que el paso se niega con `NO_SE_LANZA`. Afecta a `fargate`; lo anterior (repositorio, clúster, EFS) pasa.
 - **Falta la imagen de Windows Server 2025.** De los parámetros públicos de Windows el emulador solo trae el de 2022. Afecta a `windows-rdp`.
 - **La réplica entre regiones no llega.** El emulador no separa regiones ni mueve objetos de un bucket a otro, y la receta espera a que «la réplica llegue a la región b». Afecta a `dos-regiones`; después vendría el punto de acceso multirregión, que es S3 Control y tampoco llega al emulador.
 - **La imagen de una máquina no recoge su segundo disco.** En el lab la AMI lleva también el disco añadido (la receta lo dice, visto con `a1`); en el emulador la copia lanzada desde ella no lo tiene, y el paso que lo cambia falla. Afecta a `servidor-web · a1`, en el paso 20 de 30.
 - **Listar un bucket no trae la cuenta de objetos, y nadie confirma un correo.** La respuesta de `list-objects-v2` llega sin `KeyCount`, que es lo que mira «hay imágenes en images/» (las imágenes están); y la suscripción de SNS se queda pendiente porque no sale ningún correo que confirmar. Afecta a `bucket-compartido`, que se ejecuta entera y solo falla en esas dos comprobaciones.
-
-### Por la receta
-
-- **`web-balanceada` con sus valores por defecto.** Sin variante, crea las subredes `10.0.1.0/24` y `10.0.2.0/24` en la VPC por defecto, que es `172.31.0.0/16`: no caben, y en AWS fallaría igual (`InvalidSubnet.Range`). Sus tres variantes dan valores que sí caben. Es un fallo de la receta, no del emulador: queda como tarea aparte.
 
 ## Lo que no se ha ensayado
 

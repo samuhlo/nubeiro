@@ -478,10 +478,21 @@ type EntrarRecurso struct {
 	Ficheros []string `yaml:"ficheros"`
 	// Alias: un par de claves cuyo fichero se llama de otra manera.
 	Alias map[string]string `yaml:"alias"`
-	// SiParada y SiNoConecta son la pista que se da en cada caso; «{id}» es
-	// el recurso.
+	// Huella dice cómo se pregunta la huella del par de claves, para saber si
+	// un fichero es el suyo; en su orden, «{clave}» es el nombre del par.
+	Huella HuellaClave `yaml:"huella"`
+	// SiParada, SiNoConecta y SiOtraClave son la pista que se da en cada
+	// caso; «{id}» es el recurso.
 	SiParada    string `yaml:"si_parada"`
 	SiNoConecta string `yaml:"si_no_conecta"`
+	SiOtraClave string `yaml:"si_otra_clave"`
+}
+
+// HuellaClave es la orden que contesta la huella de un par de claves y la
+// expresión que la saca de la respuesta.
+type HuellaClave struct {
+	Orden  string `yaml:"orden"`
+	Extrae string `yaml:"extrae"`
 }
 
 // VerRecurso dice cómo traer un recurso y qué enseñar de él.

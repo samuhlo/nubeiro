@@ -28,6 +28,9 @@ type Motor struct {
 	Propio   bool   `yaml:"-"` // viene del archivo de quien usa nubeiro, no de serie
 	Titulo   string `yaml:"titulo"`
 	Programa string `yaml:"programa"`
+	// Por dice a través de qué programa va el motor cuando usa la sesión de
+	// otro y no una suya («n_ein»). Vacío: es un programa suelto.
+	Por string `yaml:"por"`
 	// Entrar y Salir abren y cierran la sesión con la cuenta; van a la
 	// terminal, porque abren el navegador o piden un código.
 	Entrar string `yaml:"entrar"`
@@ -83,6 +86,60 @@ type Motores struct {
 func (ms Motores) Motor(nombre string) (Motor, bool) {
 	m, ok := ms.por[nombre]
 	return m, ok
+}
+
+// Grupo son los motores que van por el mismo programa; con Por vacío, los
+// sueltos.
+type Grupo struct {
+	Por     string
+	Nombres []string
+}
+
+// Grupos junta los motores por quién los lleva: primero los que van por otro
+// programa, cada grupo donde aparece su primer motor, y al final los sueltos.
+// MOTIVO -> En una lista seguida no se distinguía cuáles usan la sesión de
+// n_ein, que son los de diario, de los programas sueltos.
+func (ms Motores) Grupos() []Grupo {
+	var grupos []Grupo
+	sueltos := Grupo{}
+	for _, nombre := range ms.Nombres {
+		por := ms.por[nombre].Por
+		if por == "" {
+			sueltos.Nombres = append(sueltos.Nombres, nombre)
+			continue
+		}
+		i := slices.IndexFunc(grupos, func(g Grupo) bool { return g.Por == por })
+		if i < 0 {
+			grupos, i = append(grupos, Grupo{Por: por}), len(grupos)
+		}
+		grupos[i].Nombres = append(grupos[i].Nombres, nombre)
+	}
+	if len(sueltos.Nombres) > 0 {
+		grupos = append(grupos, sueltos)
+	}
+	return grupos
+}
+
+// ConGrupos dice si hay algún motor que vaya por otro programa: solo entonces
+// tiene sentido rotular los grupos.
+func (ms Motores) ConGrupos() bool {
+	return slices.ContainsFunc(ms.Nombres, func(n string) bool { return ms.por[n].Por != "" })
+}
+
+// Rotulo es cómo se presenta un grupo de motores en una lista, y RotuloCorto,
+// donde no cabe más.
+func Rotulo(por string) string {
+	if por == "" {
+		return "sueltos · cada programa con su propia sesión"
+	}
+	return "por " + por + " · con su sesión, sin entrar en ningún sitio más"
+}
+
+func RotuloCorto(por string) string {
+	if por == "" {
+		return "sueltos"
+	}
+	return "por " + por
 }
 
 type archivoMotores struct {

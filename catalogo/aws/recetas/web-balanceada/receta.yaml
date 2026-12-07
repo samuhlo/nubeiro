@@ -23,7 +23,10 @@ esquema: |2
    solo oyen al balanceador
 
 valores:
-  vpc_nueva:        { titulo: "vpc nueva (si no, la de por defecto)", tipo: si_no, defecto: no }
+  # MOTIVO -> De serie, en una vpc nueva: las subredes 10.0.1.0/24 y
+  # 10.0.2.0/24 no caben en la de por defecto (172.31.0.0/16) y la receta
+  # fallaba sin variante (InvalidSubnet.Range, en el emulador y en el lab).
+  vpc_nueva:        { titulo: "vpc nueva (si no, la de por defecto)", tipo: si_no, defecto: sí }
   vpc_nombre:       { titulo: vpc · nombre, defecto: "{patron:vpc}", cuando: vpc_nueva }
   vpc_cidr:         { titulo: vpc · cidr, tipo: cidr, defecto: 10.0.0.0/16, cuando: vpc_nueva }
   igw_nombre:       { titulo: internet gateway · nombre, defecto: "IGW-{vpc_nombre}", cuando: vpc_nueva }

@@ -86,6 +86,8 @@ if clave == "ssm send-command":
 if clave == "ssm get-command-invocation":
     decir({"Status": "Success", "StandardOutputContent": "aws falso: hecho dentro de %s\n" % opcion("--instance-id"),
            "StandardErrorContent": ""})
+if clave == "ec2 describe-instance-status":
+    decir({"InstanceStatuses": [{"InstanceState": {"Name": "running"}, "InstanceStatus": {"Status": "ok"}}]})
 if clave == "ec2 describe-volumes-modifications":
     decir({"VolumesModifications": [{"ModificationState": "optimizing"}]})
 

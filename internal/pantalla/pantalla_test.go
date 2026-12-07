@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,6 +22,7 @@ import (
 type falsa struct {
 	entrado   string // región e id del último recurso en el que se entró
 	usados    []string
+	quitados  []string
 	pegados   []string
 	pasos     []contexto.Paso
 	piezas    []FilaReceta
@@ -189,7 +191,7 @@ func (f *falsa) OrdenSistema(que string) (*exec.Cmd, error) {
 }
 func (f *falsa) Contextos() ([]FilaContexto, error) {
 	cs := []FilaContexto{
-		{Nombre: "academy", Resumen: "learner lab · us-east-1", Estado: "conectado · 3 h 12 min", Origen: "~/.aws", Actual: true,
+		{Nombre: "academy", Resumen: "learner lab · us-east-1", Estado: "conectado · 3 h 12 min", Origen: "~/.aws", Actual: true, Temporal: true,
 			Orden: "aws sts get-caller-identity --profile academy --region us-east-1 --output json --no-cli-pager"},
 		{Nombre: "instituto", Resumen: "sso · eu-north-1", Estado: "sesión caducada", Origen: "~/.aws", SSO: true},
 		{Nombre: "personal", Resumen: "perfil · eu-west-1 · real", Estado: "sin conectar", Origen: "~/.aws", Real: true},
@@ -197,7 +199,11 @@ func (f *falsa) Contextos() ([]FilaContexto, error) {
 	if f.emulador != "" {
 		cs = append(cs, FilaContexto{Nombre: "emulador", Resumen: "emulador · us-east-1", Estado: f.emulador, Origen: "~/.aws", Emulador: true})
 	}
-	return cs, nil
+	return slices.DeleteFunc(cs, func(c FilaContexto) bool { return slices.Contains(f.quitados, c.Nombre) }), nil
+}
+func (f *falsa) Quitar(n string) (string, error) {
+	f.quitados = append(f.quitados, n)
+	return "«" + n + "» quitado: su perfil ya no está en ~/.aws", nil
 }
 func (f *falsa) Usar(n string) error { f.usados = append(f.usados, n); return nil }
 func (f *falsa) Pegado(string) ([]archivo.ClaveCredencial, string, error) {
@@ -279,11 +285,13 @@ func TestContextoUnaVez(t *testing.T) {
 
   // 001  CONTEXTO
 
-  ▸ academy     learner lab · us-east-1     conectado · 3 h 12 min   [~/.aws]
+  fijos
     instituto   sso · eu-north-1            sesión caducada          [~/.aws]
     personal    perfil · eu-west-1 · real   sin conectar             [~/.aws]
+  temporales
+  ▸ academy     learner lab · us-east-1     conectado · 3 h 12 min   [~/.aws]
 
-  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
+  enter usar · p pegar credenciales · d quitar · n nuevo · v ver órdenes · esc inicio · q salir
 
 [terminal] vista única · sin TTY
 `
@@ -628,7 +636,7 @@ func TestContextoUsarYVerOrden(t *testing.T) {
 	if strings.Contains(pantalla(a), "$ aws") {
 		t.Error("otra v la esconde")
 	}
-	tecla(a, "j")
+	tecla(a, "g")
 	tecla(a, "enter")
 	if len(f.usados) != 1 || f.usados[0] != "instituto" || !strings.Contains(pantalla(a), "ahora en «instituto»") {
 		t.Errorf("usados %v\n%s", f.usados, pantalla(a))
@@ -749,7 +757,7 @@ func TestEnLaTerminalNadaSeSaleDelAncho(t *testing.T) {
 	// La cabecera acorta el nombre del contexto y deja región, cuenta y tiempo.
 	contiene(t, p, "  nubeiro   contexto        Permisos-Alum… · eu-south-2 · 9666…8967 · 3 h 12 min\n")
 	// El pie que no cabe sigue en otra línea, entero.
-	contiene(t, p, "  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes\n  esc inicio · q salir\n")
+	contiene(t, p, "  enter usar · p pegar credenciales · d quitar · n nuevo · v ver órdenes\n  esc inicio · q salir\n")
 
 	// Pintando una vez no se corta nada.
 	var b strings.Builder
@@ -813,4 +821,38 @@ func TestElInicioConSuFicha(t *testing.T) {
 	// Con alto de sobra, el logo vuelve.
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 36})
 	contiene(t, pantalla(a), "█▀▀▀▄", "│  EJECUCIONES\n")
+}
+
+func TestContextoQuitaUnoTemporalConDosD(t *testing.T) {
+	f := &falsa{}
+	a := abrir(t, f, "contexto")
+	// El cursor empieza en el actual, academy, que es de un lab.
+	tecla(a, "d")
+	if len(f.quitados) != 0 || !strings.Contains(pantalla(a), "d otra vez para quitar «academy»: se borra su perfil, con sus credenciales") {
+		t.Fatalf("la primera d solo pregunta: %v\n%s", f.quitados, pantalla(a))
+	}
+	// Otra tecla por medio lo deja.
+	tecla(a, "k")
+	tecla(a, "j")
+	tecla(a, "d")
+	if len(f.quitados) != 0 {
+		t.Fatalf("tras moverse, una d no quita: %v", f.quitados)
+	}
+	tecla(a, "d")
+	p := pantalla(a)
+	if len(f.quitados) != 1 || f.quitados[0] != "academy" || !strings.Contains(p, "«academy» quitado") || strings.Contains(p, "learner lab") || strings.Contains(p, "temporales") {
+		t.Errorf("quitados %v\n%s", f.quitados, p)
+	}
+}
+
+func TestContextoUnoFijoNoSeQuita(t *testing.T) {
+	f := &falsa{}
+	a := abrir(t, f, "contexto")
+	tecla(a, "g")
+	tecla(a, "d")
+	tecla(a, "d")
+	p := pantalla(a)
+	if len(f.quitados) != 0 || !strings.Contains(p, "«instituto» es fijo y no se quita") || !strings.Contains(p, "s iniciar sso") || strings.Contains(p, "d quitar") {
+		t.Errorf("quitados %v\n%s", f.quitados, p)
+	}
 }

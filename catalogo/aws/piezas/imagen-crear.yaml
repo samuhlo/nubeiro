@@ -9,6 +9,25 @@ valores:
   maquina_id:    { titulo: máquina, tipo: recurso, de: maquina }
   imagen_nombre: { titulo: ami · nombre, defecto: "ami-web-{perfil.alumno}" }
 pasos:
+  # MOTIVO -> Crear la ami reinicia la máquina: si su user-data no ha
+  # acabado, se corta a medias y la foto sale sin lo que faltaba.
+  - id: arrancada
+    titulo: ha terminado de arrancar
+    explica: >
+      Crear la AMI reinicia la máquina. Lo que hace en su primer arranque (su
+      user-data) solo corre una vez: si el reinicio lo corta, la foto sale a
+      medias. Se espera a que pasen sus comprobaciones de estado; una que ya
+      está parada no espera.
+    orden: aws ec2 describe-instance-status --include-all-instances --instance-ids {maquina_id}
+    espera:
+      orden: aws ec2 describe-instance-status --include-all-instances --instance-ids {maquina_id}
+      # Con texto y no con «true»: en un guion, aws escribe los sí/no como
+      # «True» y la espera no acabaría nunca.
+      extrae: "(InstanceStatuses[0].InstanceState.Name == 'stopped' || InstanceStatuses[0].InstanceStatus.Status == 'ok') && 'lista' || 'arrancando'"
+      hasta: lista
+      cada: 10s
+      maximo: 10m
+    deshace: "no"
   - id: imagen
     titulo: ami
     explica: >

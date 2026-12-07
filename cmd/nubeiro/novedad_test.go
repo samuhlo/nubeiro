@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -148,5 +149,51 @@ func TestVolverYReabrirDesdeLaVista(t *testing.T) {
 	p.reabrir = func(args []string) error { lanzado = args; return nil }
 	if err := p.reabrirse(); err != nil || strings.Join(lanzado, " ") != filepath.Join(p.home, ".local", "bin", "nubeiro")+" -vista sistema" {
 		t.Errorf("reabrir: %v %v", lanzado, err)
+	}
+}
+
+// Lo que el trabajo de distribución dejó pendiente: el doctor también dice
+// si hay una versión más nueva, mirando el canal como la pantalla.
+func TestDoctorDiceSiHayVersionNueva(t *testing.T) {
+	p, pub := pruebaEntrega(t, "0.1.0-alpha.3")
+	ahora := time.Date(2026, 12, 6, 10, 42, 0, 0, time.UTC)
+	p.ahora = func() time.Time { return ahora }
+	if codigo := p.correr("instalar", "--solo-nubeiro"); codigo != 0 {
+		t.Fatalf("instalar: %s", p.err)
+	}
+	p.correr("doctor")
+	if !strings.Contains(p.sal.String(), "[ok]   actualizaciones   al día · mirado hoy 10:42") || !strings.Contains(p.sal.String(), "[canal preview]") {
+		t.Errorf("al día:\n%s", p.sal)
+	}
+	// El doctor solo mira: lo que pregunta no lo deja apuntado.
+	if _, err := os.Stat(p.rutaNovedad()); !os.IsNotExist(err) {
+		t.Errorf("el doctor ha escrito %s", p.rutaNovedad())
+	}
+	// Sale otra, y el doctor la ve.
+	pub.Publicar("0.1.0-alpha.4")
+	codigo := p.correr("doctor")
+	if !strings.Contains(p.sal.String(), "[--]   actualizaciones   0.1.0-alpha.4 disponible · ponla con: nubeiro actualizar") {
+		t.Errorf("con versión nueva:\n%s", p.sal)
+	}
+	// Que haya una versión nueva no es un fallo del equipo.
+	if strings.Contains(p.err.String(), "actualizaciones") {
+		t.Errorf("código %d, errores:\n%s", codigo, p.err)
+	}
+	// Con mirar_versiones a no, no se sale a la red y se dice.
+	if codigo := p.correr("opciones", "mirar_versiones", "no"); codigo != 0 {
+		t.Fatalf("opciones: %s", p.err)
+	}
+	p.entrega.Cliente = nil // si preguntara, reventaría
+	p.correr("doctor")
+	if !strings.Contains(p.sal.String(), "[--]   actualizaciones   no se mira: mirar_versiones está en «no»") {
+		t.Errorf("apagado:\n%s", p.sal)
+	}
+}
+
+func TestDoctorSinInstaladorNoHablaDeVersiones(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.correr("doctor")
+	if strings.Contains(p.sal.String(), "actualizaciones") {
+		t.Errorf("salida:\n%s", p.sal)
 	}
 }

@@ -30,6 +30,7 @@ type Acceso struct {
 	Encendida   bool
 	SiParada    string
 	SiNoConecta string
+	SiOtraClave string
 }
 
 // Como es el nombre para enseñar: el suyo, o su id si no tiene.
@@ -115,7 +116,7 @@ func (x *Explorador) Acceso(ctx context.Context, que string) (Acceso, error) {
 		a := Acceso{Tipo: tipo, Titulo: r.Titulo, Servicio: r.Servicio, ID: e.ID, Nombre: e.Nombre,
 			Usuario: en.Usuario, Direccion: texto(e.datos, en.Direccion), Privada: texto(e.datos, en.Privada),
 			Clave: clave, Estado: texto(e.datos, en.Estado),
-			SiParada: strings.ReplaceAll(en.SiParada, "{id}", e.ID), SiNoConecta: en.SiNoConecta}
+			SiParada: strings.ReplaceAll(en.SiParada, "{id}", e.ID), SiNoConecta: en.SiNoConecta, SiOtraClave: en.SiOtraClave}
 		a.Encendida = en.Encendida == "" || a.Estado == en.Encendida
 		fichero := clave
 		if alias := en.Alias[clave]; alias != "" {
@@ -126,4 +127,20 @@ func (x *Explorador) Acceso(ctx context.Context, que string) (Acceso, error) {
 		}
 		return a, nil
 	}
+}
+
+// HuellaDeClave pregunta la huella del par de claves de un recurso al que se
+// entra. Vacía si su tipo no dice cómo, o si no se puede preguntar (el par ya
+// no existe, no hay permiso): entonces no hay con qué comparar.
+func (x *Explorador) HuellaDeClave(ctx context.Context, a Acceso) string {
+	e, ok := x.Nube.BuscarRecurso(a.Tipo)
+	if !ok || e.Valor.Entrar == nil || e.Valor.Entrar.Huella.Orden == "" || a.Clave == "" {
+		return ""
+	}
+	h := e.Valor.Entrar.Huella
+	datos, _, err := x.lanzar(ctx, x.poner(h.Orden, map[string]string{"clave": a.Clave}))
+	if err != nil {
+		return ""
+	}
+	return texto(datos, h.Extrae)
 }

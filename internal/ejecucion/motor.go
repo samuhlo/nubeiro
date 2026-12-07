@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -283,7 +284,12 @@ func (m *Motor) Ejecutar(ctx context.Context, ej *Ejecucion, f *valores.Formular
 			pe = &Paso{ID: p.ID, Titulo: titulo(*p), Estado: Pendiente}
 			ej.Pasos = append(ej.Pasos, pe)
 		}
-		if !pe.Estado.Terminado() {
+		// MOTIVO -> Al seguir con un sí/no cambiado, lo que antes se saltó y
+		// ahora toca se hace: si no, la ejecución vuelve a fallar donde falló
+		// (visto en el lab: se siguió con vpc_nueva a sí y la vpc no se creó).
+		// Lo que saltó una persona («saltar») sigue saltado.
+		ahoraToca := pe.Estado == Saltado && pe.PorCuando && f.CumpleTodo(p.Cuando)
+		if !pe.Estado.Terminado() || ahoraToca {
 			if err := r.paso(ctx, p, pe); err != nil {
 				ej.Estado = AMedias
 				ej.Guardar()
@@ -322,7 +328,7 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 		pe.Inicio = r.m.ahora()
 	}
 	if !r.f.CumpleTodo(p.Cuando) {
-		pe.Estado, pe.Fin = Saltado, r.m.ahora()
+		pe.Estado, pe.Fin, pe.PorCuando = Saltado, r.m.ahora(), true
 		r.evento(Evento{Tipo: Salta, Paso: p.ID, Titulo: pe.Titulo})
 		return r.ej.Guardar()
 	}
@@ -400,6 +406,10 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 				}
 				ent.EtiquetasDeFuera = fuera
 				if err := r.tramo(ctx, p.ID, &sp, t, ent, regionSub); err != nil {
+					if t.Error != nil && t.Error.Arreglo != nil {
+						t.Error.Arreglo.Cambia = valorDeLaReceta(*p, t.Error.Arreglo.Cambia)
+						r.ej.Guardar()
+					}
 					r.fundir(p, pe)
 					return err
 				}
@@ -695,6 +705,20 @@ func (r *corrida) lanzarCon(ctx context.Context, paso string, t *Tramo, ent *val
 		return res, &ErrorTramo{Codigo: "ORDEN", Claro: err.Error(), Orden: mostrada}
 	}
 	return res, nil
+}
+
+var soloUnValor = regexp.MustCompile(`^\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
+
+// valorDeLaReceta dice cómo llama la receta al valor que una pieza propone
+// cambiar: si el paso se lo pasa tal cual («subred_cidr: "{subred_a_cidr}"»),
+// el de la receta; si no, el de la pieza.
+// MOTIVO -> Quien sigue la ejecución cambia valores de la receta: con el
+// nombre de la pieza, «seguir --valor» no valía (visto en el lab).
+func valorDeLaReceta(p archivo.Paso, cambia string) string {
+	if m := soloUnValor.FindStringSubmatch(strings.TrimSpace(p.Con.Mapa[cambia].Texto)); m != nil {
+		return m[1]
+	}
+	return cambia
 }
 
 func contiene(l []string, s string) bool {

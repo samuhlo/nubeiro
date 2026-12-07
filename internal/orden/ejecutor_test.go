@@ -283,3 +283,24 @@ func TestUnFalloQueNoEsDeSesionNoReconecta(t *testing.T) {
 		t.Fatal("esperaba fallo")
 	}
 }
+
+// GUARD -> Visto en el lab: aws da el porqué en la línea siguiente y nubeiro
+// se quedaba con «Parameter validation failed:», que no dice qué falla.
+func TestUnErrorQueSigueEnLaLineaDeAbajoSeLeeEntero(t *testing.T) {
+	d := &Doble{Respuestas: map[string]Respuesta{
+		"aws budgets create-budget" + sufijo: {
+			Codigo: 252,
+			Error: []byte("\naws: [ERROR]: An error occurred (ParamValidation) when calling the CreateBudget operation: Parameter validation failed:\n" +
+				"Invalid length for parameter Subscribers[0].Address, value: 0, valid min length: 1\n"),
+		},
+	}}
+	_, err := ejecutorPrueba(d).Lanzar(context.Background(), Orden{Linea: "aws budgets create-budget"})
+	var f *Fallo
+	if !errors.As(err, &f) {
+		t.Fatalf("esperaba *Fallo, es %v", err)
+	}
+	want := "Parameter validation failed: Invalid length for parameter Subscribers[0].Address, value: 0, valid min length: 1"
+	if f.Codigo != "ParamValidation" || f.Mensaje != want || f.Claro != want {
+		t.Errorf("fallo = %+v", f)
+	}
+}

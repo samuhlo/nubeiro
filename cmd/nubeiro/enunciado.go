@@ -65,7 +65,6 @@ func (a *app) enunciado(args []string) int {
 		if err != nil {
 			return a.informar(err)
 		}
-		enRequisitos := false
 		for _, l := range strings.Split(respuesta, "\n") {
 			l = strings.TrimSpace(l)
 			switch {
@@ -73,13 +72,9 @@ func (a *app) enunciado(args []string) int {
 				*receta = strings.TrimSpace(l[len("RECETA:"):])
 			case conPrefijo(l, "VARIANTE:"):
 				*variante = strings.TrimSpace(l[len("VARIANTE:"):])
-			case conPrefijo(l, "REQUISITOS:"):
-				enRequisitos = true
-			case enRequisitos && strings.HasPrefix(l, "-"):
-				que, como, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(l, "-")), "=>")
-				requisitos = append(requisitos, [2]string{strings.TrimSpace(que), strings.TrimSpace(como)})
 			}
 		}
+		_, requisitos = cortarRequisitos(respuesta)
 		if archivo.Llano(*variante) == "ninguna" {
 			*variante = ""
 		}
@@ -133,9 +128,26 @@ func (a *app) enunciado(args []string) int {
 		"Pon a «sí» los sí/no de lo que el enunciado pide y a «no» los de lo que no pide; un valor «solo si X» solo cuenta con X a sí. " +
 		"Usa los nombres y los números exactos del enunciado. No añadas claves que no estén en la hoja ni comentarios.\n\n" +
 		"# Hoja de valores de la receta «" + e.Nombre + "»\n" + string(hoja) + "\n# Enunciado\n" + texto + "\n"
+	// MOTIVO -> El reparto se hizo antes de ver la hoja, sin saber qué monta
+	// la receta con sus sí/no: mandaba a una pieza lo que la hoja deja hecho
+	// (visto en el lab). Con la hoja delante se corrige, en la misma petición.
+	if len(requisitos) > 0 {
+		var b strings.Builder
+		b.WriteString(peticion + "\n# Reparto de los requisitos, hecho antes de ver la hoja\n")
+		for _, r := range requisitos {
+			fmt.Fprintf(&b, "- %s => %s\n", r[0], r[1])
+		}
+		b.WriteString("Después del bloque de yaml, escribe «REQUISITOS:» y ese reparto otra vez, con las mismas líneas y la misma forma, corregido: " +
+			"lo que la receta deja hecho con la hoja que devuelves es «receta»; lo demás se queda como estaba.\n")
+		peticion = b.String()
+	}
 	respuesta, err := a.preguntarAgente(peticion)
 	if err != nil {
 		return a.informar(err)
+	}
+	respuesta, corregidos := cortarRequisitos(respuesta)
+	if len(corregidos) > 0 {
+		requisitos = corregidos
 	}
 	buenas, malas := aplicarPropuesta(f, respuesta)
 	if len(malas) > 0 {
@@ -147,6 +159,10 @@ func (a *app) enunciado(args []string) int {
 		}
 		b.WriteString("Devuelve otra vez todas las líneas que cambian, ya corregidas.\n")
 		if otra, err := a.preguntarAgente(b.String()); err == nil {
+			otra, corregidos := cortarRequisitos(otra)
+			if len(corregidos) > 0 {
+				requisitos = corregidos
+			}
 			// Se parte otra vez de la hoja limpia: la segunda respuesta la trae entera.
 			f2, _ := valores.Nuevo(&e.Valor.Cabecera, h.Perfil, nube.Proveedor)
 			if t, err := a.buscarTrabajo(h, nube.Proveedor, "", "", false); err == nil {
@@ -199,6 +215,28 @@ func (a *app) enunciado(args []string) int {
 	}
 	fmt.Fprintln(a.sal, "mírala y cámbiala; después, en seco: "+orden+" --hoja "+a.conTilde(ruta)+" --en-seco")
 	return 0
+}
+
+// cortarRequisitos separa de lo que contesta el agente el reparto de los
+// requisitos: las líneas «- requisito => quién lo hace» que van tras
+// «REQUISITOS:». Devuelve lo de antes, que es lo demás de la respuesta.
+func cortarRequisitos(respuesta string) (antes string, requisitos [][2]string) {
+	lineas := strings.Split(respuesta, "\n")
+	for i, l := range lineas {
+		if !conPrefijo(strings.TrimSpace(l), "REQUISITOS:") {
+			continue
+		}
+		for _, r := range lineas[i+1:] {
+			r = strings.TrimSpace(r)
+			if !strings.HasPrefix(r, "-") {
+				continue
+			}
+			que, como, _ := strings.Cut(strings.TrimSpace(strings.TrimPrefix(r, "-")), "=>")
+			requisitos = append(requisitos, [2]string{strings.TrimSpace(que), strings.TrimSpace(como)})
+		}
+		return strings.Join(lineas[:i], "\n"), requisitos
+	}
+	return respuesta, nil
 }
 
 // nubeRecetas son las recetas de una nube; vacío si no hay nube.

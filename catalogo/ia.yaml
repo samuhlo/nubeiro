@@ -4,7 +4,8 @@
 #
 # Los dos primeros van por n_ein y usan su sesión: si trabajas con n_ein no
 # hay que entrar en ningún sitio más. Los otros dos son los programas sueltos,
-# cada uno con la suya.
+# cada uno con la suya. «por» lo dice: los que lo llevan salen juntos y
+# primero, bajo su rótulo, y los demás aparte, como sueltos.
 #
 # Para añadir un motor o cambiar uno, escribe el tuyo con el mismo nombre en
 # ~/.config/nubeiro/ia.yaml: gana al de aquí.
@@ -20,6 +21,7 @@ motores:
   claude:
     titulo: Claude, con la sesión de n_ein
     programa: nein
+    por: n_ein
     # -project a una carpeta vacía: n_ein no mira ni indexa la carpeta desde
     # la que se lanza nubeiro.
     entrar: nein -project {carpeta} -runtime claude -- auth login
@@ -41,6 +43,7 @@ motores:
   openai:
     titulo: OpenAI, con la sesión de n_ein
     programa: nein
+    por: n_ein
     # n_ein no deja lanzar el inicio de sesión de Pi desde fuera: se entra en él.
     como_entrar: abre n_ein, entra en Pi y escribe /login
     # hay sesión si entre los modelos que lista están los de openai

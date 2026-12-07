@@ -427,7 +427,7 @@ func (f *fuente) Contextos() ([]pantalla.FilaContexto, error) {
 	var wg sync.WaitGroup
 	for i, c := range cs {
 		filas[i] = pantalla.FilaContexto{Nombre: c.Nombre, Resumen: resumen(c, false), Origen: c.Origen,
-			Actual: c.Nombre == e.c.Nombre, Real: bool(c.Real), SSO: c.Clase == contexto.ClaseSSO}
+			Actual: c.Nombre == e.c.Nombre, Real: bool(c.Real), SSO: c.Clase == contexto.ClaseSSO, Temporal: c.EsTemporal}
 		if p, err := proveedor(provs, c.Proveedor); err == nil {
 			filas[i].Emulador = bool(p.Contextos.Clases[c.Clase].Emulador)
 		}
@@ -503,6 +503,38 @@ func (f *fuente) Usar(nombre string) error {
 	}
 	f.refrescar()
 	return nil
+}
+
+// Quitar quita un contexto temporal desde la pantalla y lo cuenta en una
+// línea: lo hecho con el perfil y lo que siga montado.
+func (f *fuente) Quitar(nombre string) (string, error) {
+	e, err := f.a.entornoConexion("")
+	if err != nil && !strings.Contains(err.Error(), "no hay contextos") {
+		return "", err
+	}
+	provs, err := f.a.proveedores()
+	if err != nil {
+		return "", err
+	}
+	cs, err := contexto.Listar(context.Background(), f.a.lanzador, provs, e.arch, e.h.Perfil.Region)
+	if err != nil {
+		return "", err
+	}
+	filas, err := f.a.quitarContexto(provs, e.arch, e.ruta, cs, nombre)
+	if err != nil {
+		return "", err
+	}
+	f.refrescar()
+	aviso := "«" + nombre + "» quitado"
+	for _, fila := range filas {
+		switch fila.Clave {
+		case "perfil":
+			aviso += " · perfil " + strings.TrimPrefix(fila.Valor, nombre+" · ")
+		case "sin limpiar":
+			aviso += " · sin limpiar " + fila.Valor
+		}
+	}
+	return aviso, nil
 }
 
 func (f *fuente) Pegado(nombre string) ([]archivo.ClaveCredencial, string, error) {
@@ -614,8 +646,12 @@ func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
 	if err != nil {
 		return nil, soloRazon(err)
 	}
+	var nombres []string
+	for _, g := range ms.Grupos() {
+		nombres = append(nombres, g.Nombres...)
+	}
 	var out []pantalla.MotorIA
-	for _, nombre := range ms.Nombres {
+	for _, nombre := range nombres {
 		m, _ := ms.Motor(nombre)
 		e := f.a.mirarMotor(m, h.Preferencias)
 		enUso := e.EnUso
@@ -625,7 +661,7 @@ func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
 		// En la vista se entra con e: sobra decir la orden; lo que el motor
 		// diga de cómo se entra, sí.
 		texto = strings.Replace(texto, " · entra con: nubeiro ia entrar "+nombre, "", 1)
-		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Estado: texto, Listo: listo, EnUso: enUso,
+		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Por: m.Por, Estado: texto, Listo: listo, EnUso: enUso,
 			ModeloDeSerie: m.DeSerie.Modelo, EsfuerzoDeSerie: m.DeSerie.Esfuerzo})
 	}
 	return out, nil

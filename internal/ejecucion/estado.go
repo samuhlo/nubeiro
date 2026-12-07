@@ -80,14 +80,17 @@ type ValorGuardado struct {
 
 // Paso es el estado de un paso de la receta.
 type Paso struct {
-	ID     string      `json:"id"`
-	Titulo string      `json:"titulo"`
-	Region string      `json:"region,omitempty"`
-	Estado EstadoPaso  `json:"estado"`
-	Tramos []*Tramo    `json:"tramos,omitempty"`
-	Error  *ErrorTramo `json:"error,omitempty"` // un fallo antes de llegar a los tramos
-	Inicio time.Time   `json:"inicio,omitzero"`
-	Fin    time.Time   `json:"fin,omitzero"`
+	ID     string     `json:"id"`
+	Titulo string     `json:"titulo"`
+	Region string     `json:"region,omitempty"`
+	Estado EstadoPaso `json:"estado"`
+	// PorCuando: se saltó porque su «cuando» no se cumplía, no porque lo
+	// saltara una persona. Al seguir con otros valores, si ya toca, se hace.
+	PorCuando bool        `json:"por_cuando,omitempty"`
+	Tramos    []*Tramo    `json:"tramos,omitempty"`
+	Error     *ErrorTramo `json:"error,omitempty"` // un fallo antes de llegar a los tramos
+	Inicio    time.Time   `json:"inicio,omitzero"`
+	Fin       time.Time   `json:"fin,omitzero"`
 }
 
 // Tramo es una unidad de un paso: el paso entero, un elemento de «repite» o

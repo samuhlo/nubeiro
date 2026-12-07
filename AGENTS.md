@@ -7,7 +7,7 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 - `scripts/check.sh`: format, vet, race tests, catalogue against the installed AWS CLI, shell scripts. Run it before closing any code change.
 - `scripts/build-release.sh "$(cat VERSION)" && scripts/installer-e2e.sh dist/releases "$(cat VERSION)"`: required when touching `install.sh`, `internal/entrega`, `cmd/nubeiro/entrega.go` or `scripts/`.
 - A recipe counts as done only after it ran and was cleaned in a real account; say which ones were not.
-- `tests/aws-falso/aws`: a fake `aws` to rehearse a whole recipe, or an agent driving nubeiro, with no account. Put its folder first in `PATH`, set `AWS_FALSO_DIR` and point `HOME` at an empty folder. It proves the engine runs the steps, not that AWS accepts them.
+- `tests/aws-falso/aws`: a fake `aws` to rehearse a whole recipe, or an agent driving nubeiro, with no account. Put its folder first in `PATH`, set `AWS_FALSO_DIR`, point `HOME` at an empty folder and unset `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `XDG_DATA_HOME`: with those set, nubeiro ignores `HOME` and the rehearsal lands among the real runs. It proves the engine runs the steps, not that AWS accepts them.
 - `scripts/ensayo-emulador.sh`: runs every recipe and variant through AWS Emulator on the homelab host, in its own `HOME`, and rewrites the table in `docs/emulador.md`. Needs ssh to `macmini` and no emulator already running; not part of `check.sh` or CI. Run it when touching `catalogo/aws/emulador.yaml`, `internal/emulador` or the steps of a recipe. It sits between the fake `aws` and a real account: it proves the emulator accepts the steps, which is still not AWS accepting them.
 
 ## Where things are

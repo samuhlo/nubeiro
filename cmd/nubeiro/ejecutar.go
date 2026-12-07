@@ -383,6 +383,26 @@ func (a *app) recetaEjecutar(args []string) int {
 		return 2
 	}
 
+	// GUARD -> Un recurso que no se ha dicho y que el encargo no ha creado no
+	// se lanza con el hueco: sería la nube quien contestara «Invalid id: ""»
+	// (visto en el lab con una pieza suelta). En seco sí se enseña.
+	if !o.enSeco {
+		falta := false
+		for _, v := range f.Valores() {
+			if v.Def.Tipo == "recurso" && f.Visible(v.Nombre) && v.Texto() == "" {
+				razon := "falta «" + v.Def.Titulo + "»: no se ha dicho y el encargo abierto no lo trae; dilo con --valor " + v.Nombre + "=<id>"
+				if de := v.Def.De.Texto; de != "" {
+					razon += " (nubeiro ver " + de + ")"
+				}
+				a.fallo(2, "FALTA_VALOR", "valor", v.Nombre, "reason", razon)
+				falta = true
+			}
+		}
+		if falta {
+			return 2
+		}
+	}
+
 	if codigo := a.mirarHasta(entrada.Valor.Pasos, o.hasta); codigo != 0 {
 		return codigo
 	}

@@ -27,3 +27,5 @@ pasos:
     consola: presupuesto
     si_falla:
       AccessDeniedException: { dice: este contexto no deja crear presupuestos (Learner Lab suele no dejar) }
+      # Visto en el lab: sin correo, aws rechaza el aviso antes de mandarlo.
+      ParamValidation: { cambia: correo, dice: "aws no acepta algún dato del presupuesto; lo normal es que falte el correo del aviso" }

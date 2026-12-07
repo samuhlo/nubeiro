@@ -21,6 +21,7 @@ Todo lo que nubeiro hace en AWS lo hace lanzando `aws …`. No usa el SDK.
 - Las esperas son `aws … wait …`.
 - Los errores se leen del código de salida y del texto de error de AWS CLI, que incluye el código (`UnauthorizedOperation`, `InvalidSubnet.Conflict`…).
 - `nubeiro doctor` comprueba que `aws` está instalado y su versión (hoy 2.37.9 en esta máquina).
+- Quitar un perfil es la excepción (2026-12-07): AWS CLI no tiene orden para borrar uno. Al quitar un contexto temporal, nubeiro quita la sección de ese perfil de `~/.aws/credentials` y de `~/.aws/config`, que `proveedor.yaml` declara en `contextos.quitar`. No es una operación en la nube y es lo único que nubeiro escribe en `~/.aws` sin pasar por `aws`.
 
 ## Coste asumido
 

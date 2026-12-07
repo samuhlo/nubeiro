@@ -70,8 +70,10 @@ func TestIADiceQueMotoresHayYComoEstan(t *testing.T) {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
 	want := "nubeiro · ia\n" +
+		"// por n_ein · con su sesión, sin entrar en ningún sitio más\n" +
 		"[ok]   claude        sesión abierta · pro                                    [serie]\n" +
 		"[--]   openai        sin sesión · abre n_ein, entra en Pi y escribe /login   [serie]\n" +
+		"// sueltos · cada programa con su propia sesión\n" +
 		"[--]   claude-code   sin sesión · entra con: nubeiro ia entrar claude-code   [serie]\n" +
 		"[--]   openai-pi     sin sesión · entra con: nubeiro ia entrar openai-pi     [serie]\n" +
 		"ningún motor elegido: nubeiro ia motor <nombre>\n"
@@ -90,8 +92,8 @@ func TestIADiceQueMotoresHayYComoEstan(t *testing.T) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 	p.correr("ia", "--json")
-	want = `{"motor":"claude","titulo":"Claude, con la sesión de n_ein","programa":"nein","instalado":true,"sesion":true,"dice":"pro","en_uso":true,"modelo":"opus","esfuerzo":"medium"}` + "\n" +
-		`{"motor":"openai","titulo":"OpenAI, con la sesión de n_ein","programa":"nein","instalado":true,"sesion":false}` + "\n" +
+	want = `{"motor":"claude","titulo":"Claude, con la sesión de n_ein","programa":"nein","por":"n_ein","instalado":true,"sesion":true,"dice":"pro","en_uso":true,"modelo":"opus","esfuerzo":"medium"}` + "\n" +
+		`{"motor":"openai","titulo":"OpenAI, con la sesión de n_ein","programa":"nein","por":"n_ein","instalado":true,"sesion":false}` + "\n" +
 		`{"motor":"claude-code","titulo":"Claude, con la sesión de Claude Code suelto","programa":"claude","instalado":true,"sesion":false}` + "\n" +
 		`{"motor":"openai-pi","titulo":"OpenAI, con un Pi suelto y su propia sesión","programa":"pi","instalado":true,"sesion":false}` + "\n"
 	if p.sal.String() != want {

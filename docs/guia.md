@@ -12,7 +12,7 @@ Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AW
 
 | Orden | Qué hace |
 | :--- | :--- |
-| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas; si usas el emulador, también que se llega a su equipo, docker allí y su versión. No crea nada. |
+| `nubeiro doctor` | Mira AWS CLI y su versión, el reloj y las carpetas; si usas el emulador, también que se llega a su equipo, docker allí y su versión; y si hay una versión más nueva de nubeiro en tu canal. No crea nada. |
 | `nubeiro instalar aws` | Instala AWS CLI si falta, en `~/.local/share/nubeiro/programas/aws` con su enlace en `~/.local/bin`. Si ya está, dice su versión. |
 | `nubeiro actualizar` | Baja la versión más nueva de tu canal y la pone en uso. |
 | `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |
@@ -35,9 +35,12 @@ nubeiro conectar academy          # pega el bloque de credenciales del Learner L
 nubeiro contexto                  # lista los contextos
 nubeiro contexto instituto        # cambia de contexto
 nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y pide confirmación también al crear
+nubeiro contexto quitar academy   # quita un contexto temporal: borra su perfil de ~/.aws, con sus credenciales
 ```
 
 `--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
+
+La lista separa los contextos **fijos** (un perfil tuyo, uno de sso, el emulador) de los **temporales**, los de usar y tirar: un Learner Lab, que se acaba. Solo los temporales se quitan, con `nubeiro contexto quitar <nombre>` o con `d` dos veces en la pantalla. Quitar uno borra su sección de `~/.aws/credentials` y de `~/.aws/config` y lo olvida; en la cuenta no borra nada, y si alguna ejecución lanzada en él sigue sin limpiar, lo dice. Uno fijo contesta `CONTEXTO_FIJO`. Qué es cada uno lo dice su clase; `nubeiro contexto <nombre> --temporal sí|no` lo cambia en uno (un perfil suelto con credenciales viejas de un lab, o un lab que quieres conservar).
 
 ### El emulador: ensayar sin gastar lab
 
@@ -193,7 +196,7 @@ nubeiro entrar ec2-web --guion mi-guion.sh                                      
 
 Para contar un escalado, `nubeiro pieza auto-scaling-cronologia --valor asg_nombre=ASG-A2-Web` enseña en orden las actividades del grupo y los cambios de estado de las alarmas de su política, con sus horas en UTC.
 
-La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
+La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en la carpeta en la que estás, en `~/.ssh`, en `~/Downloads` y en `~/Descargas` (el de `vockey` es `labsuser.pem`) y, antes de entrar, compara su huella con la del par de claves de la cuenta: de los que encuentra usa el que es (`es la de vockey`), y si ninguno lo es contesta `CLAVE_NO_VALE` en vez de dejar que ssh diga «Permission denied». Pasa con un `labsuser.pem` de otro lab, que se llama igual: baja el de este (AWS Details › Download PEM) o dilo con `--clave`. Al fichero le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
 
 ## ¿Por qué no llego?
 
@@ -254,7 +257,7 @@ nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia 
 | `claude-code` | Claude, con un Claude Code suelto y su sesión |
 | `openai-pi` | OpenAI, con un Pi suelto y una sesión propia de nubeiro |
 
-Si trabajas con n_ein no hay que entrar en ningún sitio: los dos primeros usan la sesión que ya tiene abierta, por `nein -runtime`, sin tocar tus sesiones ni tu proyecto. Basta con elegir uno:
+Si trabajas con n_ein no hay que entrar en ningún sitio: los dos primeros usan la sesión que ya tiene abierta, por `nein -runtime`, sin tocar tus sesiones ni tu proyecto. Son los de diario, y por eso salen aparte: `nubeiro ia` y la lista de motores de opciones los ponen primero, bajo `por n_ein`, y los programas sueltos debajo, bajo `sueltos`. Basta con elegir uno:
 
 ```bash
 nubeiro ia                      # los motores: si su programa está, si su sesión vale y cuál se usa

@@ -1499,3 +1499,68 @@ pasos:
 		t.Errorf("orden: %s", o)
 	}
 }
+
+// GUARD -> Visto en el lab: la pieza proponía cambiar «subred_cidr», que es
+// como ella llama al valor, y la receta lo llama «subred_a_cidr»: seguir con
+// el nombre de la pieza no valía.
+func TestElArregloNombraElValorDeLaReceta(t *testing.T) {
+	var con archivo.Ordenado[archivo.Dato]
+	con.Claves = []string{"subred_cidr", "zona", "descripcion"}
+	con.Mapa = map[string]archivo.Dato{
+		"subred_cidr": {Texto: "{subred_a_cidr}", Hay: true},
+		"zona":        {Texto: "us-east-1a", Hay: true},
+		"descripcion": {Texto: "ssh a {maquina_nombre}", Hay: true},
+	}
+	p := archivo.Paso{Usa: "subred-crear", Con: con}
+	for cambia, quiero := range map[string]string{
+		"subred_cidr": "subred_a_cidr", // el valor de la receta que se le pasa tal cual
+		"zona":        "zona",          // escrito a mano en la receta: no hay valor que nombrar
+		"descripcion": "descripcion",   // mezcla de texto y valor: tampoco
+		"tipo":        "tipo",          // la receta no lo pasa: vale el de la pieza
+	} {
+		if got := valorDeLaReceta(p, cambia); got != quiero {
+			t.Errorf("%s: %q, quiero %q", cambia, got, quiero)
+		}
+	}
+}
+
+// GUARD -> Visto en el lab: una receta falló por un sí/no mal puesto
+// (vpc_nueva), se siguió con el sí/no cambiado y el paso que antes se había
+// saltado no se hizo: la ejecución volvía a fallar en el mismo sitio.
+func TestAlSeguirSeHaceLoQueSeSaltoSiAhoraToca(t *testing.T) {
+	b := nuevoBanco(t)
+	b.cuentaVacia()
+	b.responde("aws ec2 allocate-address"+fin, `{"AllocationId":"eip-1"}`)
+	b.responde("aws ec2 create-nat --vpc vpc-1 --eip eip-1"+fin, `{"Nat":{"Id":"nat-1"}}`)
+	b.falla("aws ec2 run-instances --instance-type t3.micro"+fin, 254,
+		"An error occurred (UnauthorizedOperation) when calling the RunInstances operation: You are not authorized")
+	ej, f := b.nueva(t, nil)
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err == nil {
+		t.Fatal("tenía que fallar en la máquina")
+	}
+	if ej.Paso("nat").Estado != Saltado {
+		t.Fatalf("sin nat, el paso se salta: %+v", ej.Paso("nat"))
+	}
+
+	// Se sigue con el nat puesto y la máquina ya permitida.
+	b.responde("aws ec2 run-instances --instance-type t3.micro"+fin, `{"Instances":[{"InstanceId":"i-1"}]}`)
+	if err := f.Cambiar("nat", "sí"); err != nil {
+		t.Fatal(err)
+	}
+	b.doble.Pedidas = nil
+	if err := b.motor.Ejecutar(context.Background(), ej, f); err != nil {
+		t.Fatalf("%v\n%q", err, b.doble.Pedidas)
+	}
+	if nat := ej.Paso("nat"); nat.Estado != Hecho || ej.Guardados["nat_id"] != "nat-1" {
+		t.Errorf("el nat no se hizo al seguir: %+v · guardados %v", nat, ej.Guardados)
+	}
+	// Lo que ya estaba hecho no se repite.
+	for _, p := range b.doble.Pedidas {
+		if strings.Contains(p, "create-vpc") {
+			t.Errorf("se repitió un paso terminado: %s", p)
+		}
+	}
+	if ej.Estado != Hecha {
+		t.Errorf("estado = %q", ej.Estado)
+	}
+}

@@ -299,7 +299,7 @@ puertos_copia: [22, 80, 443] # puertos de la copia [variante] · solo si copia
 - **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
 
 - **Parar donde se dice.** Con `--hasta <paso>` la ejecución para tras ese paso aunque queden más, y un paso `manual` la para siempre. No es un fallo: queda «a medias», sale con 0 y `seguir` continúa. Sirve para hacer algo a mano en mitad de una receta: montar hasta la máquina, hacer lo de dentro, y seguir con la AMI.
-- **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite y una espera a medias se retoma sin lanzar otra vez su orden.
+- **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite; un paso que se saltó porque su `cuando` no se cumplía y que con los valores corregidos ya toca, se hace (uno que saltó una persona sigue saltado); y una espera a medias se retoma sin lanzar otra vez su orden.
 - **Limpiar.** Solo tras escribir el número de la ejecución. Borra lo que creó, en orden inverso y cada cosa en su región; las órdenes de un mismo `deshace` van en el orden escrito. Si un borrado falla, para; lo hecho queda apuntado y al volver a limpiar sigue por ahí. Lo que ya no existe (códigos de `errores.no_existe` del proveedor, `*NotFound` vale para todos los que acaban así) cuenta como borrado. Al terminar, la ejecución queda «limpiada».
 
 `~/.local/state/nubeiro/ejecuciones/0007/ejecucion.json` lleva: receta, contexto, perfil, región, cuenta, variante, los valores con su origen, el estado (`sin empezar`, `en marcha`, `a medias`, `hecha`, `limpiada`), los pasos con sus tramos y lo guardado. Se reescribe entero tras cada cambio.
@@ -371,13 +371,17 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
     clave: KeyName                   # el nombre de su par de claves
     estado: State.Name
     encendida: running               # el estado en el que se puede entrar
-    ficheros: ["~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem"]   # dónde buscar la clave privada
+    ficheros: ["./{clave}.pem", "~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem"]   # dónde buscar la clave privada
     alias: { vockey: labsuser }      # un par cuyo fichero se llama de otra manera
+    huella:                          # cómo se pregunta la huella del par, para saber si un fichero es el suyo
+      orden: aws ec2 describe-key-pairs --key-names {clave}
+      extrae: "KeyPairs[0].KeyFingerprint"
     si_parada: "arráncala con: nubeiro pieza maquina-arrancar --valor maquina_id={id} --si"
     si_no_conecta: mira que su grupo de seguridad deje el 22 desde tu ip
+    si_otra_clave: baja la de este lab (AWS Details › Download PEM) o di cuál es con --clave <fichero>
   ```
 
-  Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh.
+  Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh. Con `huella`, antes de entrar compara la del par con la de cada fichero que encuentra (y la del que se diga con `--clave`): usa el que coincide y, si ninguno coincide, falla con `CLAVE_NO_VALE` y la pista de `si_otra_clave`. Sabe hacer las dos cuentas con las que se dan esas huellas (sha1 de la clave privada en pkcs8, la de un par creado por la nube, y md5 de la clave pública, la de uno subido) sobre claves rsa en pem; lo que no sabe leer, o una huella de otra forma, no lo da por malo: sigue con el primer fichero que exista.
 - `llega: maquina-llega` señala la pieza que mira por qué no se llega a un recurso de ese tipo. Es una pieza cuyos pasos solo leen (`existe` igual a `orden`, para recoger la subred y los grupos) y cuyo trabajo está en sus `comprobaciones`, cada una con su `pista`. `nubeiro llega <recurso>` la pasa con el recurso puesto en el valor que es de su tipo.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
@@ -521,8 +525,11 @@ guion:                                # en un guion de bash, cómo sacar un dato
   extrae: [--query, "{consulta}", --output, text]
   quita: [--output, json]             # lo que sobra de «anade.siempre» al hacerlo
   nulo: None                          # cómo escribe el programa «no hay nada»
+  si: "True"                          # y un sí y un no: una espera que busca «true» los compara con esto
+  no: "False"
 entorno:                              # variables que lleva cada orden del programa
   AWS_EC2_METADATA_DISABLED: "true"   # sin credenciales, no pierde 2 s buscando las de una EC2
+  TZ: UTC                             # todas las horas que escribe aws, en utc: las de dos servicios no se mezclan
 anade:                                # lo que se pone al final de cada orden de este programa
   perfil: [--profile, "{perfil}"]     # si el contexto tiene perfil
   region: [--region, "{region}"]      # la del contexto, o la del paso
@@ -536,6 +543,14 @@ errores:
     UnauthorizedOperation: no tienes permiso para esto en esta cuenta
 ```
 
+Qué órdenes solo preguntan también lo dice el proveedor, con una expresión regular sobre la orden:
+
+```yaml
+solo_lee: '^aws \S+ (describe|get|list)-'
+```
+
+Sirve a `comprobar` cuando no hay ejecución (algo montado a mano, un simulacro): un paso de la receta sin `existe`, con `deshace: "no"` y con una orden que solo pregunta (leer la vpc por defecto) se repite para encontrar lo que guarda, y lo que depende de él deja de salir «no se puede». No sale como línea salvo que lo que busca no esté. Sin `solo_lee` no se repite ningún paso.
+
 Y cómo ve nubeiro los perfiles del programa, que son la base de los contextos:
 
 ```yaml
@@ -546,10 +561,16 @@ contextos:
   sso:                                            # si alguna contesta algo, el perfil es de sso
     - aws configure get sso_session --profile {perfil}
   clases:
-    learner lab: { dura: 4h }                     # la sesión dura eso desde que se pegan las credenciales
+    learner lab: { dura: 4h, temporal: sí }       # la sesión dura eso desde que se pegan las credenciales; es de usar y tirar
+  quitar:                                         # de dónde se borra el perfil de un contexto temporal que se quita
+    - { archivo: ~/.aws/credentials, variable: AWS_SHARED_CREDENTIALS_FILE, seccion: "{perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "profile {perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "{perfil}", solo: default }
 errores:
   sin_conectar: [NoCredentials, PerfilNoExiste]   # el perfil no tiene credenciales que valgan
 ```
+
+Una clase con `temporal: sí` hace temporales sus contextos: salen aparte de los fijos y se pueden quitar (`nubeiro contexto quitar`). Quitar uno borra su perfil del programa, y como AWS CLI no tiene orden para eso, `quitar` dice de qué archivos se quita su sección (`[{perfil}]`, con todo lo que hay hasta la sección siguiente): `variable` es la del entorno que cambia el archivo de sitio y `solo` limita la línea al perfil que se llama así (en `config`, `default` no lleva `profile` delante). Es lo único que nubeiro escribe en `~/.aws` sin pasar por `aws` (ADR 0002).
 
 Conectar pegando credenciales (Learner Lab) también se declara en el proveedor: qué claves trae el bloque, cuántos caracteres de cada una se pueden enseñar, cómo se escriben en el perfil y qué se comprueba según la clase.
 

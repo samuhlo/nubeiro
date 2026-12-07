@@ -43,6 +43,8 @@ type Guardado struct {
 	Endpoint  string       `yaml:"endpoint,omitempty"`
 	Conectado time.Time    `yaml:"conectado,omitempty"` // cuándo se pegaron las credenciales
 	Cuenta    string       `yaml:"cuenta,omitempty"`    // la última que contestó quién soy
+	// Temporal es lo dicho a mano (--temporal); sin decir, manda su clase.
+	Temporal *archivo.SiNo `yaml:"temporal,omitempty"`
 }
 
 // Contexto es un contexto ya resuelto: lo guardado más lo que dice el programa.
@@ -52,6 +54,9 @@ type Contexto struct {
 	Origen       string // de dónde sale: dónde guarda el programa sus perfiles, o «contextos»
 	RegionOrigen string // de dónde sale la región: «contextos», el programa o «perfil»
 	SinPerfil    bool   // está en contextos.yaml pero el programa ya no tiene ese perfil
+	// EsTemporal: de usar y tirar (un lab), y por eso se puede quitar. Lo
+	// dice su clase, salvo que se haya dicho otra cosa a mano.
+	EsTemporal bool
 }
 
 // =============================================================================
@@ -137,6 +142,15 @@ func (a *Archivo) Cambiar(cs []Contexto, nombre string, cambiar func(*Guardado))
 	return nil
 }
 
+// Quitar olvida lo guardado de ese contexto; si era el actual, deja de
+// haberlo.
+func (a *Archivo) Quitar(nombre string) {
+	delete(a.Contextos, nombre)
+	if a.Actual == nombre {
+		a.Actual = ""
+	}
+}
+
 // ElActual es el contexto en el que se trabaja: el forzado (--contexto), o el
 // elegido, o el primero.
 func (a Archivo) ElActual(cs []Contexto, forzado string) (Contexto, bool) {
@@ -198,21 +212,22 @@ func Listar(ctx context.Context, l orden.Lanzador, provs []archivo.Proveedor, a 
 			if !existe {
 				c.Origen, c.SinPerfil = "contextos", true
 			}
-			cs = append(cs, resolver(c, d, p.Contextos.Donde, regionPerfil))
+			cs = append(cs, resolver(c, d, p, regionPerfil))
 		}
 		for _, perfil := range perfiles {
 			if usados[perfil] {
 				continue
 			}
 			c := Contexto{Nombre: perfil, Guardado: Guardado{Proveedor: p.Proveedor, Perfil: perfil}, Origen: p.Contextos.Donde}
-			cs = append(cs, resolver(c, datos[perfil], p.Contextos.Donde, regionPerfil))
+			cs = append(cs, resolver(c, datos[perfil], p, regionPerfil))
 		}
 	}
 	sort.Slice(cs, func(i, j int) bool { return cs[i].Nombre < cs[j].Nombre })
 	return cs, nil
 }
 
-func resolver(c Contexto, d datosPerfil, donde, regionPerfil string) Contexto {
+func resolver(c Contexto, d datosPerfil, p archivo.Proveedor, regionPerfil string) Contexto {
+	donde := p.Contextos.Donde
 	switch {
 	case c.Region != "":
 		c.RegionOrigen = "contextos"
@@ -226,6 +241,10 @@ func resolver(c Contexto, d datosPerfil, donde, regionPerfil string) Contexto {
 		if d.sso {
 			c.Clase = ClaseSSO
 		}
+	}
+	c.EsTemporal = bool(p.Contextos.Clases[c.Clase].Temporal)
+	if c.Temporal != nil {
+		c.EsTemporal = bool(*c.Temporal)
 	}
 	return c
 }

@@ -8,6 +8,7 @@
 package archivo
 
 import (
+	"regexp"
 	"strings"
 	"time"
 )
@@ -29,6 +30,9 @@ type Proveedor struct {
 	Anade         Anade             `yaml:"anade"`
 	Errores       Errores           `yaml:"errores"`
 	Contextos     Contextos         `yaml:"contextos"`
+	// SoloLee es una expresión regular sobre una orden: las que la cumplen
+	// solo preguntan y no cambian nada (ver OrdenSoloLee).
+	SoloLee string `yaml:"solo_lee"`
 	// Servicios son los servicios de la nube como los enseña su consola, en
 	// el orden en que se listan (ver servicios.go).
 	Servicios []Servicio `yaml:"servicios"`
@@ -38,6 +42,16 @@ type Proveedor struct {
 	// Instalacion dice cómo instala nubeiro el programa cuando falta, por
 	// plataforma («linux-amd64», «darwin-arm64»).
 	Instalacion map[string]InstalacionPrograma `yaml:"instalacion"`
+}
+
+// OrdenSoloLee dice si una orden solo pregunta. Sin SoloLee, o si no es una
+// expresión regular, ninguna: ante la duda no se repite nada.
+func (p Proveedor) OrdenSoloLee(orden string) bool {
+	if p.SoloLee == "" {
+		return false
+	}
+	re, err := regexp.Compile(p.SoloLee)
+	return err == nil && re.MatchString(strings.Join(strings.Fields(orden), " "))
 }
 
 // InstalacionPrograma es la instalación del programa en una plataforma, como
@@ -62,6 +76,19 @@ type Contextos struct {
 	SSO      []string         `yaml:"sso"`      // si alguna contesta algo, el perfil es de sso
 	Clases   map[string]Clase `yaml:"clases"`
 	Conectar Conectar         `yaml:"conectar"`
+	// Quitar dice de qué archivos se borra un perfil al quitar un contexto
+	// temporal: el programa no tiene orden para eso.
+	Quitar []QuitaPerfil `yaml:"quitar"`
+}
+
+// QuitaPerfil es un archivo del programa y cómo se llama en él la sección de
+// un perfil («{perfil}» es su nombre). Variable es la del entorno que cambia
+// el archivo de sitio. Con Solo, vale solo para el perfil que se llama así.
+type QuitaPerfil struct {
+	Archivo  string `yaml:"archivo"`
+	Variable string `yaml:"variable"`
+	Seccion  string `yaml:"seccion"`
+	Solo     string `yaml:"solo"`
 }
 
 // Conectar dice cómo se guardan en un perfil unas credenciales pegadas. En
@@ -94,6 +121,9 @@ type Clase struct {
 	Como      string              `yaml:"como"`      // de dónde se copia ese bloque
 	Comprueba []ComprobacionClase `yaml:"comprueba"` // lo que se mira al conectar
 	Inicia    string              `yaml:"inicia"`    // orden interactiva que inicia la sesión («{perfil}»)
+	// Temporal: sus contextos son de usar y tirar (un laboratorio que se
+	// acaba). Salen aparte de los fijos y se pueden quitar.
+	Temporal SiNo `yaml:"temporal"`
 	// Emulador: sus contextos no son una cuenta sino un emulador de este
 	// equipo, que se arranca y se para. Endpoint contesta a dónde apunta el
 	// perfil («{perfil}»): si no es este equipo, no se lanza nada.
@@ -190,4 +220,20 @@ type Guion struct {
 	Extrae []string `yaml:"extrae"`
 	Quita  []string `yaml:"quita"`
 	Nulo   string   `yaml:"nulo"`
+	// Si y No son cómo escribe el programa un sí y un no al sacar un dato
+	// así: una espera que busca «true» los compara con esto.
+	Si string `yaml:"si"`
+	No string `yaml:"no"`
+}
+
+// EnTexto es cómo sale en un guion un valor que una espera busca: un sí o un
+// no, como los escribe el programa; lo demás, tal cual.
+func (g Guion) EnTexto(valor string) string {
+	switch {
+	case valor == "true" && g.Si != "":
+		return g.Si
+	case valor == "false" && g.No != "":
+		return g.No
+	}
+	return valor
 }

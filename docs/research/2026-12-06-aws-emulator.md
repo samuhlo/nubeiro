@@ -1,6 +1,6 @@
 # AWS Emulator: lo que hay que saber para usarlo desde nubeiro
 
-Fecha: 2026-12-06 · Para: `docs/work/2026-12-06-emulador.md` · Fuentes: la guía oficial y el repositorio de AWS, leídos hoy. Probado ese mismo día en main-pc y en el Mac mini (ver «Probado en main-pc» y «Probado en el Mac mini»).
+Fecha: 2026-12-06 · Para: `docs/work/closed/2026-12-06-emulador.md` · Fuentes: la guía oficial y el repositorio de AWS, leídos hoy. Probado ese mismo día en main-pc y en el Mac mini (ver «Probado en main-pc» y «Probado en el Mac mini»).
 
 AWS Emulator es el emulador oficial de las API de AWS. Salió el 11 de noviembre de 2026. Es un programa local, sin cuenta y sin coste, escrito en Rust, con licencia CC0-1.0 [blog, repo].
 

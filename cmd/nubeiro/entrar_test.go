@@ -1,11 +1,17 @@
 package main
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha1"
+	"crypto/x509"
+	"encoding/pem"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/samuhlo/nubeiro/internal/clave"
 	"github.com/samuhlo/nubeiro/internal/orden"
 )
 
@@ -150,7 +156,7 @@ func TestEntrarDiceLoQueFalta(t *testing.T) {
 		salir int
 	}{
 		{[]string{"entrar", "ec2-parada"}, "[ERR] :: MAQUINA_PARADA :: máquina: ec2-parada · reason: está «stopped»; arráncala con: nubeiro pieza maquina-arrancar --valor maquina_id=i-parada --si", 1},
-		{[]string{"entrar", "ec2-otra"}, "[ERR] :: SIN_CLAVE :: máquina: ec2-otra · clave: perdida · reason: no encuentro el fichero de la clave «perdida» (~/.ssh/perdida.pem, ~/Downloads/perdida.pem, ~/Descargas/perdida.pem); dilo con --clave <fichero>", 1},
+		{[]string{"entrar", "ec2-otra"}, "[ERR] :: SIN_CLAVE :: máquina: ec2-otra · clave: perdida · reason: no encuentro el fichero de la clave «perdida» (./perdida.pem, ~/.ssh/perdida.pem, ~/Downloads/perdida.pem, ~/Descargas/perdida.pem); dilo con --clave <fichero>", 1},
 		{[]string{"entrar", "nadie"}, "[ERR] :: NO_EXISTE :: máquina: nadie · reason: no hay ninguna máquina «nadie»; mira «nubeiro ver maquina»", 1},
 		{[]string{"entrar", "gemela"}, "[ERR] :: VARIAS :: máquina: gemela · reason: hay 2 que se llaman así: i-gemela1, i-gemela2; di cuál por su id", 1},
 		{[]string{"entrar"}, "[ERR] :: FALTA_MAQUINA :: reason: di en cuál: nubeiro entrar <máquina> [--por <máquina>] [-- orden]", 2},
@@ -209,5 +215,67 @@ func TestCopiarFicherosAUnaMaquinaYDesdeElla(t *testing.T) {
 	if codigo := p.correr("copiar", "ec2-web", "index.html", "/home/ec2-user/"); codigo != 2 ||
 		!strings.Contains(p.err.String(), "[ERR] :: FALTA_DESTINO :: reason: lo que está en la máquina empieza por «:»") {
 		t.Errorf("código %d, %s", codigo, p.err)
+	}
+}
+
+// claveRSA escribe una clave privada de verdad en ruta y devuelve la huella
+// que daría la nube de su par (sha1 de la clave en pkcs8).
+func claveRSA(t *testing.T, ruta string) string {
+	t.Helper()
+	k, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Dir(ruta), 0o700)
+	if err := os.WriteFile(ruta, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pkcs8, _ := x509.MarshalPKCS8PrivateKey(k)
+	return clave.ConDosPuntos(sha1.Sum(pkcs8))
+}
+
+const huellaDeVockey = "aws ec2 describe-key-pairs --key-names vockey" + awsAcademy
+
+// GUARD -> Visto en el lab: en Descargas había un labsuser.pem de otro lab;
+// ssh contestaba «Permission denied (publickey)» y nubeiro mandaba a mirar
+// el grupo de seguridad.
+func TestEntrarNoUsaUnaClaveQueNoEsLaDeLaMaquina(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMaquinas(t, p)
+	claveRSA(t, filepath.Join(p.home, ".ssh", "labsuser.pem"))
+	p.responde(huellaDeVockey, `{"KeyPairs":[{"KeyName":"vockey","KeyFingerprint":"69:ce:7b:b6:d7:44:86:48:d8:0c:3f:4b:3c:3e:d0:6a:e1:9f:d3:7b"}]}`)
+	if codigo := p.correr("entrar", "ec2-web"); codigo != 1 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	want := "[ERR] :: CLAVE_NO_VALE :: máquina: ec2-web · clave: vockey · reason: ~/.ssh/labsuser.pem no es la clave «vockey» de esta cuenta: su huella no coincide; baja la de este lab (AWS Details › Download PEM) o di cuál es con --clave <fichero>\n"
+	if p.err.String() != want {
+		t.Errorf("errores:\n%s\nquiero:\n%s", p.err, want)
+	}
+	for _, l := range p.doble.Pedidas {
+		if strings.HasPrefix(l, "ssh ") {
+			t.Errorf("se lanzó ssh con una clave que no es: %s", l)
+		}
+	}
+
+	// Dicha a mano tampoco vale si no es.
+	otra := filepath.Join(t.TempDir(), "otra.pem")
+	claveRSA(t, otra)
+	if codigo := p.correr("entrar", "ec2-web", "--clave", otra); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: CLAVE_NO_VALE :: máquina: ec2-web · clave: vockey · reason: "+otra+" no es la clave «vockey»") {
+		t.Errorf("código %d, %s", codigo, p.err)
+	}
+}
+
+func TestEntrarEligeElFicheroCuyaHuellaCoincide(t *testing.T) {
+	p := nuevaPrueba(t)
+	conMaquinas(t, p)
+	claveRSA(t, filepath.Join(p.home, ".ssh", "labsuser.pem"))
+	huella := claveRSA(t, filepath.Join(p.home, "Downloads", "labsuser.pem"))
+	p.responde(huellaDeVockey, `{"KeyPairs":[{"KeyName":"vockey","KeyFingerprint":"`+huella+`"}]}`)
+	if codigo := p.correr("entrar", "ec2-web", "--en-seco"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "[ok]   clave     ~/Downloads/labsuser.pem · es la de vockey   [vockey]\n") ||
+		!strings.Contains(p.sal.String(), "$ ssh -i "+filepath.Join(p.home, "Downloads", "labsuser.pem")+" ") {
+		t.Errorf("salida:\n%s", p.sal)
 	}
 }

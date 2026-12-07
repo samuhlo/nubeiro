@@ -154,3 +154,39 @@ func TestEnunciadoQueNoSeLee(t *testing.T) {
 		t.Errorf("código %d, %s", codigo, p.err)
 	}
 }
+
+// GUARD -> Visto en el lab: el reparto se hacía antes de ver la hoja y mandaba
+// a «pieza vpc-crear» lo que la receta montaba con «vpc_nueva: sí».
+func TestEnunciadoRehaceElRepartoConLaHojaDelante(t *testing.T) {
+	p := nuevaPrueba(t)
+	antes := "RECETA: red\nVARIANTE: ninguna\nREQUISITOS:\n- 01 red red-examen => receta\n- 02 nat gateway => pieza nat-crear\n- 03 fichero dentro de la máquina => dentro de la máquina\n"
+	despues := "```yaml\nvpc_nombre: red-examen\nnat: sí\nnat_nombre: nat-examen\n```\nREQUISITOS:\n- 01 red red-examen => receta\n- 02 nat gateway => receta\n- 03 fichero dentro de la máquina => dentro de la máquina\n"
+	ruta := conEnunciado(t, p, antes, despues)
+	hoja := filepath.Join(t.TempDir(), "examen.hoja.yaml")
+	if codigo := p.correr("enunciado", ruta, "-o", hoja); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "  02 nat gateway                     receta\n") || strings.Contains(p.sal.String(), "nat-crear") {
+		t.Errorf("el reparto no se rehízo:\n%s", p.sal)
+	}
+	if !strings.Contains(p.sal.String(), "3 valores del enunciado") {
+		t.Errorf("la hoja no salió del bloque:\n%s", p.sal)
+	}
+	// A la segunda petición le llega el primer reparto, para corregirlo.
+	if pedido := p.doble.Entradas[lineaAgente]; !strings.Contains(pedido, "- 02 nat gateway => pieza nat-crear") || !strings.Contains(pedido, "REQUISITOS:") {
+		t.Errorf("la segunda petición no lleva el reparto:\n%s", pedido)
+	}
+}
+
+// Sin bloque de código, lo de después de «REQUISITOS:» no es de la hoja.
+func TestEnunciadoRepartoTrasUnaHojaSinBloque(t *testing.T) {
+	p := nuevaPrueba(t)
+	ruta := conEnunciado(t, p, eligeRed, "vpc_nombre: red-examen\nREQUISITOS:\n- 01 red red-examen => receta\n- 02 nat gateway => a mano\n- 03 fichero dentro de la máquina => dentro de la máquina\n")
+	hoja := filepath.Join(t.TempDir(), "examen.hoja.yaml")
+	if codigo := p.correr("enunciado", ruta, "-o", hoja); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "1 valor del enunciado") || !strings.Contains(p.sal.String(), "  02 nat gateway                     a mano\n") || strings.Contains(p.sal.String(), "no vale") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+}

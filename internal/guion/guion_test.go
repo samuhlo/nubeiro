@@ -404,7 +404,10 @@ pasos:
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `--tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${MAQUINA_NOMBRE}},{Key=proyecto,Value=${PROYECTO}},{Key=funcion,Value=base}]"`
+	// GUARD -> Visto en el lab: con «proyecto» sin dar, el guion mandaba
+	// «Value=» y aws se negaba a leer las etiquetas. Una etiqueta que es un
+	// valor solo va si tiene algo, y va detrás de las que van siempre.
+	want := `--tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${MAQUINA_NOMBRE}},{Key=funcion,Value=base}${PROYECTO:+,{Key=proyecto,Value=${PROYECTO}\}}]"`
 	if !strings.Contains(g, want) {
 		t.Errorf("falta %s en:\n%s", want, g)
 	}
@@ -559,5 +562,20 @@ exit 0
 		if !strings.Contains(string(hechas), trozo) {
 			t.Errorf("falta la llamada %q en:\n%s", trozo, hechas)
 		}
+	}
+}
+
+// GUARD -> aws escribe «True» con su salida de texto: una espera que busca
+// «true» no acababa nunca en el guion exportado.
+func TestUnaEsperaDeSiONoBuscaLoQueEscribeElPrograma(t *testing.T) {
+	g := archivo.Guion{Si: "True", No: "False"}
+	for valor, quiero := range map[string]string{"true": "True", "false": "False", "READY": "READY", "1": "1"} {
+		if got := g.EnTexto(valor); got != quiero {
+			t.Errorf("%s: %q, quiero %q", valor, got, quiero)
+		}
+	}
+	// Un programa que no dice cómo los escribe: tal cual.
+	if got := (archivo.Guion{}).EnTexto("true"); got != "true" {
+		t.Errorf("sin si/no: %q", got)
 	}
 }

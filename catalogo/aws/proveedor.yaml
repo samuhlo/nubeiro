@@ -245,6 +245,10 @@ etiquetas:
 # tarda unos 2 s en fallar buscando las de una máquina EC2, que aquí no hay.
 entorno:
   AWS_EC2_METADATA_DISABLED: "true"
+  # aws escribe algunas horas en la zona del equipo (las del historial de una
+  # alarma) y otras en utc (las actividades de un auto scaling): con esto,
+  # todas en utc, y una cronología no mezcla las dos (visto en el lab)
+  TZ: UTC
 
 # la ip pública desde la que se trabaja, para {mi_ip}
 mi_ip: curl -s -m 5 https://checkip.amazonaws.com
@@ -255,6 +259,13 @@ guion:
   extrae: [--query, "{consulta}", --output, text]
   quita: [--output, json]
   nulo: None
+  si: "True"      # así escribe aws un sí y un no con --output text
+  no: "False"
+
+# las órdenes que solo preguntan y no cambian nada. Al comprobar algo montado
+# a mano, un paso de una receta que solo lee (la vpc por defecto) se repite
+# para encontrar lo que guarda
+solo_lee: '^aws \S+ (describe|get|list)-'
 
 # lo que nubeiro pone al final de cada orden de aws (ADR 0002)
 anade:
@@ -314,6 +325,7 @@ contextos:
   clases:
     learner lab:
       dura: 4h          # la sesión del lab, contada desde que se pegan las credenciales
+      temporal: sí      # de usar y tirar: sale aparte de los fijos y se puede quitar
       pega: sí
       como: pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
       comprueba:
@@ -354,3 +366,11 @@ contextos:
       - aws configure set aws_secret_access_key {aws_secret_access_key} --profile {perfil}
       - aws configure set aws_session_token {aws_session_token} --profile {perfil}
       - aws configure set region {region} --profile {perfil}
+  # cómo se borra el perfil de un contexto que se quita. aws no tiene orden
+  # para eso: se quita su sección de cada archivo. variable es la del entorno
+  # que cambia el archivo de sitio; en config, el perfil «default» no lleva
+  # «profile» delante
+  quitar:
+    - { archivo: ~/.aws/credentials, variable: AWS_SHARED_CREDENTIALS_FILE, seccion: "{perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "profile {perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "{perfil}", solo: default }

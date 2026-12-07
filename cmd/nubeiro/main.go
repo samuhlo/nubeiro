@@ -42,13 +42,15 @@ type app struct {
 	libre      orden.Lanzador // el lanzador sin el guardia de los emuladores; nil: no lo hay
 	rutas      hogar.Rutas
 	home       string
-	usuario    string
-	ahora      func() time.Time
-	editor     string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
-	hay        func(programa string) bool                       // nil: lo busca en PATH
-	dormir     func(ctx context.Context, d time.Duration) error // nil: espera de verdad
-	entrega    *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
-	zocalos    string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
+	// entorno lee una variable del entorno del proceso; nil: no hay ninguna.
+	entorno func(string) string
+	usuario string
+	ahora   func() time.Time
+	editor  string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
+	hay     func(programa string) bool                       // nil: lo busca en PATH
+	dormir  func(ctx context.Context, d time.Duration) error // nil: espera de verdad
+	entrega *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
+	zocalos string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
@@ -85,6 +87,7 @@ func main() {
 		lanzador: orden.Sistema{},
 		rutas:    hogar.RutasDelSistema(),
 		home:     home,
+		entorno:  os.Getenv,
 		usuario:  usuario,
 		ahora:    time.Now,
 	}
@@ -316,9 +319,13 @@ func (a *app) ayuda() int {
       --alumno <sufijo> · --nombre-completo <nombre> · --etiqueta clave=valor
   nubeiro identidad quitar <nombre>
       --identidad <nombre>    en cualquier orden: usa esa identidad solo esta vez
-  nubeiro contexto [nombre]   lista los contextos o cambia al que digas
+  nubeiro contexto [nombre]   lista los contextos, los fijos y aparte los temporales (los labs),
+                              o cambia al que digas
       --real sí|no            marca el contexto como real (avisa y pide confirmación)
+      --temporal sí|no        lo pasa a temporal, que se puede quitar, o a fijo
       --region <región>       fija la región del contexto
+  nubeiro contexto quitar <nombre>  quita uno temporal: borra su perfil de aws, con sus
+                              credenciales; en la cuenta no borra nada
   nubeiro conectar [contexto]  pega las credenciales del lab y comprueba
       --region <región>       la región del contexto
       --ordenes               enseña las órdenes lanzadas (sin secretos)

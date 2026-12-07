@@ -1,6 +1,7 @@
 package pantalla
 
 import (
+	"sort"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -11,9 +12,10 @@ import (
 
 // =============================================================================
 // [UI] 001 · CONTEXTO
-// Los contextos con su sesión; elegir uno, pegar credenciales, iniciar sso o
-// crear uno nuevo. «v» enseña la orden de quién soy de cada uno. Un emulador
-// no se conecta: se arranca y se para.
+// Los contextos con su sesión, los fijos y aparte los temporales (los labs);
+// elegir uno, pegar credenciales, iniciar sso, crear uno nuevo o quitar uno
+// temporal. «v» enseña la orden de quién soy de cada uno. Un emulador no se
+// conecta: se arranca y se para.
 // =============================================================================
 
 // Contextos es la vista 001.
@@ -26,6 +28,9 @@ type Contextos struct {
 	ver     map[int]bool
 	todas   bool
 	cargado bool
+	// porQuitar es el contexto sobre el que se pulsó d una vez: la segunda
+	// lo quita.
+	porQuitar string
 }
 
 type contextosCargados struct {
@@ -50,6 +55,8 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			v.todas = a.F.VerSiempre()
 		}
 		v.filas, v.err, v.linea, v.real, v.cargado = m.filas, m.err, m.linea, m.real, true
+		// Los fijos primero y los temporales después, cada grupo en su orden.
+		sort.SliceStable(v.filas, func(i, j int) bool { return !v.filas[i].Temporal && v.filas[j].Temporal })
 		if v.cursor == 0 {
 			for i, f := range v.filas {
 				if f.Actual {
@@ -60,6 +67,8 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		v.cursor = min(v.cursor, max(len(v.filas)-1, 0))
 	case tea.KeyPressMsg:
 		tecla := m.String()
+		porQuitar := v.porQuitar
+		v.porQuitar = ""
 		if mover(&v.cursor, len(v.filas), tecla) {
 			return nil
 		}
@@ -105,6 +114,24 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return a.Abrir(&Pegar{nombre: f.Nombre})
 		case "s":
 			return iniciarSesion(a, f.Nombre)
+		case "d":
+			switch {
+			case f.Emulador:
+				a.Aviso = "«" + f.Nombre + "» es el emulador y no se quita: x lo para"
+			case !f.Temporal:
+				a.Aviso = "«" + f.Nombre + "» es fijo y no se quita · si es de usar y tirar: nubeiro contexto " + f.Nombre + " --temporal sí"
+			case porQuitar != f.Nombre:
+				v.porQuitar = f.Nombre
+				a.Aviso = "d otra vez para quitar «" + f.Nombre + "»: se borra su perfil, con sus credenciales"
+			default:
+				aviso, err := a.F.Quitar(f.Nombre)
+				if err != nil {
+					aviso = err.Error()
+				}
+				a.Aviso = aviso
+				v.cursor = 0
+				return func() tea.Msg { return v.Cargar(a) }
+			}
 		}
 	}
 	return nil
@@ -125,6 +152,12 @@ func (v *Contextos) Pintar(a *App) string {
 	var fs []Fila
 	for i, f := range v.filas {
 		fila := Fila{Clave: f.Nombre, Valor: f.Resumen, Estado: f.Estado, Origen: f.Origen, Aviso: f.Real}
+		switch {
+		case i == 0 && !f.Temporal:
+			fila.Rotulo = "fijos"
+		case f.Temporal && (i == 0 || !v.filas[i-1].Temporal):
+			fila.Rotulo = "temporales"
+		}
 		if (v.todas || v.ver[i]) && f.Orden != "" {
 			fila.Debajo = []string{"$ " + f.Orden}
 		}
@@ -133,9 +166,12 @@ func (v *Contextos) Pintar(a *App) string {
 	for _, l := range filas(fs, v.cursor) {
 		b.WriteString(l + "\n")
 	}
-	if v.cursor < len(v.filas) && v.filas[v.cursor].Emulador {
+	switch {
+	case v.cursor < len(v.filas) && v.filas[v.cursor].Emulador:
 		b.WriteString("\n" + a.pie("enter usar", "a arrancar", "x parar", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
-	} else {
+	case v.cursor < len(v.filas) && v.filas[v.cursor].Temporal:
+		b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "d quitar", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
+	default:
 		b.WriteString("\n" + a.pie("enter usar", "p pegar credenciales", "s iniciar sso", "n nuevo", "v ver órdenes", "esc inicio", "q salir") + "\n")
 	}
 	return b.String()
