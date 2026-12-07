@@ -249,3 +249,30 @@ func TestElInicioDiceLoUltimoQueSeHizo(t *testing.T) {
 		t.Errorf("ficha de acciones: %+v", a)
 	}
 }
+
+// Teclear en el buscador de una lista no relee el catálogo: comparar una
+// fila con lo escrito no puede costar una carga, que eran tantas por letra
+// como filas. Las palabras de la consola siguen encontrando.
+func TestTeclearEnBuscarNoCargaElCatalogo(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.falla("aws configure list-profiles", 255, "")
+	a, err := pantalla.Nueva(&fuente{a: p.app}, "recetas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conducir(a, a.Init())
+	antes := p.app.cargas.Load()
+	// Como en la terminal: tras cada tecla se pinta.
+	for _, tecla := range []string{"f", "s", "u", "b", "n", "e", "t"} {
+		pulsar(a, tecla)
+		a.Pintar()
+	}
+	ver := ansi.Strip(a.Pintar())
+	// Una carga, la que resuelve las palabras del proveedor, y ninguna más.
+	if n := p.app.cargas.Load() - antes; n > 1 {
+		t.Errorf("teclear siete letras cargó el catálogo %d veces", n)
+	}
+	if !strings.Contains(ver, "red pública y privada") || strings.Contains(ver, "bucket con ficheros") {
+		t.Errorf("«subnet» no deja solo lo que habla de subredes:\n%s", ver)
+	}
+}

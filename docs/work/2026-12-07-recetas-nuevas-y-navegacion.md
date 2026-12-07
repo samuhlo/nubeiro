@@ -1,9 +1,9 @@
 # Recetas nuevas con IA, borradores, búsqueda y navegación
 
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
-Autorización: solo el plan («Haz un plan para agregar todas estas feats», 2026-12-07). Construir espera a que Samu lo pida. Tag, release y fusión a `main`, también.
+Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
-Siguiente: que Samu diga que se construya; entonces T1. Nada espera ya una decisión suya.
+Siguiente: T2.
 
 ## Pedidos
 
@@ -34,7 +34,7 @@ Siguiente: que Samu diga que se construya; entonces T1. Nada espera ya una decis
 
 ## Tareas
 
-- [ ] T1 · Buscar sin releer el catálogo — teclear en `f` no carga el catálogo por fila, en ninguna lista. Pedidos: 1. Blocked by: none.
+- [x] T1 · Buscar sin releer el catálogo — `TestTeclearEnBuscarNoCargaElCatalogo`: siete letras pasaban por 91 cargas (1,65 s) y ahora por una; «subnet» sigue encontrando «subred».
 - [ ] T2 · El logo espera a su apertura en el inicio — lo primero que se ve es el hueco vacío y la nube entrando. Pedidos: 6. Blocked by: none.
 - [ ] T3 · El logo en `nubeiro actualizar` — reproducirlo dentro de herdr y arreglarlo; si no se reproduce, decirlo con lo probado. Pedidos: 6. Blocked by: none.
 - [ ] T4 · Flechas para ir y volver — `←` vuelve y `→` abre en todas las vistas, con sus guardas, la ayuda y `terminal.md`. Pedidos: 7. Blocked by: none.

@@ -428,12 +428,20 @@ func (f *fuente) EncargoAbierto() string { return f.a.encargos().Abierto() }
 
 // Coincide busca como «nubeiro buscar»: con las palabras del catálogo o con
 // las de la consola del proveedor.
+// MOTIVO -> Las listas preguntan esto por cada fila y por cada letra, y saber
+// las palabras del proveedor es cargar el catálogo entero: se miran una vez
+// por sesión. Desde la pantalla solo se editan recetas y piezas, no cambian.
 func (f *fuente) Coincide(texto, buscado string) bool {
-	provs, err := f.a.proveedores()
-	if err != nil || len(provs) == 0 {
-		return archivo.Proveedor{}.Coincide(texto, buscado)
+	f.mu.Lock()
+	if f.busca == nil {
+		f.busca = &archivo.Proveedor{}
+		if provs, err := f.a.proveedores(); err == nil && len(provs) > 0 {
+			f.busca = &provs[0]
+		}
 	}
-	return provs[0].Coincide(texto, buscado)
+	p := f.busca
+	f.mu.Unlock()
+	return p.Coincide(texto, buscado)
 }
 
 // Entrar arma el ssh a un recurso y deja listas sus claves.

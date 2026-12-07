@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/user"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -51,6 +52,9 @@ type app struct {
 	dormir  func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
 	zocalos string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
+	// cargas cuenta las veces que se ha leído el catálogo: leerlo es caro, y
+	// las pruebas miran que lo que se repite (teclear) no lo haga.
+	cargas atomic.Int64
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
@@ -421,6 +425,7 @@ func (a *app) soloJSON(orden string, args []string) (bool, int) {
 // catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,
 // que ganan si se llaman igual.
 func (a *app) catalogo() *archivo.Catalogo {
+	a.cargas.Add(1)
 	cat := archivo.Cargar(
 		archivo.Fuente{Nombre: "serie", FS: catalogo.FS, Raiz: "catalogo"},
 		archivo.Fuente{Nombre: "propia", FS: os.DirFS(a.rutas.Config), Raiz: a.conTilde(a.rutas.Config)},
