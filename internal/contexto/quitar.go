@@ -79,6 +79,11 @@ func sinSeccion(datos []byte, nombre string) ([]byte, bool) {
 // GUARD -> Va a un temporal al lado y se renombra: un corte no deja medio
 // archivo de credenciales.
 func reescribir(ruta string, datos []byte) error {
+	// BLINDAJE -> Si el archivo es un enlace (unos dotfiles), se escribe el
+	// de verdad: renombrar encima del enlace lo cambiaría por un archivo.
+	if real, err := filepath.EvalSymlinks(ruta); err == nil {
+		ruta = real
+	}
 	permisos := os.FileMode(0o600)
 	if info, err := os.Stat(ruta); err == nil {
 		permisos = info.Mode().Perm()

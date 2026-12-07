@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -184,5 +185,27 @@ func TestArchivoQuitar(t *testing.T) {
 	a.Quitar("nada")
 	if len(a.Contextos) != 1 {
 		t.Errorf("archivo = %+v", a)
+	}
+}
+
+func TestQuitarPerfilEscribeElArchivoDeVerdadSiEsUnEnlace(t *testing.T) {
+	home := t.TempDir()
+	escribirAws(t, home)
+	// ~/.aws/config es un enlace a otro sitio, como con unos dotfiles.
+	deVerdad := filepath.Join(t.TempDir(), "config")
+	if err := os.Rename(filepath.Join(home, ".aws", "config"), deVerdad); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(deVerdad, filepath.Join(home, ".aws", "config")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := QuitarPerfil(sitiosAws, "ud4", home, sinEntorno); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(filepath.Join(home, ".aws", "config")); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("el enlace ya no es un enlace: %v, %v", info, err)
+	}
+	if b, _ := os.ReadFile(deVerdad); strings.Contains(string(b), "[profile ud4]") || !strings.Contains(string(b), "[profile ud44]") {
+		t.Errorf("el archivo de verdad:\n%s", b)
 	}
 }
