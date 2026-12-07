@@ -126,3 +126,29 @@ func TestCopiarUnaRecetaConSusFicheros(t *testing.T) {
 		}
 	}
 }
+
+// Un borrador es una receta más, marcada; no tapa a una que ya está.
+func TestLosBorradoresSeLeenConLasRecetas(t *testing.T) {
+	receta := func(titulo string) *fstest.MapFile {
+		return &fstest.MapFile{Data: []byte("receta: x\ntitulo: " + titulo + "\npasos:\n  - id: a\n    orden: aws s3 ls\n")}
+	}
+	propia := fstest.MapFS{
+		"aws/proveedor.yaml":                  &fstest.MapFile{Data: []byte("proveedor: aws\nprograma: aws\n")},
+		"aws/recetas/fijada/receta.yaml":      receta("fijada"),
+		"aws/borradores/nueva/receta.yaml":    receta("nueva"),
+		"aws/borradores/fijada/receta.yaml":   receta("la que no se usa"),
+		"aws/borradores/nueva/enunciado.txt":  &fstest.MapFile{Data: []byte("una cosa\n")},
+		"aws/borradores/sin-receta/notas.txt": &fstest.MapFile{Data: []byte("nada\n")},
+	}
+	n := Cargar(Fuente{Nombre: "propia", FS: propia, Raiz: "~/.config/nubeiro"}).Nubes["aws"]
+	nueva, fijada := n.Recetas["nueva"], n.Recetas["fijada"]
+	if !nueva.Borrador || nueva.Dir() != "aws/borradores/nueva" || fijada.Borrador || fijada.Valor.Titulo != "fijada" || len(n.Recetas) != 2 {
+		t.Errorf("recetas: %+v", n.Recetas)
+	}
+	if e, err := nueva.Fichero("enunciado.txt"); err != nil || string(e) != "una cosa\n" {
+		t.Errorf("los ficheros del borrador: %v %q", err, e)
+	}
+	if len(n.Errores) != 1 || !strings.Contains(n.Errores[0].Error(), "ya hay una receta «fijada»") {
+		t.Errorf("errores: %v", n.Errores)
+	}
+}

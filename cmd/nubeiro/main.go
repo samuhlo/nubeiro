@@ -251,7 +251,9 @@ func (a *app) ayuda() int {
   nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
   nubeiro receta hoja <nombre>       sus valores en un fichero, para rellenarlos de una vez (-o fichero)
   nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
-  nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
+  nubeiro receta nueva <nombre>      una receta nueva desde la plantilla; nace borrador
+  nubeiro receta fijar <nombre>      pasa un borrador con las demás recetas
+  nubeiro receta quitar <nombre>     borra una receta tuya de este equipo (nada de la cuenta)
       --desde <descripción>          la escribe el agente desde lo que le cuentes (o un fichero)
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro piezas              lista las piezas: las acciones sueltas del menú «acciones»

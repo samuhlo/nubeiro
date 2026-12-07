@@ -32,9 +32,12 @@ type Entrada[T any] struct {
 	Nombre string
 	Ruta   string // para enseñar
 	Fuente string
-	fsys   fs.FS
-	dir    string // carpeta de la que cuelgan sus ficheros
-	camino string // ruta dentro de fsys
+	// Borrador: una receta creada desde nubeiro y aún sin fijar; está en
+	// «borradores», no en «recetas».
+	Borrador bool
+	fsys     fs.FS
+	dir      string // carpeta de la que cuelgan sus ficheros
+	camino   string // ruta dentro de fsys
 }
 
 // Fichero lee un fichero de la carpeta de la entrada (por ejemplo, el
@@ -49,6 +52,9 @@ func (e Entrada[T]) Fichero(nombre string) ([]byte, error) {
 	}
 	return fs.ReadFile(e.fsys, path.Join(e.dir, limpio))
 }
+
+// Dir es la carpeta de la entrada dentro de su fuente («aws/recetas/red»).
+func (e Entrada[T]) Dir() string { return e.dir }
 
 // Datos lee el archivo tal cual está, para enseñarlo o copiarlo.
 func (e Entrada[T]) Datos() ([]byte, error) {
@@ -170,33 +176,45 @@ func ruta(f Fuente, camino string) string {
 	return f.Raiz + "/" + camino
 }
 
-// leerRecetas lee <proveedor>/recetas/<nombre>/receta.yaml.
+// CarpetaBorradores es donde están, en una fuente, las recetas sin fijar.
+const CarpetaBorradores = "borradores"
+
+// leerRecetas lee <proveedor>/recetas/<nombre>/receta.yaml y, después, los
+// borradores: <proveedor>/borradores/<nombre>/receta.yaml.
 func leerRecetas(n *Nube, f Fuente, prov string) {
-	base := path.Join(prov, "recetas")
-	dirs, err := fs.ReadDir(f.FS, base)
-	if err != nil {
-		return
-	}
-	for _, d := range dirs {
-		if !d.IsDir() {
-			continue
-		}
-		dir := path.Join(base, d.Name())
-		camino := path.Join(dir, "receta.yaml")
-		datos, err := fs.ReadFile(f.FS, camino)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		e := Entrada[Receta]{Nombre: d.Name(), Ruta: ruta(f, camino), Fuente: f.Nombre, fsys: f.FS, dir: dir, camino: camino}
-		if err == nil {
-			e.Valor, err = LeerReceta(datos)
-		}
+	for _, carpeta := range []string{"recetas", CarpetaBorradores} {
+		base := path.Join(prov, carpeta)
+		dirs, err := fs.ReadDir(f.FS, base)
 		if err != nil {
-			delete(n.Recetas, d.Name())
-			n.Errores = append(n.Errores, ErrorArchivo{Ruta: e.Ruta, Err: err})
 			continue
 		}
-		n.Recetas[d.Name()] = e
+		for _, d := range dirs {
+			if !d.IsDir() {
+				continue
+			}
+			dir := path.Join(base, d.Name())
+			camino := path.Join(dir, "receta.yaml")
+			datos, err := fs.ReadFile(f.FS, camino)
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			e := Entrada[Receta]{Nombre: d.Name(), Ruta: ruta(f, camino), Fuente: f.Nombre, Borrador: carpeta == CarpetaBorradores, fsys: f.FS, dir: dir, camino: camino}
+			// GUARD -> Un borrador no tapa a una receta que ya está: ni a una
+			// de serie ni a una fijada.
+			if _, hay := n.Recetas[d.Name()]; hay && e.Borrador {
+				n.Errores = append(n.Errores, ErrorArchivo{Ruta: e.Ruta, Err: fmt.Errorf("ya hay una receta «%s»: este borrador no se usa", d.Name())})
+				continue
+			}
+			if err == nil {
+				e.Valor, err = LeerReceta(datos)
+			}
+			if err != nil {
+				delete(n.Recetas, d.Name())
+				n.Errores = append(n.Errores, ErrorArchivo{Ruta: e.Ruta, Err: err})
+				continue
+			}
+			n.Recetas[d.Name()] = e
+		}
 	}
 }
 

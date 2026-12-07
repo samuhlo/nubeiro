@@ -70,6 +70,11 @@ type Fuente interface {
 	NuevaReceta(nombre string) (*exec.Cmd, error)
 	// TrasEditar dice cómo ha quedado una receta.
 	TrasEditar(nombre string) string
+	// QuitarReceta borra una receta propia de este equipo (nada de la
+	// cuenta) y FijarReceta pasa un borrador con las demás; dicen qué han
+	// hecho.
+	QuitarReceta(nombre string) (aviso string, err error)
+	FijarReceta(nombre string) (aviso string, err error)
 	// Entrar da la orden de ssh para entrar en un recurso (suelta la
 	// terminal) y cómo se enseña.
 	Entrar(region, id string) (*exec.Cmd, string, error)

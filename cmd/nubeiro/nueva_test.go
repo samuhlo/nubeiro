@@ -40,10 +40,10 @@ func TestRecetaNuevaDesdeUnaDescripcion(t *testing.T) {
 	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola,", "con", "su", "nombre"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	ruta := filepath.Join(p.rutas.Config, "aws", "recetas", "mi-red", "receta.yaml")
+	ruta := filepath.Join(p.rutas.Config, "aws", "borradores", "mi-red", "receta.yaml")
 	for _, trozo := range []string{
 		"nubeiro · receta nueva · mi-red\n",
-		"[ok]   receta     ~/.config/nubeiro/aws/recetas/mi-red/receta.yaml · corregida una vez\n",
+		"[ok]   receta     ~/.config/nubeiro/aws/borradores/mi-red/receta.yaml · corregida una vez\n",
 		"[ok]   revisión   sin errores",
 		"mírala y, si te convence, en seco: nubeiro receta mi-red --en-seco\n",
 	} {
@@ -113,7 +113,7 @@ func TestLaRecetaDeLaIATraeEsquemaYExplicacion(t *testing.T) {
 	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	dir := filepath.Join(p.rutas.Config, "aws", "recetas", "mi-red")
+	dir := filepath.Join(p.rutas.Config, "aws", "borradores", "mi-red")
 	b, _ := os.ReadFile(filepath.Join(dir, "receta.yaml"))
 	if !strings.Contains(string(b), "esquema: |") || !strings.Contains(string(b), "explica: Una VPC es tu red privada.") {
 		t.Errorf("la receta queda sin esquema o sin explica:\n%s", b)

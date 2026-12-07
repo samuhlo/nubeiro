@@ -21,7 +21,7 @@ import (
 // nubeiro receta nueva <nombre> --desde <descripción o fichero> le pide la
 // receta al agente, con el formato y las piezas delante, y la pasa por el
 // validador. Si sale con errores, o sin esquema ni explicación, se la devuelve
-// una vez. Queda como receta propia, sin lanzar nada (ADR 0007). La pantalla
+// una vez. Queda como borrador, sin lanzar nada (ADR 0007). La pantalla
 // hace lo mismo desde «receta nueva · con ia».
 // =============================================================================
 
@@ -62,10 +62,11 @@ func (a *app) recetaNuevaDesde(nombre string, que []string) int {
 	}
 	plano.Escribir(a.sal, filas)
 	if nErrores > 0 {
-		fmt.Fprintln(a.sal, "queda con errores: arréglala con «nubeiro receta editar "+nombre+"» o bórrala ("+a.conTilde(h.Dir)+")")
+		fmt.Fprintln(a.sal, "queda con errores: arréglala con «nubeiro receta editar "+nombre+"» o quítala con «nubeiro receta quitar "+nombre+"»")
 		return 1
 	}
 	fmt.Fprintln(a.sal, "mírala y, si te convence, en seco: nubeiro receta "+nombre+" --en-seco")
+	fmt.Fprintln(a.sal, esUnBorrador(nombre))
 	return 0
 }
 
@@ -137,7 +138,8 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 	b.WriteString("\n# El formato\n" + design.Recetas + "\n")
 	peticion := b.String()
 
-	h := recetaHecha{Nombre: nombre, Dir: filepath.Join(a.rutas.Config, prov, "recetas", nombre)}
+	// Lo creado nace borrador (borrador.go).
+	h := recetaHecha{Nombre: nombre, Dir: filepath.Join(a.rutas.Config, prov, archivo.CarpetaBorradores, nombre)}
 	h.Ruta = filepath.Join(h.Dir, "receta.yaml")
 	escribir := func(respuesta string) error {
 		cuerpo := strings.TrimLeft(bloqueYAML(respuesta), "\n")
@@ -240,7 +242,7 @@ func (a *app) avisosDeReceta(nombre string) []archivo.Aviso {
 	for _, prov := range cat.Nombres() {
 		n := cat.Nubes[prov]
 		for _, e := range n.Errores {
-			if strings.Contains(e.Ruta, "/recetas/"+nombre+"/") {
+			if esDeLaReceta(e.Ruta, nombre) {
 				return []archivo.Aviso{{Nivel: archivo.NivelError, Texto: "no se lee: " + e.Err.Error()}}
 			}
 		}

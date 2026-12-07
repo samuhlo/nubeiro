@@ -31,6 +31,8 @@ type falsa struct {
 	por       string   // preferencia de cómo agrupar las recetas
 	falta     string   // el programa de la nube que falta
 	sistema   []string // lo pedido a OrdenSistema
+	// recetasQuitadas y recetasFijadas son lo pedido a QuitarReceta y FijarReceta.
+	recetasQuitadas, recetasFijadas []string
 
 	opciones    []hogar.Opcion
 	cambios     [][2]string // lo pedido a CambiarOpcion: clave y dato
@@ -738,6 +740,14 @@ func (f *falsa) NuevaReceta(n string) (*exec.Cmd, error) {
 	return exec.Command("true"), nil
 }
 func (f *falsa) TrasEditar(n string) string { return "«" + n + "»: sin errores · sin avisos" }
+func (f *falsa) QuitarReceta(n string) (string, error) {
+	f.recetasQuitadas = append(f.recetasQuitadas, n)
+	return "«" + n + "» quitada", nil
+}
+func (f *falsa) FijarReceta(n string) (string, error) {
+	f.recetasFijadas = append(f.recetasFijadas, n)
+	return "«" + n + "» fijada: ya está con las demás", nil
+}
 func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 	return nil, "academy", false, errors.New("no")
 }

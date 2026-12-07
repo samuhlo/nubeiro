@@ -116,11 +116,13 @@ Para estudiar o cambiar una receta:
 nubeiro receta leer dos-regiones          # la receta como documento
 nubeiro receta guion dos-regiones -o dos-regiones.sh   # como guion de bash, que corre sin nubeiro
 nubeiro receta editar servidor-web        # la abre en tu editor; de una de serie hace antes una copia propia
-nubeiro receta nueva mi-receta            # una receta nueva desde la plantilla
+nubeiro receta nueva mi-receta            # una receta nueva desde la plantilla; nace borrador
+nubeiro receta fijar mi-receta            # si te convence: pasa con las demás
+nubeiro receta quitar mi-receta           # si no: la borra de tu equipo (nada de la cuenta)
 nubeiro receta comprobar                  # revisa todo el catálogo sin llamar a la nube
 ```
 
-Tus recetas, piezas, variantes y tarifas viven en `~/.config/nubeiro/aws/` y ganan a las de serie si se llaman igual. El formato está en [design/recetas.md](design/recetas.md) y lo que trae nubeiro, en [design/catalogo.md](design/catalogo.md).
+Tus recetas, piezas, variantes y tarifas viven en `~/.config/nubeiro/aws/` y ganan a las de serie si se llaman igual. Una receta recién creada es un **borrador** (`borradores/`): sale arriba en la lista y se usa como cualquiera, hasta que la fijas o la quitas. Quitar vale para cualquier receta tuya; si era tu copia de una de serie, vuelve la de serie. Una con una ejecución sin limpiar no se quita: límpiala antes. El formato está en [design/recetas.md](design/recetas.md) y lo que trae nubeiro, en [design/catalogo.md](design/catalogo.md).
 
 ## Ejecuciones: seguir y limpiar
 
@@ -302,7 +304,7 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 `enunciado` lee un enunciado (texto, o pdf si está `pdftotext`) y te deja una hoja de valores con sus nombres y números, más la lista de requisitos con cómo se hace cada uno (la receta, una pieza, dentro de la máquina, a mano). Lo que proponga y no valga para la receta se queda fuera y se dice. La hoja se mira y se lanza como cualquier otra.
 
-`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como receta propia y la pasa por el mismo validador que `receta comprobar`; si sale con errores, o sin su esquema, su `describe` o el `explica` de algún paso, se la devuelve una vez. Si aun así le falta algo de eso, la receta vale y lo dice (`[--]   le falta   su esquema`). Lo que pediste queda a su lado, en `enunciado.txt`. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
+`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como borrador y la pasa por el mismo validador que `receta comprobar`; si sale con errores, o sin su esquema, su `describe` o el `explica` de algún paso, se la devuelve una vez. Si aun así le falta algo de eso, la receta vale y lo dice (`[--]   le falta   su esquema`). Lo que pediste queda a su lado, en `enunciado.txt`. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
 
 La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin motor elegido ni `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 

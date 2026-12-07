@@ -39,7 +39,7 @@ func TestEditarUnaRecetaDeSerieHaceUnaCopiaPropia(t *testing.T) {
 func TestRecetaNuevaDesdeLaPlantilla(t *testing.T) {
 	p := nuevaPrueba(t)
 	p.editor = "true"
-	destino := filepath.Join(p.rutas.Config, "aws", "recetas", "mi-red", "receta.yaml")
+	destino := filepath.Join(p.rutas.Config, "aws", "borradores", "mi-red", "receta.yaml")
 	p.responde("true "+destino, "")
 	if codigo := p.correr("receta", "nueva", "mi-red"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)

@@ -55,7 +55,8 @@ func (f *fuente) recetas(calculos bool) []pantalla.FilaReceta {
 			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
 				Resumen: resumenReceta(r), Origen: moduloDe(r.Origen), Variantes: len(r.Variantes.Claves),
 				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")),
-				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema}
+				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema,
+				Propia: e.Fuente == "propia", Borrador: e.Borrador}
 			if calculos {
 				fila.Orden = "nubeiro coste " + nombreCorto(nombre)
 			}
@@ -422,6 +423,23 @@ func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
 
 // TrasEditar dice cómo ha quedado una receta.
 func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
+
+// QuitarReceta borra una receta propia de este equipo y dice qué ha quitado.
+func (f *fuente) QuitarReceta(nombre string) (string, error) {
+	_, nota, err := f.a.quitarReceta(nombre)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix("«"+nombre+"» quitada · "+nota, " · "), nil
+}
+
+// FijarReceta pasa un borrador con las demás recetas.
+func (f *fuente) FijarReceta(nombre string) (string, error) {
+	if _, err := f.a.fijarReceta(nombre); err != nil {
+		return "", err
+	}
+	return "«" + nombre + "» fijada: ya está con las demás", nil
+}
 
 // EncargoAbierto es el encargo abierto, o nada.
 func (f *fuente) EncargoAbierto() string { return f.a.encargos().Abierto() }
