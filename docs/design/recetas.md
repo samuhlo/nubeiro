@@ -371,13 +371,17 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
     clave: KeyName                   # el nombre de su par de claves
     estado: State.Name
     encendida: running               # el estado en el que se puede entrar
-    ficheros: ["~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem"]   # dónde buscar la clave privada
+    ficheros: ["./{clave}.pem", "~/.ssh/{clave}.pem", "~/Downloads/{clave}.pem"]   # dónde buscar la clave privada
     alias: { vockey: labsuser }      # un par cuyo fichero se llama de otra manera
+    huella:                          # cómo se pregunta la huella del par, para saber si un fichero es el suyo
+      orden: aws ec2 describe-key-pairs --key-names {clave}
+      extrae: "KeyPairs[0].KeyFingerprint"
     si_parada: "arráncala con: nubeiro pieza maquina-arrancar --valor maquina_id={id} --si"
     si_no_conecta: mira que su grupo de seguridad deje el 22 desde tu ip
+    si_otra_clave: baja la de este lab (AWS Details › Download PEM) o di cuál es con --clave <fichero>
   ```
 
-  Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh.
+  Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh. Con `huella`, antes de entrar compara la del par con la de cada fichero que encuentra (y la del que se diga con `--clave`): usa el que coincide y, si ninguno coincide, falla con `CLAVE_NO_VALE` y la pista de `si_otra_clave`. Sabe hacer las dos cuentas con las que se dan esas huellas (sha1 de la clave privada en pkcs8, la de un par creado por la nube, y md5 de la clave pública, la de uno subido) sobre claves rsa en pem; lo que no sabe leer, o una huella de otra forma, no lo da por malo: sigue con el primer fichero que exista.
 - `llega: maquina-llega` señala la pieza que mira por qué no se llega a un recurso de ese tipo. Es una pieza cuyos pasos solo leen (`existe` igual a `orden`, para recoger la subred y los grupos) y cuyo trabajo está en sus `comprobaciones`, cada una con su `pista`. `nubeiro llega <recurso>` la pasa con el recurso puesto en el valor que es de su tipo.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).

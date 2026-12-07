@@ -196,7 +196,7 @@ nubeiro entrar ec2-web --guion mi-guion.sh                                      
 
 Para contar un escalado, `nubeiro pieza auto-scaling-cronologia --valor asg_nombre=ASG-A2-Web` enseña en orden las actividades del grupo y los cambios de estado de las alarmas de su política, con sus horas en UTC.
 
-La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en `~/.ssh`, `~/Downloads` y `~/Descargas` (el de `vockey` es `labsuser.pem`), le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
+La máquina se dice por su nombre o por su id. nubeiro busca el fichero de su par de claves en la carpeta en la que estás, en `~/.ssh`, en `~/Downloads` y en `~/Descargas` (el de `vockey` es `labsuser.pem`) y, antes de entrar, compara su huella con la del par de claves de la cuenta: de los que encuentra usa el que es (`es la de vockey`), y si ninguno lo es contesta `CLAVE_NO_VALE` en vez de dejar que ssh diga «Permission denied». Pasa con un `labsuser.pem` de otro lab, que se llama igual: baja el de este (AWS Details › Download PEM) o dilo con `--clave`. Al fichero le quita los permisos que ssh no acepta, y apunta la huella de cada máquina por su id en un fichero propio, para que una ip reutilizada no bloquee la entrada. `--usuario` y `--clave <fichero>` cambian lo que no acierte; `--ordenes` enseña el `ssh` y `--en-seco` lo enseña sin entrar. No deja ejecución: lo que hagas dentro es tuyo.
 
 ## ¿Por qué no llego?
 
