@@ -1,7 +1,7 @@
 # Recetas nuevas con IA, borradores, búsqueda y navegación
 
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
-Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
+Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Fusionar y publicar: «Vale, fusiona todo y saca nueva version» (2026-12-07).
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
 Siguiente: solo queda T3, que espera a Samu. `scripts/check.sh` pasa sobre `6b8f26c` (sin shellcheck en este equipo: los guiones, solo `bash -n`). Versión, tag y fusión, cuando Samu los pida.
 
