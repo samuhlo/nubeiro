@@ -9,6 +9,24 @@ valores:
   maquina_id: { titulo: máquina, tipo: recurso, de: maquina }
   tipo:       { titulo: tipo nuevo, tipo: eleccion, de: tipos-instancia, defecto: t3.small }
 pasos:
+  # MOTIVO -> Parar una máquina recién lanzada corta su user-data a medias, y
+  # al volver a arrancar ya no se repite (visto en el lab: la copia de una ami
+  # se quedó con la página de la máquina de la que salió).
+  - id: arrancada
+    titulo: ha terminado de arrancar
+    explica: >
+      Lo que una máquina hace en su primer arranque (su user-data) solo corre
+      una vez: si se para antes de que acabe, se queda a medias. Se espera a
+      que pasen sus comprobaciones de estado; una que ya está parada no
+      espera.
+    orden: aws ec2 describe-instance-status --include-all-instances --instance-ids {maquina_id}
+    espera:
+      orden: aws ec2 describe-instance-status --include-all-instances --instance-ids {maquina_id}
+      extrae: "InstanceStatuses[0].InstanceState.Name == 'stopped' || InstanceStatuses[0].InstanceStatus.Status == 'ok'"
+      hasta: "true"
+      cada: 10s
+      maximo: 10m
+    deshace: "no"
   - id: parar
     titulo: parar
     explica: El tipo solo se cambia con la máquina parada.

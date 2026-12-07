@@ -527,6 +527,7 @@ guion:                                # en un guion de bash, cómo sacar un dato
   nulo: None                          # cómo escribe el programa «no hay nada»
 entorno:                              # variables que lleva cada orden del programa
   AWS_EC2_METADATA_DISABLED: "true"   # sin credenciales, no pierde 2 s buscando las de una EC2
+  TZ: UTC                             # todas las horas que escribe aws, en utc: las de dos servicios no se mezclan
 anade:                                # lo que se pone al final de cada orden de este programa
   perfil: [--profile, "{perfil}"]     # si el contexto tiene perfil
   region: [--region, "{region}"]      # la del contexto, o la del paso

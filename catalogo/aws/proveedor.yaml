@@ -245,6 +245,10 @@ etiquetas:
 # tarda unos 2 s en fallar buscando las de una máquina EC2, que aquí no hay.
 entorno:
   AWS_EC2_METADATA_DISABLED: "true"
+  # aws escribe algunas horas en la zona del equipo (las del historial de una
+  # alarma) y otras en utc (las actividades de un auto scaling): con esto,
+  # todas en utc, y una cronología no mezcla las dos (visto en el lab)
+  TZ: UTC
 
 # la ip pública desde la que se trabaja, para {mi_ip}
 mi_ip: curl -s -m 5 https://checkip.amazonaws.com

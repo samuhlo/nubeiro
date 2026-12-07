@@ -403,11 +403,31 @@ comprobaciones:
     orden: aws ec2 describe-images --image-ids {imagen_id}
     extrae: "Images[0].State"
     es: available
+  # MOTIVO -> Con el perfil de instancia, lo de dentro de la máquina se mira
+  # por Systems Manager; sin él queda a mano (en el lab se quedaban «a mano»
+  # dos cosas que nubeiro podía mirar).
   - titulo: el segundo disco está montado
-    cuando: segundo_disco
+    cuando: [segundo_disco, perfil_lab]
+    usa: ssm-orden
+    con: { maquina_id: "{base_id}", orden_ssm: "findmnt -no TARGET,SOURCE,FSTYPE {disco2_punto}" }
+    extrae: salida
+    contiene: "{disco2_punto}"
+  - titulo: el segundo disco está montado
+    cuando: [segundo_disco, no perfil_lab]
     manual: dentro de la máquina (ssh ec2-user@{base_ip}), «df -h {disco2_punto}» enseña el disco
+  # El sistema de archivos se da por agrandado si ocupa al menos el 90 % del
+  # disco: lo demás se lo queda él para sus cosas. Sin comillas dobles: la
+  # orden viaja dentro de un json.
   - titulo: el sistema de archivos de la copia ocupa el disco ampliado
-    cuando: [ampliar_disco2, cambios_en_copia]
+    cuando: [ampliar_disco2, cambios_en_copia, perfil_lab]
+    usa: ssm-orden
+    con:
+      maquina_id: "{copia_id}"
+      orden_ssm: "t=$(df -B1 --output=size {disco2_punto} | tail -1); [ $t -ge $(( {disco2_gib_nuevo} * 966367641 )) ] && echo ocupa-el-disco || echo se-queda-en-$(( t / 1073741824 ))-gib"
+    extrae: salida
+    contiene: ocupa-el-disco
+  - titulo: el sistema de archivos de la copia ocupa el disco ampliado
+    cuando: [ampliar_disco2, cambios_en_copia, no perfil_lab]
     manual: >
       dentro de la copia (ssh ec2-user@{copia_ip}), «lsblk» enseña el disco
       con los gib nuevos; el sistema de archivos se agranda con «sudo
