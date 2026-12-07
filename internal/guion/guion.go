@@ -676,13 +676,36 @@ func (w *escritor) etiquetas(tipo, valorNombre string) string {
 	for _, k := range w.etqPaso.Claves {
 		poner(k, w.convertir(w.etqPaso.Mapa[k], dentroDobles, false))
 	}
-	var lista []string
+	// MOTIVO -> Una etiqueta sin valor no se pone: aws no lee «Value=» y el
+	// guion entero fallaba (visto en el lab con un «proyecto» sin dar). Las
+	// que son un valor del guion solo van si ese valor tiene algo, con la
+	// forma de bash «${VAR:+…}», y van detrás de las que van siempre para que
+	// la coma de delante sea suya. «Name» va siempre.
+	var fijas, siHay []string
 	for _, p := range pares {
-		lista = append(lista, strings.NewReplacer("{clave}", p.k, "{valor}", p.v).Replace(cfg.Una))
+		if m := soloUnaVariable.FindStringSubmatch(p.v); m != nil && p.k != "Name" {
+			// Dentro de «${VAR:+…}», las llaves de cierre que son texto van escapadas.
+			una := strings.NewReplacer("{clave}", p.k, "{valor}", "\x00").Replace(cfg.Una)
+			una = strings.ReplaceAll(strings.ReplaceAll(una, "}", `\}`), "\x00", p.v)
+			siHay = append(siHay, "${"+m[1]+":+,"+una+"}")
+			continue
+		}
+		fijas = append(fijas, strings.NewReplacer("{clave}", p.k, "{valor}", p.v).Replace(cfg.Una))
 	}
-	arg := strings.NewReplacer("{tipo}", tipo, "{lista}", strings.Join(lista, ",")).Replace(cfg.Forma)
+	lista := strings.Join(fijas, ",")
+	if len(fijas) == 0 && len(siHay) > 0 {
+		// Sin ninguna que vaya siempre no hay a quién ponerle la coma: la
+		// primera va tal cual, como antes.
+		p := pares[0]
+		lista = strings.NewReplacer("{clave}", p.k, "{valor}", p.v).Replace(cfg.Una)
+		siHay = siHay[1:]
+	}
+	arg := strings.NewReplacer("{tipo}", tipo, "{lista}", lista+strings.Join(siHay, "")).Replace(cfg.Forma)
 	return cfg.Opcion + " \"" + arg + "\""
 }
+
+// soloUnaVariable es un valor que es una variable del guion y nada más.
+var soloUnaVariable = regexp.MustCompile(`^\$\{([A-Z_][A-Z0-9_]*)\}$`)
 
 var reMarcaFichero = regexp.MustCompile(`\$?\{([A-Za-z_][A-Za-z0-9_]*(?:[.:][A-Za-z0-9_.:-]+)?)\}`)
 

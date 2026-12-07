@@ -123,3 +123,21 @@ func TestUnaPiezaSinSuRecursoNoLanzaNada(t *testing.T) {
 		t.Errorf("en seco: código %d\n%s%s", codigo, p.sal, p.err)
 	}
 }
+
+// GUARD -> Visto en el lab: «borrar maquina ""» miraba todas las máquinas y
+// pedía confirmar el nombre de la primera.
+func TestBorrarYEtiquetarSinIdNoMiranNada(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	for _, args := range [][]string{{"borrar", "maquina", "", "--confirmar", "x"}, {"etiquetar", "maquina", "", "a=b"}} {
+		p.doble.Pedidas = nil
+		if codigo := p.correr(args...); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: FALTA_RECURSO :: tipo: maquina · reason: falta el id") {
+			t.Errorf("%v: código %d, %s", args, codigo, p.err)
+		}
+		for _, l := range p.doble.Pedidas {
+			if strings.Contains(l, " ec2 ") {
+				t.Errorf("%v lanzó %s", args, l)
+			}
+		}
+	}
+}

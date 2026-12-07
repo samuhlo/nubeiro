@@ -125,6 +125,9 @@ func (a *app) etiquetar(args []string) int {
 		return a.informar(err)
 	}
 	id, etiqueta := sueltos[1], sueltos[2]
+	if strings.TrimSpace(id) == "" {
+		return a.fallo(2, "FALTA_RECURSO", "tipo", tipo, "reason", "falta el id: nubeiro etiquetar "+tipo+" <id> clave=valor (nubeiro ver "+tipo+")")
+	}
 	ctx := context.Background()
 	if clave, ok := strings.CutPrefix(etiqueta, "-"); ok {
 		if err := x.Desetiquetar(ctx, tipo, id, clave); err != nil {
@@ -170,6 +173,11 @@ func (a *app) borrar(args []string) int {
 		return a.informar(err)
 	}
 	id := sueltos[1]
+	// GUARD -> Sin id, la orden de ver uno los trae todos y se preguntaría
+	// por el primero (visto en el lab, con un id que un guion dejó vacío).
+	if strings.TrimSpace(id) == "" {
+		return a.fallo(2, "FALTA_RECURSO", "tipo", tipo, "reason", "falta el id: nubeiro borrar "+tipo+" <id> (nubeiro ver "+tipo+")")
+	}
 	ctx := context.Background()
 	d, err := x.Ver(ctx, tipo, id)
 	if err != nil {

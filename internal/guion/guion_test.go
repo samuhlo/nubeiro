@@ -404,7 +404,10 @@ pasos:
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `--tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${MAQUINA_NOMBRE}},{Key=proyecto,Value=${PROYECTO}},{Key=funcion,Value=base}]"`
+	// GUARD -> Visto en el lab: con «proyecto» sin dar, el guion mandaba
+	// «Value=» y aws se negaba a leer las etiquetas. Una etiqueta que es un
+	// valor solo va si tiene algo, y va detrás de las que van siempre.
+	want := `--tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=${MAQUINA_NOMBRE}},{Key=funcion,Value=base}${PROYECTO:+,{Key=proyecto,Value=${PROYECTO}\}}]"`
 	if !strings.Contains(g, want) {
 		t.Errorf("falta %s en:\n%s", want, g)
 	}
