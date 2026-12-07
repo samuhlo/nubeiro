@@ -58,7 +58,7 @@ func (v *Ejecuciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		case "e":
 			if a.encargo() == "" {
@@ -74,7 +74,7 @@ func (v *Ejecuciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		}
 		ej := v.ejs[v.cursor]
 		switch tecla {
-		case "enter":
+		case "enter", "right":
 			r, err := a.F.RecetaDe(ej)
 			if err != nil {
 				a.Aviso = err.Error()
@@ -288,7 +288,7 @@ func (v *Detalle) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m.String() {
 	case "q":
 		return tea.Quit
-	case "esc":
+	case "esc", "left":
 		return a.Volver()
 	case "v", "V":
 		v.todas = !v.todas

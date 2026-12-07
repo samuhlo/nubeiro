@@ -190,7 +190,7 @@ func (v *ExplorarTipos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		case "f", "/":
 			v.buscando = true
@@ -211,7 +211,7 @@ func (v *ExplorarTipos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			} else {
 				a.Aviso = "todas"
 			}
-		case "enter":
+		case "enter", "right":
 			if len(ts) == 0 {
 				return nil
 			}
@@ -364,7 +364,7 @@ func (v *ExplorarLista) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Volver()
 		case "v", "V":
 			v.ver = !v.ver

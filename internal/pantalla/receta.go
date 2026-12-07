@@ -322,7 +322,7 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		case "f", "/":
 			v.buscando = true
@@ -360,7 +360,7 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return editar(a, fs[v.cursor].Nombre)
 		case "n":
 			v.nueva, v.entrada = true, ""
-		case "enter":
+		case "enter", "right":
 			if len(fs) == 0 {
 				return nil
 			}
@@ -561,7 +561,7 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch tecla {
 	case "q":
 		return tea.Quit
-	case "esc":
+	case "esc", "left":
 		return a.Volver()
 	case "a":
 		v.avanzado = !v.avanzado
@@ -573,7 +573,7 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			v.explica = map[int]bool{}
 		}
 		v.explica[v.cursor] = !v.explica[v.cursor]
-	case "x":
+	case "x", "right":
 		if errs := f.Validar(); len(errs) > 0 {
 			a.Aviso = errs[0].Error()
 			return nil
@@ -741,7 +741,7 @@ func (v *Plan) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Volver()
 		case "v":
 			v.ver[v.cursor] = !v.ver[v.cursor]
@@ -1365,7 +1365,7 @@ func (v *Hecho) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch tecla {
 	case "q":
 		return tea.Quit
-	case "esc":
+	case "esc", "left":
 		return a.Cambiar("inicio")
 	case "v":
 		if v.ver == nil {
@@ -1482,7 +1482,7 @@ func (v *Limpiando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			switch m.String() {
 			case "q":
 				return tea.Quit
-			case "esc", "enter":
+			case "esc", "left", "enter":
 				return a.Cambiar("inicio")
 			}
 		}

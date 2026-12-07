@@ -42,6 +42,7 @@ Reglas de todas las vistas:
 
 - **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las nueve vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · opciones · sistema`; si no caben con el punto, van separadas por un espacio, y si así tampoco caben en la terminal (80 columnas), se ven la actual y las vecinas que quepan, con `…` por donde sigue. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
 - **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
+- **Las flechas van y vuelven.** `←` hace lo que `esc` donde `esc` vuelve, y `→` lo que `enter` donde `enter` abre lo señalado; en los valores de una receta, `→` pasa a lo que va a hacer, como `x`. Ninguna hace nada con consecuencias: `→` no usa un contexto, no crea ni confirma, y `←` no sale de nubeiro (en el inicio y en una ejecución terminada no hace nada). Escribiendo en un campo, tampoco. Los pies siguen diciendo `enter` y `esc`.
 - **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
 - **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
 - **Lista y ficha.** Las listas llevan a la derecha la ficha de lo señalado: qué es, sin pulsar nada. La lista ocupa lo suyo y deja a la ficha al menos 34 columnas; en una terminal de menos de 70 columnas la ficha va debajo, corta.
@@ -753,8 +754,8 @@ Con `?` desde el inicio y desde las vistas de arriba; `esc` vuelve a donde se es
 
   moverse
     j/k · flechas            mover el cursor; g y G van al primero y al último
-    enter                    abrir lo señalado
-    esc                      volver; en una vista de arriba, al inicio
+    enter · →                abrir lo señalado
+    esc · ←                  volver; en una vista de arriba, al inicio
     tab · shift+tab          vista siguiente y anterior, entre las de arriba
     f                        buscar mientras escribes; enter deja el filtro y esc lo quita
     q · ctrl+c               salir; con una ejecución en marcha, ctrl+c la pausa

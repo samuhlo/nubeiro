@@ -166,17 +166,7 @@ func correrTodo(a *App, cmd tea.Cmd) {
 }
 
 func teclaTodo(a *App, t string) {
-	var k tea.KeyPressMsg
-	switch t {
-	case "enter":
-		k = tea.KeyPressMsg{Code: tea.KeyEnter}
-	case "esc":
-		k = tea.KeyPressMsg{Code: tea.KeyEscape}
-	case "backspace":
-		k = tea.KeyPressMsg{Code: tea.KeyBackspace}
-	default:
-		k = tea.KeyPressMsg{Code: []rune(t)[0], Text: t}
-	}
+	k := teclaDe(t)
 	_, cmd := a.Update(k)
 	correrTodo(a, cmd)
 }
@@ -839,5 +829,64 @@ func TestLaFichaDeUnaEjecucionDiceLoQueCambiaste(t *testing.T) {
 	}
 	if strings.Contains(got, "zona") {
 		t.Errorf("enseña un valor que no cambiaste:\n%s", got)
+	}
+}
+
+// Las flechas van y vuelven: → abre lo señalado y ← hace de esc. Ni → lanza
+// nada ni ← sale de nubeiro.
+func TestLasFlechasVanYVuelven(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	a := abrir(t, &conReceta{r: r}, "inicio")
+	paso := func(pulsa, quiere string) {
+		t.Helper()
+		teclaTodo(a, pulsa)
+		if p := pantalla(a); !strings.Contains(p, quiere) {
+			t.Fatalf("tras %s falta %q en:\n%s", pulsa, quiere, p)
+		}
+	}
+	paso("right", "// 002  RECETAS")
+	paso("right", "// 003  RECETA")
+	paso("right", "// 004  VA A CREAR")
+	// Crear es de «x»: la flecha no pasa de aquí.
+	paso("right", "// 004  VA A CREAR")
+	if r.vueltas != 0 {
+		t.Errorf("→ ha lanzado la receta %d veces", r.vueltas)
+	}
+	paso("left", "// 003  RECETA")
+	paso("left", "// 002  RECETAS")
+	paso("left", "el que lleva las nubes")
+	// En el inicio, donde esc sale, ← no hace nada.
+	if _, cmd := a.Update(teclaDe("left")); cmd != nil {
+		if _, sale := cmd().(tea.QuitMsg); sale {
+			t.Error("← en el inicio sale de nubeiro")
+		}
+	}
+	paso("left", "el que lleva las nubes")
+}
+
+// De cada vista de arriba, ← vuelve al inicio. Escribiendo, las flechas no
+// hacen nada; y → no hace lo que tiene consecuencias: no cambia de contexto.
+func TestLasFlechasNoHacenMasQueNavegar(t *testing.T) {
+	for _, vista := range vistas[1:] {
+		a := abrir(t, &conReceta{r: nuevaRecetaFalsa(t)}, vista)
+		teclaTodo(a, "left")
+		if p := pantalla(a); !strings.Contains(p, "el que lleva las nubes") {
+			t.Errorf("← en %s no vuelve al inicio:\n%s", vista, p)
+		}
+	}
+
+	f := &conReceta{r: nuevaRecetaFalsa(t)}
+	a := abrir(t, f, "contexto")
+	teclaTodo(a, "right")
+	if len(f.usados) != 0 || !strings.Contains(pantalla(a), "// 001  CONTEXTO") {
+		t.Errorf("→ en contexto ha usado %v:\n%s", f.usados, pantalla(a))
+	}
+
+	a = abrir(t, f, "recetas")
+	for _, l := range []string{"f", "w", "left", "right"} {
+		teclaTodo(a, l)
+	}
+	if p := pantalla(a); !strings.Contains(p, "// 002  RECETAS") || !strings.Contains(p, "f w▏") {
+		t.Errorf("las flechas, escribiendo en el buscador:\n%s", p)
 	}
 }

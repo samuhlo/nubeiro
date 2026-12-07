@@ -563,6 +563,14 @@ func Ejecutar(f Fuente, vista string) (reabrir bool, err error) {
 	return a.Reabrir, err
 }
 
+// Las flechas de los lados van y vuelven. «left» va junto a «esc» donde esc
+// vuelve a la vista anterior o al inicio; «right», junto a «enter» donde
+// enter abre lo señalado, y en los valores de una receta pasa a lo que va a
+// hacer. Cada vista lo dice en sus teclas y no se traduce aquí arriba.
+// GUARD -> «right» no va donde enter hace algo (usar un contexto, crear,
+// confirmar) ni «left» donde esc sale de nubeiro (el inicio, una ejecución
+// terminada); con un campo abierto, ninguna de las dos llega a esas teclas.
+
 // mover lleva un cursor con j/k, flechas y g/G; dice si la tecla era de mover.
 func mover(cursor *int, total int, tecla string) bool {
 	switch tecla {

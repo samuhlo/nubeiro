@@ -64,7 +64,7 @@ func (v *Leer) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		return editar(a, v.r.Nombre())
 	case "q":
 		return tea.Quit
-	case "esc":
+	case "esc", "left":
 		return a.Volver()
 	}
 	return nil

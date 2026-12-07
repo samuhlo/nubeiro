@@ -359,6 +359,10 @@ func teclaDe(t string) tea.KeyPressMsg {
 		k = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
 	case "backspace":
 		k = tea.KeyPressMsg{Code: tea.KeyBackspace}
+	case "left":
+		k = tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		k = tea.KeyPressMsg{Code: tea.KeyRight}
 	default:
 		r := []rune(t)[0]
 		k = tea.KeyPressMsg{Code: r, Text: t}

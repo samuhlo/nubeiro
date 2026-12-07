@@ -143,7 +143,7 @@ func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			if v.buscar != "" {
 				v.buscar, v.cursor = "", 0
 				return nil
@@ -154,9 +154,12 @@ func (v *Acciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return a.Cambiar("inicio")
 		case "f", "/":
 			v.buscando = true
-		case "enter", "l", "e":
+		case "enter", "right", "l", "e":
 			if total == 0 {
 				return nil
+			}
+			if tecla == "right" {
+				tecla = "enter"
 			}
 			if v.enServicios() {
 				if tecla != "enter" {

@@ -204,7 +204,7 @@ func (v *Inicio) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q", "esc":
 			return tea.Quit
-		case "enter":
+		case "enter", "right":
 			return a.Cambiar(es[v.cursor].vista)
 		case "u", "n":
 			// Solo con una versión nueva a la vista: es lo que dice su fila.
