@@ -302,7 +302,7 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 `enunciado` lee un enunciado (texto, o pdf si está `pdftotext`) y te deja una hoja de valores con sus nombres y números, más la lista de requisitos con cómo se hace cada uno (la receta, una pieza, dentro de la máquina, a mano). Lo que proponga y no valga para la receta se queda fuera y se dice. La hoja se mira y se lanza como cualquier otra.
 
-`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como receta propia y la pasa por el mismo validador que `receta comprobar`; si sale con errores, se los devuelve una vez. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
+`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como receta propia y la pasa por el mismo validador que `receta comprobar`; si sale con errores, o sin su esquema, su `describe` o el `explica` de algún paso, se la devuelve una vez. Si aun así le falta algo de eso, la receta vale y lo dice (`[--]   le falta   su esquema`). Lo que pediste queda a su lado, en `enunciado.txt`. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
 
 La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin motor elegido ni `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 

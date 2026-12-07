@@ -31,6 +31,12 @@ import (
 // BLINDAJE -> Lo que se manda lo arma nubeiro línea a línea con lo que cada
 // orden decide enseñar; nunca credenciales ni ficheros de ~/.aws.
 func (a *app) preguntarAgente(peticion string) (string, error) {
+	return a.preguntarAgenteCon(context.Background(), peticion)
+}
+
+// preguntarAgenteCon es preguntarAgente con un contexto: cancelarlo corta la
+// pregunta, que puede tardar minutos.
+func (a *app) preguntarAgenteCon(ctx context.Context, peticion string) (string, error) {
 	h, err := a.hogar()
 	if err != nil {
 		return "", &errorOrden{1, "HOGAR_ROTO", []string{"reason", err.Error()}}
@@ -42,7 +48,10 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 	if !a.tiene(args[0]) {
 		return "", &errorOrden{1, "SIN_AGENTE", []string{"agente", args[0], "reason", "no está instalado"}}
 	}
-	r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: args, Entrada: []byte(peticion)})
+	r, err := a.lanzador.Lanzar(ctx, orden.Peticion{Args: args, Entrada: []byte(peticion)})
+	if ctx.Err() != nil {
+		return "", &errorOrden{1, "CANCELADO", []string{"reason", "se dejó de esperar a la ia"}}
+	}
 	if err != nil {
 		return "", &errorOrden{1, "AGENTE_FALLA", []string{"agente", args[0], "reason", err.Error()}}
 	}
@@ -52,7 +61,7 @@ func (a *app) preguntarAgente(peticion string) (string, error) {
 	}
 	// MOTIVO -> La sesión se mira solo cuando algo falla: preguntar bien no
 	// cuesta un proceso más, y un fallo por no haber entrado dice cómo entrar.
-	if motor != nil && !a.sitioIA().Mirar(context.Background(), *motor).Sesion {
+	if motor != nil && !a.sitioIA().Mirar(ctx, *motor).Sesion {
 		return "", &errorOrden{1, "SIN_SESION", []string{"motor", motor.Nombre, "reason", "no has entrado o la sesión se acabó; " + comoSeEntra(*motor)}}
 	}
 	razon := "no contestó nada"

@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
 Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
-Siguiente: T5.
+Siguiente: T6.
 
 ## Pedidos
 
@@ -38,7 +38,7 @@ Siguiente: T5.
 - [x] T2 · El logo espera a su apertura en el inicio — `TestElLogoNoSeVeAntesDeSuApertura`: antes de cargar no hay logo ni lema y el menú no se mueve al cargar; sin apertura sale quieto.
 - [ ] T3 · El logo en `nubeiro actualizar` — no reproducido: `nubeiro actualizar --en-seco` al día, mirado en una pseudo-terminal, en tmux y en una pestaña de herdr, empieza vacío las tres veces. Puede que fuera lo de T2, que también se ve al volver al inicio tras actualizar desde la pantalla. Pedidos: 6. Blocked by: none. — espera: que Samu lo vuelva a ver con T2 puesto y diga cómo
 - [x] T4 · Flechas para ir y volver — `TestLasFlechasVanYVuelven` (inicio → recetas → valores → plan y vuelta; en el plan `→` no crea; en el inicio `←` no sale) y `TestLasFlechasNoHacenMasQueNavegar` (`←` vuelve desde las nueve vistas; `→` no usa un contexto; inertes en el buscador).
-- [ ] T5 · La receta de la IA trae esquema y explicación — la creación con IA como función con resultado y cancelable; la petición los exige y la corrección los cuenta; `receta nueva --desde` igual que antes por fuera. Pedidos: 3. Blocked by: none.
+- [x] T5 · La receta de la IA trae esquema y explicación — `TestLaRecetaDeLaIATraeEsquemaYExplicacion` (sin esquema ni `explica`, se le devuelve y queda con ellos; el enunciado se guarda) y `TestLaRecetaDeLaIAQueSigueSinEsquemaLoDice`; las tres pruebas de `receta nueva --desde` siguen igual. Falta la generación de verdad con el motor elegido: va con T7.
 - [ ] T6 · Borradores: quitar y fijar — lo creado nace borrador, con su grupo; `d` quita y `F` fija en la pantalla; `nubeiro receta quitar|fijar`; glosario, `terminal.md`, guía y skill. Con `review` antes de cerrar: borra archivos del usuario. Pedidos: 5. Blocked by: none.
 - [ ] T7 · «Receta nueva» a la vista, a mano o con IA — la entrada destacada, la elección, el cuadro para pegar o escribir, el indicador y la receta abierta al acabar. Pedidos: 2, 4. Blocked by: T5, T6.
 - [ ] T8 · El editor es siempre nvim, y en herdr en otra pestaña — desde la pantalla y desde el modo plano, con `terminal.md` y la guía. Pedidos: 8. Blocked by: none.
