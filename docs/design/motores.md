@@ -11,6 +11,7 @@ motores:
   claude:
     titulo: Claude, con la sesión de n_ein
     programa: nein
+    por: n_ein
     entrar: nein -project {carpeta} -runtime claude -- auth login
     sesion:
       orden: nein -project {carpeta} -runtime claude -- auth status --json
@@ -28,6 +29,7 @@ motores:
 | Clave | Qué es |
 |---|---|
 | `programa` | el programa que tiene que estar instalado. Obligatoria |
+| `por` | a través de qué programa va, cuando usa la sesión de otro y no una suya (`n_ein`). Los motores con el mismo `por` salen juntos y primero, bajo `por n_ein`, en `nubeiro ia` y en la lista de opciones; los que no lo llevan salen después, como `sueltos`. Solo agrupa: no cambia ninguna orden |
 | `pregunta` | la orden que recibe la petición por la entrada y contesta por la salida, sin herramientas. Obligatoria |
 | `con_modelo` · `con_esfuerzo` | lo que se añade a `pregunta` cuando hay modelo o esfuerzo elegidos. Sin `con_esfuerzo`, el motor no tiene esfuerzo que elegir |
 | `entrar` · `salir` | abren y cierran la sesión con la cuenta. `entrar` va a la terminal: abre el navegador o pide un código, y solo se lanza si la sesión no vale. Sin `salir`, la sesión no se cierra desde nubeiro (es de otro programa) |

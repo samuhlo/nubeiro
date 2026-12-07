@@ -206,3 +206,39 @@ func TestOpcionesIAEnseñaElModeloYElEsfuerzoDeSerie(t *testing.T) {
 	tecla(a, "enter")
 	contiene(t, pantalla(a), "  ▸ esfuerzo          high ", "ahora   high")
 }
+
+// GUARD -> Lo que Samu pidió: «no tengo ni idea de cuáles son los de nein
+// (los que debería usar) y cuáles los otros, pusiste todo igual».
+func TestOpcionesIALosMotoresDeNeinVanAparteDeLosSueltos(t *testing.T) {
+	f := falsaConIA("claude", "", "")
+	f.motoresIA = []MotorIA{
+		{Nombre: "claude", Estado: "sesión abierta · pro", Listo: true, Por: "n_ein"},
+		{Nombre: "claude-code", Estado: "sesión abierta · pro", Listo: true},
+		{Nombre: "openai", Estado: "sesión abierta", Listo: true, Por: "n_ein"},
+		{Nombre: "openai-pi", Estado: "sin sesión"},
+	}
+	a := abrirOpciones(t, f)
+	irA(t, a, "ia.motor")
+	// En la ficha, cada grupo bajo su rótulo.
+	contiene(t, pantalla(a),
+		"por n_ein\n",
+		"claude       en uso · sesión abierta · pro",
+		"sueltos\n",
+		"openai-pi    sin sesión")
+	tecla(a, "enter")
+	contiene(t, pantalla(a), ""+
+		"    por n_ein · con su sesión, sin entrar en ningún sitio más\n"+
+		"    ▸ claude        sesión abierta · pro\n"+
+		"      openai        sesión abierta\n"+
+		"    sueltos · cada programa con su propia sesión\n"+
+		"      claude-code   sesión abierta · pro\n"+
+		"      openai-pi     sin sesión\n"+
+		"    sin ia\n"+
+		"      ninguno       nubeiro no llama a ninguna ia\n")
+	// Los rótulos no se eligen: bajar una vez va al siguiente motor.
+	tecla(a, "j")
+	tecla(a, "enter")
+	if len(f.cambios) != 1 || f.cambios[0] != [2]string{"ia.motor", "openai"} {
+		t.Errorf("cambios: %v", f.cambios)
+	}
+}

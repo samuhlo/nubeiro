@@ -77,7 +77,7 @@ Pendiente de saber, se mira al construir: si Learner Lab o el examen dejan usar 
 
 ### B5 · tras el lab (2026-12-07)
 - [x] T13 · Contextos fijos y temporales — `go test ./internal/contexto -run "Quitar|Temporales"`, `./cmd/nubeiro -run TestContexto` y `./internal/pantalla -run "TestContexto"`; y con una copia de la configuración de verdad y el `aws` de verdad: la lista separa `fijos` y `temporales`, `contexto quitar academy` borra `[academy]` de `~/.aws/credentials` y `[profile academy]` de `~/.aws/config` y deja de salir, el de sso contesta `CONTEXTO_FIJO`, y `default`, tras `--temporal sí`, se quita. Quitar es `contexto quitar <nombre>` y `d` dos veces en la vista 001; no pide más confirmación (como `identidad quitar`) y avisa de las ejecuciones sin limpiar.
-- [ ] T14 · Los motores de n_ein, aparte de los sueltos — `por:` en `ia.yaml`; la lista de motores de opciones los agrupa con rótulo, `nubeiro ia` lo dice. Pedidos: P6. Blocked by: none.
+- [x] T14 · Los motores de n_ein, aparte de los sueltos — `go test ./internal/ia -run PorQuienVan`, `./internal/pantalla -run TestOpcionesIALosMotoresDeNein` y `./cmd/nubeiro -run TestIADice`; y en una terminal de verdad (tmux): al abrir «motor», `claude` y `openai` salen bajo `por n_ein · con su sesión, sin entrar en ningún sitio más`, `claude-code` y `openai-pi` bajo `sueltos · cada programa con su propia sesión` y `ninguno` bajo `sin ia`; la ficha y `nubeiro ia` los separan igual, y `--json` lleva `por`.
 
 ## Orden sugerido
 

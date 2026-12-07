@@ -1,11 +1,13 @@
 package pantalla
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/ia"
 )
 
 // =============================================================================
@@ -24,6 +26,9 @@ import (
 type MotorIA struct {
 	Nombre string
 	Titulo string
+	// Por dice a través de qué programa va, si usa la sesión de otro
+	// («n_ein»); vacío, es un programa suelto con la suya.
+	Por    string
 	Estado string // «sesión abierta · pro», «sin sesión», «falta el programa pi»
 	Listo  bool   // está para preguntar
 	EnUso  bool
@@ -39,6 +44,29 @@ type eleccion struct {
 	texto    string // lo que se lee; vacío, el dato
 	nota     string
 	escribir bool // no es un dato: abre la línea para escribir uno
+	// grupo, si está, es el rótulo bajo el que sale: se pinta una vez, antes
+	// de la primera línea de cada grupo, y no se elige.
+	grupo string
+}
+
+// porGrupos deja los motores juntos por quién los lleva: primero los que van
+// por otro programa (n_ein) y al final los sueltos. hay dice si alguno va por
+// otro: solo entonces se rotulan los grupos.
+func porGrupos(ms []MotorIA) (ordenados []MotorIA, hay bool) {
+	var grupos []string
+	for _, m := range ms {
+		if m.Por != "" && !slices.Contains(grupos, m.Por) {
+			grupos = append(grupos, m.Por)
+		}
+	}
+	for _, g := range append(grupos, "") {
+		for _, m := range ms {
+			if m.Por == g {
+				ordenados = append(ordenados, m)
+			}
+		}
+	}
+	return ordenados, len(grupos) > 0
 }
 
 // Opciones es la vista 015.
@@ -376,8 +404,14 @@ func (v *Opciones) cambiar(a *App, o hogar.Opcion) tea.Cmd {
 	switch {
 	case o.Clave == "ia.motor":
 		var lista []eleccion
-		for _, m := range v.motores {
-			lista = append(lista, eleccion{dato: m.Nombre, nota: m.Estado})
+		motores, hayGrupos := porGrupos(v.motores)
+		ninguno := eleccion{texto: "ninguno", nota: "nubeiro no llama a ninguna ia"}
+		for _, m := range motores {
+			e := eleccion{dato: m.Nombre, nota: m.Estado}
+			if hayGrupos {
+				e.grupo, ninguno.grupo = ia.Rotulo(m.Por), "sin ia"
+			}
+			lista = append(lista, e)
 		}
 		switch {
 		case v.iaErr != nil:
@@ -387,7 +421,7 @@ func (v *Opciones) cambiar(a *App, o hogar.Opcion) tea.Cmd {
 			a.Aviso = "todavía se están mirando los motores"
 			return nil
 		}
-		v.elegir(append(lista, eleccion{texto: "ninguno", nota: "nubeiro no llama a ninguna ia"}), o.Dato)
+		v.elegir(append(lista, ninguno), o.Dato)
 	case o.Clave == "ia.modelo" || o.Clave == "ia.esfuerzo":
 		if v.motorElegido() == "" {
 			a.Aviso = "elige antes un motor: enter en «motor»"
@@ -654,15 +688,24 @@ func (v *Opciones) ficha(o hogar.Opcion, n int) []string {
 	case v.iaErr != nil:
 		return append(out, parrafo(v.iaErr.Error(), n)...)
 	}
-	var ms []Par
-	for _, m := range v.motores {
+	// Los de n_ein y los sueltos, cada grupo bajo su rótulo; los nombres van
+	// rellenos al mismo ancho para que los dos grupos queden alineados.
+	motores, hayGrupos := porGrupos(v.motores)
+	aNombre := 0
+	for _, m := range motores {
+		aNombre = max(aNombre, ancho(m.Nombre))
+	}
+	for i, m := range motores {
+		if hayGrupos && (i == 0 || motores[i-1].Por != m.Por) {
+			out = append(out, gris(ia.RotuloCorto(m.Por)))
+		}
 		estado := m.Estado
 		if m.EnUso {
 			estado = "en uso · " + estado
 		}
-		ms = append(ms, Par{m.Nombre, estado})
+		out = append(out, pares([]Par{{m.Nombre + strings.Repeat(" ", aNombre-ancho(m.Nombre)), estado}}, n)...)
 	}
-	return append(out, pares(ms, n)...)
+	return out
 }
 
 // debajo es lo que sale bajo la lista mientras se elige o se escribe algo
@@ -684,6 +727,9 @@ func (v *Opciones) debajo(o hogar.Opcion) []string {
 			aTexto = max(aTexto, ancho(cmpTexto(e)))
 		}
 		for i, e := range visibles {
+			if e.grupo != "" && (i == 0 || visibles[i-1].grupo != e.grupo) {
+				out = append(out, "    "+gris(e.grupo))
+			}
 			marca := "    "
 			if i == v.elegida {
 				marca = "  " + amarillo("▸") + " "

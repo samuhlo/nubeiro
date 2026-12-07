@@ -220,6 +220,32 @@ func TestElModeloYElEsfuerzoDeSerie(t *testing.T) {
 	}
 }
 
+// GUARD -> Samu no distinguía los motores de n_ein de los sueltos: cada uno
+// dice por quién va, y de ahí sale el grupo en el que se enseña.
+func TestLosMotoresDicenPorQuienVan(t *testing.T) {
+	claude, openai, claudeCode, openaiPi := motores(t)
+	if claude.Por != "n_ein" || openai.Por != "n_ein" || claudeCode.Por != "" || openaiPi.Por != "" {
+		t.Errorf("por: %q %q %q %q", claude.Por, openai.Por, claudeCode.Por, openaiPi.Por)
+	}
+	ms := deSerie(t, `motores:
+  local:
+    programa: ollama
+    pregunta: ollama run llama3
+  otro:
+    programa: nein
+    por: n_ein
+    pregunta: nein -runtime otro
+`)
+	var grupos []string
+	for _, g := range ms.Grupos() {
+		grupos = append(grupos, g.Por+": "+strings.Join(g.Nombres, " "))
+	}
+	// Los que van por otro programa, primero y juntos; los sueltos, al final.
+	if want := []string{"n_ein: claude openai otro", ": claude-code openai-pi local"}; !reflect.DeepEqual(grupos, want) {
+		t.Errorf("grupos = %q, quiero %q", grupos, want)
+	}
+}
+
 func TestUnMotorPropioGanaYSeSuma(t *testing.T) {
 	ms := deSerie(t, `motores:
   local:

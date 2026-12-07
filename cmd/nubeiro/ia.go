@@ -265,6 +265,7 @@ type estadoMotor struct {
 	Motor     string `json:"motor"`
 	Titulo    string `json:"titulo,omitempty"`
 	Programa  string `json:"programa"`
+	Por       string `json:"por,omitempty"` // por qué programa va: usa su sesión
 	Instalado bool   `json:"instalado"`
 	Sesion    bool   `json:"sesion"`
 	Dice      string `json:"dice,omitempty"`
@@ -289,7 +290,7 @@ func (a *app) mirarMotor(m ia.Motor, pr hogar.Preferencias) estadoMotor {
 
 // estadoDe junta lo mirado de un motor con lo elegido en las preferencias.
 func estadoDe(m ia.Motor, e ia.Estado, pr hogar.Preferencias) estadoMotor {
-	em := estadoMotor{Motor: m.Nombre, Titulo: m.Titulo, Programa: m.Programa, Instalado: e.Instalado, Sesion: e.Sesion, Dice: e.Dice,
+	em := estadoMotor{Motor: m.Nombre, Titulo: m.Titulo, Programa: m.Programa, Por: m.Por, Instalado: e.Instalado, Sesion: e.Sesion, Dice: e.Dice,
 		sinSesionQueMirar: m.Sesion.Orden == "", propio: m.Propio, comoEntrar: comoSeEntra(m)}
 	if pr.IA.Motor == m.Nombre {
 		con := m.Con(ia.Eleccion{Modelo: pr.IA.Modelo, Esfuerzo: pr.IA.Esfuerzo})
@@ -573,22 +574,29 @@ func (a *app) iaEstado(comoJSON bool) int {
 	if agente != "" && !comoJSON {
 		filas = append(filas, plano.Fila{Marca: plano.Ok, Clave: "agente", Valor: agente + " · escrito a mano: gana al motor", Origen: "preferencias"})
 	}
-	for _, nombre := range ms.Nombres {
-		m, _ := ms.Motor(nombre)
-		e := a.mirarMotor(m, pr)
-		if comoJSON {
-			a.escribirJSON(e)
-			continue
+	// Los motores salen por grupos: los que van por n_ein y, aparte, los
+	// programas sueltos.
+	for _, g := range ms.Grupos() {
+		if ms.ConGrupos() && !comoJSON {
+			filas = append(filas, plano.Fila{Apartado: ia.Rotulo(g.Por)})
 		}
-		texto, ok := e.texto(agente != "")
-		fila := plano.Fila{Marca: plano.Nada, Clave: nombre, Valor: texto, Origen: "serie"}
-		if ok {
-			fila.Marca = plano.Ok
+		for _, nombre := range g.Nombres {
+			m, _ := ms.Motor(nombre)
+			e := a.mirarMotor(m, pr)
+			if comoJSON {
+				a.escribirJSON(e)
+				continue
+			}
+			texto, ok := e.texto(agente != "")
+			fila := plano.Fila{Marca: plano.Nada, Clave: nombre, Valor: texto, Origen: "serie"}
+			if ok {
+				fila.Marca = plano.Ok
+			}
+			if e.propio {
+				fila.Origen = "propia"
+			}
+			filas = append(filas, fila)
 		}
-		if e.propio {
-			fila.Origen = "propia"
-		}
-		filas = append(filas, fila)
 	}
 	if comoJSON {
 		return 0

@@ -257,7 +257,7 @@ nubeiro puede pedir ayuda a una IA, con la suscripción que ya pagas. No inicia 
 | `claude-code` | Claude, con un Claude Code suelto y su sesión |
 | `openai-pi` | OpenAI, con un Pi suelto y una sesión propia de nubeiro |
 
-Si trabajas con n_ein no hay que entrar en ningún sitio: los dos primeros usan la sesión que ya tiene abierta, por `nein -runtime`, sin tocar tus sesiones ni tu proyecto. Basta con elegir uno:
+Si trabajas con n_ein no hay que entrar en ningún sitio: los dos primeros usan la sesión que ya tiene abierta, por `nein -runtime`, sin tocar tus sesiones ni tu proyecto. Son los de diario, y por eso salen aparte: `nubeiro ia` y la lista de motores de opciones los ponen primero, bajo `por n_ein`, y los programas sueltos debajo, bajo `sueltos`. Basta con elegir uno:
 
 ```bash
 nubeiro ia                      # los motores: si su programa está, si su sesión vale y cuál se usa

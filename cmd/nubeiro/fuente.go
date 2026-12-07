@@ -646,8 +646,12 @@ func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
 	if err != nil {
 		return nil, soloRazon(err)
 	}
+	var nombres []string
+	for _, g := range ms.Grupos() {
+		nombres = append(nombres, g.Nombres...)
+	}
 	var out []pantalla.MotorIA
-	for _, nombre := range ms.Nombres {
+	for _, nombre := range nombres {
 		m, _ := ms.Motor(nombre)
 		e := f.a.mirarMotor(m, h.Preferencias)
 		enUso := e.EnUso
@@ -657,7 +661,7 @@ func (f *fuente) MotoresIA() ([]pantalla.MotorIA, error) {
 		// En la vista se entra con e: sobra decir la orden; lo que el motor
 		// diga de cómo se entra, sí.
 		texto = strings.Replace(texto, " · entra con: nubeiro ia entrar "+nombre, "", 1)
-		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Estado: texto, Listo: listo, EnUso: enUso,
+		out = append(out, pantalla.MotorIA{Nombre: nombre, Titulo: m.Titulo, Por: m.Por, Estado: texto, Listo: listo, EnUso: enUso,
 			ModeloDeSerie: m.DeSerie.Modelo, EsfuerzoDeSerie: m.DeSerie.Esfuerzo})
 	}
 	return out, nil
