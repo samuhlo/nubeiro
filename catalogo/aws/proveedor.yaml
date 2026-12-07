@@ -256,6 +256,11 @@ guion:
   quita: [--output, json]
   nulo: None
 
+# las órdenes que solo preguntan y no cambian nada. Al comprobar algo montado
+# a mano, un paso de una receta que solo lee (la vpc por defecto) se repite
+# para encontrar lo que guarda
+solo_lee: '^aws \S+ (describe|get|list)-'
+
 # lo que nubeiro pone al final de cada orden de aws (ADR 0002)
 anade:
   perfil: [--profile, "{perfil}"]

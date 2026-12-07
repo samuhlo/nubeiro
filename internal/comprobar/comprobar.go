@@ -87,6 +87,10 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 			ls = append(ls, c.pieza(ctx, p, f, g)...)
 		case p.Existe != "":
 			ls = append(ls, c.paso(ctx, e.Fichero, p, f, g, ""))
+		case c.soloLee(p, g):
+			if l := c.paso(ctx, e.Fichero, comoBusqueda(p), f, g, ""); l.Estado != Bien {
+				ls = append(ls, l)
+			}
 		}
 	}
 	for _, cp := range e.Valor.Comprobaciones {
@@ -99,6 +103,30 @@ func (c *Comprobador) Receta(ctx context.Context, e archivo.Entrada[archivo.Rece
 		ls = append(ls, c.comprobacion(ctx, e, cp, f, g, calculos))
 	}
 	return ls
+}
+
+// soloLee dice si un paso sin «existe» se puede repetir para encontrar lo que
+// guarda: no crea nada, el proveedor dice que su orden solo pregunta y algo
+// de lo que guarda no se sabe todavía (con una ejecución ya se sabe).
+// MOTIVO -> Sin esto, contra algo montado a mano no se encuentra ni la vpc
+// por defecto, y todo lo que cuelga de ella sale «no se puede».
+func (c *Comprobador) soloLee(p archivo.Paso, g map[string]any) bool {
+	if p.Existe != "" || p.Orden == "" || p.Repite != "" || !p.Deshace.No() || !c.Motor.Nube.Proveedor.OrdenSoloLee(p.Orden) {
+		return false
+	}
+	for _, k := range p.Guarda.Claves {
+		if _, ok := g[k]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
+// comoBusqueda es un paso que solo lee, visto como una búsqueda: su orden es
+// su «existe». Recoge datos y no es algo montado: bien, no sale como línea.
+func comoBusqueda(p archivo.Paso) archivo.Paso {
+	p.Existe, p.GuardaSiExiste = p.Orden, p.Guarda
+	return p
 }
 
 // aMano es un paso de la receta que hace una persona: nubeiro no puede

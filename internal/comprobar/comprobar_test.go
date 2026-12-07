@@ -348,3 +348,95 @@ pasos:
 		t.Errorf("líneas:\n%s\npedidas %v", lineas(ls), d.Pedidas)
 	}
 }
+
+// GUARD -> Visto en el lab: «simulacro --corregir» no encontraba la vpc por
+// defecto, que la receta solo lee, y todo lo demás salía «no se puede».
+const recetaQueLee = `receta: defecto
+titulo: en la vpc por defecto
+programas: [aws]
+valores:
+  nombre: { titulo: máquina, defecto: web }
+pasos:
+  - id: vpc
+    titulo: vpc por defecto
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: aviso
+    titulo: avisar por correo
+    orden: aws sns publish --message hola
+    guarda: { mensaje_id: MessageId }
+    deshace: "no"
+  - id: maquina
+    titulo: máquina
+    existe: aws ec2 describe-instances --filters Name=vpc-id,Values={vpc_id}
+    guarda_si_existe: { maquina_id: "Reservations[0].Instances[0].InstanceId" }
+    orden: aws ec2 run-instances
+    deshace: "no"
+`
+
+func montarLaQueLee(t *testing.T, proveedor string) (*Comprobador, *orden.Doble, *valores.Formulario, archivo.Entrada[archivo.Receta]) {
+	t.Helper()
+	nube := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: fstest.MapFS{
+		"aws/proveedor.yaml":              {Data: []byte(proveedor)},
+		"aws/recetas/defecto/receta.yaml": {Data: []byte(recetaQueLee)},
+	}}).Nubes["aws"]
+	if len(nube.Errores) > 0 {
+		t.Fatal(nube.Errores)
+	}
+	d := &orden.Doble{Respuestas: map[string]orden.Respuesta{
+		"aws ec2 describe-vpcs --filters Name=is-default,Values=true" + fin:       {Salida: []byte(`{"Vpcs":[{"VpcId":"vpc-serie"}]}`)},
+		"aws ec2 describe-instances --filters Name=vpc-id,Values=vpc-serie" + fin: {Salida: []byte(`{"Reservations":[{"Instances":[{"InstanceId":"i-9"}]}]}`)},
+	}}
+	m := &ejecucion.Motor{Nube: nube, Lanzador: d, Contexto: ejecucion.Contexto{Nombre: "academy", Perfil: "academy", Region: "us-east-1"}}
+	perfil, _ := hogar.LeerPerfilDe([]byte("alumno: samuel_l\n"))
+	e := nube.Recetas["defecto"]
+	f, err := valores.Nuevo(&e.Valor.Cabecera, perfil, nube.Proveedor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Comprobador{Motor: m}, d, f, e
+}
+
+func TestUnPasoQueSoloLeeSeRepiteParaEncontrarLoQueGuarda(t *testing.T) {
+	c, d, f, e := montarLaQueLee(t, prov+"solo_lee: '^aws \\S+ (describe|get|list)-'\n")
+	ls := c.Receta(context.Background(), e, f, nil, nil)
+	// El paso que solo lee recoge su dato y no sale como línea: no es algo
+	// montado. El que publica no se lanza: no solo lee.
+	if got, want := lineas(ls), "bien máquina | i-9"; got != want {
+		t.Errorf("líneas:\n%s\nquiero:\n%s", got, want)
+	}
+	for _, l := range d.Pedidas {
+		if strings.Contains(l, "sns publish") {
+			t.Errorf("se lanzó una orden que no solo lee: %s", l)
+		}
+	}
+
+	// Con lo guardado de una ejecución no hace falta volver a preguntar.
+	d.Pedidas = nil
+	c.Receta(context.Background(), e, f, map[string]any{"vpc_id": "vpc-serie"}, nil)
+	for _, l := range d.Pedidas {
+		if strings.Contains(l, "describe-vpcs") {
+			t.Errorf("se repitió una lectura que ya se sabía: %s", l)
+		}
+	}
+
+	// Si lo que lee no está, se dice, y lo que depende de ello no se puede.
+	d.Respuestas["aws ec2 describe-vpcs --filters Name=is-default,Values=true"+fin] = orden.Respuesta{Salida: []byte(`{"Vpcs":[]}`)}
+	got := lineas(c.Receta(context.Background(), e, f, nil, nil))
+	want := "mal vpc por defecto | no está\nno se puede máquina | depende de «vpc_id», que no se ha encontrado"
+	if got != want {
+		t.Errorf("líneas:\n%s\nquiero:\n%s", got, want)
+	}
+}
+
+func TestSinSoloLeeEnElProveedorNoSeRepiteNingunPaso(t *testing.T) {
+	c, d, f, e := montarLaQueLee(t, prov)
+	got := lineas(c.Receta(context.Background(), e, f, nil, nil))
+	if want := "no se puede máquina | depende de «vpc_id», que no se ha encontrado"; got != want {
+		t.Errorf("líneas:\n%s\nquiero:\n%s", got, want)
+	}
+	if len(d.Pedidas) != 0 {
+		t.Errorf("lanzadas = %q", d.Pedidas)
+	}
+}

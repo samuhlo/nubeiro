@@ -8,6 +8,7 @@
 package archivo
 
 import (
+	"regexp"
 	"strings"
 	"time"
 )
@@ -29,6 +30,9 @@ type Proveedor struct {
 	Anade         Anade             `yaml:"anade"`
 	Errores       Errores           `yaml:"errores"`
 	Contextos     Contextos         `yaml:"contextos"`
+	// SoloLee es una expresión regular sobre una orden: las que la cumplen
+	// solo preguntan y no cambian nada (ver OrdenSoloLee).
+	SoloLee string `yaml:"solo_lee"`
 	// Servicios son los servicios de la nube como los enseña su consola, en
 	// el orden en que se listan (ver servicios.go).
 	Servicios []Servicio `yaml:"servicios"`
@@ -38,6 +42,16 @@ type Proveedor struct {
 	// Instalacion dice cómo instala nubeiro el programa cuando falta, por
 	// plataforma («linux-amd64», «darwin-arm64»).
 	Instalacion map[string]InstalacionPrograma `yaml:"instalacion"`
+}
+
+// OrdenSoloLee dice si una orden solo pregunta. Sin SoloLee, o si no es una
+// expresión regular, ninguna: ante la duda no se repite nada.
+func (p Proveedor) OrdenSoloLee(orden string) bool {
+	if p.SoloLee == "" {
+		return false
+	}
+	re, err := regexp.Compile(p.SoloLee)
+	return err == nil && re.MatchString(strings.Join(strings.Fields(orden), " "))
 }
 
 // InstalacionPrograma es la instalación del programa en una plataforma, como

@@ -536,6 +536,14 @@ errores:
     UnauthorizedOperation: no tienes permiso para esto en esta cuenta
 ```
 
+Qué órdenes solo preguntan también lo dice el proveedor, con una expresión regular sobre la orden:
+
+```yaml
+solo_lee: '^aws \S+ (describe|get|list)-'
+```
+
+Sirve a `comprobar` cuando no hay ejecución (algo montado a mano, un simulacro): un paso de la receta sin `existe`, con `deshace: "no"` y con una orden que solo pregunta (leer la vpc por defecto) se repite para encontrar lo que guarda, y lo que depende de él deja de salir «no se puede». No sale como línea salvo que lo que busca no esté. Sin `solo_lee` no se repite ningún paso.
+
 Y cómo ve nubeiro los perfiles del programa, que son la base de los contextos:
 
 ```yaml
