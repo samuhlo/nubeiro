@@ -163,6 +163,11 @@ func (e *Ejecutor) leerFallo(r Respuesta, secretos []string) *Fallo {
 				f.Codigo = grupo(m, 1)
 				f.Operacion = grupo(m, 2)
 				f.Mensaje = strings.TrimSpace(grupo(m, 3))
+				// MOTIVO -> Un mensaje que acaba en dos puntos sigue en las
+				// líneas de abajo: sin ellas no dice qué falla.
+				if resto := texto[strings.Index(texto, m[0])+len(m[0]):]; strings.HasSuffix(f.Mensaje, ":") {
+					f.Mensaje = strings.Join(strings.Fields(f.Mensaje+" "+resto), " ")
+				}
 			}
 		}
 	}
