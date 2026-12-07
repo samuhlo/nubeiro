@@ -5,7 +5,7 @@ Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que 
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
 Siguiente: nada de este trabajo. T15 sale en la 0.1.0-alpha.5.
 
-Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
+Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/closed/2026-12-04-nubeiro-v1.md`.
 
 ## Pedidos
 

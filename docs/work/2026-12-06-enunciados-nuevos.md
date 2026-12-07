@@ -5,7 +5,7 @@ Autorización: implementación del plan entero (Samu, 2026-12-06: «Dale con tod
 Objetivo: que nubeiro sirva para resolver un enunciado que no se ha visto antes, y no solo para repetir una práctica hecha: a mano, pieza a pieza; desde n_ein, pegando el enunciado; y con IA dentro de nubeiro para montar recetas y resolver fallos.
 Siguiente: pasar A1 y A2 con sus enunciados originales cuando Samu los tenga a mano, y las piezas de IAM en la cuenta del instituto. Lo demás que esperaba lab se hizo el 2026-12-07 en el lab `ud4`.
 
-Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
+Brief: `docs/design/nubeiro.md` (decisiones 12 y 13) · Formato: `docs/design/recetas.md` · Pantallas: `docs/design/terminal.md` · El trabajo de v1 sigue abierto por su lado (`docs/work/closed/2026-12-04-nubeiro-v1.md`: T51 y T38 esperan lab).
 
 ## Pedidos
 
