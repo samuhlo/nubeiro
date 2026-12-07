@@ -921,6 +921,34 @@ func TestElLogoSeAbreUnaVezYLuegoQuedaQuieto(t *testing.T) {
 	contiene(t, pantalla(a), quieto, "el que lleva las nubes")
 }
 
+// Antes de cargar, el logo que va a abrirse no se ve asentado: sale su hueco,
+// y la apertura empieza de vacío. Sin apertura (una sola pintada, sin color)
+// el logo está quieto desde el principio.
+func TestElLogoNoSeVeAntesDeSuApertura(t *testing.T) {
+	quieto := "█▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄"
+	a, err := Nueva(&falsa{}, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Tic, a.Animar = ticYa, true
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	antes := pantalla(a)
+	if strings.Contains(antes, quieto) || strings.Contains(antes, "█") || strings.Contains(antes, "el que lleva las nubes") {
+		t.Errorf("antes de cargar ya se ve el logo, que luego se borra para abrirse:\n%s", antes)
+	}
+	a.Update(a.Init()())
+	if n, m := strings.Count(antes, "\n"), strings.Count(pantalla(a), "\n"); n != m {
+		t.Errorf("al cargar el menú se mueve: %d líneas antes, %d después", n, m)
+	}
+
+	b, err := Nueva(&falsa{}, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	contiene(t, pantalla(b), quieto, "el que lleva las nubes")
+}
+
 // Los tics del inicio le llegan aunque tenga otra vista encima: abrir la
 // ayuda a mitad de la apertura no deja el logo a medias.
 func TestLaAperturaSigueConLaAyudaEncima(t *testing.T) {
