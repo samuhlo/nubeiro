@@ -138,6 +138,9 @@ type Fila struct {
 	// dónde sale el valor (el contexto de una ejecución).
 	OrigenLibre bool
 	Debajo      []string // líneas debajo (órdenes, porqué)
+	// Rotulo, si está, es una línea que va antes de la fila: el nombre del
+	// grupo que empieza con ella.
+	Rotulo string
 }
 
 // filas pinta filas alineadas; cursor señala una con «▸» (-1: ninguna).
@@ -150,6 +153,9 @@ func filas(fs []Fila, cursor int) []string {
 	}
 	var out []string
 	for i, f := range fs {
+		if f.Rotulo != "" {
+			out = append(out, "  "+gris(f.Rotulo))
+		}
 		marca := "  "
 		switch {
 		case i == cursor:

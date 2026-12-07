@@ -11,7 +11,7 @@ Its vocabulary is Spanish and fixed: a **receta** is a whole exercise as ordered
 
 ## Steps
 
-1. **Situate.** Run `nubeiro contexto`. The line marked `▸` is where everything will land. If it is not `conectado`, stop and ask the user to run `nubeiro conectar <contexto>` themselves: it takes credentials, which you never read, paste or print. The `emulador` context is the exception: it reads `en marcha` or `parado`, holds no real credentials, and you start it yourself (see Rehearsal). Note whether the context is marked real.
+1. **Situate.** Run `nubeiro contexto`. It lists the fixed contexts under `fijos` and the throwaway ones (labs) under `temporales`; the line marked `▸` is where everything will land. If it is not `conectado`, stop and ask the user to run `nubeiro conectar <contexto>` themselves: it takes credentials, which you never read, paste or print. The `emulador` context is the exception: it reads `en marcha` or `parado`, holds no real credentials, and you start it yourself (see Rehearsal). Note whether the context is marked real.
 
 2. **Split the statement** into its requirements, quoting names, sizes, ports and tags exactly as written. Sort each into: infrastructure (nubeiro), inside a machine (see step 7), or evidence and explanation (the user's). Done when every sentence of the statement that asks for something sits in one of the three.
 

@@ -8,9 +8,11 @@ import (
 	"github.com/samuhlo/nubeiro/internal/contexto"
 )
 
-// irAlEmulador baja hasta la fila del emulador, la última.
+// irAlEmulador va a la fila del emulador: el último de los fijos, antes de
+// los temporales.
 func irAlEmulador(a *App) {
-	for range 3 {
+	tecla(a, "g")
+	for range 2 {
 		tecla(a, "j")
 	}
 }
@@ -21,7 +23,8 @@ func TestContextoEnsenaElEmuladorYLoArrancaYLoPara(t *testing.T) {
 		{Clave: "contexto", Valor: "emulador · us-east-1 · 0000…0000", Origen: "STS"},
 	}}
 	a := abrir(t, f, "contexto")
-	// En una cuenta, el pie es el de siempre.
+	// En una cuenta fija, el pie es el de siempre.
+	tecla(a, "g")
 	if !strings.Contains(pantalla(a), "enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir") {
 		t.Errorf("pie de una cuenta:\n%s", pantalla(a))
 	}

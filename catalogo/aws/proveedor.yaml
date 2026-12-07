@@ -314,6 +314,7 @@ contextos:
   clases:
     learner lab:
       dura: 4h          # la sesión del lab, contada desde que se pegan las credenciales
+      temporal: sí      # de usar y tirar: sale aparte de los fijos y se puede quitar
       pega: sí
       como: pega el bloque de «AWS Details › AWS CLI › Show» y pulsa enter dos veces
       comprueba:
@@ -354,3 +355,11 @@ contextos:
       - aws configure set aws_secret_access_key {aws_secret_access_key} --profile {perfil}
       - aws configure set aws_session_token {aws_session_token} --profile {perfil}
       - aws configure set region {region} --profile {perfil}
+  # cómo se borra el perfil de un contexto que se quita. aws no tiene orden
+  # para eso: se quita su sección de cada archivo. variable es la del entorno
+  # que cambia el archivo de sitio; en config, el perfil «default» no lleva
+  # «profile» delante
+  quitar:
+    - { archivo: ~/.aws/credentials, variable: AWS_SHARED_CREDENTIALS_FILE, seccion: "{perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "profile {perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "{perfil}", solo: default }

@@ -546,10 +546,16 @@ contextos:
   sso:                                            # si alguna contesta algo, el perfil es de sso
     - aws configure get sso_session --profile {perfil}
   clases:
-    learner lab: { dura: 4h }                     # la sesión dura eso desde que se pegan las credenciales
+    learner lab: { dura: 4h, temporal: sí }       # la sesión dura eso desde que se pegan las credenciales; es de usar y tirar
+  quitar:                                         # de dónde se borra el perfil de un contexto temporal que se quita
+    - { archivo: ~/.aws/credentials, variable: AWS_SHARED_CREDENTIALS_FILE, seccion: "{perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "profile {perfil}" }
+    - { archivo: ~/.aws/config, variable: AWS_CONFIG_FILE, seccion: "{perfil}", solo: default }
 errores:
   sin_conectar: [NoCredentials, PerfilNoExiste]   # el perfil no tiene credenciales que valgan
 ```
+
+Una clase con `temporal: sí` hace temporales sus contextos: salen aparte de los fijos y se pueden quitar (`nubeiro contexto quitar`). Quitar uno borra su perfil del programa, y como AWS CLI no tiene orden para eso, `quitar` dice de qué archivos se quita su sección (`[{perfil}]`, con todo lo que hay hasta la sección siguiente): `variable` es la del entorno que cambia el archivo de sitio y `solo` limita la línea al perfil que se llama así (en `config`, `default` no lleva `profile` delante). Es lo único que nubeiro escribe en `~/.aws` sin pasar por `aws` (ADR 0002).
 
 Conectar pegando credenciales (Learner Lab) también se declara en el proveedor: qué claves trae el bloque, cuántos caracteres de cada una se pueden enseñar, cómo se escriben en el perfil y qué se comprueba según la clase.
 

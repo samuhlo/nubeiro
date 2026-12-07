@@ -125,13 +125,22 @@ El menú a la izquierda y, a la derecha, la ficha de la entrada señalada: qué 
 
   // 001  CONTEXTO
 
-  ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
+  fijos
     instituto     sso · eu-north-1              sesión caducada          [~/.aws]
     personal      perfil · eu-west-1 · real     sin usar                 [~/.aws]
     emulador      emulador · us-east-1          parado                   [~/.aws]
+  temporales
+  ▸ academy       learner lab · us-east-1       conectado · 3 h 12 min   [~/.aws]
 
-  enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes · esc inicio · q salir
+  enter usar · p pegar credenciales · d quitar · n nuevo · v ver órdenes · esc inicio · q salir
 ```
+
+### Fijos y temporales
+
+- Los contextos salen en dos grupos: los **fijos** (un perfil propio, uno de sso, el emulador) y, debajo, los **temporales**, los de usar y tirar: un Learner Lab. Qué es cada uno lo dice su clase en `proveedor.yaml`; `nubeiro contexto <nombre> --temporal sí|no` lo cambia en uno.
+- Con el cursor en uno temporal, el pie ofrece `d quitar` en lugar de `s iniciar sso`. La primera `d` pregunta (`d otra vez para quitar «academy»: se borra su perfil, con sus credenciales`); la segunda, sin otra tecla por medio, lo quita: borra su perfil de AWS CLI y lo olvida. En la cuenta no borra nada; si queda alguna ejecución suya sin limpiar, el aviso lo dice.
+- `d` en uno fijo contesta `«instituto» es fijo y no se quita`, con la orden que lo pasaría a temporal; en el emulador, que se para con `x`.
+- `nubeiro contexto` lista igual, con los rótulos `fijos` y `temporales`, y `nubeiro contexto quitar <nombre>` hace lo que la tecla.
 
 ### El emulador
 
@@ -929,7 +938,8 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | Orden | Qué hace |
 |---|---|
 | `nubeiro [-once] [-vista <vista>]` | abre el inicio (o esa vista: `inicio`, `recetas`, `acciones`, `explorar`, `comprobar`, `ejecuciones`, `contexto`, `opciones`, `sistema`, `ayuda`). Sin terminal, o con `-once`, la pinta una vez, sin colores, y termina con `[terminal] vista única · sin TTY`, como n_ein |
-| `nubeiro contexto [nombre] [--real sí\|no] [--region r]` | lista o cambia de contexto; marca uno como real o le fija la región |
+| `nubeiro contexto [nombre] [--real sí\|no] [--temporal sí\|no] [--region r]` | lista (fijos y temporales) o cambia de contexto; marca uno como real o temporal, o le fija la región |
+| `nubeiro contexto quitar <nombre>` | quita un contexto temporal: borra su perfil de AWS CLI y lo olvida |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro buscar <texto…> [--json]` | busca a la vez en recetas (también en lo que hacen sus pasos), acciones y tipos de recurso, sin mirar tildes ni mayúsculas y con las palabras de la consola del proveedor (`palabras` en `proveedor.yaml`: «target group» encuentra «grupo de destino»). Cada línea dice cómo lanzarlo. Sin nada, lo dice y sale con 0. En la pantalla, `f` busca igual |
 | `nubeiro recetas [--por tema\|modulo\|servicio] [--json]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |

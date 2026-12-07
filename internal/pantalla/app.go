@@ -32,6 +32,8 @@ type Fuente interface {
 	Inicio() DatosInicio
 	Contextos() ([]FilaContexto, error)
 	Usar(nombre string) error
+	// Quitar quita un contexto temporal, con su perfil, y dice qué ha hecho.
+	Quitar(nombre string) (aviso string, err error)
 	// Pegado dice qué claves trae el bloque de credenciales y de dónde se copia.
 	Pegado(nombre string) (claves []archivo.ClaveCredencial, como string, err error)
 	Pegar(nombre, texto string) ([]contexto.Paso, error)
@@ -185,6 +187,9 @@ type FilaContexto struct {
 	SSO     bool
 	// Emulador: no es una cuenta; se arranca y se para, no se conecta.
 	Emulador bool
+	// Temporal: de usar y tirar (un lab). Sale aparte de los fijos y se
+	// puede quitar.
+	Temporal bool
 }
 
 // Vista es una pantalla de la pila.

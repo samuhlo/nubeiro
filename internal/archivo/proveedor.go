@@ -62,6 +62,19 @@ type Contextos struct {
 	SSO      []string         `yaml:"sso"`      // si alguna contesta algo, el perfil es de sso
 	Clases   map[string]Clase `yaml:"clases"`
 	Conectar Conectar         `yaml:"conectar"`
+	// Quitar dice de qué archivos se borra un perfil al quitar un contexto
+	// temporal: el programa no tiene orden para eso.
+	Quitar []QuitaPerfil `yaml:"quitar"`
+}
+
+// QuitaPerfil es un archivo del programa y cómo se llama en él la sección de
+// un perfil («{perfil}» es su nombre). Variable es la del entorno que cambia
+// el archivo de sitio. Con Solo, vale solo para el perfil que se llama así.
+type QuitaPerfil struct {
+	Archivo  string `yaml:"archivo"`
+	Variable string `yaml:"variable"`
+	Seccion  string `yaml:"seccion"`
+	Solo     string `yaml:"solo"`
 }
 
 // Conectar dice cómo se guardan en un perfil unas credenciales pegadas. En
@@ -94,6 +107,9 @@ type Clase struct {
 	Como      string              `yaml:"como"`      // de dónde se copia ese bloque
 	Comprueba []ComprobacionClase `yaml:"comprueba"` // lo que se mira al conectar
 	Inicia    string              `yaml:"inicia"`    // orden interactiva que inicia la sesión («{perfil}»)
+	// Temporal: sus contextos son de usar y tirar (un laboratorio que se
+	// acaba). Salen aparte de los fijos y se pueden quitar.
+	Temporal SiNo `yaml:"temporal"`
 	// Emulador: sus contextos no son una cuenta sino un emulador de este
 	// equipo, que se arranca y se para. Endpoint contesta a dónde apunta el
 	// perfil («{perfil}»): si no es este equipo, no se lanza nada.

@@ -35,9 +35,12 @@ nubeiro conectar academy          # pega el bloque de credenciales del Learner L
 nubeiro contexto                  # lista los contextos
 nubeiro contexto instituto        # cambia de contexto
 nubeiro contexto trabajo --real sí   # lo marca como real: avisa en amarillo y pide confirmación también al crear
+nubeiro contexto quitar academy   # quita un contexto temporal: borra su perfil de ~/.aws, con sus credenciales
 ```
 
 `--region` fija la región del contexto. Un contexto de SSO lanza `aws sso login` cuando la sesión caduca.
+
+La lista separa los contextos **fijos** (un perfil tuyo, uno de sso, el emulador) de los **temporales**, los de usar y tirar: un Learner Lab, que se acaba. Solo los temporales se quitan, con `nubeiro contexto quitar <nombre>` o con `d` dos veces en la pantalla. Quitar uno borra su sección de `~/.aws/credentials` y de `~/.aws/config` y lo olvida; en la cuenta no borra nada, y si alguna ejecución lanzada en él sigue sin limpiar, lo dice. Uno fijo contesta `CONTEXTO_FIJO`. Qué es cada uno lo dice su clase; `nubeiro contexto <nombre> --temporal sí|no` lo cambia en uno (un perfil suelto con credenciales viejas de un lab, o un lab que quieres conservar).
 
 ### El emulador: ensayar sin gastar lab
 
