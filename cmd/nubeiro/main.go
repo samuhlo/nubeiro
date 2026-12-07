@@ -206,6 +206,8 @@ func (a *app) ejecutar(args []string) int {
 		return a.ia(args[1:])
 	case "instalar", "actualizar":
 		return a.instalar(args[0], args[1:])
+	case "novedades":
+		return a.novedades(args[1:])
 	case "volver":
 		return a.volver(args[1:])
 	case "desinstalar":
@@ -341,6 +343,9 @@ func (a *app) ayuda() int {
   nubeiro instalar aws        instala aws cli para tu usuario, si falta
   nubeiro actualizar          baja la versión más nueva de tu canal y la pone en uso
       --canal preview|estable · --version <v> · --en-seco
+      --doctor                al acabar pasa el doctor; en una terminal va paso a paso
+  nubeiro novedades           las notas de las versiones publicadas después de la tuya
+      --canal preview|estable · --version <v>
   nubeiro volver              vuelve a la versión anterior
   nubeiro instalar            lo mismo que actualizar, también si aún no está instalado;
                               si falta aws cli, lo instala (--solo-nubeiro: no)

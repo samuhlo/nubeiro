@@ -53,15 +53,6 @@ func (v *Sistema) cargar(a *App, mirar Mirar) tea.Msg {
 	return sistemaCargado{datos, linea, real, a.F.Novedad(LoSabido), mirar}
 }
 
-func (v *Sistema) lanzar(a *App, que string) tea.Cmd {
-	cmd, err := a.F.OrdenSistema(que)
-	if err != nil {
-		a.Aviso = err.Error()
-		return nil
-	}
-	return tea.ExecProcess(cmd, func(error) tea.Msg { return sistemaHecho{} })
-}
-
 func (v *Sistema) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case sistemaCargado:
@@ -98,13 +89,19 @@ func (v *Sistema) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				a.Aviso = "no falta nada por instalar"
 				return nil
 			}
-			return v.lanzar(a, "instalar")
+			return a.lanzarSistema("instalar")
 		case "u":
 			if !v.datos.Instalado {
 				a.Aviso = "este nubeiro no viene del instalador: no se actualiza solo"
 				return nil
 			}
-			return v.lanzar(a, "actualizar")
+			return a.lanzarSistema("actualizar")
+		case "n":
+			if !v.novedad.Hay {
+				a.Aviso = "no hay ninguna versión nueva"
+				return nil
+			}
+			return a.lanzarSistema("novedades")
 		case "a":
 			switch {
 			case !v.datos.Instalado:
@@ -114,7 +111,7 @@ func (v *Sistema) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				a.Aviso = "no hay ninguna versión anterior guardada"
 				return nil
 			}
-			return v.lanzar(a, "volver")
+			return a.lanzarSistema("volver")
 		}
 	}
 	return nil
@@ -179,7 +176,7 @@ func (v *Sistema) Pintar(a *App) string {
 	}
 	if v.datos.Instalado {
 		if v.novedad.Hay {
-			teclas = append(teclas, "u actualizar a "+v.novedad.Version)
+			teclas = append(teclas, "u actualizar a "+v.novedad.Version, "n novedades")
 		} else {
 			teclas = append(teclas, "u actualizar nubeiro")
 		}

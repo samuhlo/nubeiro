@@ -13,6 +13,7 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -22,6 +23,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/explorar"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/marca"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.
@@ -218,6 +220,15 @@ type App struct {
 	// Reabrir queda puesto al salir porque la versión en uso cambió desde la
 	// vista de sistema: quien abrió la pantalla lanza la nueva.
 	Reabrir bool
+	// Tic, si está, hace de reloj de los avisos y las animaciones: las
+	// pruebas lo ponen para no esperar.
+	Tic func(time.Duration, tea.Msg) tea.Cmd
+	// Animar deja que el logo haga su apertura al entrar al inicio; abierto,
+	// que ya la hizo: es una sola vez por sesión. Pintando una vez no se anima.
+	Animar  bool
+	abierto bool
+	// avisado: el aviso de versión nueva ya hizo su parpadeo en esta sesión.
+	avisado bool
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
@@ -301,6 +312,25 @@ func (a *App) Cambiar(nombre string) tea.Cmd {
 	return func() tea.Msg { return v.Cargar(a) }
 }
 
+// tic manda un mensaje pasado ese rato. Las pruebas ponen Tic para no esperar.
+func (a *App) tic(d time.Duration, msg tea.Msg) tea.Cmd {
+	if a.Tic != nil {
+		return a.Tic(d, msg)
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg { return msg })
+}
+
+// lanzarSistema suelta la terminal y lanza una orden de nubeiro sobre el
+// equipo (actualizar, novedades…); al volver llega sistemaHecho.
+func (a *App) lanzarSistema(que string) tea.Cmd {
+	cmd, err := a.F.OrdenSistema(que)
+	if err != nil {
+		a.Aviso = err.Error()
+		return nil
+	}
+	return tea.ExecProcess(cmd, func(error) tea.Msg { return sistemaHecho{} })
+}
+
 func (a *App) Init() tea.Cmd {
 	v := a.arriba()
 	return func() tea.Msg { return v.Cargar(a) }
@@ -344,6 +374,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+	}
+	switch msg.(type) {
+	case logoTic, avisoTic:
+		// GUARD -> Los tics del inicio son suyos aunque tenga otra vista
+		// encima (la ayuda): si se perdieran, el logo se quedaría a medias
+		// o el aviso apagado. Si el inicio ya no está, se acaban.
+		for _, v := range a.pila {
+			if inicio, ok := v.(*Inicio); ok {
+				return a, inicio.Actualizar(a, msg)
+			}
+		}
+		return a, nil
 	}
 	return a, a.arriba().Actualizar(a, msg)
 }
@@ -516,6 +558,7 @@ func Ejecutar(f Fuente, vista string) (reabrir bool, err error) {
 		return false, err
 	}
 	a.recorta = true
+	a.Animar = marca.ConColor()
 	_, err = tea.NewProgram(a).Run()
 	return a.Reabrir, err
 }

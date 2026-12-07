@@ -29,15 +29,41 @@ curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash -s -- --version 0
 `install.sh` solo descarga el nubeiro de la release que lleva fijada, comprueba su SHA-256 y lo ejecuta con `instalar`. Todo lo demás lo hace ese binario, y es el mismo código de `nubeiro actualizar`:
 
 ```text
-install.sh → nubeiro-<versión fijada> instalar
+install.sh → nubeiro-<versión fijada> instalar --doctor
            → consulta las releases de GitHub (sin gh ni jq)
            → descarta borradores, tags que no son una versión y releases sin binario o sin suma para la plataforma
            → elige la más nueva del canal
            → descarga, comprueba el SHA-256 y que el binario arranca diciendo esa versión
            → cambia el enlace de ~/.local/bin
            → si falta AWS CLI, lo descarga y lo instala para este usuario
-           → nubeiro doctor
+           → doctor: cómo ha quedado el equipo
 ```
+
+En una terminal lo cuenta paso a paso, como el instalador de n_ein: el logo con su apertura, la cabecera y un paso por línea, con el indicador vivo mientras dura y su `✓` al acabar. El canal se mira mientras se abre el logo.
+
+```text
+                █              ▀
+  █▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄
+  █   █  █   █  █   █  █▀▀▀▀   █   █      █   █
+  ▀   ▀   ▀▀▀▀  ▀▀▀▀    ▀▀▀   ▀▀▀  ▀       ▀▀▀
+
+  instalador · preview · 0.1.0-alpha.5 → 0.1.0-alpha.6 · hogar ~/.local/share/nubeiro
+
+  // 000  INSTALAR
+
+  ✓ descarga   1/4  nubeiro-0.1.0-alpha.6-linux-amd64 · SHA-256 comprobado
+  ✓ en uso     2/4  ~/.local/bin/nubeiro · la anterior, 0.1.0-alpha.5, vuelve con nubeiro volver
+  ✓ aws        3/4  2.34.4 · ya está
+  ✓ doctor     4/4  9 comprobaciones · todo listo
+
+  listo. ábrelo con nubeiro
+```
+
+- El título es `INSTALAR`, `ACTUALIZAR` o, en seco, `PLAN`, con `·` en vez de `✓`. `nubeiro actualizar` al día no lleva más pasos que el doctor, si se pidió: `al día. 0.1.0-alpha.6 es la más nueva del canal preview`.
+- `--doctor` es lo que pasa `install.sh`: el doctor como último paso. No va con `--en-seco`, que no instala nada que mirar. Si la descarga falla no se llega al doctor.
+- Un paso que falla queda con `✗` y el fallo en pocas palabras, y debajo sale su `[ERR]` de siempre; el código de salida no cambia. Lo que el doctor encuentra mal sale bajo su paso y no cambia el código.
+- Solo se escribe hacia delante, salvo durante la apertura del logo. Con `NO_COLOR` o `TERM=dumb` sale lo mismo sin color ni animación.
+- **Sin terminal no hay nada de esto**: salen las filas planas (`[ok]   versión   …`), que son contrato, y con `--doctor`, detrás de una línea en blanco, las de `nubeiro doctor`.
 
 Sin canal ni versión se instala la estable. Si la consulta contesta bien y aún no hay ninguna estable para la plataforma, se instala la preview y se dice. Un error de red no activa ese cambio.
 
@@ -56,8 +82,9 @@ La pantalla dice si hay versión nueva y la pone en uso sin salir a escribir la 
 
 - **Mirar.** Al abrir el inicio o la vista de sistema, nubeiro pregunta por la versión más nueva del canal de la instalación, con lo mismo que `nubeiro actualizar --en-seco` y cuatro segundos de espera como mucho. Va aparte de la pantalla, que se ve antes de que conteste. Lo que contesta queda en `~/.local/state/nubeiro/novedad.json` y vale seis horas (media hora si falló): mientras vale, no se sale a la red. `r` en la vista de sistema pregunta siempre.
 - **Lo apuntado es de una instalación.** Lleva la versión en uso y el canal de cuando se miró; tras actualizar, volver o cambiar de canal ya no vale y se mira de nuevo.
-- **Decir.** Con una más nueva, el inicio lo avisa bajo la línea de contexto y la vista de sistema lleva la fila `actualizaciones`. Al día, la fila dice cuándo se miró; sin red, que no se pudo mirar, y el inicio no dice nada.
-- **Hacer.** `u` suelta la terminal y lanza `nubeiro actualizar`; `a`, `nubeiro volver`. Si al volver la versión en uso es otra y este proceso es el nubeiro instalado, sale y se lanza en su lugar el enlace `~/.local/bin/nubeiro -vista sistema`: se sigue ya en la versión nueva. Un nubeiro lanzado desde otro sitio (el de desarrollo) no se cambia por el instalado.
+- **Decir.** Con una más nueva, el inicio lleva la fila `▲ nueva versión 0.1.1 · u actualizar · n novedades`, que parpadea dos veces al aparecer y se queda, y la vista de sistema lleva la fila `actualizaciones`. Al día, la fila dice cuándo se miró; sin red, que no se pudo mirar, y el inicio no dice nada.
+- **Hacer.** `u`, en el inicio o en la vista de sistema, suelta la terminal y lanza `nubeiro actualizar`; `a`, en la de sistema, `nubeiro volver`. Si al volver la versión en uso es otra y este proceso es el nubeiro instalado, sale y se lanza en su lugar el enlace `~/.local/bin/nubeiro -vista sistema`: se sigue ya en la versión nueva. Un nubeiro lanzado desde otro sitio (el de desarrollo) no se cambia por el instalado.
+- **Leer qué trae.** `n` lanza `nubeiro novedades`: las notas de las versiones publicadas después de la que está en uso, de la más nueva a la más vieja. Son el cuerpo de cada release (su `docs/releases/<versión>.md`), leído con la misma consulta que elige la versión: no se pregunta a ningún sitio más.
 - **Apagarlo.** `mirar_versiones: no` en las preferencias (o `nubeiro opciones mirar_versiones no`): no se pregunta al abrir; `r`, `u` y las órdenes siguen valiendo.
 - Sin instalación del instalador no hay nada que mirar ni fila. Pintando una vez (`-once`, sin terminal) y en modo plano nunca se pregunta: sale solo lo apuntado.
 - **`nubeiro doctor` es la excepción en modo plano.** Lleva la fila `actualizaciones`: usa lo que la pantalla apuntó si aún vale (seis horas) y, si no, pregunta al canal esperando cuatro segundos como mucho. Lo que pregunta no lo apunta: `doctor` no escribe nada. Con una versión más nueva dice `0.1.0-alpha.5 disponible · ponla con: nubeiro actualizar`, sin contarlo como fallo; al día, cuándo se miró. Respeta `mirar_versiones`.

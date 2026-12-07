@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "title": "Marca de nubeiro",
+  "brief": "Qué logo y qué animación de apertura lleva nubeiro, con la gramática de n_ein y algo que hable de la app; cómo queda en la portada y en el instalador.",
+  "artboards": [
+    {
+      "file": "01-chuvia.html",
+      "title": "Chuvia",
+      "tradeoff": "El logo quieto no lleva nube: la nube solo se ve al abrir."
+    },
+    {
+      "file": "02-panel.html",
+      "title": "Panel",
+      "tradeoff": "Hermano de n_ein, pero no dice nada de nubes ni de montar; es el más ancho."
+    },
+    {
+      "file": "03-pasos.html",
+      "title": "Pasos",
+      "tradeoff": "Cuenta lo que hace la app, no su nombre; el _ final puede leerse como parte del nombre."
+    },
+    {
+      "file": "04-tronante.html",
+      "title": "Tronante",
+      "tradeoff": "La más literal y la que más ocupa a lo ancho; el dibujo pesa junto al nombre."
+    }
+  ],
+  "slug": "marca",
+  "acceptanceCurrent": false,
+  "chosen": "01-chuvia.html",
+  "implementation": {
+    "file": "01-chuvia.html",
+    "status": "implemented",
+    "note": "internal/marca dibuja la propuesta fotograma a fotograma (testdata/chuvia.txt); va en el inicio y en el instalador"
+  }
+}

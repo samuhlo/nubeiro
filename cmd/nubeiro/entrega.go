@@ -19,6 +19,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/doctor"
 	"github.com/samuhlo/nubeiro/internal/entrega"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/marca"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
@@ -83,6 +84,7 @@ func (a *app) instalar(orden string, args []string) int {
 	canal := fs.String("canal", "", "preview o estable")
 	pedida := fs.String("version", "", "una versión concreta")
 	enSeco := fs.Bool("en-seco", false, "enseña lo que haría")
+	conDoctor := fs.Bool("doctor", false, "al acabar, pasa el doctor")
 	soloNubeiro := new(bool)
 	if orden == "instalar" {
 		soloNubeiro = fs.Bool("solo-nubeiro", false, "no instala el programa de la nube")
@@ -92,13 +94,16 @@ func (a *app) instalar(orden string, args []string) int {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", uso)
 	}
 	if len(sueltos) == 1 {
-		if *canal != "" || *pedida != "" || *soloNubeiro {
+		if *canal != "" || *pedida != "" || *soloNubeiro || *conDoctor {
 			return a.fallo(2, "OPCION_NO_VALE", "reason", "al instalar un programa solo vale --en-seco: nubeiro instalar "+sueltos[0]+" [--en-seco]")
 		}
 		return a.instalarProgramas(sueltos[0], *enSeco)
 	}
 	if *canal != "" && *pedida != "" {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", "--canal y --version no van juntos: una versión concreta no se elige por canal")
+	}
+	if *enSeco && *conDoctor {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "--en-seco y --doctor no van juntos: en seco no se instala nada que mirar")
 	}
 	p := entrega.Peticion{Version: *pedida}
 	if *canal != "" {
@@ -114,6 +119,11 @@ func (a *app) instalar(orden string, args []string) int {
 		}
 	}
 
+	// Con terminal se cuenta paso a paso; sin ella, las filas planas.
+	if a.tty {
+		return a.instalarPorPasos(orden, p, *enSeco, orden == "instalar" && !*soloNubeiro, *conDoctor)
+	}
+
 	ctx := context.Background()
 	plan, err := a.entrega.Planear(ctx, p)
 	if err != nil {
@@ -123,6 +133,10 @@ func (a *app) instalar(orden string, args []string) int {
 	sufijoCanal := "canal " + string(plan.Canal)
 	if orden == "actualizar" && plan.AlDia {
 		plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Ok, Clave: "al día", Valor: nueva, Origen: sufijoCanal}})
+		if *conDoctor {
+			fmt.Fprintln(a.sal)
+			a.doctor()
+		}
 		return 0
 	}
 
@@ -160,8 +174,206 @@ func (a *app) instalar(orden string, args []string) int {
 	}
 	if *enSeco {
 		fmt.Fprintln(a.sal, "en seco: no se ha descargado ni escrito nada")
+	} else if *conDoctor {
+		// MOTIVO -> Es lo que install.sh enseña al terminar: cómo ha quedado
+		// el equipo. Lo que diga no cambia el código de la instalación.
+		fmt.Fprintln(a.sal)
+		a.doctor()
 	}
 	return codigo
+}
+
+// instalarPorPasos es instalar y actualizar en una terminal: el logo, la
+// cabecera y un paso por línea (superficie.go). Hace lo mismo que las filas
+// planas y sale con el mismo código; los fallos llevan además su [ERR].
+func (a *app) instalarPorPasos(orden string, p entrega.Peticion, enSeco, conProgramas, conDoctor bool) int {
+	s := &superficie{sal: a.sal, p: marca.Pintor{Color: marca.ConColor()}, plan: enSeco}
+	ctx := context.Background()
+	// MOTIVO -> El canal se mira mientras se abre el logo: la apertura no
+	// alarga la espera.
+	var plan entrega.Plan
+	var errPlan error
+	mirado := make(chan struct{})
+	go func() {
+		plan, errPlan = a.entrega.Planear(ctx, p)
+		close(mirado)
+	}()
+	s.abrir()
+	s.mientras("mirando el canal…", func() { <-mirado })
+	fmt.Fprintln(a.sal)
+	if errPlan != nil {
+		s.linea(fmt.Sprintf("%s %-10s %s", s.p.Tinta(marca.Yellow, "✗"), "canal", s.p.Tinta(marca.Yellow, motivoCorto(errPlan))))
+		return a.falloEntrega(errPlan)
+	}
+
+	nueva := plan.Entrega.Version.String()
+	cambia := plan.Instalada != "" && plan.Instalada != nueva
+	titulo := nueva
+	if cambia {
+		titulo = plan.Instalada + " → " + nueva
+	}
+	s.linea(s.gris("instalador · " + string(plan.Canal) + " · " + titulo + " · hogar " + a.conTilde(a.entrega.Raiz)))
+	if plan.SinEstable {
+		s.linea(s.gris("aún no hay ninguna versión estable: se instala la preview"))
+	}
+	if orden == "actualizar" && plan.AlDia {
+		fmt.Fprintln(a.sal)
+		s.linea(s.claro("al día.") + " " + s.gris(nueva+" es la más nueva del canal "+string(plan.Canal)))
+		if conDoctor {
+			fmt.Fprintln(a.sal)
+			s.total = 1
+			a.pasoDoctor(s)
+		}
+		return 0
+	}
+
+	var provs []archivo.Proveedor
+	if conProgramas {
+		var err error
+		if provs, err = a.proveedores(); err != nil {
+			return a.fallo(1, "CATALOGO_ROTO", "reason", err.Error())
+		}
+	}
+	s.total = 2 + len(provs)
+	if conDoctor {
+		s.total++
+	}
+	switch {
+	case enSeco:
+		s.titulo("PLAN")
+	default:
+		s.titulo(strings.ToUpper(orden))
+	}
+
+	adjunto := plan.Entrega.Binario.Nombre
+	var falloPaso error
+	if s.paso("descarga", func() (string, error) {
+		if enSeco {
+			return adjunto + " · se bajaría y se comprobaría su SHA-256", nil
+		}
+		if falloPaso = a.entrega.Aplicar(ctx, plan); falloPaso != nil {
+			return motivoCorto(falloPaso), falloPaso
+		}
+		return adjunto + " · SHA-256 comprobado", nil
+	}) != nil {
+		return a.falloEntrega(falloPaso)
+	}
+	_ = s.paso("en uso", func() (string, error) {
+		detalle := a.conTilde(plan.Enlace)
+		if cambia {
+			detalle += " · la anterior, " + plan.Instalada + ", vuelve con nubeiro volver"
+		}
+		return detalle, nil
+	})
+
+	codigo := 0
+	for _, prov := range provs {
+		var falla func() int
+		if s.paso(prov.Programa, func() (detalle string, err error) {
+			detalle, falla = a.pasoPrograma(ctx, prov, enSeco)
+			if falla != nil {
+				return detalle, errors.New(detalle)
+			}
+			return detalle, nil
+		}) != nil {
+			// GUARD -> nubeiro ya está instalado: que falle el programa de la
+			// nube lo dice el código de salida, pero no deshace nada.
+			codigo = falla()
+			s.hechos++
+		}
+	}
+	if conDoctor {
+		a.pasoDoctor(s)
+	}
+
+	fmt.Fprintln(a.sal)
+	if enSeco {
+		s.linea(s.gris("en seco: no se ha descargado ni escrito nada"))
+		return codigo
+	}
+	abre := "nubeiro"
+	if !enElPath(a.rutas.Enlaces) {
+		abre = a.conTilde(plan.Enlace)
+		s.linea(s.claro(a.conTilde(a.rutas.Enlaces) + " no está en tu PATH: añádela para escribir solo «nubeiro»"))
+	}
+	s.linea(s.claro("listo.") + " " + s.gris("ábrelo con") + " " + s.claro(abre))
+	return codigo
+}
+
+// pasoDoctor es el último paso: cómo ha quedado el equipo. Lo que esté mal
+// sale debajo; no cambia el código de la instalación.
+func (a *app) pasoDoctor(s *superficie) {
+	var mal []doctor.Fila
+	_ = s.paso("doctor", func() (string, error) {
+		filas, err := a.filasDoctor()
+		if err != nil {
+			return "no se pudo mirar: " + err.Error(), nil
+		}
+		for _, f := range filas {
+			if f.Estado == doctor.Mal {
+				mal = append(mal, f)
+			}
+		}
+		if len(mal) == 0 {
+			return fmt.Sprintf("%d comprobaciones · todo listo", len(filas)), nil
+		}
+		return fmt.Sprintf("%d comprobaciones · %d piden arreglo", len(filas), len(mal)), nil
+	})
+	for _, f := range mal {
+		s.linea("    " + s.p.Tinta(marca.Yellow, "✗ "+f.Clave) + "  " + s.gris(f.Razon))
+	}
+}
+
+// pasoPrograma es el paso del programa de una nube: dice cómo está o lo
+// instala si falta. Si falla, da cómo escribir su [ERR] y con qué código.
+func (a *app) pasoPrograma(ctx context.Context, p archivo.Proveedor, enSeco bool) (detalle string, falla func() int) {
+	esta := func(como string) (string, func() int) {
+		fila := doctor.Programa(ctx, a.lanzador, p)
+		if fila.Estado == doctor.Mal {
+			return strings.ToLower(strings.ReplaceAll(fila.Codigo, "_", " ")), func() int {
+				return a.fallo(1, fila.Codigo, "programa", p.Programa, "reason", fila.Razon)
+			}
+		}
+		version, _, _ := strings.Cut(fila.Valor, " · ")
+		return version + " · " + como, nil
+	}
+	if !a.falta(p.Programa) {
+		return esta("ya está")
+	}
+	como, descarga := a.descargaDe(p)
+	switch {
+	case enSeco && descarga == "":
+		return "no está, y nubeiro no sabe instalarlo en " + a.entrega.Plataforma, nil
+	case enSeco:
+		return "no está: se instalaría", nil
+	}
+	enlace, err := a.entrega.InstalarPrograma(ctx, entrega.Programa{
+		Nombre: p.Programa, Descarga: descarga, Escribe: como.Escribe, Ordenes: como.Ordenes,
+	})
+	if err != nil {
+		codigoFallo, motivo := "PROGRAMA_NO_SE_INSTALA", err.Error()
+		var f entrega.Fallo
+		if errors.As(err, &f) {
+			codigoFallo, motivo = f.Codigo, f.Motivo
+		}
+		return strings.ToLower(strings.ReplaceAll(codigoFallo, "_", " ")), func() int {
+			return a.fallo(1, codigoFallo, "programa", p.Programa, "reason", motivo)
+		}
+	}
+	return esta("instalado en " + a.conTilde(enlace))
+}
+
+// descargaDe es cómo se instala el programa de un proveedor en esta
+// plataforma y de dónde se baja.
+// MOTIVO -> La otra base permite probar la instalación contra un servidor
+// de este equipo, con el nombre de descarga que declara el proveedor.
+func (a *app) descargaDe(p archivo.Proveedor) (como archivo.InstalacionPrograma, descarga string) {
+	como = p.Instalacion[a.entrega.Plataforma]
+	descarga = como.Descarga
+	if a.baseProgramas != "" && descarga != "" {
+		descarga = strings.TrimRight(a.baseProgramas, "/") + "/" + path.Base(descarga)
+	}
+	return como, descarga
 }
 
 // =============================================================================
@@ -229,13 +441,7 @@ func (a *app) instalarPrograma(p archivo.Proveedor, pedido, enSeco bool) int {
 		}
 		return 0
 	}
-	como := p.Instalacion[a.entrega.Plataforma]
-	descarga := como.Descarga
-	// MOTIVO -> La otra base permite probar la instalación contra un servidor
-	// de este equipo, con el nombre de descarga que declara el proveedor.
-	if a.baseProgramas != "" && descarga != "" {
-		descarga = strings.TrimRight(a.baseProgramas, "/") + "/" + path.Base(descarga)
-	}
+	como, descarga := a.descargaDe(p)
 	if enSeco {
 		valor := "no está instalado: se instalaría"
 		if descarga == "" {

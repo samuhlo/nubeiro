@@ -4,7 +4,7 @@ set -euo pipefail
 # Solo descarga un nubeiro de una release fijada y comprueba su SHA-256. Ese
 # binario elige la versión del canal, la baja, la comprueba y la instala, y
 # deja también AWS CLI si falta.
-bootstrap_tag="v0.1.0-alpha.5"
+bootstrap_tag="v0.1.0-alpha.6"
 canal=""
 version=""
 seco=0
@@ -44,13 +44,8 @@ chmod 700 "$area/$adjunto"
 args=(instalar)
 [[ -z "$canal" ]] || args+=(--canal "$canal")
 [[ -z "$version" ]] || args+=(--version "$version")
-[[ "$seco" == 0 ]] || args+=(--en-seco)
 # «instalar» deja también AWS CLI si falta. Si eso falla, nubeiro queda
-# instalado igual: sale doctor y el código de salida lo dice.
-estado=0
-"$area/$adjunto" "${args[@]}" || estado=$?
-if [[ "$seco" == 0 && -x "$HOME/.local/bin/nubeiro" ]]; then
-  echo
-  "$HOME/.local/bin/nubeiro" doctor || true
-fi
-exit "$estado"
+# instalado igual y el código de salida lo dice. Con --doctor enseña al
+# terminar cómo ha quedado el equipo; en una terminal lo cuenta paso a paso.
+if [[ "$seco" == 0 ]]; then args+=(--doctor); else args+=(--en-seco); fi
+"$area/$adjunto" "${args[@]}"

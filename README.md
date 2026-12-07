@@ -125,6 +125,7 @@ nubeiro opciones [clave] [dato]  # tu perfil y tus preferencias, sin abrir archi
 nubeiro identidad [nombre]       # el sufijo y las etiquetas de casa, o los del examen
 nubeiro skill --en <carpeta>     # la skill para que un agente (n_ein) maneje nubeiro
 nubeiro actualizar               # la versión nueva de tu canal
+nubeiro novedades                # qué traen las versiones publicadas después de la tuya
 ```
 
 `nubeiro ayuda` da todas las órdenes con sus opciones, y la [guía de uso](docs/guia.md) las explica una a una.

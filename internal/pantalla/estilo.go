@@ -30,6 +30,9 @@ func texto(s string) string    { return estiloTexto.Render(s) }
 func gris(s string) string     { return estiloGris.Render(s) }
 func amarillo(s string) string { return estiloAmarillo.Render(s) }
 
+// amarilloFuerte es el amarillo de lo que avisa: una versión nueva.
+func amarilloFuerte(s string) string { return estiloAmarillo.Bold(true).Render(s) }
+
 // ancho es lo que ocupa un texto en la terminal, sin contar los colores.
 func ancho(s string) int { return ansi.StringWidth(s) }
 

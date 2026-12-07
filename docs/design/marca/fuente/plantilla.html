@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nubeiro · marca · {{TITULO}}</title>
+<style>
+  :root { --carbon:#0B0B0B; --concrete:#FAF3F0; --structure:#737373; --yellow:#FFCA40; --celda:9px; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--carbon); color:var(--concrete);
+    font: 15px/20px ui-monospace, "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font: inherit; margin: 0 0 4px; }
+  h1 b { color: var(--yellow); font-weight: normal; }
+  h2 { font: inherit; margin: 32px 0 8px; color: var(--structure); }
+  h2 b { color: var(--yellow); font-weight: normal; }
+  p { margin: 0 0 6px; color: var(--structure); max-width: 70ch; }
+  p.idea { color: var(--concrete); }
+  .terminal { border: 1px solid #262626; padding: 12px 0 14px; overflow-x: auto; }
+  .terminal canvas { display: block; image-rendering: pixelated; }
+  .terminal.centro canvas { margin: 0 auto; }
+  .terminal.izquierda canvas { margin: 10px 0 0 calc(2 * var(--celda)); }
+  pre { margin: 0; font: inherit; white-space: pre; }
+  .centro pre { text-align: center; }
+  .g { color: var(--structure); } .a { color: var(--yellow); } .n { font-weight: bold; }
+  button { font: inherit; color: var(--carbon); background: var(--yellow); border: 0; padding: 4px 12px; cursor: pointer; margin-top: 14px; }
+  button:focus-visible { outline: 2px solid var(--concrete); outline-offset: 2px; }
+  .fijo { display:flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1><b>//</b> {{NUMERO}}  {{TITULO}}</h1>
+  <p class="idea">{{IDEA}}</p>
+  <p>{{DETALLE}}</p>
+  <button type="button" id="repetir">repetir la animación</button>
+
+  <h2><b>//</b> portada · al abrir nubeiro</h2>
+  <div class="terminal centro">
+    <canvas id="logo-inicio" role="img" aria-label="logo de nubeiro, animación de apertura"></canvas>
+    <pre id="inicio" aria-live="off"></pre>
+  </div>
+
+  <h2><b>//</b> instalador · curl … | bash</h2>
+  <div class="terminal izquierda">
+    <pre><span class="g">  $ curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash</span>
+</pre>
+    <canvas id="logo-instalador" role="img" aria-label="logo de nubeiro en el instalador"></canvas>
+    <pre id="instalador" aria-live="off"></pre>
+  </div>
+
+  <h2><b>//</b> quieto · como queda después, y sin animación</h2>
+  <div class="terminal izquierda">
+    <canvas id="logo-quieto" role="img" aria-label="logo de nubeiro, forma final"></canvas>
+    <pre id="quieto"></pre>
+  </div>
+</main>
+<script>
+/*MOTOR*/
+/*VARIANTE*/
+(() => {
+  const CW = 9, CH = 20;
+  function pintar(canvas, g) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = g.w * CW, h = g.ph * CH / 2;
+    if (canvas.width !== Math.round(w * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    }
+    const c = canvas.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    for (let y = 0; y < g.ph; y++) for (let x = 0; x < g.w; x++) {
+      const color = g.px[y][x] || g.fondo[y][x];
+      if (!color) continue;
+      c.fillStyle = color;
+      c.fillRect(x * CW, y * CH / 2, CW, CH / 2);
+    }
+  }
+  const esc = (s) => s.replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+  const g = (s) => '<span class="g">' + esc(s) + '</span>';
+  const a = (s) => '<span class="a">' + esc(s) + '</span>';
+  const ind = (t) => {
+    const i = V.indicador(t);
+    return '<span style="color:' + i.color + (i.fondo ? ';background:' + i.fondo : '') + '">' + esc(i.texto) + '</span>';
+  };
+
+  // La portada: lema, contexto y aviso entran cuando el logo ya está quieto.
+  // El aviso parpadea dos veces y se queda, como el de n_ein.
+  function inicio(t) {
+    const quieto = t >= V.segundos, desde = t - V.segundos;
+    const visto = quieto && (desde >= 1.2 || Math.floor(desde / 0.3) % 2 === 0);
+    const l = [''];
+    l.push(quieto ? 'el que lleva las nubes' : '');
+    l.push(quieto ? g('ud4 · us-east-1 · lab · quedan 3 h 12 min') : '');
+    l.push('');
+    l.push(visto ? '<span class="a n">▲ nueva versión 0.1.0-alpha.6</span>' + g(' · u actualizar · n novedades') : '');
+    l.push('');
+    const fila = (sel, k, nombre, estado) => (sel ? a('▸ ') : '  ') + g(k) + '  ' + nombre.padEnd(13) + g(estado.padEnd(22));
+    l.push(g('montar'.padEnd(40)));
+    l.push(fila(true, 'r', 'Recetas', '14 · 16 variantes'));
+    l.push(fila(false, 'a', 'Acciones', '88 · 15 servicios'));
+    l.push(fila(false, 'p', 'Calculadora', 's3'));
+    l.push(g('revisar'.padEnd(40)));
+    l.push(fila(false, 'x', 'Explorar', 'us-east-1'));
+    l.push(fila(false, 'b', 'Comprobar', '14 recetas'));
+    l.push(fila(false, 'e', 'Ejecuciones', '1 a medias'));
+    l.push(g('ajustes'.padEnd(40)));
+    l.push(fila(false, 'c', 'Contexto', 'ud4 · conectado'));
+    l.push(fila(false, 'o', 'Opciones', 'samuh · claude'));
+    l.push(fila(false, 's', 'Sistema', 'hay 0.1.0-alpha.6'));
+    l.push('');
+    l.push(g('j/k mover · enter abrir · u actualizar · n novedades · ? ayuda · q salir'));
+    return l.join('\n');
+  }
+
+  // El instalador: un paso por línea, con el indicador vivo y su ✓ al acabar.
+  const pasos = [
+    ['nubeiro', '0.1.0-alpha.6 · canal preview', 0.7],
+    ['suma', 'SHA-256 comprobado', 0.4],
+    ['en uso', '~/.local/bin/nubeiro', 0.3],
+    ['aws', '2.34.4 · ya instalado', 0.6],
+    ['doctor', '9 comprobaciones · todo listo', 0.8],
+  ];
+  function instalador(t) {
+    const l = [''];
+    if (t < V.segundos) return '';
+    l.push(g('  instalador · preview · 0.1.0-alpha.6 · hogar ~/.local/share/nubeiro'));
+    l.push('');
+    l.push('  ' + a('//') + ' ' + g('000') + '  INSTALAR');
+    l.push('');
+    let reloj = V.segundos + 0.3, todos = true;
+    pasos.forEach(([nombre, detalle, dura], i) => {
+      const cuenta = g((i + 1) + '/' + pasos.length);
+      if (t >= reloj + dura) l.push('  ' + g('✓') + ' ' + g(nombre.padEnd(10)) + ' ' + cuenta + '  ' + g(detalle));
+      else if (t >= reloj) { l.push('  ' + ind(t) + ' ' + nombre.padEnd(10) + ' ' + cuenta); todos = false; }
+      else todos = false;
+      reloj += dura;
+    });
+    if (todos) { l.push(''); l.push('  listo. ' + g('ábrelo con') + ' nubeiro'); }
+    return l.join('\n');
+  }
+
+  const lInicio = document.getElementById('logo-inicio'), tInicio = document.getElementById('inicio');
+  const lInst = document.getElementById('logo-instalador'), tInst = document.getElementById('instalador');
+  pintar(document.getElementById('logo-quieto'), V.grande(V.segundos));
+  let reloj0 = 0;
+  const FIN = V.segundos + 5.5;
+  function cuadro(ahora) {
+    if (!reloj0) reloj0 = ahora;
+    const t = (ahora - reloj0) / 1000;
+    pintar(lInicio, V.grande(t)); tInicio.innerHTML = inicio(t);
+    pintar(lInst, V.grande(t)); tInst.innerHTML = instalador(t);
+    document.getElementById('quieto').innerHTML = '\n  ' + g('indicador de trabajo') + '   ' + ind(t) + ' montando la receta…';
+    requestAnimationFrame(cuadro);
+  }
+  // Con #fin en la dirección se pinta ya asentado, sin animación.
+  const sinMovimiento = location.hash === '#fin' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (sinMovimiento) {
+    pintar(lInicio, V.grande(FIN)); tInicio.innerHTML = inicio(FIN);
+    pintar(lInst, V.grande(FIN)); tInst.innerHTML = instalador(FIN);
+    document.getElementById('quieto').innerHTML = '\n  ' + g('indicador de trabajo') + '   ' + ind(0) + ' montando la receta…';
+  } else requestAnimationFrame(cuadro);
+  document.getElementById('repetir').addEventListener('click', () => { reloj0 = 0; if (sinMovimiento) requestAnimationFrame(cuadro); });
+})();
+</script>
+</body>
+</html>

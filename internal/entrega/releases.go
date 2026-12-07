@@ -19,6 +19,7 @@ type Adjunto struct {
 type Release struct {
 	Tag      string    `json:"tag_name"`
 	Borrador bool      `json:"draft"`
+	Notas    string    `json:"body"` // sus notas: docs/releases/<versión>.md
 	Adjuntos []Adjunto `json:"assets"`
 }
 

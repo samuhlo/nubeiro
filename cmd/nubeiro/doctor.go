@@ -11,9 +11,27 @@ import (
 
 // doctor mira si el equipo está listo. Solo mira: no crea el hogar.
 func (a *app) doctor() int {
-	provs, err := a.proveedores()
+	filas, err := a.filasDoctor()
 	if err != nil {
 		return a.fallo(1, "CATALOGO_ROTO", "reason", err.Error())
+	}
+	fmt.Fprintln(a.sal, "nubeiro · doctor · "+version)
+	salida := make([]plano.Fila, len(filas))
+	for i, f := range filas {
+		salida[i] = filaPlana(f)
+	}
+	plano.Escribir(a.sal, salida)
+	if doctor.HayFallos(filas) {
+		return 1
+	}
+	return 0
+}
+
+// filasDoctor es lo que mira el doctor, fila a fila, sin escribirlo.
+func (a *app) filasDoctor() ([]doctor.Fila, error) {
+	provs, err := a.proveedores()
+	if err != nil {
+		return nil, err
 	}
 	filas := doctor.Comprobar(context.Background(), doctor.Entorno{
 		Lanzador:    a.lanzador,
@@ -25,20 +43,8 @@ func (a *app) doctor() int {
 	if fila, hay := a.doctorEmulador(context.Background()); hay {
 		filas = append(filas, fila)
 	}
-
 	filas = append(filas, a.doctorIA()...)
-	filas = append(filas, a.doctorVersiones()...)
-
-	fmt.Fprintln(a.sal, "nubeiro · doctor · "+version)
-	salida := make([]plano.Fila, len(filas))
-	for i, f := range filas {
-		salida[i] = filaPlana(f)
-	}
-	plano.Escribir(a.sal, salida)
-	if doctor.HayFallos(filas) {
-		return 1
-	}
-	return 0
+	return append(filas, a.doctorVersiones()...), nil
 }
 
 // doctorVersiones es la fila del doctor sobre las versiones del canal: si hay
