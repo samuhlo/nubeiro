@@ -17,6 +17,7 @@ Terminal tool that builds and inspects cloud infrastructure by running AWS CLI. 
 - `docs/design/motores.md`: the format of `catalogo/ia.yaml`, the AI engines. Read before editing it.
 - `docs/design/emulador.md`: the format of `catalogo/aws/emulador.yaml`. Read before editing it.
 - `docs/design/terminal.md`: every screen. Read before changing `internal/pantalla` or `internal/plano`.
+- `docs/design/marca/`: the logo proposals and their source (`fuente/`). `internal/marca` draws the chosen one for the start view and the installer; its fixture comes from that source, so change both together.
 - `docs/emulador.md`: which recipes pass in the emulator and why the rest do not. `docs/research/2026-12-06-aws-emulator.md`: what AWS Emulator is and how it was tried; it came out in November 2026, so read it before assuming anything about it.
 - `docs/distribucion.md`: versions, channels, installer, release procedure. Read before touching `VERSION`, tags or `.github/workflows`.
 - `docs/adr/`: decisions in force. `docs/work/`: open and closed jobs.

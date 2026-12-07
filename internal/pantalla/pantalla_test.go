@@ -247,11 +247,11 @@ func unaVez(t *testing.T, vista string) string {
 func TestInicioUnaVez(t *testing.T) {
 	got := unaVez(t, "inicio")
 	want := `
-                              █                ▀
-              █▀▀▀▄   █   █   █▀▀▀▄   ▄▀▀▀▄   ▀█    █▄▀▀▀   ▄▀▀▀▄
-              █   █   █   █   █   █   █▀▀▀▀    █    █       █   █
-              ▀   ▀    ▀▀▀    ▀▀▀▀     ▀▀▀    ▀▀▀   ▀        ▀▀▀
 
+                               █              ▀
+                 █▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄
+                 █   █  █   █  █   █  █▀▀▀▀   █   █      █   █
+                 ▀   ▀   ▀▀▀▀  ▀▀▀▀    ▀▀▀   ▀▀▀  ▀       ▀▀▀
 
                              el que lleva las nubes
                   academy · us-east-1 · 4712…8830 · 3 h 12 min
@@ -860,4 +860,83 @@ func TestContextoUnoFijoNoSeQuita(t *testing.T) {
 	if len(f.quitados) != 0 || !strings.Contains(p, "«instituto» es fijo y no se quita") || !strings.Contains(p, "s iniciar sso") || strings.Contains(p, "d quitar") {
 		t.Errorf("quitados %v\n%s", f.quitados, p)
 	}
+}
+
+// El logo se abre una sola vez, al entrar: la nube cruza y llueve el nombre.
+// Mientras, el lema, el contexto y el aviso de versión esperan; el menú ya
+// está y no se mueve.
+func TestElLogoSeAbreUnaVezYLuegoQuedaQuieto(t *testing.T) {
+	f := instalada(Novedad{Sabe: true, Hay: true, Version: "0.1.0-alpha.4", Canal: "preview", Texto: "0.1.0-alpha.4 disponible"})
+	a, err := Nueva(f, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Tic, a.Animar = ticYa, true
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	// Al cargar salen dos cosas a la vez: preguntar por la versión y el
+	// primer tic del logo.
+	_, cmd := a.Update(a.Init()())
+	lote, ok := cmd().(tea.BatchMsg)
+	if !ok || len(lote) != 2 {
+		t.Fatalf("al cargar el inicio animado no salen la pregunta y el tic: %v", lote)
+	}
+	a.Update(lote[0]())
+	if len(f.miradas) != 2 {
+		t.Fatalf("no se preguntó por la versión nueva: %v", f.miradas)
+	}
+	quieto := "█▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄"
+	lineas := strings.Count(pantalla(a), "\n")
+	p := pantalla(a)
+	if strings.Contains(p, quieto) || strings.Contains(p, "el que lleva las nubes") || strings.Contains(p, "▲ nueva versión") || !strings.Contains(p, "▸ r  Recetas") {
+		t.Errorf("al abrir ya está asentado, o falta el menú:\n%s", p)
+	}
+	tic := lote[1]
+	tics, nube := 0, false
+	for ; tic != nil && tics < 200; tics++ {
+		msg := tic()
+		if _, es := msg.(logoTic); !es {
+			break
+		}
+		_, tic = a.Update(msg)
+		p = pantalla(a)
+		nube = nube || strings.Contains(p, "███")
+		if n := strings.Count(p, "\n"); n != lineas {
+			t.Fatalf("tic %d: %d líneas, antes %d: el menú se mueve", tics, n, lineas)
+		}
+	}
+	if tics != 60 || !nube {
+		t.Errorf("la apertura dura %d tics (quiere 60) y la nube se vio: %v", tics, nube)
+	}
+	// Asentado: el logo quieto, el lema, y el aviso empieza su parpadeo.
+	contiene(t, pantalla(a), quieto, "el que lleva las nubes", "▲ nueva versión 0.1.0-alpha.4")
+	if tic == nil {
+		t.Fatal("tras la apertura no arranca el parpadeo del aviso")
+	}
+	if _, es := tic().(avisoTic); !es {
+		t.Errorf("tras la apertura llega %T", tic())
+	}
+	// Al volver al inicio desde otra vista ya no se repite.
+	tecla(a, "s")
+	tecla(a, "esc")
+	contiene(t, pantalla(a), quieto, "el que lleva las nubes")
+}
+
+// Los tics del inicio le llegan aunque tenga otra vista encima: abrir la
+// ayuda a mitad de la apertura no deja el logo a medias.
+func TestLaAperturaSigueConLaAyudaEncima(t *testing.T) {
+	a, err := Nueva(&falsa{}, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Tic, a.Animar = ticYa, true
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	_, cmd := a.Update(a.Init()())
+	tic := cmd().(tea.BatchMsg)[1]
+	_, tic = a.Update(tic())
+	a.Update(teclaDe("?"))
+	for i := 0; tic != nil && i < 200; i++ {
+		_, tic = a.Update(tic())
+	}
+	tecla(a, "esc")
+	contiene(t, pantalla(a), "█▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄", "el que lleva las nubes")
 }

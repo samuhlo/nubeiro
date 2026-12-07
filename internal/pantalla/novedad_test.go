@@ -140,6 +140,14 @@ func TestElAvisoDeVersionParpadeaDosVecesYSeQueda(t *testing.T) {
 	if cmd != nil {
 		t.Error("el aviso sigue parpadeando: tenía que quedarse")
 	}
+	// Parpadea una vez por sesión: al volver al inicio está ya quieto.
+	a.Update(teclaDe("s"))
+	_, cmd = a.Update(teclaDe("esc"))
+	_, cmd = a.Update(cmd())
+	if _, cmd = a.Update(cmd()); cmd != nil {
+		t.Error("al volver al inicio el aviso parpadea otra vez")
+	}
+	contiene(t, pantalla(a), "▲ nueva versión 0.1.0-alpha.4")
 }
 
 func TestSistemaEnsenaLasNovedades(t *testing.T) {

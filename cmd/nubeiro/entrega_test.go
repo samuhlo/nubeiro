@@ -434,8 +434,21 @@ func TestInstalarConDoctorSinTerminal(t *testing.T) {
 	}
 	// Las filas planas de siempre y, detrás de una línea en blanco, el doctor.
 	contiene(t, p.sal.String(), "nubeiro · instalar · 0.1.0-alpha.1\n", "[ok]   en uso    ~/.local/bin/nubeiro", "\n\nnubeiro · doctor · ", "[ok]   aws")
-	// En seco no se pasa.
-	if codigo := p.correr("instalar", "--en-seco", "--doctor"); codigo != 0 || strings.Contains(p.sal.String(), "nubeiro · doctor") {
-		t.Errorf("en seco con --doctor: código %d\n%s", codigo, p.sal)
+	// Al día también se pasa: es «al acabar».
+	if codigo := p.correr("actualizar", "--doctor"); codigo != 0 || !strings.Contains(p.sal.String(), "[ok]   al día   0.1.0-alpha.1   [canal preview]\n\nnubeiro · doctor · ") {
+		t.Errorf("al día con --doctor: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	conTerminal(t, p)
+	if codigo := p.correr("actualizar", "--doctor"); codigo != 0 || !strings.Contains(p.sal.String(), "  al día. 0.1.0-alpha.1 es la más nueva del canal preview\n\n  ✓ doctor     1/1  ") {
+		t.Errorf("al día con --doctor, en terminal: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	p.tty = false
+	// En seco no hay nada que mirar todavía, y con un programa suelto no va:
+	// se dice, en vez de callarlo.
+	if codigo := p.correr("instalar", "--en-seco", "--doctor"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE ::") {
+		t.Errorf("en seco con --doctor: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if codigo := p.correr("instalar", "aws", "--doctor"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE ::") {
+		t.Errorf("un programa con --doctor: código %d\n%s%s", codigo, p.sal, p.err)
 	}
 }

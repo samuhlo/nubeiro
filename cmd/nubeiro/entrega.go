@@ -94,13 +94,16 @@ func (a *app) instalar(orden string, args []string) int {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", uso)
 	}
 	if len(sueltos) == 1 {
-		if *canal != "" || *pedida != "" || *soloNubeiro {
+		if *canal != "" || *pedida != "" || *soloNubeiro || *conDoctor {
 			return a.fallo(2, "OPCION_NO_VALE", "reason", "al instalar un programa solo vale --en-seco: nubeiro instalar "+sueltos[0]+" [--en-seco]")
 		}
 		return a.instalarProgramas(sueltos[0], *enSeco)
 	}
 	if *canal != "" && *pedida != "" {
 		return a.fallo(2, "OPCION_NO_VALE", "reason", "--canal y --version no van juntos: una versión concreta no se elige por canal")
+	}
+	if *enSeco && *conDoctor {
+		return a.fallo(2, "OPCION_NO_VALE", "reason", "--en-seco y --doctor no van juntos: en seco no se instala nada que mirar")
 	}
 	p := entrega.Peticion{Version: *pedida}
 	if *canal != "" {
@@ -130,6 +133,10 @@ func (a *app) instalar(orden string, args []string) int {
 	sufijoCanal := "canal " + string(plan.Canal)
 	if orden == "actualizar" && plan.AlDia {
 		plano.Escribir(a.sal, []plano.Fila{{Marca: plano.Ok, Clave: "al día", Valor: nueva, Origen: sufijoCanal}})
+		if *conDoctor {
+			fmt.Fprintln(a.sal)
+			a.doctor()
+		}
 		return 0
 	}
 
@@ -212,6 +219,11 @@ func (a *app) instalarPorPasos(orden string, p entrega.Peticion, enSeco, conProg
 	if orden == "actualizar" && plan.AlDia {
 		fmt.Fprintln(a.sal)
 		s.linea(s.claro("al día.") + " " + s.gris(nueva+" es la más nueva del canal "+string(plan.Canal)))
+		if conDoctor {
+			fmt.Fprintln(a.sal)
+			s.total = 1
+			a.pasoDoctor(s)
+		}
 		return 0
 	}
 
@@ -223,7 +235,7 @@ func (a *app) instalarPorPasos(orden string, p entrega.Peticion, enSeco, conProg
 		}
 	}
 	s.total = 2 + len(provs)
-	if conDoctor && !enSeco {
+	if conDoctor {
 		s.total++
 	}
 	switch {
@@ -270,26 +282,8 @@ func (a *app) instalarPorPasos(orden string, p entrega.Peticion, enSeco, conProg
 			s.hechos++
 		}
 	}
-	if conDoctor && !enSeco {
-		var mal []doctor.Fila
-		_ = s.paso("doctor", func() (string, error) {
-			filas, err := a.filasDoctor()
-			if err != nil {
-				return "no se pudo mirar: " + err.Error(), nil
-			}
-			for _, f := range filas {
-				if f.Estado == doctor.Mal {
-					mal = append(mal, f)
-				}
-			}
-			if len(mal) == 0 {
-				return fmt.Sprintf("%d comprobaciones · todo listo", len(filas)), nil
-			}
-			return fmt.Sprintf("%d comprobaciones · %d piden arreglo", len(filas), len(mal)), nil
-		})
-		for _, f := range mal {
-			s.linea("    " + s.p.Tinta(marca.Yellow, "✗ "+f.Clave) + "  " + s.gris(f.Razon))
-		}
+	if conDoctor {
+		a.pasoDoctor(s)
 	}
 
 	fmt.Fprintln(a.sal)
@@ -304,6 +298,30 @@ func (a *app) instalarPorPasos(orden string, p entrega.Peticion, enSeco, conProg
 	}
 	s.linea(s.claro("listo.") + " " + s.gris("ábrelo con") + " " + s.claro(abre))
 	return codigo
+}
+
+// pasoDoctor es el último paso: cómo ha quedado el equipo. Lo que esté mal
+// sale debajo; no cambia el código de la instalación.
+func (a *app) pasoDoctor(s *superficie) {
+	var mal []doctor.Fila
+	_ = s.paso("doctor", func() (string, error) {
+		filas, err := a.filasDoctor()
+		if err != nil {
+			return "no se pudo mirar: " + err.Error(), nil
+		}
+		for _, f := range filas {
+			if f.Estado == doctor.Mal {
+				mal = append(mal, f)
+			}
+		}
+		if len(mal) == 0 {
+			return fmt.Sprintf("%d comprobaciones · todo listo", len(filas)), nil
+		}
+		return fmt.Sprintf("%d comprobaciones · %d piden arreglo", len(filas), len(mal)), nil
+	})
+	for _, f := range mal {
+		s.linea("    " + s.p.Tinta(marca.Yellow, "✗ "+f.Clave) + "  " + s.gris(f.Razon))
+	}
 }
 
 // pasoPrograma es el paso del programa de una nube: dice cómo está o lo

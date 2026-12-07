@@ -27,9 +27,10 @@ Lo que comparte código y tiene que seguir igual: las filas planas de `instalar`
 - [x] T0 · Propuestas de marca — cuatro páginas animadas en `docs/design/marca/`, vistas en chromium asentadas y sus fotogramas comprobados como texto.
 - [x] T1 · Aviso de versión como el de n_ein — pruebas de la pantalla (fila, parpadeo, `u`/`n`, los dos avisos a la vez) y de `nubeiro novedades` contra el canal de prueba; la orden, además, contra las releases publicadas (`0.1.0-alpha.5 · al día`).
 - [x] T2 · Instalador con marca — pruebas con la salida exacta sin color (plan, instalar, al día, actualizar con doctor, suma torcida, sin red); `installer-e2e.sh` 11 pasos sin terminal; y en una terminal (tmux), `curl … | bash` en un hogar vacío contra un servidor local y `actualizar --doctor`, con el logo animado.
-- [ ] T3 · Logo elegido en la portada — animación de apertura única. Blocked by: elección de Samu — espera: Samu elige propuesta.
+- [ ] T3 · Logo elegido en la portada — la 01 ya va montada como provisional: apertura única, lema y avisos al asentarse, sin repetirse al volver (pruebas de la pantalla y vista en tmux a mitad y asentada). Falta la elección; si es otra, se cambia `internal/marca/logo.go` y su `testdata`. — espera: Samu elige propuesta
 
 ## Registro
 
 - 2026-12-07 · Petición: «Me gustaria que me diseñaras algun logo y animacion para nubeiro, como el de n_ein pero que tenga que ver con la app, manteniendo el estilo. Tambien me gustaria que el installer tuviera algo mas de chicha como el de nein que es muy chulo cuando esta instalando, y meterle como nein un aviso de que hay nueva version.»
 - nubeiro ya avisaba de versión nueva (línea bajo el contexto, fila en sistema, fila en doctor); lo que falta respecto a n_ein es la fila propia, el parpadeo y atenderlo desde la portada.
+- Repaso antes de cerrar (el instalador es entrega): tres hallazgos corregidos con su prueba. Los tics del inicio se perdían con la ayuda encima y el logo quedaba a medias; el aviso volvía a parpadear al regresar al inicio; `--doctor` se ignoraba con un programa suelto y al estar al día.

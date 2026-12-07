@@ -105,36 +105,62 @@ func (l Lienzo) pon(x, y int, color string) {
 	}
 }
 
+// Celda es una celda de la terminal: su glifo y sus colores. Sin glifo es un
+// blanco; sin Fondo, el de la terminal.
+type Celda struct{ Glifo, Tinta, Fondo string }
+
+// Celdas es el lienzo en medios bloques, celda a celda. Una celda con dos
+// píxeles de distinto color lleva el de arriba como tinta y el de abajo
+// como fondo.
+func Celdas(l Lienzo) [][]Celda {
+	filas := make([][]Celda, l.Alto/2)
+	for f := range filas {
+		filas[f] = make([]Celda, l.Ancho)
+		for x := range filas[f] {
+			arriba, abajo := l.px[2*f][x], l.px[2*f+1][x]
+			switch {
+			case arriba == "" && abajo == "":
+			case abajo == "":
+				filas[f][x] = Celda{Glifo: "▀", Tinta: arriba}
+			case arriba == "":
+				filas[f][x] = Celda{Glifo: "▄", Tinta: abajo}
+			case arriba == abajo:
+				filas[f][x] = Celda{Glifo: "█", Tinta: arriba}
+			default:
+				filas[f][x] = Celda{Glifo: "▀", Tinta: arriba, Fondo: abajo}
+			}
+		}
+	}
+	return filas
+}
+
 // Lineas escribe el lienzo en medios bloques, una línea por fila de celdas y
-// sin blancos al final. Con color, una celda con dos píxeles de distinto
-// color lleva el de arriba como tinta y el de abajo como fondo.
+// sin blancos al final. Sin color, una celda de dos colores sale entera.
 func (p Pintor) Lineas(l Lienzo) []string {
-	lineas := make([]string, l.Alto/2)
-	for fila := range lineas {
+	celdas := Celdas(l)
+	lineas := make([]string, len(celdas))
+	for f, fila := range celdas {
 		var b strings.Builder
 		// Los blancos se guardan hasta que llega algo pintado: así no
 		// quedan al final de la línea.
 		blancos := 0
-		for x := 0; x < l.Ancho; x++ {
-			arriba, abajo := l.px[2*fila][x], l.px[2*fila+1][x]
-			if arriba == "" && abajo == "" {
+		for _, c := range fila {
+			switch {
+			case c.Glifo == "":
 				blancos++
 				continue
+			case c.Fondo != "" && !p.Color:
+				c.Glifo = "█"
 			}
 			b.WriteString(strings.Repeat(" ", blancos))
 			blancos = 0
-			switch {
-			case abajo == "":
-				b.WriteString(p.Tinta(arriba, "▀"))
-			case arriba == "":
-				b.WriteString(p.Tinta(abajo, "▄"))
-			case arriba == abajo || !p.Color:
-				b.WriteString(p.Tinta(arriba, "█"))
-			default:
-				b.WriteString(p.fondo(abajo, p.Tinta(arriba, "▀")))
+			pintada := p.Tinta(c.Tinta, c.Glifo)
+			if c.Fondo != "" {
+				pintada = p.fondo(c.Fondo, pintada)
 			}
+			b.WriteString(pintada)
 		}
-		lineas[fila] = b.String()
+		lineas[f] = b.String()
 	}
 	return lineas
 }

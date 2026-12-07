@@ -23,6 +23,7 @@ import (
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
 	"github.com/samuhlo/nubeiro/internal/explorar"
 	"github.com/samuhlo/nubeiro/internal/hogar"
+	"github.com/samuhlo/nubeiro/internal/marca"
 )
 
 // Fuente da a la pantalla lo que enseña y hace lo que se le pide.
@@ -222,6 +223,12 @@ type App struct {
 	// Tic, si está, hace de reloj de los avisos y las animaciones: las
 	// pruebas lo ponen para no esperar.
 	Tic func(time.Duration, tea.Msg) tea.Cmd
+	// Animar deja que el logo haga su apertura al entrar al inicio; abierto,
+	// que ya la hizo: es una sola vez por sesión. Pintando una vez no se anima.
+	Animar  bool
+	abierto bool
+	// avisado: el aviso de versión nueva ya hizo su parpadeo en esta sesión.
+	avisado bool
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
@@ -367,6 +374,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+	}
+	switch msg.(type) {
+	case logoTic, avisoTic:
+		// GUARD -> Los tics del inicio son suyos aunque tenga otra vista
+		// encima (la ayuda): si se perdieran, el logo se quedaría a medias
+		// o el aviso apagado. Si el inicio ya no está, se acaban.
+		for _, v := range a.pila {
+			if inicio, ok := v.(*Inicio); ok {
+				return a, inicio.Actualizar(a, msg)
+			}
+		}
+		return a, nil
 	}
 	return a, a.arriba().Actualizar(a, msg)
 }
@@ -539,6 +558,7 @@ func Ejecutar(f Fuente, vista string) (reabrir bool, err error) {
 		return false, err
 	}
 	a.recorta = true
+	a.Animar = marca.ConColor()
 	_, err = tea.NewProgram(a).Run()
 	return a.Reabrir, err
 }

@@ -6,6 +6,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/samuhlo/nubeiro/internal/marca"
 )
 
 // =============================================================================
@@ -15,12 +18,39 @@ import (
 // qué es, cómo está ahora y su atajo.
 // =============================================================================
 
-// logo con la gramática de medios bloques del de n_ein.
-var logo = []string{
-	"                █                ▀",
-	"█▀▀▀▄   █   █   █▀▀▀▄   ▄▀▀▀▄   ▀█    █▄▀▀▀   ▄▀▀▀▄",
-	"█   █   █   █   █   █   █▀▀▀▀    █    █       █   █",
-	"▀   ▀    ▀▀▀    ▀▀▀▀     ▀▀▀    ▀▀▀   ▀        ▀▀▀",
+// logoTic es un paso de la apertura del logo.
+type logoTic struct{}
+
+// La apertura del logo dura lo que dice la marca, a 25 pasos por segundo.
+const (
+	ticDelLogo  = 40 * time.Millisecond
+	ticsDelLogo = int(marca.Segundos*1000) / 40
+)
+
+// pintarLogo es el logo de la marca en el instante t, línea a línea, con los
+// colores de la pantalla.
+func pintarLogo(t float64) []string {
+	celdas := marca.Celdas(marca.Logo(t))
+	lineas := make([]string, len(celdas))
+	for f, fila := range celdas {
+		var b strings.Builder
+		blancos := 0
+		for _, c := range fila {
+			if c.Glifo == "" {
+				blancos++
+				continue
+			}
+			b.WriteString(strings.Repeat(" ", blancos))
+			blancos = 0
+			estilo := lipgloss.NewStyle().Foreground(lipgloss.Color(c.Tinta))
+			if c.Fondo != "" {
+				estilo = estilo.Background(lipgloss.Color(c.Fondo))
+			}
+			b.WriteString(estilo.Render(c.Glifo))
+		}
+		lineas[f] = b.String()
+	}
+	return lineas
 }
 
 const lema = "el que lleva las nubes"
@@ -41,10 +71,11 @@ type Inicio struct {
 	real    bool
 	version string
 	novedad Novedad
-	// parpadeo cuenta los tics del aviso de versión nueva; avisado, que ya
-	// se arrancó: una versión nueva parpadea una sola vez por inicio abierto.
+	// parpadeo cuenta los tics del aviso de versión nueva mientras parpadea.
 	parpadeo int
-	avisado  bool
+	// abriendo: el logo está haciendo su apertura; pasos, los que lleva.
+	abriendo bool
+	pasos    int
 }
 
 type inicioCargado struct {
@@ -88,6 +119,16 @@ func (v *Inicio) avisoVersion() (hay bool, fila string) {
 	return true, amarilloFuerte("▲ nueva versión "+v.novedad.Version) + gris(" · u actualizar · n novedades")
 }
 
+// avisar arranca el parpadeo del aviso de versión nueva. Es una vez por
+// sesión: al volver al inicio el aviso está ya quieto.
+func (v *Inicio) avisar(a *App) tea.Cmd {
+	if !v.novedad.Hay || a.avisado {
+		return nil
+	}
+	a.avisado, v.parpadeo = true, 0
+	return a.tic(ticDelAviso, avisoTic{})
+}
+
 // entradas es el menú, en el orden de las vistas de arriba (el de tab).
 func (v *Inicio) entradas() []entradaInicio {
 	d := v.datos
@@ -122,12 +163,24 @@ func (v *Inicio) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		v.datos, v.linea, v.real, v.version, v.novedad, v.cargado = m.datos, m.linea, m.real, m.version, m.novedad, true
 		// La versión nueva se pregunta aparte, y solo si lo sabido es viejo:
 		// el inicio no espera a la red.
-		return func() tea.Msg { return novedadMirada{a.F.Novedad(SiHaceFalta)} }
+		mirar := func() tea.Msg { return novedadMirada{a.F.Novedad(SiHaceFalta)} }
+		if !a.Animar || a.abierto {
+			return mirar
+		}
+		// La primera vez que se entra, el logo hace su apertura.
+		a.abierto, v.abriendo, v.pasos = true, true, 0
+		return tea.Batch(mirar, a.tic(ticDelLogo, logoTic{}))
+	case logoTic:
+		if v.pasos++; v.pasos < ticsDelLogo {
+			return a.tic(ticDelLogo, logoTic{})
+		}
+		v.abriendo = false
+		return v.avisar(a)
 	case novedadMirada:
 		v.novedad = m.novedad
-		if v.novedad.Hay && !v.avisado {
-			v.avisado, v.parpadeo = true, 0
-			return a.tic(ticDelAviso, avisoTic{})
+		// Con el logo abriéndose el aviso espera: entra cuando se asienta.
+		if !v.abriendo {
+			return v.avisar(a)
 		}
 	case avisoTic:
 		if v.parpadeo++; v.parpadeo < ticsDelAviso {
@@ -206,23 +259,34 @@ func (v *Inicio) Pintar(a *App) string {
 	fijas := 5
 	if conLogo {
 		fijas = 13
+		// El logo ocupa seis filas: las dos de arriba son de la nube, que
+		// solo pasa en la apertura. Hasta que se asienta, el lema, el
+		// contexto y los avisos dejan su hueco: el menú no se mueve.
+		t := marca.Segundos
+		if v.abriendo {
+			t = float64(v.pasos) * ticDelLogo.Seconds()
+		}
+		margen := strings.Repeat(" ", max((total-marca.Ancho)/2, 0))
+		for _, l := range pintarLogo(t) {
+			if l != "" {
+				l = margen + l
+			}
+			b.WriteString(l + "\n")
+		}
 		b.WriteString("\n")
-		anchoLogo := 0
-		for _, l := range logo {
-			anchoLogo = max(anchoLogo, ancho(l))
+		deja := func(l string) {
+			if v.abriendo {
+				l = ""
+			}
+			b.WriteString(l + "\n")
 		}
-		margen := strings.Repeat(" ", max((total-anchoLogo)/2, 0))
-		for _, l := range logo {
-			b.WriteString(margen + amarillo(l) + "\n")
-		}
-		b.WriteString("\n\n")
-		b.WriteString(centrar(texto(lema), total) + "\n")
-		b.WriteString(centrar(linea, total) + "\n")
+		deja(centrar(texto(lema), total))
+		deja(centrar(linea, total))
 		if aviso != "" {
-			b.WriteString(centrar(amarillo(aviso), total) + "\n")
+			deja(centrar(amarillo(aviso), total))
 		}
 		if hayVersion {
-			b.WriteString(centrar(filaVersion, total) + "\n")
+			deja(centrar(filaVersion, total))
 		}
 	} else {
 		// La misma cabecera que las demás vistas, que acorta el nombre del

@@ -59,7 +59,8 @@ En una terminal lo cuenta paso a paso, como el instalador de n_ein: el logo con 
   listo. ábrelo con nubeiro
 ```
 
-- El título es `INSTALAR`, `ACTUALIZAR` o, en seco, `PLAN`, con `·` en vez de `✓`. `nubeiro actualizar` al día no lleva pasos: `al día. 0.1.0-alpha.6 es la más nueva del canal preview`.
+- El título es `INSTALAR`, `ACTUALIZAR` o, en seco, `PLAN`, con `·` en vez de `✓`. `nubeiro actualizar` al día no lleva más pasos que el doctor, si se pidió: `al día. 0.1.0-alpha.6 es la más nueva del canal preview`.
+- `--doctor` es lo que pasa `install.sh`: el doctor como último paso. No va con `--en-seco`, que no instala nada que mirar. Si la descarga falla no se llega al doctor.
 - Un paso que falla queda con `✗` y el fallo en pocas palabras, y debajo sale su `[ERR]` de siempre; el código de salida no cambia. Lo que el doctor encuentra mal sale bajo su paso y no cambia el código.
 - Solo se escribe hacia delante, salvo durante la apertura del logo. Con `NO_COLOR` o `TERM=dumb` sale lo mismo sin color ni animación.
 - **Sin terminal no hay nada de esto**: salen las filas planas (`[ok]   versión   …`), que son contrato, y con `--doctor`, detrás de una línea en blanco, las de `nubeiro doctor`.
