@@ -23,11 +23,21 @@ type Leer struct {
 
 func (v *Leer) Nombre() string { return "receta" }
 
+// leerCargado trae el documento de la receta.
+type leerCargado struct {
+	origen string
+	ls     []documento.Linea
+}
+
+// Cargar trae el documento como mensaje.
+// MOTIVO -> Ponerlo aquí mismo y devolver nil no repinta: abierta sola, sin
+// tecla de por medio, la receta salía en blanco.
 func (v *Leer) Cargar(a *App) tea.Msg {
-	if v.ls == nil {
-		v.origen, v.ls = v.r.Documento()
+	if v.ls != nil {
+		return leerCargado{v.origen, v.ls}
 	}
-	return nil
+	origen, ls := v.r.Documento()
+	return leerCargado{origen, ls}
 }
 
 // alto es cuántas líneas del documento caben entre la cabecera y el pie.
@@ -36,6 +46,10 @@ func (v *Leer) alto(a *App) int { return max(a.Alto-8, 5) }
 func (v *Leer) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	if e, ok := msg.(editadoMsg); ok {
 		a.Aviso = e.aviso
+		return nil
+	}
+	if c, ok := msg.(leerCargado); ok {
+		v.origen, v.ls = c.origen, c.ls
 		return nil
 	}
 	m, ok := msg.(tea.KeyPressMsg)

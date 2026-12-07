@@ -306,6 +306,8 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 `receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como borrador y la pasa por el mismo validador que `receta comprobar`; si sale con errores, o sin su esquema, su `describe` o el `explica` de algún paso, se la devuelve una vez. Si aun así le falta algo de eso, la receta vale y lo dice (`[--]   le falta   su esquema`). Lo que pediste queda a su lado, en `enunciado.txt`. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
 
+Desde la pantalla es lo mismo sin escribir la orden: en Recetas, `+ receta nueva` (o `n`), «con ia», el nombre, y pegas el enunciado o cuentas qué quieres montar; al acabar se abre la receta para leerla, con su esquema. Ahí mismo, «a mano» la crea desde la plantilla en tu editor.
+
 La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin motor elegido ni `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 
 ## Opciones: personalizar sin abrir archivos

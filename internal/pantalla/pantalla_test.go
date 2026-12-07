@@ -1,6 +1,7 @@
 package pantalla
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -743,6 +744,9 @@ func (f *falsa) TrasEditar(n string) string { return "«" + n + "»: sin errores
 func (f *falsa) QuitarReceta(n string) (string, error) {
 	f.recetasQuitadas = append(f.recetasQuitadas, n)
 	return "«" + n + "» quitada", nil
+}
+func (f *falsa) RecetaConIA(context.Context, string, string) (RecetaEscrita, error) {
+	return RecetaEscrita{}, errors.New("no")
 }
 func (f *falsa) FijarReceta(n string) (string, error) {
 	f.recetasFijadas = append(f.recetasFijadas, n)

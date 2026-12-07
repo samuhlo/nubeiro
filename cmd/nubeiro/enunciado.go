@@ -288,31 +288,44 @@ func aplicarPropuesta(f *valores.Formulario, respuesta string) (buenas []archivo
 }
 
 // leerEnunciado lee el enunciado de un fichero de texto, de un pdf (con
-// pdftotext) o de la entrada.
+// pdftotext) o de la entrada, y escribe el fallo si no puede.
 func (a *app) leerEnunciado(ruta string) (string, int) {
+	texto, err := a.leerEnunciadoDe(ruta)
+	if err != nil {
+		return "", a.informar(err)
+	}
+	return texto, 0
+}
+
+// leerEnunciadoDe es leerEnunciado sin escribir nada: el fallo vuelve, para
+// quien lo cuenta de otra manera (la pantalla).
+func (a *app) leerEnunciadoDe(ruta string) (string, error) {
+	noSeLee := func(pares ...string) error {
+		return &errorOrden{2, "ENUNCIADO_NO_SE_LEE", pares}
+	}
 	if ruta == "-" {
 		datos, err := io.ReadAll(a.ent)
 		if err != nil || strings.TrimSpace(string(datos)) == "" {
-			return "", a.fallo(2, "ENUNCIADO_NO_SE_LEE", "reason", "no ha llegado nada por la entrada")
+			return "", noSeLee("reason", "no ha llegado nada por la entrada")
 		}
-		return string(datos), 0
+		return string(datos), nil
 	}
 	if _, err := os.Stat(ruta); err != nil {
-		return "", a.fallo(2, "ENUNCIADO_NO_SE_LEE", "enunciado", ruta, "reason", err.Error())
+		return "", noSeLee("enunciado", ruta, "reason", err.Error())
 	}
 	if strings.EqualFold(filepath.Ext(ruta), ".pdf") {
 		if !a.tiene("pdftotext") {
-			return "", a.fallo(2, "ENUNCIADO_NO_SE_LEE", "enunciado", ruta, "reason", "para leer un pdf hace falta pdftotext (poppler); o pásalo a texto y dame el .txt")
+			return "", noSeLee("enunciado", ruta, "reason", "para leer un pdf hace falta pdftotext (poppler); o pásalo a texto y dame el .txt")
 		}
 		r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: []string{"pdftotext", "-layout", ruta, "-"}})
 		if err != nil || r.Codigo != 0 {
-			return "", a.fallo(2, "ENUNCIADO_NO_SE_LEE", "enunciado", ruta, "reason", "pdftotext no ha podido leerlo")
+			return "", noSeLee("enunciado", ruta, "reason", "pdftotext no ha podido leerlo")
 		}
-		return string(r.Salida), 0
+		return string(r.Salida), nil
 	}
 	datos, err := os.ReadFile(ruta)
 	if err != nil {
-		return "", a.fallo(2, "ENUNCIADO_NO_SE_LEE", "enunciado", ruta, "reason", err.Error())
+		return "", noSeLee("enunciado", ruta, "reason", err.Error())
 	}
-	return string(datos), 0
+	return string(datos), nil
 }

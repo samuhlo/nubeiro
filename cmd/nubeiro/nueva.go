@@ -192,6 +192,12 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 			h.Avisos, h.Corregida = a.avisosDeReceta(nombre), true
 			h.Faltas, _ = a.faltasDeReceta(nombre)
 		}
+		// GUARD -> Quien dejó de esperar a mitad no quiere lo que quedó de la
+		// primera vuelta: sin esto, volver a pedirla diría que ya existe.
+		if ctx.Err() != nil {
+			os.RemoveAll(h.Dir)
+			return recetaHecha{}, &errorOrden{1, "CANCELADO", []string{"reason", "se dejó de esperar a la ia"}}
+		}
 	}
 	return h, nil
 }

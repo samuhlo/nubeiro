@@ -9,6 +9,7 @@
 package pantalla
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os/exec"
@@ -75,6 +76,10 @@ type Fuente interface {
 	// hecho.
 	QuitarReceta(nombre string) (aviso string, err error)
 	FijarReceta(nombre string) (aviso string, err error)
+	// RecetaConIA le pide a la ia la receta que monta lo que dice el texto
+	// (un enunciado pegado, una descripción o la ruta de un fichero con él)
+	// y la deja como borrador con ese nombre. Tarda; cancelar ctx la corta.
+	RecetaConIA(ctx context.Context, nombre, texto string) (RecetaEscrita, error)
 	// Entrar da la orden de ssh para entrar en un recurso (suelta la
 	// terminal) y cómo se enseña.
 	Entrar(region, id string) (*exec.Cmd, string, error)

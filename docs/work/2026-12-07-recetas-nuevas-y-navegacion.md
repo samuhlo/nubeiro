@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
 Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
-Siguiente: T7.
+Siguiente: T8.
 
 ## Pedidos
 
@@ -40,7 +40,7 @@ Siguiente: T7.
 - [x] T4 · Flechas para ir y volver — `TestLasFlechasVanYVuelven` (inicio → recetas → valores → plan y vuelta; en el plan `→` no crea; en el inicio `←` no sale) y `TestLasFlechasNoHacenMasQueNavegar` (`←` vuelve desde las nueve vistas; `→` no usa un contexto; inertes en el buscador).
 - [x] T5 · La receta de la IA trae esquema y explicación — `TestLaRecetaDeLaIATraeEsquemaYExplicacion` (sin esquema ni `explica`, se le devuelve y queda con ellos; el enunciado se guarda) y `TestLaRecetaDeLaIAQueSigueSinEsquemaLoDice`; las tres pruebas de `receta nueva --desde` siguen igual. Falta la generación de verdad con el motor elegido: va con T7.
 - [x] T6 · Borradores: quitar y fijar — pruebas de las órdenes (`borrador_test.go`: nace borrador y se fija, quitar una propia y la copia de una de serie, negarse con una de serie y con una ejecución sin limpiar, editar no fija), del catálogo (`TestLosBorradoresSeLeenConLasRecetas`) y de la pantalla (`TestLosBorradoresVanArribaYSeFijanOSeQuitan`). El repaso, con el binario en un hogar vacío, encontró que un borrador que no se lee no se podía quitar: arreglado (`TestQuitarUnBorradorQueNoSeUsa`). La skill no nombra estas órdenes y no cambia; decisión en ADR 0009.
-- [ ] T7 · «Receta nueva» a la vista, a mano o con IA — la entrada destacada, la elección, el cuadro para pegar o escribir, el indicador y la receta abierta al acabar. Pedidos: 2, 4. Blocked by: T5, T6.
+- [x] T7 · «Receta nueva» a la vista, a mano o con IA — pruebas de la pantalla (`nueva_test.go`: la entrada y la elección, a mano, con ia desde un pegado, cuando no sale, cancelar, lo que no se lee) y con la fuente de verdad (`TestRecetaNuevaConIAEnPantalla`, `TestLaPantallaPideUnaRecetaALaIA`). En tmux, con el motor de verdad (claude por n_ein) y la configuración aparte: un enunciado de SQS pegado dio en 140 s una receta «corregida una vez · sin errores · sin avisos», con su esquema y el `explica` de sus seis pasos, que pasa `receta comprobar` y sale en seco con el `aws` de mentira. No se ha lanzado en una cuenta.
 - [ ] T8 · El editor es siempre nvim, y en herdr en otra pestaña — desde la pantalla y desde el modo plano, con `terminal.md` y la guía. Pedidos: 8. Blocked by: none.
 
 ## Registro
@@ -48,3 +48,4 @@ Siguiente: T7.
 - 2026-12-07 · Pedido original: «Buscar va lentisimo en recetas. En las opciones de recetas deberias destacar de alguna forma para crear nueva y ahi seleccionar a mano o con IA. Las hechas con IA deberian tener su esquema y su explicacion tambien. En estas, seria un buen sitio donde poder pegar un enunciado y que sacara la receta, o que le explique lo que quiero hacer con mis palabras, y monte una receta.  Deberia poder borrarse las recetas creadas o fijarlas para queden en el catalogo si me gustan ( tengo ahi dos de prueba que no pintan nada ). El logo aparece antes, desparece y hace la animacion, tanto en el instalador como en la app. Las flechas, izquierda / derecha deberian servir para navegar tambien de adelante a atras ( mas comodo que solo tener esc para ir para atras ). Haz un plan para agregar todas estas feats»
 - 2026-12-07 · De las dos recetas de prueba, `prueba-t38` no tiene `esquema`: el validador lo da por aviso y por eso la vuelta de corrección no lo pidió.
 - 2026-12-07 · Samu: «1 Tu propuesta. 2 en nubeiro actualizar. Tambien ya de paso que estas, que nubeiro si abre el editor, que siempre abra el nvim ( si estoy en herdr, que me abra otra pestaña para editar el archivo ). Esto ya deberia ser por defecto, pero tenia cambiado el editor y me salto vscode, y no quiero que pase por error esto.» Cierra «fijar», sitúa el logo del instalador y añade el pedido 8 con T8.
+- 2026-12-07 · Verlo en tmux encontró dos cosas que las pruebas no veían: al pegar, la terminal manda los saltos como retornos de carro (el enunciado quedaba en una línea), y `Leer` cargaba su documento sin mensaje, así que abierta sola salía en blanco hasta pulsar una tecla. Las dos tienen ya su prueba.

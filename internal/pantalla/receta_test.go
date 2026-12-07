@@ -181,14 +181,14 @@ func TestRecetasUnaVez(t *testing.T) {
 
   // 002  RECETAS · por tema
 
-    redes                  │  RED PÚBLICA Y PRIVADA                              VPC · EC2
-  ▸ red pública y privada  │  MP5163 · laboratorio VPC en 9 pasos
-    peering entre dos vpc  │
-    cómputo                │  internet ── igw ── pública ── privada
-    servidor web           │                     ec2        ec2
-    varios                 │
-    una mía                │  una vpc con una subred que sale a internet y otra que no, y
-                           │  una máquina en cada una.
+    + receta nueva         │  RED PÚBLICA Y PRIVADA                              VPC · EC2
+    redes                  │  MP5163 · laboratorio VPC en 9 pasos
+  ▸ red pública y privada  │
+    peering entre dos vpc  │  internet ── igw ── pública ── privada
+    cómputo                │                     ec2        ec2
+    servidor web           │
+    varios                 │  una vpc con una subred que sale a internet y otra que no, y
+    una mía                │  una máquina en cada una.
                            │
                            │  pasos      9
                            │  variantes  lab-9-pasos, practica-2-5
@@ -789,17 +789,10 @@ func TestEditarYNuevaDesdeLaLista(t *testing.T) {
 	if !strings.Contains(pantalla(a), "copia propia en ~/x · «red»: sin errores · sin avisos") {
 		t.Errorf("aviso tras editar:\n%s", pantalla(a))
 	}
+	// «n» abre la receta nueva (016): pedir el nombre y lanzar el editor es
+	// de esa vista (TestRecetaNuevaAMano).
 	teclaTodo(a, "n")
-	for _, l := range []string{"m", "i", "a"} {
-		teclaTodo(a, l)
-	}
-	if !strings.Contains(pantalla(a), "nombre de la receta nueva: mia") {
-		t.Errorf("nueva:\n%s", pantalla(a))
-	}
-	_, cmd = a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if cmd == nil {
-		t.Error("enter lanza el editor con la receta nueva")
-	}
+	contiene(t, pantalla(a), "// 016  RECETA NUEVA")
 }
 
 // La ficha de una ejecución dice con qué variante se hizo y qué valores

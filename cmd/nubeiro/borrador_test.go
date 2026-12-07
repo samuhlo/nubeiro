@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -211,5 +212,57 @@ func TestQuitarUnBorradorQueNoSeUsa(t *testing.T) {
 	os.MkdirAll(fuera, 0o700)
 	if sale := p.correr("receta", "quitar", "../piezas"); sale != 1 || !existe(fuera) {
 		t.Errorf("quitar ../piezas: %d\n%s", sale, p.err)
+	}
+}
+
+// La pantalla pide una receta a la ia por el mismo camino que el modo plano:
+// queda de borrador y dice cómo quedó. El texto puede ser la ruta de un
+// fichero con el enunciado.
+func TestLaPantallaPideUnaRecetaALaIA(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	conAgente(t, p)
+	p.responde(lineaAgente, recetaDelAgente)
+	f := &fuente{a: p.app}
+	enunciado := filepath.Join(p.home, "practica.txt")
+	if err := os.WriteFile(enunciado, []byte("Práctica 7: una vpc con su nombre\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := f.RecetaConIA(context.Background(), "mi-red", "~/practica.txt")
+	if err != nil || r.Rota || !strings.HasPrefix(r.Aviso, "«mi-red» escrita · sin errores · ") {
+		t.Fatalf("receta con ia: %+v %v", r, err)
+	}
+	if !strings.Contains(p.doble.Entradas[lineaAgente], "Práctica 7: una vpc con su nombre") {
+		t.Error("al agente no le llega lo que dice el fichero")
+	}
+	if !existe(filepath.Join(p.rutas.Config, "aws", "borradores", "mi-red", "receta.yaml")) {
+		t.Error("no queda de borrador")
+	}
+	// Nada se escribe en la salida: lo cuenta la pantalla.
+	if p.sal.String()+p.err.String() != "" {
+		t.Errorf("salida: %q %q", p.sal, p.err)
+	}
+	if _, err := f.RecetaConIA(context.Background(), "mi-red", "otra cosa"); err == nil || !strings.Contains(err.Error(), "ya hay una receta «mi-red»") {
+		t.Errorf("no pisa la que ya está: %v", err)
+	}
+
+	// Lo que no se lee como receta se dice, y se puede quitar.
+	p.responde(lineaAgente, "no sé hacer eso: [")
+	r, err = f.RecetaConIA(context.Background(), "rota", "algo raro")
+	if err != nil || !r.Rota || !strings.HasPrefix(r.Aviso, "«rota» no se lee: ") {
+		t.Fatalf("rota: %+v %v", r, err)
+	}
+	if aviso, err := f.QuitarReceta("rota"); err != nil || aviso != "«rota» quitada · no se usaba" {
+		t.Errorf("quitar la rota: %q %v", aviso, err)
+	}
+
+	// Si se deja de esperar, no queda nada escrito.
+	ctx, cancelar := context.WithCancel(context.Background())
+	cancelar()
+	if _, err := f.RecetaConIA(ctx, "otra", "una vpc"); err == nil || err.Error() != "se dejó de esperar a la ia" {
+		t.Errorf("cancelada: %v", err)
+	}
+	if existe(filepath.Join(p.rutas.Config, "aws", "borradores", "otra")) {
+		t.Error("una petición cancelada deja su carpeta")
 	}
 }
