@@ -1,9 +1,9 @@
 # nubeiro · repositorio, instalador y primera alpha
 
-Estado: activo · Rama: distribucion (integrada en `main` con la PR #1; T15 irá en su propia rama) · Tests: `scripts/check.sh` y `scripts/installer-e2e.sh`
+Estado: cerrado · Rama: distribucion (integrada en `main` con la PR #1; T15, en `ensayo-lab`) · Tests: `scripts/check.sh` y `scripts/installer-e2e.sh`
 Autorización: implementación del plan (Samu, 2026-12-06: «1 publico 2 lo que recomiendes 3 lo que recomiendes 4 lo que recomiendes […] Hazlo») y, el mismo día, «Integra y publica».
 Objetivo: nubeiro como producto instalable igual que n_ein: repositorio en GitHub, versiones y canales, instalador comprobado en sistemas limpios, README y documentación con el estilo de la casa, y la `0.1.0-alpha.1` publicada.
-Siguiente: T15, el aviso de versión nueva, para la `0.1.0-alpha.2`. Al prepararla, `VERSION` y `bootstrap_tag` de `install.sh` cambian juntos.
+Siguiente: nada de este trabajo. T15 sale en la 0.1.0-alpha.5.
 
 Referencia: n_ein (`install.sh`, `docs/11-distribucion.md`, `.github/workflows/{check,candidate,release,publish}.yml`, `scripts/installer-e2e.sh`). Trabajo de v1, que sigue abierto por su lado: `docs/work/2026-12-04-nubeiro-v1.md`.
 
@@ -61,7 +61,7 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - [x] T12 · Publicación — run 47641693834 del tag `v0.1.0-alpha.1`: la matriz entera, `publish` y `pages` en verde; la release salió como prerelease y no como `latest`, con cinco adjuntos.
 - [x] T13 · Candidata — PR #1 integrada en `main` (`cea3165`) con sus cinco comprobaciones en verde, tras la revisión y sus correcciones. El recorrido en el Omarchy de Samu se hace ya con la versión publicada.
 - [x] T14 · `0.1.0-alpha.1` — https://github.com/samuhlo/nubeiro/releases/tag/v0.1.0-alpha.1; `curl -fsSL https://samuhlo.github.io/nubeiro/install.sh | bash` instala la `0.1.0-alpha.1` en un hogar vacío de Omarchy y en un contenedor limpio de Arch con usuario sin privilegios (allí `doctor` dice que falta AWS CLI y la instalación termina bien); `gh attestation verify` acepta el binario, firmado por `publish.yml@refs/tags/v0.1.0-alpha.1`. Falta instalarla en el hogar real de Samu: lo hace él.
-- [ ] T15 · Aviso de versión nueva — la portada y `doctor` consultan las releases del canal sin bloquear, con caché de seis horas, y ofrecen actualizar. No salió en la alpha.2, que se dedicó al instalador de AWS CLI y a la pantalla; queda para la siguiente. Blocked by: T14.
+- [x] T15 · Aviso de versión nueva — la portada lo hace desde la 0.1.0-alpha.4 (el actualizador de `docs/work/closed/2026-12-06-opciones-e-ia.md`, T12: inicio y vista de sistema, con lo apuntado seis horas). Faltaba `doctor`: `go test ./cmd/nubeiro -run "TestDoctorDiceSiHay|TestDoctorSinInstalador"` contra un servidor de releases de prueba: lleva la fila `actualizaciones`, mira el canal solo si lo apuntado ha caducado, dice `0.1.0-alpha.4 disponible · ponla con: nubeiro actualizar` sin contarlo como fallo, y con `mirar_versiones: no` no sale a la red.
 
 ## Registro
 
@@ -71,3 +71,5 @@ Orden de dependencia. De T2 a T7 no sale nada de este equipo.
 - 2026-12-06 · Revisión propia antes de la candidata: `--canal` con `--version` se ignoraba en silencio, `desinstalar --todo` borraba lo del usuario sin confirmar, bajar a una versión concreta sacaba de preview y `docs/design/` describía órdenes y carpetas de antes. Corregido en `5df1b93`.
 - 2026-12-06 · Sin comprobar hasta que exista un tag: `release.yml`, `publish.yml`, la procedencia firmada y el despliegue de Pages. No hay forma de ensayarlos sin publicar.
 - 2026-12-06 · Samu: «Integra y publica». Publicada la `0.1.0-alpha.1`. Dependabot abrió las PR #2 a #6 con subidas de versión mayor de acciones; cuatro de ellas (attest, configure-pages, upload-pages-artifact, deploy-pages) solo se ejercitan al publicar, así que su comprobación en verde no las prueba.
+- 2026-12-07 · Samu: «Soluciona lo pendiente y sacamos la alpha.5». T15 se cierra con la fila de `doctor`. Las PR #2 a #6 de Dependabot se integran después de publicar la alpha.5 y no antes: cuatro solo se ejercitan al publicar, y la versión que hace falta para los exámenes sale con las acciones ya probadas.
+- Resultado: los pedidos hechos. nubeiro se instala con una orden, se actualiza y se vuelve atrás; cada versión sale con su matriz, sus sumas y su procedencia. Comprobación final: `scripts/check.sh`, `scripts/installer-e2e.sh` y la publicación de cada alpha.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/samuhlo/nubeiro/internal/doctor"
+	"github.com/samuhlo/nubeiro/internal/pantalla"
 	"github.com/samuhlo/nubeiro/internal/plano"
 )
 
@@ -26,6 +27,7 @@ func (a *app) doctor() int {
 	}
 
 	filas = append(filas, a.doctorIA()...)
+	filas = append(filas, a.doctorVersiones()...)
 
 	fmt.Fprintln(a.sal, "nubeiro · doctor · "+version)
 	salida := make([]plano.Fila, len(filas))
@@ -37,6 +39,25 @@ func (a *app) doctor() int {
 		return 1
 	}
 	return 0
+}
+
+// doctorVersiones es la fila del doctor sobre las versiones del canal: si hay
+// una más nueva y cómo ponerla. Mira el canal como la pantalla: lo apuntado
+// vale unas horas y, si hay que preguntar, espera poco. Sin instalación del
+// instalador no hay nada que decir; que haya versión nueva no es un fallo.
+func (a *app) doctorVersiones() []doctor.Fila {
+	n := a.mirarNovedad(pantalla.SiHaceFalta)
+	if n.Texto == "" {
+		return nil
+	}
+	f := doctor.Fila{Estado: doctor.Desconocido, Clave: "actualizaciones", Valor: n.Texto, Origen: "canal " + n.Canal}
+	switch {
+	case n.Hay:
+		f.Valor += " · ponla con: nubeiro actualizar"
+	case n.Sabe:
+		f.Estado = doctor.Bien
+	}
+	return []doctor.Fila{f}
 }
 
 func filaPlana(f doctor.Fila) plano.Fila {

@@ -60,6 +60,7 @@ La pantalla dice si hay versión nueva y la pone en uso sin salir a escribir la 
 - **Hacer.** `u` suelta la terminal y lanza `nubeiro actualizar`; `a`, `nubeiro volver`. Si al volver la versión en uso es otra y este proceso es el nubeiro instalado, sale y se lanza en su lugar el enlace `~/.local/bin/nubeiro -vista sistema`: se sigue ya en la versión nueva. Un nubeiro lanzado desde otro sitio (el de desarrollo) no se cambia por el instalado.
 - **Apagarlo.** `mirar_versiones: no` en las preferencias (o `nubeiro opciones mirar_versiones no`): no se pregunta al abrir; `r`, `u` y las órdenes siguen valiendo.
 - Sin instalación del instalador no hay nada que mirar ni fila. Pintando una vez (`-once`, sin terminal) y en modo plano nunca se pregunta: sale solo lo apuntado.
+- **`nubeiro doctor` es la excepción en modo plano.** Lleva la fila `actualizaciones` y mira el canal con las mismas reglas que la pantalla: lo apuntado vale seis horas, pregunta solo si hace falta y espera cuatro segundos como mucho. Con una versión más nueva dice `0.1.0-alpha.5 disponible · ponla con: nubeiro actualizar`, sin contarlo como fallo; al día, cuándo se miró. Respeta `mirar_versiones`.
 
 ### AWS CLI
 

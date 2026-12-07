@@ -150,3 +150,47 @@ func TestVolverYReabrirDesdeLaVista(t *testing.T) {
 		t.Errorf("reabrir: %v %v", lanzado, err)
 	}
 }
+
+// Lo que el trabajo de distribución dejó pendiente: el doctor también dice
+// si hay una versión más nueva, mirando el canal como la pantalla.
+func TestDoctorDiceSiHayVersionNueva(t *testing.T) {
+	p, pub := pruebaEntrega(t, "0.1.0-alpha.3")
+	ahora := time.Date(2026, 12, 6, 10, 42, 0, 0, time.UTC)
+	p.ahora = func() time.Time { return ahora }
+	if codigo := p.correr("instalar", "--solo-nubeiro"); codigo != 0 {
+		t.Fatalf("instalar: %s", p.err)
+	}
+	p.correr("doctor")
+	if !strings.Contains(p.sal.String(), "[ok]   actualizaciones   al día · mirado hoy 10:42") || !strings.Contains(p.sal.String(), "[canal preview]") {
+		t.Errorf("al día:\n%s", p.sal)
+	}
+	// Sale otra: lo apuntado vale seis horas, y pasadas se vuelve a mirar.
+	pub.Publicar("0.1.0-alpha.4")
+	ahora = ahora.Add(7 * time.Hour)
+	codigo := p.correr("doctor")
+	if !strings.Contains(p.sal.String(), "[--]   actualizaciones   0.1.0-alpha.4 disponible · ponla con: nubeiro actualizar") {
+		t.Errorf("con versión nueva:\n%s", p.sal)
+	}
+	// Que haya una versión nueva no es un fallo del equipo.
+	if strings.Contains(p.err.String(), "actualizaciones") {
+		t.Errorf("código %d, errores:\n%s", codigo, p.err)
+	}
+	// Con mirar_versiones a no, no se sale a la red y se dice.
+	if codigo := p.correr("opciones", "mirar_versiones", "no"); codigo != 0 {
+		t.Fatalf("opciones: %s", p.err)
+	}
+	ahora = ahora.Add(7 * time.Hour)
+	p.entrega.Cliente = nil // si preguntara, reventaría
+	p.correr("doctor")
+	if !strings.Contains(p.sal.String(), "[--]   actualizaciones   no se mira: mirar_versiones está en «no»") {
+		t.Errorf("apagado:\n%s", p.sal)
+	}
+}
+
+func TestDoctorSinInstaladorNoHablaDeVersiones(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.correr("doctor")
+	if strings.Contains(p.sal.String(), "actualizaciones") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+}
