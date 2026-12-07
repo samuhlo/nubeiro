@@ -42,11 +42,13 @@ func (a *app) doctor() int {
 }
 
 // doctorVersiones es la fila del doctor sobre las versiones del canal: si hay
-// una más nueva y cómo ponerla. Mira el canal como la pantalla: lo apuntado
-// vale unas horas y, si hay que preguntar, espera poco. Sin instalación del
-// instalador no hay nada que decir; que haya versión nueva no es un fallo.
+// una más nueva y cómo ponerla. Usa lo que la pantalla apuntó si aún vale y,
+// si no, pregunta al canal esperando poco. Sin instalación del instalador no
+// hay nada que decir; que haya versión nueva no es un fallo.
+// GUARD -> El doctor solo mira: lo que pregunta no lo apunta. El instalador
+// lo lanza al terminar, y no toca nada de quien usa nubeiro.
 func (a *app) doctorVersiones() []doctor.Fila {
-	n := a.mirarNovedad(pantalla.SiHaceFalta)
+	n := a.mirarNovedadCon(pantalla.SiHaceFalta, false)
 	if n.Texto == "" {
 		return nil
 	}

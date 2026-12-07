@@ -60,6 +60,12 @@ func (a *app) novedadApuntada(e entrega.Estado) (novedad, bool) {
 // mirarNovedad dice lo que se sabe de las versiones del canal. Según cómo se
 // pida, pregunta o no: lo sabido nunca sale a la red.
 func (a *app) mirarNovedad(como pantalla.Mirar) pantalla.Novedad {
+	return a.mirarNovedadCon(como, true)
+}
+
+// mirarNovedadCon es mirarNovedad; sin apuntar, lo que se pregunta no se
+// guarda: es como mira el doctor, que no escribe nada.
+func (a *app) mirarNovedadCon(como pantalla.Mirar, apuntar bool) pantalla.Novedad {
 	if a.entrega == nil {
 		return pantalla.Novedad{}
 	}
@@ -93,7 +99,7 @@ func (a *app) mirarNovedad(como pantalla.Mirar) pantalla.Novedad {
 	}
 	// GUARD -> Si no se puede apuntar se pregunta otra vez la próxima; no es
 	// motivo para dejar de decir lo que se acaba de saber.
-	if datos, err := json.Marshal(n); err == nil {
+	if datos, err := json.Marshal(n); err == nil && apuntar {
 		if os.MkdirAll(a.rutas.Estado, 0o700) == nil {
 			_ = os.WriteFile(a.rutaNovedad(), append(datos, '\n'), 0o600)
 		}

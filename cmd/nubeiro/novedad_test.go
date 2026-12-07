@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -164,9 +165,12 @@ func TestDoctorDiceSiHayVersionNueva(t *testing.T) {
 	if !strings.Contains(p.sal.String(), "[ok]   actualizaciones   al día · mirado hoy 10:42") || !strings.Contains(p.sal.String(), "[canal preview]") {
 		t.Errorf("al día:\n%s", p.sal)
 	}
-	// Sale otra: lo apuntado vale seis horas, y pasadas se vuelve a mirar.
+	// El doctor solo mira: lo que pregunta no lo deja apuntado.
+	if _, err := os.Stat(p.rutaNovedad()); !os.IsNotExist(err) {
+		t.Errorf("el doctor ha escrito %s", p.rutaNovedad())
+	}
+	// Sale otra, y el doctor la ve.
 	pub.Publicar("0.1.0-alpha.4")
-	ahora = ahora.Add(7 * time.Hour)
 	codigo := p.correr("doctor")
 	if !strings.Contains(p.sal.String(), "[--]   actualizaciones   0.1.0-alpha.4 disponible · ponla con: nubeiro actualizar") {
 		t.Errorf("con versión nueva:\n%s", p.sal)
@@ -179,7 +183,6 @@ func TestDoctorDiceSiHayVersionNueva(t *testing.T) {
 	if codigo := p.correr("opciones", "mirar_versiones", "no"); codigo != 0 {
 		t.Fatalf("opciones: %s", p.err)
 	}
-	ahora = ahora.Add(7 * time.Hour)
 	p.entrega.Cliente = nil // si preguntara, reventaría
 	p.correr("doctor")
 	if !strings.Contains(p.sal.String(), "[--]   actualizaciones   no se mira: mirar_versiones está en «no»") {
