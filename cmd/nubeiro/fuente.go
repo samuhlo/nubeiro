@@ -394,6 +394,7 @@ func (f *fuente) OrdenSistema(que string) (*exec.Cmd, error) {
 		if e, hay, err := f.a.entrega.Estado(); err == nil && hay {
 			f.versionAlLanzar = e.Version
 		}
+	case "novedades":
 	default:
 		return nil, errors.New("no sé hacer «" + que + "» desde aquí")
 	}

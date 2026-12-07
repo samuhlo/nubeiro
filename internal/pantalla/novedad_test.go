@@ -1,6 +1,7 @@
 package pantalla
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,7 +18,7 @@ func TestSistemaDiceSiHayVersionNuevaYActualizaDesdeDentro(t *testing.T) {
 	contiene(t, pantalla(a),
 		"  ✓ nubeiro           0.1.0-alpha.3 · canal preview · anterior 0.1.0-alpha.2   [~/.local/share/nubeiro]\n",
 		"  · actualizaciones   0.1.0-alpha.4 disponible · u para actualizar             [canal preview]\n",
-		"  r repetir · u actualizar a 0.1.0-alpha.4 · a volver a 0.1.0-alpha.2 · esc inicio · q salir\n")
+		"  r repetir · u actualizar a 0.1.0-alpha.4 · n novedades · a volver a 0.1.0-alpha.2 · esc inicio · q salir\n")
 	// Al abrir se mira si hace falta; r mira ahora.
 	if len(f.miradas) != 2 || f.miradas[0] != LoSabido || f.miradas[1] != SiHaceFalta {
 		t.Errorf("miradas: %v", f.miradas)
@@ -76,16 +77,83 @@ func TestSistemaAlDiaSinRedYSinInstalador(t *testing.T) {
 func TestElInicioAvisaDeLaVersionNueva(t *testing.T) {
 	f := instalada(Novedad{Sabe: true, Hay: true, Version: "0.1.0-alpha.4", Canal: "preview", Texto: "0.1.0-alpha.4 disponible"})
 	a := abrir(t, f, "inicio")
-	contiene(t, pantalla(a), "nubeiro 0.1.0-alpha.4 disponible · s para actualizar", "    s  Sistema       hay 0.1.0-alpha.4")
-	// Lo que falta para trabajar va antes que una versión nueva.
+	contiene(t, pantalla(a), "▲ nueva versión 0.1.0-alpha.4 · u actualizar · n novedades\n", "    s  Sistema       hay 0.1.0-alpha.4")
+	// Se atiende desde el inicio: n enseña las notas y u actualiza.
+	tecla(a, "n")
+	tecla(a, "u")
+	if !slices.Equal(f.sistema, []string{"novedades", "actualizar"}) {
+		t.Errorf("lanzado desde el inicio: %v", f.sistema)
+	}
+	// Si al volver la versión en uso es otra, se sale para abrir la nueva.
+	f.reabrir = true
+	if _, cmd := a.Update(sistemaHecho{}); cmd == nil || !a.Reabrir {
+		t.Error("tras actualizar desde el inicio no se reabre")
+	}
+	// Lo que falta para trabajar y la versión nueva son dos avisos: salen los dos.
 	f.falta = "aws"
 	a = abrir(t, f, "inicio")
-	if p := pantalla(a); !strings.Contains(p, "falta aws cli · s para instalarlo") || strings.Contains(p, "disponible · s para actualizar") {
-		t.Errorf("con aws sin instalar:\n%s", p)
-	}
-	// Al día o sin saber, el inicio no dice nada.
-	a = abrir(t, instalada(Novedad{Sabe: true, Version: "0.1.0-alpha.3", Texto: "al día"}), "inicio")
-	if p := pantalla(a); strings.Contains(p, "disponible") || !strings.Contains(p, "    s  Sistema       listo") {
+	contiene(t, pantalla(a), "falta aws cli · s para instalarlo", "▲ nueva versión 0.1.0-alpha.4 · u actualizar · n novedades")
+	// En una terminal alta, con logo, el aviso va centrado bajo el contexto.
+	f.falta = ""
+	a = abrir(t, f, "inicio")
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	contiene(t, pantalla(a), "el que lleva las nubes", "\n           ▲ nueva versión 0.1.0-alpha.4 · u actualizar · n novedades\n")
+	// Al día o sin saber, el inicio no dice nada, y u y n no lanzan nada.
+	g := instalada(Novedad{Sabe: true, Version: "0.1.0-alpha.3", Texto: "al día"})
+	a = abrir(t, g, "inicio")
+	if p := pantalla(a); strings.Contains(p, "nueva versión") || !strings.Contains(p, "    s  Sistema       listo") {
 		t.Errorf("al día:\n%s", p)
+	}
+	tecla(a, "u")
+	tecla(a, "n")
+	if len(g.sistema) != 0 {
+		t.Errorf("al día se lanzó %v", g.sistema)
+	}
+}
+
+func TestElAvisoDeVersionParpadeaDosVecesYSeQueda(t *testing.T) {
+	f := instalada(Novedad{Sabe: true, Hay: true, Version: "0.1.0-alpha.4", Canal: "preview", Texto: "0.1.0-alpha.4 disponible"})
+	a, err := Nueva(f, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Tic = ticYa
+	_, cmd := a.Update(a.Init()())
+	_, cmd = a.Update(cmd())
+	lineas := strings.Count(pantalla(a), "\n")
+	for i, quiere := range []bool{true, false, true, false, true} {
+		p := pantalla(a)
+		if visto := strings.Contains(p, "▲ nueva versión"); visto != quiere {
+			t.Errorf("tic %d: visto %v, quiere %v", i, visto, quiere)
+		}
+		// Apagado deja su hueco: el menú no se mueve.
+		if n := strings.Count(p, "\n"); n != lineas {
+			t.Errorf("tic %d: %d líneas, antes %d", i, n, lineas)
+		}
+		if i < 4 {
+			if cmd == nil {
+				t.Fatalf("tic %d: el parpadeo se paró antes de tiempo", i)
+			}
+			_, cmd = a.Update(cmd())
+		}
+	}
+	if cmd != nil {
+		t.Error("el aviso sigue parpadeando: tenía que quedarse")
+	}
+}
+
+func TestSistemaEnsenaLasNovedades(t *testing.T) {
+	f := instalada(Novedad{Sabe: true, Hay: true, Version: "0.1.0-alpha.4", Canal: "preview", Texto: "0.1.0-alpha.4 disponible"})
+	a := abrir(t, f, "sistema")
+	contiene(t, pantalla(a), "u actualizar a 0.1.0-alpha.4 · n novedades")
+	tecla(a, "n")
+	if !slices.Equal(f.sistema, []string{"novedades"}) {
+		t.Errorf("n en sistema: %v", f.sistema)
+	}
+	g := instalada(Novedad{Sabe: true, Version: "0.1.0-alpha.3", Texto: "al día"})
+	a = abrir(t, g, "sistema")
+	tecla(a, "n")
+	if len(g.sistema) != 0 || !strings.Contains(pantalla(a), "no hay ninguna versión nueva") {
+		t.Errorf("n al día: %v\n%s", g.sistema, pantalla(a))
 	}
 }

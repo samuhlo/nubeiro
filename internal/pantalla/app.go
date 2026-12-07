@@ -13,6 +13,7 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -218,6 +219,9 @@ type App struct {
 	// Reabrir queda puesto al salir porque la versión en uso cambió desde la
 	// vista de sistema: quien abrió la pantalla lanza la nueva.
 	Reabrir bool
+	// Tic, si está, hace de reloj de los avisos y las animaciones: las
+	// pruebas lo ponen para no esperar.
+	Tic func(time.Duration, tea.Msg) tea.Cmd
 }
 
 // Nueva monta la pantalla en una vista: inicio, contexto.
@@ -299,6 +303,25 @@ func (a *App) Cambiar(nombre string) tea.Cmd {
 	}
 	a.pila = []Vista{v}
 	return func() tea.Msg { return v.Cargar(a) }
+}
+
+// tic manda un mensaje pasado ese rato. Las pruebas ponen Tic para no esperar.
+func (a *App) tic(d time.Duration, msg tea.Msg) tea.Cmd {
+	if a.Tic != nil {
+		return a.Tic(d, msg)
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg { return msg })
+}
+
+// lanzarSistema suelta la terminal y lanza una orden de nubeiro sobre el
+// equipo (actualizar, novedades…); al volver llega sistemaHecho.
+func (a *App) lanzarSistema(que string) tea.Cmd {
+	cmd, err := a.F.OrdenSistema(que)
+	if err != nil {
+		a.Aviso = err.Error()
+		return nil
+	}
+	return tea.ExecProcess(cmd, func(error) tea.Msg { return sistemaHecho{} })
 }
 
 func (a *App) Init() tea.Cmd {

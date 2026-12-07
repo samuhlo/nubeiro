@@ -28,6 +28,7 @@ type Publicado struct {
 	Binarios map[string][]byte // por nombre de adjunto
 	Sumas    map[string]string // suma torcida para un adjunto
 	Estado   int               // si no es 0, la API contesta con este código
+	Notas    map[string]string // el cuerpo de la release de una versión
 
 	srv       *httptest.Server
 	versiones []string
@@ -36,7 +37,7 @@ type Publicado struct {
 // Nuevo arranca el servidor con esas versiones publicadas.
 func Nuevo(t *testing.T, versiones ...string) *Publicado {
 	t.Helper()
-	p := &Publicado{Binarios: map[string][]byte{}, Sumas: map[string]string{}}
+	p := &Publicado{Binarios: map[string][]byte{}, Sumas: map[string]string{}, Notas: map[string]string{}}
 	p.srv = httptest.NewServer(http.HandlerFunc(p.servir))
 	t.Cleanup(p.srv.Close)
 	p.URL = p.srv.URL
@@ -80,7 +81,7 @@ func (p *Publicado) Instalador(base string) *entrega.Instalador {
 
 func (p *Publicado) release(version string) entrega.Release {
 	nombre := Adjunto(version)
-	return entrega.Release{Tag: "v" + version, Adjuntos: []entrega.Adjunto{
+	return entrega.Release{Tag: "v" + version, Notas: p.Notas[version], Adjuntos: []entrega.Adjunto{
 		{Nombre: nombre, URL: p.URL + "/d/" + nombre},
 		{Nombre: nombre + ".sha256", URL: p.URL + "/d/" + nombre + ".sha256"},
 	}}

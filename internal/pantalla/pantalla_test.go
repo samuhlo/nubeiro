@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -316,9 +317,13 @@ func abrir(t *testing.T, f Fuente, vista string) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.Tic = ticYa
 	correr(a, a.Init())
 	return a
 }
+
+// ticYa es el tic de las pruebas: llega sin esperar.
+func ticYa(_ time.Duration, msg tea.Msg) tea.Cmd { return func() tea.Msg { return msg } }
 
 // correr lanza un comando y los que vengan detrás, como haría Bubble Tea.
 func correr(a *App, cmd tea.Cmd) {

@@ -3,6 +3,7 @@ package pantalla
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -40,6 +41,10 @@ type Inicio struct {
 	real    bool
 	version string
 	novedad Novedad
+	// parpadeo cuenta los tics del aviso de versión nueva; avisado, que ya
+	// se arrancó: una versión nueva parpadea una sola vez por inicio abierto.
+	parpadeo int
+	avisado  bool
 }
 
 type inicioCargado struct {
@@ -60,13 +65,27 @@ func (v *Inicio) Cargar(a *App) tea.Msg {
 	return inicioCargado{datos: datos, linea: linea, real: real, version: a.F.Version(), novedad: a.F.Novedad(LoSabido)}
 }
 
-// aviso es lo que el inicio dice bajo la línea de contexto: lo que falta para
-// trabajar o, si no falta nada, que hay una versión nueva.
-func (v *Inicio) aviso() string {
-	if v.datos.Aviso != "" || !v.novedad.Hay {
-		return v.datos.Aviso
+// avisoTic es un paso del parpadeo del aviso de versión nueva.
+type avisoTic struct{}
+
+// El aviso de versión nueva aparece, se apaga y vuelve dos veces, y se queda:
+// después el inicio no se vuelve a pintar solo.
+const (
+	ticDelAviso  = 300 * time.Millisecond
+	ticsDelAviso = 4
+)
+
+// avisoVersion es la fila de la versión nueva, en sus dos partes: lo que
+// avisa y las teclas que lo atienden. Vacía si no hay versión nueva; apagada
+// en su parpadeo deja el hueco, para que el menú no se mueva.
+func (v *Inicio) avisoVersion() (hay bool, fila string) {
+	if !v.novedad.Hay {
+		return false, ""
 	}
-	return "nubeiro " + v.novedad.Version + " disponible · s para actualizar"
+	if v.parpadeo < ticsDelAviso && v.parpadeo%2 == 1 {
+		return true, ""
+	}
+	return true, amarilloFuerte("▲ nueva versión "+v.novedad.Version) + gris(" · u actualizar · n novedades")
 }
 
 // entradas es el menú, en el orden de las vistas de arriba (el de tab).
@@ -106,6 +125,23 @@ func (v *Inicio) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		return func() tea.Msg { return novedadMirada{a.F.Novedad(SiHaceFalta)} }
 	case novedadMirada:
 		v.novedad = m.novedad
+		if v.novedad.Hay && !v.avisado {
+			v.avisado, v.parpadeo = true, 0
+			return a.tic(ticDelAviso, avisoTic{})
+		}
+	case avisoTic:
+		if v.parpadeo++; v.parpadeo < ticsDelAviso {
+			return a.tic(ticDelAviso, avisoTic{})
+		}
+	case sistemaHecho:
+		// GUARD -> Si desde aquí se actualizó, este proceso es ya la versión
+		// de antes: se sale para abrir la que está en uso.
+		if a.F.Reabrir() {
+			a.Reabrir = true
+			return tea.Quit
+		}
+		v.cargado = false
+		return func() tea.Msg { return v.Cargar(a) }
 	case tea.KeyPressMsg:
 		es := v.entradas()
 		tecla := m.String()
@@ -117,6 +153,15 @@ func (v *Inicio) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			return tea.Quit
 		case "enter":
 			return a.Cambiar(es[v.cursor].vista)
+		case "u", "n":
+			// Solo con una versión nueva a la vista: es lo que dice su fila.
+			if !v.novedad.Hay {
+				return nil
+			}
+			if tecla == "u" {
+				return a.lanzarSistema("actualizar")
+			}
+			return a.lanzarSistema("novedades")
 		}
 		for _, e := range es {
 			if e.atajo == tecla {
@@ -155,7 +200,8 @@ func (v *Inicio) Pintar(a *App) string {
 	if v.real {
 		linea = amarillo(v.linea)
 	}
-	aviso := v.aviso()
+	aviso := v.datos.Aviso
+	hayVersion, filaVersion := v.avisoVersion()
 	conLogo := a.Alto <= 0 || a.Alto >= altoConLogo
 	fijas := 5
 	if conLogo {
@@ -175,6 +221,9 @@ func (v *Inicio) Pintar(a *App) string {
 		if aviso != "" {
 			b.WriteString(centrar(amarillo(aviso), total) + "\n")
 		}
+		if hayVersion {
+			b.WriteString(centrar(filaVersion, total) + "\n")
+		}
 	} else {
 		// La misma cabecera que las demás vistas, que acorta el nombre del
 		// contexto si no cabe.
@@ -186,8 +235,14 @@ func (v *Inicio) Pintar(a *App) string {
 		if aviso != "" {
 			b.WriteString("  " + amarillo(aviso) + "\n")
 		}
+		if hayVersion {
+			b.WriteString(strings.TrimRight("  "+filaVersion, " ") + "\n")
+		}
 	}
 	if aviso != "" {
+		fijas++
+	}
+	if hayVersion {
 		fijas++
 	}
 	b.WriteString("\n")
@@ -212,7 +267,7 @@ func (v *Inicio) Pintar(a *App) string {
 			marca, foco = amarillo("▸")+" ", len(lineas)
 		}
 		estado := texto(recortar(e.estado, 20))
-		if e.vista == "sistema" && aviso != "" {
+		if e.vista == "sistema" && (aviso != "" || hayVersion) {
 			estado = amarillo(recortar(e.estado, 20))
 		}
 		lineas = append(lineas, "  "+marca+gris(e.atajo)+"  "+rellenar(texto(e.titulo), aTitulo+3)+rellenar(estado, aEstado))

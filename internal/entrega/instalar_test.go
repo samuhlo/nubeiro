@@ -318,3 +318,38 @@ func TestSoloSeBajaPorHTTPS(t *testing.T) {
 		t.Errorf("api por http: %v", err)
 	}
 }
+
+func TestNovedadesSegunElCanalYLaVersionEnUso(t *testing.T) {
+	pub := entregaprueba.Nuevo(t, "0.1.0", "0.2.0-alpha.1", "0.2.0", "0.3.0-alpha.1")
+	i := pub.Instalador(t.TempDir())
+	versiones := func(p Peticion, enUso string) (string, bool) {
+		t.Helper()
+		notas, posteriores, err := i.Novedades(context.Background(), p, enUso)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var vs []string
+		for _, n := range notas {
+			vs = append(vs, n.Version)
+		}
+		return strings.Join(vs, " "), posteriores
+	}
+	// Sin instalación se ve todo lo publicado; quien sigue estable, solo eso.
+	if vs, post := versiones(Peticion{}, "0.1.0"); vs != "0.3.0-alpha.1 0.2.0 0.2.0-alpha.1" || !post {
+		t.Errorf("todo lo posterior: %q %v", vs, post)
+	}
+	if vs, post := versiones(Peticion{Canal: Estable}, "0.1.0"); vs != "0.2.0" || !post {
+		t.Errorf("estable: %q %v", vs, post)
+	}
+	// Al día, las de la versión en uso; sin saber cuál está en uso, o con una
+	// más nueva que todo lo del canal, las de la más nueva.
+	if vs, post := versiones(Peticion{Canal: Estable}, "0.2.0"); vs != "0.2.0" || post {
+		t.Errorf("al día: %q %v", vs, post)
+	}
+	if vs, post := versiones(Peticion{}, ""); vs != "0.3.0-alpha.1" || post {
+		t.Errorf("sin versión en uso: %q %v", vs, post)
+	}
+	if vs, post := versiones(Peticion{Canal: Estable}, "0.3.0-alpha.1"); vs != "0.2.0" || post {
+		t.Errorf("más nueva que el canal: %q %v", vs, post)
+	}
+}

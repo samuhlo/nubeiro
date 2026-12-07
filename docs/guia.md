@@ -18,11 +18,12 @@ Linux x86_64 y macOS arm64. Hace falta Bash y curl. Para trabajar hace falta [AW
 | `nubeiro actualizar --canal estable` | Cambia de canal. Un canal nunca baja de versión. |
 | `nubeiro actualizar --version 0.1.0-alpha.1` | Una versión concreta, también si es anterior. No va junto a `--canal`. |
 | `nubeiro actualizar --en-seco` | Enseña qué haría y no escribe. |
+| `nubeiro novedades` | Las notas de las versiones publicadas después de la tuya; al día, las de la tuya. `--version 0.1.0-alpha.4`, las de esa. |
 | `nubeiro volver` | Vuelve a la versión anterior. |
 | `nubeiro desinstalar` | Quita el programa, y el AWS CLI si lo instaló nubeiro, y deja tu configuración y tus ejecuciones. |
 | `nubeiro desinstalar --todo` | Las quita también, tras escribir `nubeiro` (`--confirmar nubeiro` sin teclado). |
 
-Desde la pantalla no hace falta escribir nada de esto: al abrirla, nubeiro mira si hay una versión más nueva en tu canal y, si la hay, lo dice en el inicio (`nubeiro 0.1.0 disponible · s para actualizar`). En la vista de sistema, `u` la baja y la pone en uso, y nubeiro se vuelve a abrir ya en la versión nueva; `a` vuelve a la anterior. Mira como mucho cada seis horas, sin parar la pantalla, y sin red no dice nada. Si prefieres que no mire, `nubeiro opciones mirar_versiones no`.
+Desde la pantalla no hace falta escribir nada de esto: al abrirla, nubeiro mira si hay una versión más nueva en tu canal y, si la hay, lo dice en el inicio (`▲ nueva versión 0.1.0 · u actualizar · n novedades`). Ahí mismo, `n` enseña qué trae y `u` la baja y la pone en uso, y nubeiro se vuelve a abrir ya en la versión nueva; en la vista de sistema, `a` vuelve a la anterior. Mira como mucho cada seis horas, sin parar la pantalla, y sin red no dice nada. Si prefieres que no mire, `nubeiro opciones mirar_versiones no`.
 
 El detalle de versiones, canales y comprobaciones está en [distribucion.md](distribucion.md).
 

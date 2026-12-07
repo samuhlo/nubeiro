@@ -197,3 +197,58 @@ func TestDoctorSinInstaladorNoHablaDeVersiones(t *testing.T) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }
+
+func TestNovedadesEnsenaLasNotasDeLoPublicadoDespues(t *testing.T) {
+	p, pub := pruebaEntrega(t, "0.1.0-alpha.3")
+	pub.Notas["0.1.0-alpha.3"] = "# nubeiro 0.1.0-alpha.3\n\nTercera alpha.\n"
+	if codigo := p.correr("instalar", "--solo-nubeiro"); codigo != 0 {
+		t.Fatalf("instalar: %s", p.err)
+	}
+	// Al día: las notas de la versión en uso.
+	if codigo := p.correr("novedades"); codigo != 0 {
+		t.Fatalf("al día: código %d: %s", codigo, p.err)
+	}
+	if got, want := p.sal.String(), "nubeiro · novedades · 0.1.0-alpha.3 · al día\n\n// 0.1.0-alpha.3\n\nTercera alpha.\n"; got != want {
+		t.Errorf("al día:\n%q\nquiere\n%q", got, want)
+	}
+
+	// Con versiones nuevas: sus notas, de la más nueva a la más vieja, sin la
+	// de la versión en uso y sin la línea de título de cada una.
+	pub.Publicar("0.1.0-alpha.4")
+	pub.Publicar("0.1.0-alpha.5")
+	pub.Notas["0.1.0-alpha.5"] = "# nubeiro 0.1.0-alpha.5\n\nQuinta alpha.\n\n## Qué cambia\n\n- una cosa\n"
+	if codigo := p.correr("novedades"); codigo != 0 {
+		t.Fatalf("con novedades: código %d: %s", codigo, p.err)
+	}
+	want := "nubeiro · novedades · 0.1.0-alpha.3 → 0.1.0-alpha.5\n\n" +
+		"// 0.1.0-alpha.5\n\nQuinta alpha.\n\n## Qué cambia\n\n- una cosa\n\n" +
+		"// 0.1.0-alpha.4\n\nnotas no disponibles: https://github.com/samuhlo/nubeiro/releases/tag/v0.1.0-alpha.4\n"
+	if got := p.sal.String(); got != want {
+		t.Errorf("con novedades:\n%q\nquiere\n%q", got, want)
+	}
+
+	// Una versión concreta, y una que no existe.
+	if codigo := p.correr("novedades", "--version", "0.1.0-alpha.3"); codigo != 0 || p.sal.String() != "nubeiro · novedades · 0.1.0-alpha.3\n\n// 0.1.0-alpha.3\n\nTercera alpha.\n" {
+		t.Errorf("--version: código %d\n%q%s", codigo, p.sal, p.err)
+	}
+	if codigo := p.correr("novedades", "--version", "9.9.9"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: SIN_VERSION ::") {
+		t.Errorf("versión que no existe: código %d: %s", codigo, p.err)
+	}
+	if codigo := p.correr("novedades", "sobra"); codigo != 2 || !strings.Contains(p.err.String(), "[ERR] :: OPCION_NO_VALE ::") {
+		t.Errorf("con un argumento de más: código %d: %s", codigo, p.err)
+	}
+	// Sin red lo dice con su código y no escribe notas a medias.
+	pub.Estado = 500
+	if codigo := p.correr("novedades"); codigo != 1 || !strings.Contains(p.err.String(), "[ERR] :: SIN_RED ::") || p.sal.Len() != 0 {
+		t.Errorf("sin red: código %d, salida %q, error %s", codigo, p.sal, p.err)
+	}
+}
+
+func TestLaPantallaLanzaNovedades(t *testing.T) {
+	p, f, _ := instaladoDesdeElCanal(t, "0.1.0-alpha.3")
+	_ = p
+	cmd, err := f.OrdenSistema("novedades")
+	if err != nil || cmd.Args[len(cmd.Args)-1] != "novedades" {
+		t.Errorf("orden de novedades: %v, %v", cmd, err)
+	}
+}

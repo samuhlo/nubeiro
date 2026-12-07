@@ -24,7 +24,7 @@ Lo que comparte código y tiene que seguir igual: las filas planas de `instalar`
 ## Tareas
 
 - [x] T0 · Propuestas de marca — cuatro páginas animadas en `docs/design/marca/`, vistas en chromium asentadas y sus fotogramas comprobados como texto.
-- [ ] T1 · Aviso de versión como el de n_ein — fila propia con parpadeo, `u` y `n` en la portada, `nubeiro novedades`. Blocked by: none.
+- [x] T1 · Aviso de versión como el de n_ein — pruebas de la pantalla (fila, parpadeo, `u`/`n`, los dos avisos a la vez) y de `nubeiro novedades` contra el canal de prueba; la orden, además, contra las releases publicadas (`0.1.0-alpha.5 · al día`).
 - [ ] T2 · Instalador con marca — superficie por pasos con terminal; plano sin ella. Blocked by: none.
 - [ ] T3 · Logo elegido en la portada — animación de apertura única. Blocked by: elección de Samu — espera: Samu elige propuesta.
 
