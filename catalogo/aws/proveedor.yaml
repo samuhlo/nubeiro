@@ -259,6 +259,8 @@ guion:
   extrae: [--query, "{consulta}", --output, text]
   quita: [--output, json]
   nulo: None
+  si: "True"      # así escribe aws un sí y un no con --output text
+  no: "False"
 
 # las órdenes que solo preguntan y no cambian nada. Al comprobar algo montado
 # a mano, un paso de una receta que solo lee (la vpc por defecto) se repite

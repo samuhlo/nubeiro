@@ -561,3 +561,18 @@ exit 0
 		}
 	}
 }
+
+// GUARD -> aws escribe «True» con su salida de texto: una espera que busca
+// «true» no acababa nunca en el guion exportado.
+func TestUnaEsperaDeSiONoBuscaLoQueEscribeElPrograma(t *testing.T) {
+	g := archivo.Guion{Si: "True", No: "False"}
+	for valor, quiero := range map[string]string{"true": "True", "false": "False", "READY": "READY", "1": "1"} {
+		if got := g.EnTexto(valor); got != quiero {
+			t.Errorf("%s: %q, quiero %q", valor, got, quiero)
+		}
+	}
+	// Un programa que no dice cómo los escribe: tal cual.
+	if got := (archivo.Guion{}).EnTexto("true"); got != "true" {
+		t.Errorf("sin si/no: %q", got)
+	}
+}

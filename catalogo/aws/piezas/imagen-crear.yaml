@@ -21,8 +21,10 @@ pasos:
     orden: aws ec2 describe-instance-status --include-all-instances --instance-ids {maquina_id}
     espera:
       orden: aws ec2 describe-instance-status --include-all-instances --instance-ids {maquina_id}
-      extrae: "InstanceStatuses[0].InstanceState.Name == 'stopped' || InstanceStatuses[0].InstanceStatus.Status == 'ok'"
-      hasta: "true"
+      # Con texto y no con «true»: en un guion, aws escribe los sí/no como
+      # «True» y la espera no acabaría nunca.
+      extrae: "(InstanceStatuses[0].InstanceState.Name == 'stopped' || InstanceStatuses[0].InstanceStatus.Status == 'ok') && 'lista' || 'arrancando'"
+      hasta: lista
       cada: 10s
       maximo: 10m
     deshace: "no"

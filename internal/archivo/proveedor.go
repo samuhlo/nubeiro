@@ -220,4 +220,20 @@ type Guion struct {
 	Extrae []string `yaml:"extrae"`
 	Quita  []string `yaml:"quita"`
 	Nulo   string   `yaml:"nulo"`
+	// Si y No son cómo escribe el programa un sí y un no al sacar un dato
+	// así: una espera que busca «true» los compara con esto.
+	Si string `yaml:"si"`
+	No string `yaml:"no"`
+}
+
+// EnTexto es cómo sale en un guion un valor que una espera busca: un sí o un
+// no, como los escribe el programa; lo demás, tal cual.
+func (g Guion) EnTexto(valor string) string {
+	switch {
+	case valor == "true" && g.Si != "":
+		return g.Si
+	case valor == "false" && g.No != "":
+		return g.No
+	}
+	return valor
 }

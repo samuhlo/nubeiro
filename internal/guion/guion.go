@@ -391,10 +391,13 @@ func (w *escritor) espera(t string, e *archivo.Espera) {
 	w.linea("ESTADO=''")
 	w.linea(fmt.Sprintf("for _ in $(seq 1 %d); do", vueltas))
 	w.linea("  ESTADO=\"$(" + consulta + ")\"")
-	hasta := "\"" + w.convertir(e.Hasta, dentroDobles, false) + "\""
+	// MOTIVO -> Con su salida de texto, aws escribe los sí/no como «True» y
+	// «False»: buscando «true», la espera del guion no acababa nunca.
+	g := w.n.Proveedor.Guion
+	hasta := "\"" + w.convertir(g.EnTexto(e.Hasta), dentroDobles, false) + "\""
 	w.linea("  [ \"$ESTADO\" = " + hasta + " ] && break")
 	if e.FallaSi != "" {
-		w.linea("  if [ \"$ESTADO\" = \"" + w.convertir(e.FallaSi, dentroDobles, false) + "\" ]; then echo \"" + t + ": la espera terminó en «$ESTADO»\" >&2; exit 1; fi")
+		w.linea("  if [ \"$ESTADO\" = \"" + w.convertir(g.EnTexto(e.FallaSi), dentroDobles, false) + "\" ]; then echo \"" + t + ": la espera terminó en «$ESTADO»\" >&2; exit 1; fi")
 	}
 	w.linea(fmt.Sprintf("  sleep %d", cada))
 	w.linea("done")

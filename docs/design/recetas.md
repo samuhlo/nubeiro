@@ -525,6 +525,8 @@ guion:                                # en un guion de bash, cómo sacar un dato
   extrae: [--query, "{consulta}", --output, text]
   quita: [--output, json]             # lo que sobra de «anade.siempre» al hacerlo
   nulo: None                          # cómo escribe el programa «no hay nada»
+  si: "True"                          # y un sí y un no: una espera que busca «true» los compara con esto
+  no: "False"
 entorno:                              # variables que lleva cada orden del programa
   AWS_EC2_METADATA_DISABLED: "true"   # sin credenciales, no pierde 2 s buscando las de una EC2
   TZ: UTC                             # todas las horas que escribe aws, en utc: las de dos servicios no se mezclan
