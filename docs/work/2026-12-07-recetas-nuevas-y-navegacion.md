@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
 Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
-Siguiente: cierre: `scripts/check.sh`, la entrega y lo que Samu pida.
+Siguiente: solo queda T3, que espera a Samu. `scripts/check.sh` pasa sobre `6b8f26c` (sin shellcheck en este equipo: los guiones, solo `bash -n`). Versión, tag y fusión, cuando Samu los pida.
 
 ## Pedidos
 
@@ -49,3 +49,4 @@ Siguiente: cierre: `scripts/check.sh`, la entrega y lo que Samu pida.
 - 2026-12-07 · De las dos recetas de prueba, `prueba-t38` no tiene `esquema`: el validador lo da por aviso y por eso la vuelta de corrección no lo pidió.
 - 2026-12-07 · Samu: «1 Tu propuesta. 2 en nubeiro actualizar. Tambien ya de paso que estas, que nubeiro si abre el editor, que siempre abra el nvim ( si estoy en herdr, que me abra otra pestaña para editar el archivo ). Esto ya deberia ser por defecto, pero tenia cambiado el editor y me salto vscode, y no quiero que pase por error esto.» Cierra «fijar», sitúa el logo del instalador y añade el pedido 8 con T8.
 - 2026-12-07 · Verlo en tmux encontró dos cosas que las pruebas no veían: al pegar, la terminal manda los saltos como retornos de carro (el enunciado quedaba en una línea), y `Leer` cargaba su documento sin mensaje, así que abierta sola salía en blanco hasta pulsar una tecla. Las dos tienen ya su prueba.
+- 2026-12-07 · Vistos al pasar y fuera de este trabajo, sin probar: `receta editar` sobre una pieza copia la carpeta de piezas entera a `recetas/<pieza>/` (`prepararEdicion` con `Ejecutable`); y pegar credenciales (`Pegar.anadir`) quita los retornos de carro como hacía el cuadro del enunciado.
