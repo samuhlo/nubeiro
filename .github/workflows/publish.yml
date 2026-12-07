@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: candidate
           path: candidate
@@ -71,7 +71,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}install.sh
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: publicado
           path: site
