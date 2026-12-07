@@ -34,7 +34,7 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 11 | nubeiro también estima costes, con tarifas en archivo | Samu | catálogo · receta 12 |
 | 12 | La IA puede ir dentro de nubeiro, y n_ein lo maneja con una skill | Samu, 2026-12-06 | ADR 0007 · `docs/work/2026-12-06-enunciados-nuevos.md` |
 | 13 | Dentro de las máquinas: entrar, copiar y piezas cortas; nada más | Samu, 2026-12-06 | «Lo que queda fuera» |
-| 14 | Un apartado de opciones: identidades, nombres, etiquetas y valores por defecto, sin abrir archivos | Samu, 2026-12-06 | `docs/work/2026-12-06-opciones-e-ia.md` |
+| 14 | Un apartado de opciones: identidades, nombres, etiquetas y valores por defecto, sin abrir archivos | Samu, 2026-12-06 | `docs/work/closed/2026-12-06-opciones-e-ia.md` |
 | 15 | La IA se elige desde opciones: entrar con la suscripción de Claude y de OpenAI, modelo y esfuerzo | Samu, 2026-12-06 | ADR 0007 |
 
 Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
