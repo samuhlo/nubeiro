@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/recetas-nuevas-y-navegacion · Tests: `scripts/check.sh`
 Autorización: construir los ocho pedidos («Haz un plan para agregar todas estas feats», y después «Hazlo», 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
 Objetivo: que crear una receta sea una entrada a la vista, a mano o con IA desde un enunciado pegado o una descripción; que lo creado se pueda quitar o fijar; y arreglar la búsqueda lenta, el logo que sale antes de su apertura y la vuelta atrás solo con `esc`.
-Siguiente: T8.
+Siguiente: cierre: `scripts/check.sh`, la entrega y lo que Samu pida.
 
 ## Pedidos
 
@@ -29,7 +29,7 @@ Siguiente: T8.
 - La creación con IA sale de `recetaNuevaDesde` a una función que devuelve su resultado (ruta, avisos, si se corrigió), sin escribir en la salida: la usan el modo plano y la pantalla. La pregunta al agente se puede cancelar con `esc`.
 - El enunciado o la descripción se guarda junto a la receta, en su carpeta: dice de dónde salió y marca que la hizo la IA.
 - **El editor es `nvim` y nada lo cambia:** nubeiro deja de mirar `$VISUAL` y `$EDITOR` (el de Samu es `omarchy-launch-editor --inline`, que le abrió vscode) y no gana una opción para elegir otro: es justo el cambio por error que no quiere. Si `nvim` no está, lo dice.
-- **Dentro de herdr, en otra pestaña.** Se sabe por `HERDR_ENV=1` y porque `herdr` está. La pantalla de nubeiro no suelta la terminal: se queda diciendo que se edita en otra pestaña y sigue al cerrarse el editor. Si herdr falla, `nvim` se abre aquí mismo, como fuera de herdr. Cómo se sabe que el editor se cerró está por elegir con herdr 0.9.5 delante (`tab create`, `pane run`, `pane process-info`): es lo primero de la tarea. Lo de herdr va en un sitio propio y pequeño, fuera del motor.
+- **Dentro de herdr, en otra pestaña.** Se sabe por `HERDR_ENV=1` y porque `herdr` está. herdr no lanza una orden y avisa al acabar: nubeiro pide la pestaña (`tab create --focus`), escribe en su shell `nvim <ruta>; exit` (`pane run`), que la cierra al salir, mira cada 300 ms si sigue (`tab get`) y vuelve a la suya (`tab focus $HERDR_TAB_ID`). Probado con herdr 0.9.5. Si herdr falla, `nvim` se abre aquí mismo. La pantalla sí suelta la terminal, como con el editor de siempre: se lanza a sí misma (`nubeiro _editar <fichero>`, que no sale en la ayuda) para hacer eso y esperar; así ninguna vista cambia. Todo está en `cmd/nubeiro/editor.go`, fuera del motor.
 - Fuera: hablar con el agente por turnos para afinar la receta, regenerar una ya hecha, y promover recetas al catálogo de serie.
 
 ## Tareas
@@ -41,7 +41,7 @@ Siguiente: T8.
 - [x] T5 · La receta de la IA trae esquema y explicación — `TestLaRecetaDeLaIATraeEsquemaYExplicacion` (sin esquema ni `explica`, se le devuelve y queda con ellos; el enunciado se guarda) y `TestLaRecetaDeLaIAQueSigueSinEsquemaLoDice`; las tres pruebas de `receta nueva --desde` siguen igual. Falta la generación de verdad con el motor elegido: va con T7.
 - [x] T6 · Borradores: quitar y fijar — pruebas de las órdenes (`borrador_test.go`: nace borrador y se fija, quitar una propia y la copia de una de serie, negarse con una de serie y con una ejecución sin limpiar, editar no fija), del catálogo (`TestLosBorradoresSeLeenConLasRecetas`) y de la pantalla (`TestLosBorradoresVanArribaYSeFijanOSeQuitan`). El repaso, con el binario en un hogar vacío, encontró que un borrador que no se lee no se podía quitar: arreglado (`TestQuitarUnBorradorQueNoSeUsa`). La skill no nombra estas órdenes y no cambia; decisión en ADR 0009.
 - [x] T7 · «Receta nueva» a la vista, a mano o con IA — pruebas de la pantalla (`nueva_test.go`: la entrada y la elección, a mano, con ia desde un pegado, cuando no sale, cancelar, lo que no se lee) y con la fuente de verdad (`TestRecetaNuevaConIAEnPantalla`, `TestLaPantallaPideUnaRecetaALaIA`). En tmux, con el motor de verdad (claude por n_ein) y la configuración aparte: un enunciado de SQS pegado dio en 140 s una receta «corregida una vez · sin errores · sin avisos», con su esquema y el `explica` de sus seis pasos, que pasa `receta comprobar` y sale en seco con el `aws` de mentira. No se ha lanzado en una cuenta.
-- [ ] T8 · El editor es siempre nvim, y en herdr en otra pestaña — desde la pantalla y desde el modo plano, con `terminal.md` y la guía. Pedidos: 8. Blocked by: none.
+- [x] T8 · El editor es siempre nvim, y en herdr en otra pestaña — `editor_test.go` (con `EDITOR` y `VISUAL` a `code` se lanza `nvim`; sin `nvim`, `SIN_EDITOR`; en herdr, pestaña, espera y vuelta; si la pestaña falla, aquí). En herdr de verdad, con `EDITOR="code --wait"`: `receta editar` abrió `nvim` con la receta en la pestaña «nvim · cola-sqs»; al cerrarlo la pestaña desapareció, el foco volvió a la de nubeiro y salió la comprobación.
 
 ## Registro
 

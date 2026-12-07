@@ -260,7 +260,7 @@ func fichaNueva(n int) []string {
 	out = append(out, "")
 	out = append(out, parrafo("con ia: pegas un enunciado o cuentas con tus palabras qué quieres montar, y la ia la escribe con las piezas del catálogo, su esquema y su explicación.", n)...)
 	out = append(out, "")
-	out = append(out, parrafo("a mano: parte de la plantilla y se abre en tu editor.", n)...)
+	out = append(out, parrafo("a mano: parte de la plantilla y se abre en nvim.", n)...)
 	out = append(out, "")
 	return append(out, parrafo("nace borrador: la pruebas y, si te convence, la fijas.", n)...)
 }

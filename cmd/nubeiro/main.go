@@ -47,7 +47,7 @@ type app struct {
 	entorno func(string) string
 	usuario string
 	ahora   func() time.Time
-	editor  string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
+	editor  string                                           // solo para las pruebas; vacío: nvim (editor.go)
 	hay     func(programa string) bool                       // nil: lo busca en PATH
 	dormir  func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
@@ -180,6 +180,16 @@ func (a *app) ejecutar(args []string) int {
 		return a.tarifa(args[1:])
 	case "skill":
 		return a.skill(args[1:])
+	case "_editar":
+		// De dentro: la pantalla se lanza a sí misma para editar en otra
+		// pestaña de herdr y esperar (editor.go). No sale en la ayuda.
+		if len(args) != 2 {
+			return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro _editar <fichero>")
+		}
+		if err := a.abrirEditor(args[1]); err != nil {
+			return a.informar(err)
+		}
+		return 0
 	case "encargo":
 		return a.encargo(args[1:])
 	case "orden":
@@ -250,7 +260,7 @@ func (a *app) ayuda() int {
   nubeiro receta leer <nombre>       la receta como documento, para estudiarla
   nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
   nubeiro receta hoja <nombre>       sus valores en un fichero, para rellenarlos de una vez (-o fichero)
-  nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
+  nubeiro receta editar <nombre>     la abre en nvim (de serie: hace antes una copia propia)
   nubeiro receta nueva <nombre>      una receta nueva desde la plantilla; nace borrador
   nubeiro receta fijar <nombre>      pasa un borrador con las demás recetas
   nubeiro receta quitar <nombre>     borra una receta tuya de este equipo (nada de la cuenta)

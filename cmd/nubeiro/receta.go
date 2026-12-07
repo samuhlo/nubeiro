@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -14,7 +13,6 @@ import (
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
-	"github.com/samuhlo/nubeiro/internal/orden"
 
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/documento"
@@ -420,36 +418,10 @@ func (a *app) crearReceta(nombre string) (string, error) {
 // editarYComprobar abre el editor y, al cerrarlo, comprueba la receta.
 func (a *app) editarYComprobar(nombre, ruta string) int {
 	if err := a.abrirEditor(ruta); err != nil {
+		if _, propio := err.(*errorOrden); propio {
+			return a.informar(err)
+		}
 		return a.fallo(1, "EDITOR_FALLA", "reason", err.Error())
 	}
 	return a.recetaComprobar([]string{nombre})
-}
-
-// abrirEditor lanza el editor conectado a la terminal.
-func (a *app) abrirEditor(ruta string) error {
-	args, err := orden.Partir(a.editorElegido())
-	if err != nil {
-		return err
-	}
-	r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: append(args, ruta), Interactiva: true})
-	if err != nil {
-		return err
-	}
-	if r.Codigo != 0 {
-		return fmt.Errorf("el editor terminó con salida %d", r.Codigo)
-	}
-	return nil
-}
-
-// editorElegido es $VISUAL, $EDITOR o nvim.
-func (a *app) editorElegido() string {
-	if a.editor != "" {
-		return a.editor
-	}
-	for _, v := range []string{"VISUAL", "EDITOR"} {
-		if e := os.Getenv(v); e != "" {
-			return e
-		}
-	}
-	return "nvim"
 }

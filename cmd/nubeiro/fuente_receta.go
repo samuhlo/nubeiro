@@ -414,10 +414,20 @@ func (f *fuente) NuevaReceta(nombre string) (*exec.Cmd, error) {
 	return f.ordenEditor(ruta)
 }
 
+// ordenEditor es lo que la pantalla lanza, soltando la terminal, para editar
+// un archivo: el editor o, dentro de herdr, este mismo nubeiro, que lo abre
+// en otra pestaña y espera a que se cierre (editor.go).
 func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
-	args, err := orden.Partir(f.a.editorElegido())
+	args, err := f.a.lineaEditor()
 	if err != nil {
 		return nil, err
+	}
+	if f.a.enHerdr() {
+		yo, err := os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		return exec.Command(yo, "_editar", ruta), nil
 	}
 	return exec.Command(args[0], append(args[1:], ruta)...), nil
 }

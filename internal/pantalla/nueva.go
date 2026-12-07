@@ -288,7 +288,7 @@ func (v *RecetaNueva) Pintar(a *App) string {
 	case nuevaElegir:
 		for i, o := range [][2]string{
 			{"con ia", "pegas un enunciado o cuentas qué quieres montar, y la ia la escribe"},
-			{"a mano", "parte de la plantilla y se abre en tu editor"},
+			{"a mano", "parte de la plantilla y se abre en nvim"},
 		} {
 			marca := "  "
 			if i == v.cursor {
