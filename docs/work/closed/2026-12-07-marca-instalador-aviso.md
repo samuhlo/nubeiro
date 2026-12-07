@@ -3,7 +3,7 @@
 Estado: cerrado · Rama: feat/marca-instalador-aviso · Tests: `scripts/check.sh`
 Autorización: construir los tres pedidos («Me gustaría que me diseñaras algún logo y animación… que el installer tuviera algo más de chicha… y meterle como nein un aviso de que hay nueva versión», 2026-12-07). Samu eligió el logo: «Vamos con la recomendada» (01 Chuvia, 2026-12-07). Tag, release y fusión a `main` esperan a que Samu los pida.
 Objetivo: que nubeiro tenga marca propia con la gramática de n_ein (logo con una animación de apertura), un instalador que enseñe lo que hace paso a paso y un aviso de versión nueva que se vea y se atienda desde la portada.
-Siguiente: nada de este trabajo. Queda en la rama, sin fusionar ni publicar, hasta que Samu lo pida.
+Siguiente: nada de este trabajo. Publicado en la 0.1.0-alpha.6.
 
 ## Pedidos
 
@@ -34,5 +34,5 @@ Lo que comparte código y tiene que seguir igual: las filas planas de `instalar`
 - Petición (2026-12-07): «Me gustaria que me diseñaras algun logo y animacion para nubeiro, como el de n_ein pero que tenga que ver con la app, manteniendo el estilo. Tambien me gustaria que el installer tuviera algo mas de chicha como el de nein que es muy chulo cuando esta instalando, y meterle como nein un aviso de que hay nueva version.» Elección del logo: «Vamos con la recomendada».
 - Resultado: los tres pedidos hechos en la rama `feat/marca-instalador-aviso`. Comprobación final sobre el último código: `scripts/check.sh` y `scripts/build-release.sh` + `scripts/installer-e2e.sh` (11 pasos), los dos bien.
 - Del repaso antes de cerrar salieron tres fallos, corregidos con su prueba en `2c74901`: los tics del inicio se perdían con la ayuda encima, el aviso volvía a parpadear al regresar al inicio y `--doctor` se ignoraba con un programa suelto y al estar al día.
-- Sin comprobar: el aviso y las teclas `u` y `n` en una terminal de verdad (no hay versión más nueva que la alpha.5 publicada); un paso fallido con color; macOS; `shellcheck` (no está aquí, lo pasa la CI). La aceptación visual de la propuesta en la vista de diseños queda para Samu.
-- Pendiente fuera de este trabajo: fusionar y publicar (la siguiente versión lleva las notas de esto), cuando Samu lo pida.
+- Sin comprobar: un paso fallido con color; macOS; `shellcheck` (no está aquí, lo pasa la CI). La aceptación visual de la propuesta en la vista de diseños queda para Samu.
+- Publicado en la 0.1.0-alpha.6 («Venga, fusiona y saca version», 2026-12-07): PR #11 fusionada (`9bb52d0`), tag `v0.1.0-alpha.6`, prerelease con sus cinco adjuntos y Pages sirviendo su `install.sh`. Comprobado después: la orden pública de curl en un hogar vacío, en una terminal, instala la alpha.6 por pasos; y antes de publicar, contra un servidor local, el aviso con `n` y `u` hasta reabrirse en la versión nueva. El aviso contra el canal publicado se verá con la versión siguiente.
