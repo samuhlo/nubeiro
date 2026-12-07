@@ -90,10 +90,11 @@ func TestOnceVistaRecetas(t *testing.T) {
 	if codigo := p.correr("-once", "-vista", "recetas"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	// La lista a la izquierda, por tema, y la ficha de la receta señalada a
-	// la derecha, con sus servicios y lo que monta.
+	// La lista a la izquierda, con la entrada para crear una y después por
+	// tema, y la ficha de la receta señalada a la derecha, con sus servicios
+	// y lo que monta.
 	for _, patron := range []string{
-		`(?m)  // 002  RECETAS · por tema\n\n    redes +│  RED PÚBLICA Y PRIVADA +VPC · EC2\n`,
+		`(?m)  // 002  RECETAS · por tema\n\n    \+ receta nueva +│  RED PÚBLICA Y PRIVADA +VPC · EC2\n    redes +│`,
 		`(?m)^    red de prueba +│`,
 		`│  una vpc con una subred que sale a internet`,
 		`│  variantes  lab-9-pasos, practica-2\.5`,

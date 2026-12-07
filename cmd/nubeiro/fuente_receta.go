@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,7 +56,8 @@ func (f *fuente) recetas(calculos bool) []pantalla.FilaReceta {
 			fila := pantalla.FilaReceta{Nombre: nombre, Titulo: r.Titulo, Grupo: r.Grupo,
 				Resumen: resumenReceta(r), Origen: moduloDe(r.Origen), Variantes: len(r.Variantes.Claves),
 				Servicios: n.TitulosDeServicios(n.ServiciosDe(&r.Cabecera, "")),
-				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema}
+				Describe:  r.Describe, Pasos: len(r.Pasos), OrigenEntero: r.Origen, NombresVariantes: r.Variantes.Claves, Esquema: r.Esquema,
+				Propia: e.Fuente == "propia", Borrador: e.Borrador}
 			if calculos {
 				fila.Orden = "nubeiro coste " + nombreCorto(nombre)
 			}
@@ -412,10 +414,20 @@ func (f *fuente) NuevaReceta(nombre string) (*exec.Cmd, error) {
 	return f.ordenEditor(ruta)
 }
 
+// ordenEditor es lo que la pantalla lanza, soltando la terminal, para editar
+// un archivo: el editor o, dentro de herdr, este mismo nubeiro, que lo abre
+// en otra pestaña y espera a que se cierre (editor.go).
 func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
-	args, err := orden.Partir(f.a.editorElegido())
+	args, err := f.a.lineaEditor()
 	if err != nil {
 		return nil, err
+	}
+	if f.a.enHerdr() {
+		yo, err := os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		return exec.Command(yo, "_editar", ruta), nil
 	}
 	return exec.Command(args[0], append(args[1:], ruta)...), nil
 }
@@ -423,17 +435,98 @@ func (f *fuente) ordenEditor(ruta string) (*exec.Cmd, error) {
 // TrasEditar dice cómo ha quedado una receta.
 func (f *fuente) TrasEditar(nombre string) string { return f.a.estadoReceta(nombre) }
 
+// QuitarReceta borra una receta propia de este equipo y dice qué ha quitado.
+func (f *fuente) QuitarReceta(nombre string) (string, error) {
+	_, nota, err := f.a.quitarReceta(nombre)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix("«"+nombre+"» quitada · "+nota, " · "), nil
+}
+
+// RecetaConIA le pide a la ia la receta que monta lo que dice el texto y la
+// deja de borrador, como «nubeiro receta nueva <nombre> --desde». No escribe
+// nada en la salida: lo cuenta la pantalla.
+func (f *fuente) RecetaConIA(ctx context.Context, nombre, texto string) (pantalla.RecetaEscrita, error) {
+	a := f.a
+	// Una sola línea que es un fichero: el enunciado está dentro.
+	if !strings.Contains(texto, "\n") {
+		ruta := texto
+		if resto, hay := strings.CutPrefix(ruta, "~/"); hay {
+			ruta = filepath.Join(a.home, resto)
+		}
+		if info, err := os.Stat(ruta); err == nil && !info.IsDir() {
+			leido, err := a.leerEnunciadoDe(ruta)
+			if err != nil {
+				return pantalla.RecetaEscrita{}, err
+			}
+			texto = leido
+		}
+	}
+	h, err := a.crearConIA(ctx, nombre, texto)
+	if err != nil {
+		return pantalla.RecetaEscrita{}, err
+	}
+	// GUARD -> Lo que no se lee como receta no entra en el catálogo: la
+	// pantalla no la puede abrir ni la lista la enseña.
+	if _, _, esta := buscarReceta(a.catalogo(), nombre); !esta {
+		razon := "no se lee"
+		for _, av := range h.Avisos {
+			if av.Nivel == archivo.NivelError {
+				razon = av.Texto
+				break
+			}
+		}
+		return pantalla.RecetaEscrita{Aviso: "«" + nombre + "» " + razon, Rota: true}, nil
+	}
+	aviso := "«" + nombre + "» escrita"
+	if h.Corregida {
+		aviso += " · corregida una vez"
+	}
+	if n := errores(h.Avisos); n > 0 {
+		aviso += " · " + cuenta(n, "error", "errores")
+		for _, av := range h.Avisos {
+			if av.Nivel == archivo.NivelError {
+				aviso += fmt.Sprintf(" · línea %d: %s", av.Linea, av.Texto)
+				break
+			}
+		}
+	} else {
+		aviso += " · sin errores · " + cuenta(len(h.Avisos), "aviso", "avisos")
+	}
+	if len(h.Faltas) > 0 {
+		aviso += " · le falta " + strings.Join(h.Faltas, ", ")
+	}
+	return pantalla.RecetaEscrita{Aviso: aviso}, nil
+}
+
+// FijarReceta pasa un borrador con las demás recetas.
+func (f *fuente) FijarReceta(nombre string) (string, error) {
+	if _, err := f.a.fijarReceta(nombre); err != nil {
+		return "", err
+	}
+	return "«" + nombre + "» fijada: ya está con las demás", nil
+}
+
 // EncargoAbierto es el encargo abierto, o nada.
 func (f *fuente) EncargoAbierto() string { return f.a.encargos().Abierto() }
 
 // Coincide busca como «nubeiro buscar»: con las palabras del catálogo o con
 // las de la consola del proveedor.
+// MOTIVO -> Las listas preguntan esto por cada fila y por cada letra, y saber
+// las palabras del proveedor es cargar el catálogo entero: se miran una vez
+// por sesión. Desde la pantalla solo se editan recetas y piezas, no cambian.
 func (f *fuente) Coincide(texto, buscado string) bool {
-	provs, err := f.a.proveedores()
-	if err != nil || len(provs) == 0 {
-		return archivo.Proveedor{}.Coincide(texto, buscado)
+	f.mu.Lock()
+	if f.busca == nil {
+		f.busca = &archivo.Proveedor{}
+		if provs, err := f.a.proveedores(); err == nil && len(provs) > 0 {
+			f.busca = &provs[0]
+		}
 	}
-	return provs[0].Coincide(texto, buscado)
+	p := f.busca
+	f.mu.Unlock()
+	return p.Coincide(texto, buscado)
 }
 
 // Entrar arma el ssh a un recurso y deja listas sus claves.

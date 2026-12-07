@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/user"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -46,11 +47,14 @@ type app struct {
 	entorno func(string) string
 	usuario string
 	ahora   func() time.Time
-	editor  string                                           // el editor que se usa; vacío: $VISUAL, $EDITOR o nvim
+	editor  string                                           // solo para las pruebas; vacío: nvim (editor.go)
 	hay     func(programa string) bool                       // nil: lo busca en PATH
 	dormir  func(ctx context.Context, d time.Duration) error // nil: espera de verdad
 	entrega *entrega.Instalador                              // de dónde se baja nubeiro y dónde se instala
 	zocalos string                                           // carpeta del fichero del túnel del emulador; vacío: la del sistema
+	// cargas cuenta las veces que se ha leído el catálogo: leerlo es caro, y
+	// las pruebas miran que lo que se repite (teclear) no lo haga.
+	cargas atomic.Int64
 	// baseProgramas, si no está vacía, es de dónde se baja el programa de la
 	// nube en lugar de la dirección del proveedor (solo para las pruebas).
 	baseProgramas string
@@ -176,6 +180,16 @@ func (a *app) ejecutar(args []string) int {
 		return a.tarifa(args[1:])
 	case "skill":
 		return a.skill(args[1:])
+	case "_editar":
+		// De dentro: la pantalla se lanza a sí misma para editar en otra
+		// pestaña de herdr y esperar (editor.go). No sale en la ayuda.
+		if len(args) != 2 {
+			return a.fallo(2, "OPCION_NO_VALE", "reason", "nubeiro _editar <fichero>")
+		}
+		if err := a.abrirEditor(args[1]); err != nil {
+			return a.informar(err)
+		}
+		return 0
 	case "encargo":
 		return a.encargo(args[1:])
 	case "orden":
@@ -246,8 +260,10 @@ func (a *app) ayuda() int {
   nubeiro receta leer <nombre>       la receta como documento, para estudiarla
   nubeiro receta guion <nombre>      la receta como guion de bash (-o fichero)
   nubeiro receta hoja <nombre>       sus valores en un fichero, para rellenarlos de una vez (-o fichero)
-  nubeiro receta editar <nombre>     la abre en tu editor (de serie: hace antes una copia propia)
-  nubeiro receta nueva <nombre>      una receta nueva desde la plantilla
+  nubeiro receta editar <nombre>     la abre en nvim (de serie: hace antes una copia propia)
+  nubeiro receta nueva <nombre>      una receta nueva desde la plantilla; nace borrador
+  nubeiro receta fijar <nombre>      pasa un borrador con las demás recetas
+  nubeiro receta quitar <nombre>     borra una receta tuya de este equipo (nada de la cuenta)
       --desde <descripción>          la escribe el agente desde lo que le cuentes (o un fichero)
   nubeiro receta comprobar [nombre]  revisa una receta o pieza, o todo el catálogo, sin llamar a la nube
   nubeiro piezas              lista las piezas: las acciones sueltas del menú «acciones»
@@ -421,6 +437,7 @@ func (a *app) soloJSON(orden string, args []string) (bool, int) {
 // catalogo junta los archivos de serie con los propios de ~/.config/nubeiro,
 // que ganan si se llaman igual.
 func (a *app) catalogo() *archivo.Catalogo {
+	a.cargas.Add(1)
 	cat := archivo.Cargar(
 		archivo.Fuente{Nombre: "serie", FS: catalogo.FS, Raiz: "catalogo"},
 		archivo.Fuente{Nombre: "propia", FS: os.DirFS(a.rutas.Config), Raiz: a.conTilde(a.rutas.Config)},

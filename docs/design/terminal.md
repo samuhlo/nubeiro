@@ -42,6 +42,7 @@ Reglas de todas las vistas:
 
 - **Pestañas.** Una vista de arriba lleva, debajo de la cabecera, las nueve vistas con la actual en claro: `recetas · acciones · calculadora · explorar · comprobar · ejecuciones · contexto · opciones · sistema`; si no caben con el punto, van separadas por un espacio, y si así tampoco caben en la terminal (80 columnas), se ven la actual y las vecinas que quepan, con `…` por donde sigue. `tab` pasa a la siguiente y `shift+tab` a la anterior. Dentro de una vista (los valores de una receta, una ejecución en marcha, un recurso) no hay pestañas y `tab` no hace nada: no se pierde lo que se está haciendo.
 - **`esc` vuelve.** Dentro de una vista, a la anterior; en una vista de arriba, al inicio; en el inicio, sale.
+- **Las flechas van y vuelven.** `←` hace lo que `esc` donde `esc` vuelve, y `→` lo que `enter` donde `enter` abre lo señalado; en los valores de una receta, `→` pasa a lo que va a hacer, como `x`. Ninguna hace nada con consecuencias: `→` no usa un contexto, no crea ni confirma, y `←` no sale de nubeiro (en el inicio y en una ejecución terminada no hace nada). Escribiendo en un campo, tampoco. Los pies siguen diciendo `enter` y `esc`.
 - **`?` es la ayuda** en el inicio y en las vistas de arriba (013). Dentro de una receta sigue siendo «explica».
 - **Las listas largas van en ventana.** Se ve lo que cabe en la terminal, con el cursor siempre a la vista, y lo que queda fuera se dice: `↑ 12 más`, `↓ 30 más`. Vale para recetas, acciones, tipos y recursos del explorador y ejecuciones.
 - **Lista y ficha.** Las listas llevan a la derecha la ficha de lo señalado: qué es, sin pulsar nada. La lista ocupa lo suyo y deja a la ficha al menos 34 columnas; en una terminal de menos de 70 columnas la ficha va debajo, corta.
@@ -201,14 +202,14 @@ Con `v` en «identidad»:
 
   // 002  RECETAS · por tema
 
-    redes                        │  RED PÚBLICA Y PRIVADA              VPC · EC2
-  ▸ red pública y privada        │  MP5163 · laboratorio VPC en 9 pasos ·
-    peering entre dos vpc        │  práctica 2.5
-    cómputo                      │
-    servidor web                 │  una vpc con una subred que sale a internet y
-    web balanceada               │  otra que no, y una máquina en cada una.
-    windows con rdp              │
-    contenedores y lotes         │   internet ── igw ──┐      vpc 10.0.0.0/16
+    + receta nueva               │  RED PÚBLICA Y PRIVADA              VPC · EC2
+    redes                        │  MP5163 · laboratorio VPC en 9 pasos ·
+  ▸ red pública y privada        │  práctica 2.5
+    peering entre dos vpc        │
+    cómputo                      │  una vpc con una subred que sale a internet y
+    servidor web                 │  otra que no, y una máquina en cada una.
+    web balanceada               │
+    windows con rdp              │   internet ── igw ──┐      vpc 10.0.0.0/16
     contenedor en fargate        │              ┌──────┴───────┬──────────────┐
     trabajos por lotes           │              │ pública      │ privada      │
     almacenamiento               │              │ ec2 · web    │ ec2          │
@@ -221,11 +222,13 @@ Con `v` en «identidad»:
   q salir
 ```
 
+- **Borradores.** Lo que creas desde nubeiro, a mano o con la IA, nace borrador y sale arriba del todo, en el grupo `borradores`, se agrupe como se agrupe; su ficha lo dice (`borrador · F lo fija con las demás · d lo quita`). Se abre, se lee, se edita y se lanza como cualquier receta. `F` lo fija: pasa a su grupo, con las demás. `d` quita una receta tuya, borrador o fijada: pregunta (`quitar «cola»: se borra de este equipo, y nada de la cuenta · enter quitarla · esc dejarla`) y solo `enter` la quita. El pie enseña `d quitar` y `F fijar` solo sobre una receta en la que valen. Una de serie no se quita; si era tu copia de una de serie, vuelve la de serie. No se quita una receta con una ejecución a medias o sin limpiar: seguirla y limpiarla necesitan la receta, y el aviso dice cuál. En la calculadora valen las dos teclas sobre un cálculo tuyo; en comprobar, ninguna.
 - La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, su esquema, qué monta (`describe`), cuántos pasos tiene, sus variantes y cómo lanzarla sin pantalla. El esquema va delante de la explicación: en una terminal de 24 filas es lo que no se corta; lo demás se lee con `l`.
 - `m` cambia cómo se agrupan: **por tema** (redes, cómputo…), **por módulo** (MP5160… AWS Academy; al final, «sin módulo») y **por servicio** (una receta sale en cada servicio que usa). El cursor sigue en la misma receta. La manera elegida vale mientras dure la sesión; la de partida se fija en preferencias (`recetas_por: tema|módulo|servicio`).
-- `l` abre la receta como documento (pantalla 008). `e` la abre en tu editor (`$VISUAL`, `$EDITOR` o `nvim`); si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
-- `n` pide el nombre (minúsculas, cifras y guiones) y crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`.
-- En modo plano: `nubeiro recetas --por tema|modulo|servicio`, `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`.
+- `l` abre la receta como documento (pantalla 008). `e` la abre en `nvim`; si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
+- **El editor es `nvim` y nada lo cambia.** nubeiro no mira `$VISUAL` ni `$EDITOR` ni tiene opción para otro; sin `nvim` lo dice (`SIN_EDITOR`). Dentro de herdr (`HERDR_ENV=1`) lo abre en otra pestaña, `nvim · <receta>`, y espera: al cerrar el editor la pestaña se cierra sola, herdr vuelve a la de nubeiro y se sigue como siempre. Si herdr no deja abrirla, `nvim` se abre en esta terminal. Vale igual para `e` en acciones y al leer, para la receta nueva a mano y para `nubeiro receta editar|nueva`.
+- **Crear una receta está a la vista.** La primera fila, en amarillo y fuera de los grupos, es `+ receta nueva`; su ficha dice las dos maneras de hacerla. El cursor empieza en la primera receta, no en ella: está a un `g` o a una flecha, y `n` la abre desde cualquier fila. Abre la pantalla 016. Buscando no sale, y en comprobar y en la calculadora tampoco: esas listas son para elegir.
+- En modo plano: `nubeiro recetas --por tema|modulo|servicio`, `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`; y `nubeiro receta fijar <nombre>` y `nubeiro receta quitar <nombre>`.
 - `f` filtra mientras escribes, también por módulo y por servicio (`f` `s3`); `enter` deja el filtro y `esc` lo quita.
 
 ## 003 · receta: los valores
@@ -753,8 +756,8 @@ Con `?` desde el inicio y desde las vistas de arriba; `esc` vuelve a donde se es
 
   moverse
     j/k · flechas            mover el cursor; g y G van al primero y al último
-    enter                    abrir lo señalado
-    esc                      volver; en una vista de arriba, al inicio
+    enter · →                abrir lo señalado
+    esc · ←                  volver; en una vista de arriba, al inicio
     tab · shift+tab          vista siguiente y anterior, entre las de arriba
     f                        buscar mientras escribes; enter deja el filtro y esc lo quita
     q · ctrl+c               salir; con una ejecución en marcha, ctrl+c la pausa
@@ -867,6 +870,52 @@ El apartado `ia` hace lo mismo que `nubeiro ia`: con qué motor se pregunta, con
 - Sin motor elegido, `modelo`, `esfuerzo`, `e` y `s` dicen `elige antes un motor: enter en «motor»`.
 - `agente` se edita como cualquier dato: una orden escrita a mano que, si está puesta, gana al motor.
 
+## 016 · receta nueva
+
+Desde la lista de recetas, con `enter` sobre `+ receta nueva` o con `n`.
+
+```
+  nubeiro   recetas         academy · us-east-1 · 4712…8830 · 3 h 11 min
+
+  // 016  RECETA NUEVA
+
+  ▸ con ia    pegas un enunciado o cuentas qué quieres montar, y la ia la escribe
+    a mano    parte de la plantilla y se abre en nvim
+
+  nace borrador: la pruebas y, si te convence, la fijas; si no, la quitas
+
+  j/k mover · enter elegir · esc volver · q salir
+```
+
+- Las dos maneras piden después el nombre (minúsculas, cifras y guiones) y dejan un borrador en `~/.config/nubeiro/aws/borradores/<nombre>/`.
+- **A mano** crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`, y la abre en el editor. Al cerrarlo se vuelve a la lista, con cómo quedó encima del pie.
+- **Con ia** abre un cuadro para el texto:
+
+```
+  // 016  RECETA NUEVA · con ia · cola-sqs
+
+  pega el enunciado o cuenta con tus palabras qué quieres montar.
+  también vale la ruta de un fichero con él: .txt, .md o .pdf
+
+  │ Práctica 7 · Mensajería
+  │
+  │ Crea una cola SQS estándar llamada pedidos con una cola de errores (DLQ)
+  │ y un tema SNS que avise por correo cuando un mensaje caiga en la DLQ.
+  │ ▏
+
+  4 líneas · 32 palabras
+
+  enter línea nueva · enter en una línea vacía: pedirla · ctrl+u vaciar
+  esc cambiar el nombre
+```
+
+- Se pega (con sus saltos de línea) o se escribe; se ven las últimas líneas que caben. Una sola línea que es la ruta de un fichero que existe (`~/` vale) manda lo que dice el fichero; un pdf pide `pdftotext`.
+- `enter` en una línea vacía la pide. La pantalla no se para: `⠹ la ia está escribiendo «cola-sqs» · 42 s`, y `esc` deja de esperar sin perder el texto ni dejar nada escrito. Puede tardar unos minutos.
+- Es lo mismo que `nubeiro receta nueva <nombre> --desde`: el agente recibe el formato, la plantilla, las piezas y lo pedido; lo que devuelve pasa por el validador y, con errores o sin esquema, `describe` o `explica`, se le devuelve una vez. No lanza nada (ADR 0007).
+- Al acabar se vuelve a la lista con la receta señalada, arriba, en `borradores`, y abierta para leerla (008); encima del pie, cómo quedó: `«cola-sqs» escrita · corregida una vez · sin errores · sin avisos`, o los errores con la línea del primero, o `le falta su esquema`.
+- Si falla (no hay motor elegido, la sesión se acabó, ya hay una receta con ese nombre), lo dice y el texto se queda para volver a pedirla; `esc` vuelve al nombre.
+- Si lo que devuelve no se lee como receta, no entraría en la lista: se dice ahí mismo, con `r pedirla otra vez · d quitarla · esc dejarla`.
+
 ## Modo plano
 
 El mismo motor, línea a línea. Para scripts, para agentes y para cuando no apetece pantalla completa.
@@ -920,7 +969,7 @@ Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` 
 
 | Orden | Líneas |
 |---|---|
-| `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}` |
+| `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}`; un borrador lleva además `"borrador":true` (su `fuente` es `propia`) |
 | `buscar <texto> --json` | `{"tipo":"receta"\|"pieza"\|"tipo_recurso","nombre","titulo","lanzar"}` |
 | `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
 | `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso (`"manual"` en vez de `ordenes` si es a mano) y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
@@ -947,10 +996,12 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro contexto quitar <nombre>` | quita un contexto temporal: borra su perfil de AWS CLI y lo olvida |
 | `nubeiro conectar [contexto] [--region r] [--ordenes]` | pega credenciales o inicia SSO, y comprueba. En modo plano lee el bloque sin eco y enseña cada línea enmascarada; con la entrada redirigida, la lee entera |
 | `nubeiro buscar <texto…> [--json]` | busca a la vez en recetas (también en lo que hacen sus pasos), acciones y tipos de recurso, sin mirar tildes ni mayúsculas y con las palabras de la consola del proveedor (`palabras` en `proveedor.yaml`: «target group» encuentra «grupo de destino»). Cada línea dice cómo lanzarlo. Sin nada, lo dice y sale con 0. En la pantalla, `f` busca igual |
-| `nubeiro recetas [--por tema\|modulo\|servicio] [--json]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]` o `[propia]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
+| `nubeiro recetas [--por tema\|modulo\|servicio] [--json]` | lista las recetas agrupadas (por tema si no se dice): nombre, título, servicios (`VPC · EC2`), variantes, origen y `[serie]`, `[propia]` o `[borrador]`. Cada receta sale una vez; por servicio, bajo el primero de los suyos |
 | `nubeiro receta <nombre>` | valores, confirmación y ejecución |
 | `nubeiro receta leer\|editar\|nueva\|comprobar\|guion <nombre>` | la receta como documento, en el editor, plantilla nueva, validación, o guion de bash |
 | `nubeiro receta comprobar` | sin nombre, valida todo el catálogo, de serie y propio |
+| `nubeiro receta fijar <nombre>` | pasa un borrador, con sus ficheros, a `~/.config/nubeiro/aws/recetas/`: `[ok]   fijada   <carpeta> · ya está con las demás`. `YA_FIJADA` si no es un borrador, `DE_SERIE` si es de serie, `NO_EXISTE` si no hay ninguna |
+| `nubeiro receta quitar <nombre>` | borra la carpeta de una receta tuya, borrador o fijada, y sus variantes guardadas: `[ok]   quitada   <carpeta>`. No toca la cuenta ni pregunta: el nombre va escrito. Si era tu copia de una de serie, vuelve la de serie y sus variantes se quedan. También quita la carpeta de un borrador que el catálogo no usa, porque no se lee o porque ya hay una receta con su nombre (`· no se usaba`). `DE_SERIE` con una de serie; `TIENE_EJECUCIONES` si una ejecución suya está en marcha, a medias o hecha sin limpiar, con la orden que la limpia |
 | `nubeiro receta hoja <nombre>` | escribe la hoja de valores de una receta o pieza, con `--variante` y `--valor` ya puestos; `-o fichero` |
 | `nubeiro piezas` | lista las piezas por servicio, cada una una vez, bajo el primero de los suyos: nombre, título, servicios, `sobre <tipo>` y `[serie]` o `[propia]` |
 | `nubeiro pieza <nombre>` | una sola operación; deja su ejecución, como una receta |
@@ -963,7 +1014,7 @@ Con `flag` de la librería estándar y subórdenes a mano, como n_ein.
 | `nubeiro coste [nombre]` | la calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y calcula, con las opciones de una receta. No toca la nube ni deja ejecución |
 | `nubeiro tarifa actualizar <tarifa>` | pide los precios a la nube, enseña qué cambia concepto a concepto y, tras escribir «sí» (o con `--si`), guarda la tarifa como propia en `~/.config/nubeiro/<nube>/tarifas/`; `--contexto`, `--ordenes` |
 | `nubeiro enunciado <fichero\|-> [--receta r] [--variante v] [-o hoja]` | con el agente, pasa un enunciado (texto, pdf con `pdftotext`, o la entrada) a las palabras de nubeiro: una petición elige la receta y dice cómo se hace cada requisito; otra rellena su hoja de valores. Cada línea propuesta pasa por lo mismo que un `--valor`; lo que no vale se le devuelve una vez para que lo corrija y, si sigue sin valer, se queda fuera y se dice. Escribe la hoja y la orden para verla en seco. No lanza nada |
-| `nubeiro receta nueva <nombre> --desde <descripción o fichero>` | el agente escribe la receta: recibe el nombre, la descripción, las piezas (con lo que piden y lo que guardan), la plantilla, una receta de ejemplo y el formato. Lo que devuelve se guarda como receta propia con ese nombre y pasa por el validador; con errores, se le devuelven una vez. Sale con 1 si quedan errores. No pisa una receta que ya existe ni lanza nada |
+| `nubeiro receta nueva <nombre> --desde <descripción o fichero>` | el agente escribe la receta: recibe el nombre, la descripción, las piezas (con lo que piden y lo que guardan), la plantilla, una receta de ejemplo y el formato. Lo que devuelve se guarda como borrador con ese nombre y pasa por el validador; con errores, o sin esquema, `describe` o el `explica` de algún paso, se le devuelve una vez. Lo pedido queda en su carpeta (`enunciado.txt`). Sale con 1 si quedan errores; si solo le falta esquema o explicación, sale con 0 y lo dice en una fila `le falta`. No pisa una receta que ya existe ni lanza nada |
 | `nubeiro pregunta <texto…>` | pregunta al agente cómo hacer algo con nubeiro; le manda la pregunta, cómo se usa nubeiro y el resumen del catálogo, y enseña lo que contesta. Sin motor elegido ni `agente` en las preferencias: `[ERR] :: SIN_AGENTE` con la orden para entrar; con motor y sin sesión, `[ERR] :: SIN_SESION` |
 | `nubeiro ia [--json]` | los motores de IA: una fila por motor con si su programa está, si su sesión vale, y en el elegido «en uso» con su modelo y su esfuerzo (`de serie: opus · medium` si no se ha elegido ninguno; si se ha elegido uno, el otro lleva `(de serie)`); `[ok]` si está para preguntar, `[--]` si no |
 | `nubeiro ia entrar <motor>` · `salir [motor]` | entrar deja el motor con sesión: si ya la tiene (la de n_ein), solo lo comprueba; si no, suelta la terminal al inicio de sesión de su programa, enseña la orden y, al volver, comprueba. Un motor que no se abre desde nubeiro dice dónde (`SIN_SESION`). El primero con el que se entra queda elegido. Salir cierra la sesión del que se diga o del elegido, si es de un programa suelto |

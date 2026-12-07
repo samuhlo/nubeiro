@@ -166,17 +166,7 @@ func correrTodo(a *App, cmd tea.Cmd) {
 }
 
 func teclaTodo(a *App, t string) {
-	var k tea.KeyPressMsg
-	switch t {
-	case "enter":
-		k = tea.KeyPressMsg{Code: tea.KeyEnter}
-	case "esc":
-		k = tea.KeyPressMsg{Code: tea.KeyEscape}
-	case "backspace":
-		k = tea.KeyPressMsg{Code: tea.KeyBackspace}
-	default:
-		k = tea.KeyPressMsg{Code: []rune(t)[0], Text: t}
-	}
+	k := teclaDe(t)
 	_, cmd := a.Update(k)
 	correrTodo(a, cmd)
 }
@@ -191,14 +181,14 @@ func TestRecetasUnaVez(t *testing.T) {
 
   // 002  RECETAS · por tema
 
-    redes                  │  RED PÚBLICA Y PRIVADA                              VPC · EC2
-  ▸ red pública y privada  │  MP5163 · laboratorio VPC en 9 pasos
-    peering entre dos vpc  │
-    cómputo                │  internet ── igw ── pública ── privada
-    servidor web           │                     ec2        ec2
-    varios                 │
-    una mía                │  una vpc con una subred que sale a internet y otra que no, y
-                           │  una máquina en cada una.
+    + receta nueva         │  RED PÚBLICA Y PRIVADA                              VPC · EC2
+    redes                  │  MP5163 · laboratorio VPC en 9 pasos
+  ▸ red pública y privada  │
+    peering entre dos vpc  │  internet ── igw ── pública ── privada
+    cómputo                │                     ec2        ec2
+    servidor web           │
+    varios                 │  una vpc con una subred que sale a internet y otra que no, y
+    una mía                │  una máquina en cada una.
                            │
                            │  pasos      9
                            │  variantes  lab-9-pasos, practica-2-5
@@ -799,17 +789,10 @@ func TestEditarYNuevaDesdeLaLista(t *testing.T) {
 	if !strings.Contains(pantalla(a), "copia propia en ~/x · «red»: sin errores · sin avisos") {
 		t.Errorf("aviso tras editar:\n%s", pantalla(a))
 	}
+	// «n» abre la receta nueva (016): pedir el nombre y lanzar el editor es
+	// de esa vista (TestRecetaNuevaAMano).
 	teclaTodo(a, "n")
-	for _, l := range []string{"m", "i", "a"} {
-		teclaTodo(a, l)
-	}
-	if !strings.Contains(pantalla(a), "nombre de la receta nueva: mia") {
-		t.Errorf("nueva:\n%s", pantalla(a))
-	}
-	_, cmd = a.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if cmd == nil {
-		t.Error("enter lanza el editor con la receta nueva")
-	}
+	contiene(t, pantalla(a), "// 016  RECETA NUEVA")
 }
 
 // La ficha de una ejecución dice con qué variante se hizo y qué valores
@@ -839,5 +822,139 @@ func TestLaFichaDeUnaEjecucionDiceLoQueCambiaste(t *testing.T) {
 	}
 	if strings.Contains(got, "zona") {
 		t.Errorf("enseña un valor que no cambiaste:\n%s", got)
+	}
+}
+
+// Las flechas van y vuelven: → abre lo señalado y ← hace de esc. Ni → lanza
+// nada ni ← sale de nubeiro.
+func TestLasFlechasVanYVuelven(t *testing.T) {
+	r := nuevaRecetaFalsa(t)
+	a := abrir(t, &conReceta{r: r}, "inicio")
+	paso := func(pulsa, quiere string) {
+		t.Helper()
+		teclaTodo(a, pulsa)
+		if p := pantalla(a); !strings.Contains(p, quiere) {
+			t.Fatalf("tras %s falta %q en:\n%s", pulsa, quiere, p)
+		}
+	}
+	paso("right", "// 002  RECETAS")
+	paso("right", "// 003  RECETA")
+	paso("right", "// 004  VA A CREAR")
+	// Crear es de «x»: la flecha no pasa de aquí.
+	paso("right", "// 004  VA A CREAR")
+	if r.vueltas != 0 {
+		t.Errorf("→ ha lanzado la receta %d veces", r.vueltas)
+	}
+	paso("left", "// 003  RECETA")
+	paso("left", "// 002  RECETAS")
+	paso("left", "el que lleva las nubes")
+	// En el inicio, donde esc sale, ← no hace nada.
+	if _, cmd := a.Update(teclaDe("left")); cmd != nil {
+		if _, sale := cmd().(tea.QuitMsg); sale {
+			t.Error("← en el inicio sale de nubeiro")
+		}
+	}
+	paso("left", "el que lleva las nubes")
+}
+
+// De cada vista de arriba, ← vuelve al inicio. Escribiendo, las flechas no
+// hacen nada; y → no hace lo que tiene consecuencias: no cambia de contexto.
+func TestLasFlechasNoHacenMasQueNavegar(t *testing.T) {
+	for _, vista := range vistas[1:] {
+		a := abrir(t, &conReceta{r: nuevaRecetaFalsa(t)}, vista)
+		teclaTodo(a, "left")
+		if p := pantalla(a); !strings.Contains(p, "el que lleva las nubes") {
+			t.Errorf("← en %s no vuelve al inicio:\n%s", vista, p)
+		}
+	}
+
+	f := &conReceta{r: nuevaRecetaFalsa(t)}
+	a := abrir(t, f, "contexto")
+	teclaTodo(a, "right")
+	if len(f.usados) != 0 || !strings.Contains(pantalla(a), "// 001  CONTEXTO") {
+		t.Errorf("→ en contexto ha usado %v:\n%s", f.usados, pantalla(a))
+	}
+
+	a = abrir(t, f, "recetas")
+	for _, l := range []string{"f", "w", "left", "right"} {
+		teclaTodo(a, l)
+	}
+	if p := pantalla(a); !strings.Contains(p, "// 002  RECETAS") || !strings.Contains(p, "f w▏") {
+		t.Errorf("las flechas, escribiendo en el buscador:\n%s", p)
+	}
+}
+
+// conBorradores da, además de las de serie, un borrador y una propia fijada.
+type conBorradores struct{ conReceta }
+
+func (f *conBorradores) Recetas() ([]FilaReceta, error) {
+	fs, _ := f.conReceta.Recetas()
+	return append([]FilaReceta{
+		{Nombre: "cola", Titulo: "cola de mensajes", Grupo: "varios", Servicios: []string{"SQS"}, Propia: true, Borrador: true},
+		{Nombre: "mia", Titulo: "mi red", Grupo: "redes", Servicios: []string{"VPC"}, Propia: true},
+	}, fs...), nil
+}
+
+// Lo creado desde nubeiro va arriba, en «borradores», se agrupe como se
+// agrupe; F lo fija y d lo quita tras confirmar. Una de serie no se quita.
+func TestLosBorradoresVanArribaYSeFijanOSeQuitan(t *testing.T) {
+	f := &conBorradores{}
+	a := abrir(t, f, "recetas")
+	arriba := func() {
+		t.Helper()
+		p := pantalla(a)
+		b, c, r := strings.Index(p, "    borradores "), strings.Index(p, "▸ cola de mensajes"), strings.Index(p, "mi red")
+		if b < 0 || c < b || r < c {
+			t.Fatalf("el borrador no va arriba en su grupo:\n%s", p)
+		}
+	}
+	arriba()
+	contiene(t, pantalla(a), "borrador · F lo fija con las demás · d lo quita", "e editar · n nueva · d quitar · F fijar · m agrupar")
+	teclaTodo(a, "m")
+	arriba()
+	teclaTodo(a, "m")
+	arriba()
+	teclaTodo(a, "m")
+
+	teclaTodo(a, "F")
+	if len(f.recetasFijadas) != 1 || f.recetasFijadas[0] != "cola" || !strings.Contains(pantalla(a), "«cola» fijada: ya está con las demás") {
+		t.Errorf("F: %v\n%s", f.recetasFijadas, pantalla(a))
+	}
+	// d pregunta antes; esc lo deja como estaba.
+	teclaTodo(a, "d")
+	contiene(t, pantalla(a), "quitar «cola»: se borra de este equipo, y nada de la cuenta · enter quitarla · esc dejarla")
+	teclaTodo(a, "esc")
+	if len(f.recetasQuitadas) != 0 || !strings.Contains(pantalla(a), "// 002  RECETAS") {
+		t.Errorf("esc no deja la receta: %v", f.recetasQuitadas)
+	}
+	teclaTodo(a, "d")
+	teclaTodo(a, "enter")
+	if len(f.recetasQuitadas) != 1 || f.recetasQuitadas[0] != "cola" || !strings.Contains(pantalla(a), "«cola» quitada") {
+		t.Errorf("d y enter: %v\n%s", f.recetasQuitadas, pantalla(a))
+	}
+
+	// Una propia ya fijada se quita, pero no se fija otra vez; una de serie, ni lo uno ni lo otro.
+	teclaTodo(a, "j")
+	if p := pantalla(a); !strings.Contains(p, "▸ mi red") || !strings.Contains(p, "n nueva · d quitar · m agrupar") {
+		t.Fatalf("la propia fijada:\n%s", p)
+	}
+	teclaTodo(a, "F")
+	contiene(t, pantalla(a), "«mi red» ya está fijada")
+	teclaTodo(a, "j")
+	if p := pantalla(a); strings.Contains(p, "d quitar") || strings.Contains(p, "F fijar") {
+		t.Fatalf("una de serie no ofrece quitar ni fijar:\n%s", p)
+	}
+	teclaTodo(a, "d")
+	teclaTodo(a, "enter")
+	if len(f.recetasQuitadas) != 1 || len(f.recetasFijadas) != 1 {
+		t.Errorf("con una de serie: quitadas %v, fijadas %v", f.recetasQuitadas, f.recetasFijadas)
+	}
+
+	// En comprobar la lista es para elegir: ni se quita ni se fija.
+	b := abrir(t, f, "comprobar")
+	teclaTodo(b, "d")
+	teclaTodo(b, "F")
+	if p := pantalla(b); strings.Contains(p, "quitar «cola»") || len(f.recetasFijadas) != 1 {
+		t.Errorf("comprobar deja quitar o fijar:\n%s", p)
 	}
 }

@@ -75,7 +75,7 @@ func (v *Contextos) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		case "v":
 			if v.ver == nil {
@@ -455,7 +455,7 @@ func (v *Resultado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		v.err, v.listo, v.ahora, v.ver = m.err, true, nil, a.F.VerSiempre()
 	case tea.KeyPressMsg:
 		switch m.String() {
-		case "enter", "esc":
+		case "enter", "esc", "left":
 			return a.Volver()
 		case "v":
 			v.ver = !v.ver

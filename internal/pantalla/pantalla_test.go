@@ -1,6 +1,7 @@
 package pantalla
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -31,6 +32,8 @@ type falsa struct {
 	por       string   // preferencia de cómo agrupar las recetas
 	falta     string   // el programa de la nube que falta
 	sistema   []string // lo pedido a OrdenSistema
+	// recetasQuitadas y recetasFijadas son lo pedido a QuitarReceta y FijarReceta.
+	recetasQuitadas, recetasFijadas []string
 
 	opciones    []hogar.Opcion
 	cambios     [][2]string // lo pedido a CambiarOpcion: clave y dato
@@ -359,6 +362,10 @@ func teclaDe(t string) tea.KeyPressMsg {
 		k = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
 	case "backspace":
 		k = tea.KeyPressMsg{Code: tea.KeyBackspace}
+	case "left":
+		k = tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		k = tea.KeyPressMsg{Code: tea.KeyRight}
 	default:
 		r := []rune(t)[0]
 		k = tea.KeyPressMsg{Code: r, Text: t}
@@ -734,6 +741,17 @@ func (f *falsa) NuevaReceta(n string) (*exec.Cmd, error) {
 	return exec.Command("true"), nil
 }
 func (f *falsa) TrasEditar(n string) string { return "«" + n + "»: sin errores · sin avisos" }
+func (f *falsa) QuitarReceta(n string) (string, error) {
+	f.recetasQuitadas = append(f.recetasQuitadas, n)
+	return "«" + n + "» quitada", nil
+}
+func (f *falsa) RecetaConIA(context.Context, string, string) (RecetaEscrita, error) {
+	return RecetaEscrita{}, errors.New("no")
+}
+func (f *falsa) FijarReceta(n string) (string, error) {
+	f.recetasFijadas = append(f.recetasFijadas, n)
+	return "«" + n + "» fijada: ya está con las demás", nil
+}
 func (f *falsa) Explorador(string) (*explorar.Explorador, string, bool, error) {
 	return nil, "academy", false, errors.New("no")
 }
@@ -919,6 +937,34 @@ func TestElLogoSeAbreUnaVezYLuegoQuedaQuieto(t *testing.T) {
 	tecla(a, "s")
 	tecla(a, "esc")
 	contiene(t, pantalla(a), quieto, "el que lleva las nubes")
+}
+
+// Antes de cargar, el logo que va a abrirse no se ve asentado: sale su hueco,
+// y la apertura empieza de vacío. Sin apertura (una sola pintada, sin color)
+// el logo está quieto desde el principio.
+func TestElLogoNoSeVeAntesDeSuApertura(t *testing.T) {
+	quieto := "█▀▀▀▄  █   █  █▀▀▀▄  ▄▀▀▀▄  ▀█   █▄▀▀▄  ▄▀▀▀▄"
+	a, err := Nueva(&falsa{}, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Tic, a.Animar = ticYa, true
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	antes := pantalla(a)
+	if strings.Contains(antes, quieto) || strings.Contains(antes, "█") || strings.Contains(antes, "el que lleva las nubes") {
+		t.Errorf("antes de cargar ya se ve el logo, que luego se borra para abrirse:\n%s", antes)
+	}
+	a.Update(a.Init()())
+	if n, m := strings.Count(antes, "\n"), strings.Count(pantalla(a), "\n"); n != m {
+		t.Errorf("al cargar el menú se mueve: %d líneas antes, %d después", n, m)
+	}
+
+	b, err := Nueva(&falsa{}, "inicio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	contiene(t, pantalla(b), quieto, "el que lleva las nubes")
 }
 
 // Los tics del inicio le llegan aunque tenga otra vista encima: abrir la

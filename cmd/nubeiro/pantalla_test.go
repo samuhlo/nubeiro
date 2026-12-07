@@ -249,3 +249,71 @@ func TestElInicioDiceLoUltimoQueSeHizo(t *testing.T) {
 		t.Errorf("ficha de acciones: %+v", a)
 	}
 }
+
+// Teclear en el buscador de una lista no relee el catálogo: comparar una
+// fila con lo escrito no puede costar una carga, que eran tantas por letra
+// como filas. Las palabras de la consola siguen encontrando.
+func TestTeclearEnBuscarNoCargaElCatalogo(t *testing.T) {
+	p := nuevaPrueba(t)
+	p.falla("aws configure list-profiles", 255, "")
+	a, err := pantalla.Nueva(&fuente{a: p.app}, "recetas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conducir(a, a.Init())
+	antes := p.app.cargas.Load()
+	// Como en la terminal: tras cada tecla se pinta.
+	for _, tecla := range []string{"f", "s", "u", "b", "n", "e", "t"} {
+		pulsar(a, tecla)
+		a.Pintar()
+	}
+	ver := ansi.Strip(a.Pintar())
+	// Una carga, la que resuelve las palabras del proveedor, y ninguna más.
+	if n := p.app.cargas.Load() - antes; n > 1 {
+		t.Errorf("teclear siete letras cargó el catálogo %d veces", n)
+	}
+	if !strings.Contains(ver, "red pública y privada") || strings.Contains(ver, "bucket con ficheros") {
+		t.Errorf("«subnet» no deja solo lo que habla de subredes:\n%s", ver)
+	}
+}
+
+// De la lista de recetas a una receta escrita por la ia: se pega el
+// enunciado, y al acabar se lee la receta, con su esquema, y queda de
+// borrador, arriba en la lista.
+func TestRecetaNuevaConIAEnPantalla(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	conAgente(t, p)
+	p.responde(lineaAgente, recetaDelAgente)
+	a, err := pantalla.Nueva(&fuente{a: p.app}, "recetas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conducir(a, a.Init())
+	ver := func() string { return ansi.Strip(a.Pintar()) }
+	pulsar(a, "n", "enter", "m", "i", "-", "r", "e", "d", "enter")
+	_, cmd := a.Update(tea.PasteMsg{Content: "Práctica 7\nUna vpc sola, con su nombre.\n"})
+	conducir(a, cmd)
+	if !strings.Contains(ver(), "│ Una vpc sola, con su nombre.") {
+		t.Fatalf("lo pegado no se ve:\n%s", ver())
+	}
+	pulsar(a, "enter")
+	for _, trozo := range []string{"// 008  RECETA · una red mínima", "una vpc sola.", "«mi-red» escrita · sin errores · sin avisos"} {
+		if !strings.Contains(ver(), trozo) {
+			t.Fatalf("falta %q al acabar:\n%s", trozo, ver())
+		}
+	}
+	if !strings.Contains(p.doble.Entradas[lineaAgente], "Práctica 7\nUna vpc sola, con su nombre.") {
+		t.Error("al agente no le llega el enunciado pegado")
+	}
+	// De vuelta en la lista, el borrador está arriba y señalado.
+	_, cmd = a.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	conducir(a, cmd)
+	lista := ver()
+	if b, r := strings.Index(lista, "    borradores "), strings.Index(lista, "▸ una red mínima"); b < 0 || r < b || !strings.Contains(lista, "d quitar · F fijar") {
+		t.Errorf("la lista tras crearla:\n%s", lista)
+	}
+	if cuantasPedidas(p.doble, "create-vpc") != 0 {
+		t.Error("no se lanza nada")
+	}
+}

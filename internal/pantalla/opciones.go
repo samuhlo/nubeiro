@@ -339,7 +339,7 @@ func (v *Opciones) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		}
 		if !hay {

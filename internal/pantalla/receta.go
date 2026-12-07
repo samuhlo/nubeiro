@@ -52,6 +52,10 @@ type FilaReceta struct {
 	Esquema          string
 	// Orden es cómo se lanza sin pantalla, si no es «nubeiro receta <nombre>».
 	Orden string
+	// Propia: es del usuario, no de serie, y se puede quitar. Borrador: la
+	// creó desde nubeiro y aún no la ha fijado; va arriba, en su grupo.
+	Propia   bool
+	Borrador bool
 }
 
 // Destino es dónde va a caer una receta.
@@ -109,8 +113,12 @@ type Receta interface {
 type Recetas struct {
 	comprobar bool // la lista de 009: abrir una receta es para comprobarla
 	calculos  bool // la calculadora (014): lo que solo calcula
-	nueva     bool // escribiendo el nombre de una receta nueva
-	entrada   string
+	// irA es la receta en la que poner el cursor al cargar (la recién
+	// creada); leer, que además se abre para leerla.
+	irA  string
+	leer bool
+	// quitando es la receta propia que se va a quitar, mientras se pregunta.
+	quitando  *FilaReceta
 	por       string // cómo se agrupan: tema, módulo o servicio
 	cursor    int
 	filas     []FilaReceta
@@ -159,8 +167,19 @@ const sinModulo = "sin módulo"
 // agrupadas son las recetas con el grupo que les toca según cómo se agrupen.
 // Por tema y por módulo cada receta sale una vez; por servicio, una vez en
 // cada servicio que usa, en el orden de los servicios.
-func agrupadas(fs []FilaReceta, por string, servicios []Servicio) []FilaReceta {
-	out := make([]FilaReceta, 0, len(fs))
+func agrupadas(todas []FilaReceta, por string, servicios []Servicio) []FilaReceta {
+	// Los borradores van arriba, en su grupo, se agrupe como se agrupe: son
+	// lo que está por decidir.
+	var borradores, fs []FilaReceta
+	for _, f := range todas {
+		if f.Borrador {
+			f.Grupo = grupoBorradores
+			borradores = append(borradores, f)
+			continue
+		}
+		fs = append(fs, f)
+	}
+	out := make([]FilaReceta, 0, len(todas))
 	switch por {
 	case "módulo":
 		for _, f := range fs {
@@ -189,8 +208,11 @@ func agrupadas(fs []FilaReceta, por string, servicios []Servicio) []FilaReceta {
 	default:
 		out = append(out, fs...)
 	}
-	return out
+	return append(borradores, out...)
 }
+
+// grupoBorradores es el grupo de las recetas creadas desde nubeiro y sin fijar.
+const grupoBorradores = "borradores"
 
 func (v *Recetas) visibles() []FilaReceta {
 	por := v.por
@@ -199,6 +221,10 @@ func (v *Recetas) visibles() []FilaReceta {
 	}
 	fs := agrupadas(v.filas, por, v.servicios)
 	if v.buscar == "" {
+		if v.conNueva() {
+			// La entrada para crear una va la primera, antes de los grupos.
+			fs = append([]FilaReceta{{Nombre: filaNueva, Titulo: "+ receta nueva"}}, fs...)
+		}
 		return fs
 	}
 	var out []FilaReceta
@@ -210,11 +236,43 @@ func (v *Recetas) visibles() []FilaReceta {
 	return out
 }
 
+// filaNueva es el nombre de la fila que no es una receta sino la entrada
+// para crear una. No vale como nombre de receta, así que no choca con ninguna.
+const filaNueva = "+"
+
+// conNueva dice si la lista lleva esa entrada: solo la de recetas. En
+// comprobar y en la calculadora la lista es para elegir.
+func (v *Recetas) conNueva() bool { return !v.comprobar && !v.calculos }
+
+// primera es la fila en la que empieza el cursor: la primera receta, no la
+// entrada para crear una, que está a un «g» o a una flecha.
+func (v *Recetas) primera() int {
+	if fs := v.visibles(); len(fs) > 1 && fs[0].Nombre == filaNueva {
+		return 1
+	}
+	return 0
+}
+
+// fichaNueva es la ficha de la entrada para crear una receta.
+func fichaNueva(n int) []string {
+	out := cabeceraFicha("receta nueva", nil, n)
+	out = append(out, parrafo("una receta tuya, de dos maneras:", n)...)
+	out = append(out, "")
+	out = append(out, parrafo("con ia: pegas un enunciado o cuentas con tus palabras qué quieres montar, y la ia la escribe con las piezas del catálogo, su esquema y su explicación.", n)...)
+	out = append(out, "")
+	out = append(out, parrafo("a mano: parte de la plantilla y se abre en nvim.", n)...)
+	out = append(out, "")
+	return append(out, parrafo("nace borrador: la pruebas y, si te convence, la fijas.", n)...)
+}
+
 // fichaReceta es la ficha de una receta: de dónde sale, su esquema, qué
 // monta y lo que trae. El esquema va delante de la explicación: es lo que se
 // entiende de un vistazo, y en una terminal baja es lo que no se corta.
 func fichaReceta(f FilaReceta, n int) []string {
 	out := cabeceraFicha(f.Titulo, f.Servicios, n)
+	if f.Borrador {
+		out = append(out, amarillo("borrador")+gris(recortar(" · F lo fija con las demás · d lo quita", n-8)))
+	}
 	origen := f.OrigenEntero
 	if origen == "" {
 		origen = f.Origen
@@ -259,6 +317,7 @@ func fichaReceta(f FilaReceta, n int) []string {
 func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
 	case recetasCargadas:
+		primeraVez := !v.cargado
 		v.filas, v.servicios, v.err, v.linea, v.real, v.cargado = m.filas, m.servicios, m.err, m.linea, m.real, true
 		// La manera de agrupar es la última que se eligió en esta sesión;
 		// si no, la de preferencias.
@@ -271,32 +330,49 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		if !slices.Contains(agrupaciones, v.por) {
 			v.por = agrupaciones[0]
 		}
+		// Tras quitar una, el cursor no se queda más allá de la última.
+		v.cursor = max(min(v.cursor, len(v.visibles())-1), 0)
+		if primeraVez {
+			v.cursor = v.primera()
+		}
+		if v.irA != "" {
+			nombre, leer := v.irA, v.leer
+			v.irA, v.leer = "", false
+			for i, f := range v.visibles() {
+				if f.Nombre == nombre {
+					v.cursor = i
+					break
+				}
+			}
+			if leer {
+				if r, err := a.F.Receta(nombre); err == nil {
+					return a.Abrir(&Leer{r: r})
+				}
+			}
+		}
+	case recetaCreada:
+		// Vuelve de «receta nueva»: se señala la que se ha creado.
+		a.Aviso, v.irA, v.leer = m.aviso, m.nombre, m.leer
+		return func() tea.Msg { return v.Cargar(a) }
 	case editadoMsg:
 		a.Aviso = m.aviso
 		return func() tea.Msg { return v.Cargar(a) }
 	case tea.KeyPressMsg:
 		tecla := m.String()
-		if v.nueva {
-			switch tecla {
-			case "esc":
-				v.nueva = false
-			case "enter":
-				v.nueva = false
-				nombre := strings.TrimSpace(v.entrada)
-				cmd, err := a.F.NuevaReceta(nombre)
-				if err != nil {
-					a.Aviso = err.Error()
-					return nil
-				}
-				return tea.ExecProcess(cmd, func(error) tea.Msg { return editadoMsg{a.F.TrasEditar(nombre)} })
-			case "backspace":
-				if r := []rune(v.entrada); len(r) > 0 {
-					v.entrada = string(r[:len(r)-1])
-				}
-			default:
-				v.entrada += m.Text
+		if v.quitando != nil {
+			// GUARD -> Solo enter quita: cualquier otra tecla lo deja.
+			q := v.quitando
+			v.quitando = nil
+			if tecla != "enter" {
+				return nil
 			}
-			return nil
+			aviso, err := a.F.QuitarReceta(q.Nombre)
+			if err != nil {
+				a.Aviso = err.Error()
+				return nil
+			}
+			a.Aviso = aviso
+			return func() tea.Msg { return v.Cargar(a) }
 		}
 		if v.buscando {
 			switch tecla {
@@ -312,17 +388,22 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			default:
 				v.buscar += m.Text
 			}
-			v.cursor = 0
+			// Sin filtro vuelve la entrada para crear una: el cursor, a la
+			// primera receta.
+			v.cursor = v.primera()
 			return nil
 		}
 		fs := v.visibles()
 		if mover(&v.cursor, len(fs), tecla) {
 			return nil
 		}
+		// sobreNueva: el cursor está en la entrada para crear una receta, que
+		// no es una receta: solo se abre.
+		sobreNueva := v.cursor < len(fs) && fs[v.cursor].Nombre == filaNueva
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		case "f", "/":
 			v.buscando = true
@@ -344,7 +425,7 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 				}
 			}
 		case "l":
-			if len(fs) == 0 {
+			if len(fs) == 0 || sobreNueva {
 				return nil
 			}
 			r, err := a.F.Receta(fs[v.cursor].Nombre)
@@ -354,15 +435,44 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			}
 			return a.Abrir(&Leer{r: r})
 		case "e":
-			if len(fs) == 0 {
+			if len(fs) == 0 || sobreNueva {
 				return nil
 			}
 			return editar(a, fs[v.cursor].Nombre)
 		case "n":
-			v.nueva, v.entrada = true, ""
-		case "enter":
+			if v.conNueva() {
+				return a.Abrir(&RecetaNueva{})
+			}
+		case "d", "F":
+			// En comprobar la lista es solo para elegir.
+			if v.comprobar || len(fs) == 0 || sobreNueva {
+				return nil
+			}
+			f := fs[v.cursor]
+			switch {
+			case !f.Propia && tecla == "d":
+				a.Aviso = "«" + f.Titulo + "» es de serie y no se quita"
+			case !f.Propia:
+				a.Aviso = "«" + f.Titulo + "» es de serie: ya está en el catálogo"
+			case tecla == "d":
+				v.quitando = &f
+			case !f.Borrador:
+				a.Aviso = "«" + f.Titulo + "» ya está fijada"
+			default:
+				aviso, err := a.F.FijarReceta(f.Nombre)
+				if err != nil {
+					a.Aviso = err.Error()
+					return nil
+				}
+				a.Aviso = aviso
+				return func() tea.Msg { return v.Cargar(a) }
+			}
+		case "enter", "right":
 			if len(fs) == 0 {
 				return nil
+			}
+			if sobreNueva {
+				return a.Abrir(&RecetaNueva{})
 			}
 			r, err := a.F.Receta(fs[v.cursor].Nombre)
 			if err != nil {
@@ -375,7 +485,19 @@ func (v *Recetas) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	return nil
 }
 
-func (v *Recetas) escribiendo() bool { return v.buscando || v.nueva }
+// teclasDeLaPropia son las teclas que solo valen sobre una receta del
+// usuario: quitarla y, si es un borrador, fijarla.
+func (v *Recetas) teclasDeLaPropia(fs []FilaReceta) []string {
+	if v.cursor >= len(fs) || !fs[v.cursor].Propia {
+		return nil
+	}
+	if fs[v.cursor].Borrador {
+		return []string{"d quitar", "F fijar"}
+	}
+	return []string{"d quitar"}
+}
+
+func (v *Recetas) escribiendo() bool { return v.buscando || v.quitando != nil }
 
 func (v *Recetas) Pintar(a *App) string {
 	var b strings.Builder
@@ -406,13 +528,24 @@ func (v *Recetas) Pintar(a *App) string {
 	foco := 0
 	grupo := "\x00"
 	for i, f := range fs {
+		marca := "  "
+		if i == v.cursor {
+			marca = amarillo("▸") + " "
+		}
+		if f.Nombre == filaNueva {
+			// La entrada para crear una: destacada y fuera de los grupos.
+			if i == v.cursor {
+				foco = len(lineas)
+			}
+			lineas = append(lineas, "  "+marca+amarillo(f.Titulo))
+			continue
+		}
 		if f.Grupo != grupo && !v.calculos {
 			grupo = f.Grupo
 			lineas = append(lineas, "    "+gris(grupo))
 		}
-		marca := "  "
 		if i == v.cursor {
-			marca, foco = amarillo("▸")+" ", len(lineas)
+			foco = len(lineas)
 		}
 		lineas = append(lineas, "  "+marca+texto(f.Titulo))
 	}
@@ -420,19 +553,25 @@ func (v *Recetas) Pintar(a *App) string {
 	if v.cursor < len(fs) {
 		f := fs[v.cursor]
 		ficha = func(n int) []string { return fichaReceta(f, n) }
+		if f.Nombre == filaNueva {
+			ficha = fichaNueva
+		}
 	}
 	fijas := 8
 	if v.calculos {
 		fijas++
 	}
-	if v.nueva || v.buscando || v.buscar != "" {
+	if v.buscando || v.buscar != "" {
+		fijas += 2
+	}
+	if v.quitando != nil {
 		fijas += 2
 	}
 	for _, l := range a.columnas(lineas, foco, fijas, ficha) {
 		b.WriteString(l + "\n")
 	}
-	if v.nueva {
-		b.WriteString("\n  " + texto("nombre de la receta nueva: "+v.entrada) + amarillo("▏") + "\n")
+	if v.quitando != nil {
+		b.WriteString("\n  " + amarillo("quitar «"+v.quitando.Nombre+"»: se borra de este equipo, y nada de la cuenta") + gris(" · enter quitarla · esc dejarla") + "\n")
 	}
 	if v.buscando || v.buscar != "" {
 		b.WriteString("\n  " + amarillo("f") + " " + texto(v.buscar))
@@ -445,9 +584,9 @@ func (v *Recetas) Pintar(a *App) string {
 		b.WriteString("\n" + a.pie("enter elegir", "l leer", "m agrupar", "f buscar", "esc inicio", "q salir") + "\n")
 	} else if v.calculos {
 		b.WriteString("\n  " + gris("no crea nada ni llama a la nube: multiplica cantidades por una tarifa") + "\n")
-		b.WriteString(a.pie("enter calcular", "l leer", "e editar", "f buscar", "esc inicio", "q salir") + "\n")
+		b.WriteString(a.pie(append(append([]string{"enter calcular", "l leer", "e editar"}, v.teclasDeLaPropia(fs)...), "f buscar", "esc inicio", "q salir")...) + "\n")
 	} else {
-		b.WriteString("\n" + a.pie("enter abrir", "l leer", "e editar", "n nueva", "m agrupar", "f buscar", "esc inicio", "q salir") + "\n")
+		b.WriteString("\n" + a.pie(append(append([]string{"enter abrir", "l leer", "e editar", "n nueva"}, v.teclasDeLaPropia(fs)...), "m agrupar", "f buscar", "esc inicio", "q salir")...) + "\n")
 	}
 	return b.String()
 }
@@ -561,7 +700,7 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch tecla {
 	case "q":
 		return tea.Quit
-	case "esc":
+	case "esc", "left":
 		return a.Volver()
 	case "a":
 		v.avanzado = !v.avanzado
@@ -573,7 +712,7 @@ func (v *Valores) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			v.explica = map[int]bool{}
 		}
 		v.explica[v.cursor] = !v.explica[v.cursor]
-	case "x":
+	case "x", "right":
 		if errs := f.Validar(); len(errs) > 0 {
 			a.Aviso = errs[0].Error()
 			return nil
@@ -741,7 +880,7 @@ func (v *Plan) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Volver()
 		case "v":
 			v.ver[v.cursor] = !v.ver[v.cursor]
@@ -1365,7 +1504,7 @@ func (v *Hecho) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 	switch tecla {
 	case "q":
 		return tea.Quit
-	case "esc":
+	case "esc", "left":
 		return a.Cambiar("inicio")
 	case "v":
 		if v.ver == nil {
@@ -1482,7 +1621,7 @@ func (v *Limpiando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 			switch m.String() {
 			case "q":
 				return tea.Quit
-			case "esc", "enter":
+			case "esc", "left", "enter":
 				return a.Cambiar("inicio")
 			}
 		}

@@ -40,10 +40,10 @@ func TestRecetaNuevaDesdeUnaDescripcion(t *testing.T) {
 	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola,", "con", "su", "nombre"); codigo != 0 {
 		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
 	}
-	ruta := filepath.Join(p.rutas.Config, "aws", "recetas", "mi-red", "receta.yaml")
+	ruta := filepath.Join(p.rutas.Config, "aws", "borradores", "mi-red", "receta.yaml")
 	for _, trozo := range []string{
 		"nubeiro · receta nueva · mi-red\n",
-		"[ok]   receta     ~/.config/nubeiro/aws/recetas/mi-red/receta.yaml · corregida una vez\n",
+		"[ok]   receta     ~/.config/nubeiro/aws/borradores/mi-red/receta.yaml · corregida una vez\n",
 		"[ok]   revisión   sin errores",
 		"mírala y, si te convence, en seco: nubeiro receta mi-red --en-seco\n",
 	} {
@@ -97,5 +97,53 @@ func TestRecetaNuevaDesdeNoPisaUnaQueYaExiste(t *testing.T) {
 	}
 	if cuantasPedidas(p.doble, "mi-agente") != 0 {
 		t.Error("no se pregunta al agente por una receta que ya existe")
+	}
+}
+
+// Una receta hecha con la ia trae su esquema y su explicación: si el agente
+// se los deja, nubeiro se lo dice en la vuelta de corrección aunque para el
+// validador solo sean avisos.
+func TestLaRecetaDeLaIATraeEsquemaYExplicacion(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	conAgente(t, p)
+	sinDibujo := strings.Replace(recetaDelAgente, "esquema: |\n  vpc\n", "", 1)
+	sinDibujo = strings.Replace(sinDibujo, "    explica: Una VPC es tu red privada.\n", "", 1)
+	p.doble.Secuencias = map[string][]orden.Respuesta{lineaAgente: {{Salida: []byte(sinDibujo)}, {Salida: []byte(recetaDelAgente)}}}
+	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	dir := filepath.Join(p.rutas.Config, "aws", "borradores", "mi-red")
+	b, _ := os.ReadFile(filepath.Join(dir, "receta.yaml"))
+	if !strings.Contains(string(b), "esquema: |") || !strings.Contains(string(b), "explica: Una VPC es tu red privada.") {
+		t.Errorf("la receta queda sin esquema o sin explica:\n%s", b)
+	}
+	if !strings.Contains(p.sal.String(), "· corregida una vez\n") || strings.Contains(p.sal.String(), "le falta") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+	pedido := p.doble.Entradas[lineaAgente]
+	for _, trozo := range []string{"«esquema»", "no tiene «esquema»", "el paso «vpc» no lleva «explica»"} {
+		if !strings.Contains(pedido, trozo) {
+			t.Errorf("falta %q en lo que se le manda al agente", trozo)
+		}
+	}
+	// Lo que se pidió queda junto a la receta: dice de dónde salió.
+	if e, err := os.ReadFile(filepath.Join(dir, "enunciado.txt")); err != nil || string(e) != "una vpc sola\n" {
+		t.Errorf("enunciado.txt: %v %q", err, e)
+	}
+}
+
+// Si tras la corrección sigue sin esquema, la receta vale igual y se dice
+// qué le falta.
+func TestLaRecetaDeLaIAQueSigueSinEsquemaLoDice(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	conAgente(t, p)
+	p.responde(lineaAgente, strings.Replace(recetaDelAgente, "esquema: |\n  vpc\n", "", 1))
+	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if !strings.Contains(p.sal.String(), "[--]   le falta   su esquema · complétala con «nubeiro receta editar mi-red»\n") {
+		t.Errorf("salida:\n%s", p.sal)
 	}
 }

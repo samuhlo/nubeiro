@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -14,7 +13,6 @@ import (
 	"github.com/samuhlo/nubeiro/catalogo"
 	"github.com/samuhlo/nubeiro/internal/archivo"
 	"github.com/samuhlo/nubeiro/internal/ejecucion"
-	"github.com/samuhlo/nubeiro/internal/orden"
 
 	"github.com/samuhlo/nubeiro/internal/contexto"
 	"github.com/samuhlo/nubeiro/internal/documento"
@@ -44,6 +42,8 @@ func (a *app) receta(args []string) int {
 		return a.recetaEditar(args[1:])
 	case "nueva":
 		return a.recetaNueva(args[1:])
+	case "quitar", "fijar":
+		return a.recetaQuitarOFijar(args[0], args[1:])
 	}
 	if strings.HasPrefix(args[0], "-") {
 		return a.fallo(2, "FALTA_RECETA", "reason", "di qué receta: nubeiro receta <nombre> [opciones]")
@@ -315,6 +315,10 @@ func (a *app) prepararEdicion(nombre string) (ruta, copia string, err error) {
 		return "", "", &errorOrden{1, "NO_EXISTE", []string{"receta", nombre, "reason", "no hay ninguna receta «" + nombre + "»; para una nueva: nubeiro receta nueva " + nombre}}
 	}
 	dir := filepath.Join(a.rutas.Config, nube.Proveedor.Proveedor, "recetas", nombre)
+	if e.Borrador {
+		// Un borrador se edita donde está, sin fijarlo.
+		dir = filepath.Join(a.rutas.Config, filepath.FromSlash(e.Dir()))
+	}
 	if e.Fuente != "propia" {
 		if err := e.CopiarA(dir); err != nil {
 			return "", "", &errorOrden{1, "COPIA_FALLA", []string{"reason", err.Error()}}
@@ -338,7 +342,7 @@ func (a *app) estadoReceta(nombre string) string {
 	for _, prov := range cat.Nombres() {
 		n := cat.Nubes[prov]
 		for _, e := range n.Errores {
-			if strings.Contains(e.Ruta, "/recetas/"+nombre+"/") {
+			if esDeLaReceta(e.Ruta, nombre) {
 				return "«" + nombre + "» no se lee: " + e.Err.Error()
 			}
 		}
@@ -379,7 +383,9 @@ func (a *app) recetaNueva(args []string) int {
 	if err != nil {
 		return a.informar(err)
 	}
-	return a.editarYComprobar(args[0], ruta)
+	codigo := a.editarYComprobar(args[0], ruta)
+	fmt.Fprintln(a.sal, esUnBorrador(args[0]))
+	return codigo
 }
 
 // crearReceta escribe una receta nueva desde la plantilla y da su ruta.
@@ -399,7 +405,8 @@ func (a *app) crearReceta(nombre string) (string, error) {
 	if err != nil {
 		return "", &errorOrden{1, "SIN_PLANTILLA", []string{"reason", "el proveedor «" + prov + "» no trae plantilla de receta"}}
 	}
-	dir := filepath.Join(a.rutas.Config, prov, "recetas", nombre)
+	// Lo creado nace borrador (borrador.go).
+	dir := filepath.Join(a.rutas.Config, prov, archivo.CarpetaBorradores, nombre)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -411,36 +418,10 @@ func (a *app) crearReceta(nombre string) (string, error) {
 // editarYComprobar abre el editor y, al cerrarlo, comprueba la receta.
 func (a *app) editarYComprobar(nombre, ruta string) int {
 	if err := a.abrirEditor(ruta); err != nil {
+		if _, propio := err.(*errorOrden); propio {
+			return a.informar(err)
+		}
 		return a.fallo(1, "EDITOR_FALLA", "reason", err.Error())
 	}
 	return a.recetaComprobar([]string{nombre})
-}
-
-// abrirEditor lanza el editor conectado a la terminal.
-func (a *app) abrirEditor(ruta string) error {
-	args, err := orden.Partir(a.editorElegido())
-	if err != nil {
-		return err
-	}
-	r, err := a.lanzador.Lanzar(context.Background(), orden.Peticion{Args: append(args, ruta), Interactiva: true})
-	if err != nil {
-		return err
-	}
-	if r.Codigo != 0 {
-		return fmt.Errorf("el editor terminó con salida %d", r.Codigo)
-	}
-	return nil
-}
-
-// editorElegido es $VISUAL, $EDITOR o nvim.
-func (a *app) editorElegido() string {
-	if a.editor != "" {
-		return a.editor
-	}
-	for _, v := range []string{"VISUAL", "EDITOR"} {
-		if e := os.Getenv(v); e != "" {
-			return e
-		}
-	}
-	return "nvim"
 }

@@ -56,7 +56,7 @@ func (v *Comprobando) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Volver()
 		case "v":
 			if v.ver == nil {

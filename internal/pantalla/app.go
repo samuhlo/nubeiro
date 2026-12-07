@@ -9,6 +9,7 @@
 package pantalla
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os/exec"
@@ -70,6 +71,15 @@ type Fuente interface {
 	NuevaReceta(nombre string) (*exec.Cmd, error)
 	// TrasEditar dice cómo ha quedado una receta.
 	TrasEditar(nombre string) string
+	// QuitarReceta borra una receta propia de este equipo (nada de la
+	// cuenta) y FijarReceta pasa un borrador con las demás; dicen qué han
+	// hecho.
+	QuitarReceta(nombre string) (aviso string, err error)
+	FijarReceta(nombre string) (aviso string, err error)
+	// RecetaConIA le pide a la ia la receta que monta lo que dice el texto
+	// (un enunciado pegado, una descripción o la ruta de un fichero con él)
+	// y la deja como borrador con ese nombre. Tarda; cancelar ctx la corta.
+	RecetaConIA(ctx context.Context, nombre, texto string) (RecetaEscrita, error)
 	// Entrar da la orden de ssh para entrar en un recurso (suelta la
 	// terminal) y cómo se enseña.
 	Entrar(region, id string) (*exec.Cmd, string, error)
@@ -562,6 +572,14 @@ func Ejecutar(f Fuente, vista string) (reabrir bool, err error) {
 	_, err = tea.NewProgram(a).Run()
 	return a.Reabrir, err
 }
+
+// Las flechas de los lados van y vuelven. «left» va junto a «esc» donde esc
+// vuelve a la vista anterior o al inicio; «right», junto a «enter» donde
+// enter abre lo señalado, y en los valores de una receta pasa a lo que va a
+// hacer. Cada vista lo dice en sus teclas y no se traduce aquí arriba.
+// GUARD -> «right» no va donde enter hace algo (usar un contexto, crear,
+// confirmar) ni «left» donde esc sale de nubeiro (el inicio, una ejecución
+// terminada); con un campo abierto, ninguna de las dos llega a esas teclas.
 
 // mover lleva un cursor con j/k, flechas y g/G; dice si la tecla era de mover.
 func mover(cursor *int, total int, tecla string) bool {

@@ -19,8 +19,8 @@ var ayuda = []struct {
 }{
 	{"moverse", [][2]string{
 		{"j/k · flechas", "mover el cursor; g y G van al primero y al último"},
-		{"enter", "abrir lo señalado"},
-		{"esc", "volver; en una vista de arriba, al inicio"},
+		{"enter · →", "abrir lo señalado"},
+		{"esc · ←", "volver; en una vista de arriba, al inicio"},
 		{"tab · shift+tab", "vista siguiente y anterior, entre las de arriba"},
 		{"f", "buscar mientras escribes; enter deja el filtro y esc lo quita"},
 		{"q · ctrl+c", "salir; con una ejecución en marcha, ctrl+c la pausa"},
@@ -112,7 +112,7 @@ func (v *Ayuda) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		v.desde = ultimo
 	case "q":
 		return tea.Quit
-	case "esc", "?":
+	case "esc", "left", "?":
 		if len(a.pila) == 1 {
 			return a.Cambiar("inicio")
 		}

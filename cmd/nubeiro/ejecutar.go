@@ -95,6 +95,9 @@ func (a *app) recetas(args []string) int {
 			servicios := n.ServiciosDe(&r.Cabecera, "")
 			f := fila{nombre: nombre, titulo: r.Titulo, servicios: strings.Join(n.TitulosDeServicios(servicios), " · "),
 				variantes: contar(len(r.Variantes.Claves), "variante", "variantes"), origen: r.Origen, fuente: e.Fuente, orden: r.Orden}
+			if e.Borrador {
+				f.fuente = "borrador"
+			}
 			// posicion ordena los grupos: los temas y los servicios, como
 			// los lista el proveedor; lo que no dice el suyo, al final.
 			switch por {
@@ -183,6 +186,9 @@ func recetaJSON(n *archivo.Nube, nombre string, e archivo.Entrada[archivo.Receta
 		"origen": r.Origen, "fuente": e.Fuente, "servicios": servicios, "variantes": variantes}
 	if d := strings.Join(strings.Fields(r.Describe), " "); d != "" {
 		m["describe"] = d
+	}
+	if e.Borrador {
+		m["borrador"] = true
 	}
 	return m
 }

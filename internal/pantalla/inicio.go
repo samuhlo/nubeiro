@@ -204,7 +204,7 @@ func (v *Inicio) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch tecla {
 		case "q", "esc":
 			return tea.Quit
-		case "enter":
+		case "enter", "right":
 			return a.Cambiar(es[v.cursor].vista)
 		case "u", "n":
 			// Solo con una versión nueva a la vista: es lo que dice su fila.
@@ -262,8 +262,12 @@ func (v *Inicio) Pintar(a *App) string {
 		// El logo ocupa seis filas: las dos de arriba son de la nube, que
 		// solo pasa en la apertura. Hasta que se asienta, el lema, el
 		// contexto y los avisos dejan su hueco: el menú no se mueve.
+		// GUARD -> Antes de cargar, si el logo va a abrirse, lo que se pinta es
+		// su primer instante, vacío: asentado se vería un momento y se
+		// borraría para empezar.
+		abre := v.abriendo || (!v.cargado && a.Animar && !a.abierto)
 		t := marca.Segundos
-		if v.abriendo {
+		if abre {
 			t = float64(v.pasos) * ticDelLogo.Seconds()
 		}
 		margen := strings.Repeat(" ", max((total-marca.Ancho)/2, 0))
@@ -275,7 +279,7 @@ func (v *Inicio) Pintar(a *App) string {
 		}
 		b.WriteString("\n")
 		deja := func(l string) {
-			if v.abriendo {
+			if abre {
 				l = ""
 			}
 			b.WriteString(l + "\n")

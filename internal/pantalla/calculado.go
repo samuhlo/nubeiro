@@ -86,7 +86,7 @@ func (v *Calculado) Actualizar(a *App, msg tea.Msg) tea.Cmd {
 		switch m.String() {
 		case "q":
 			return tea.Quit
-		case "esc":
+		case "esc", "left":
 			return a.Cambiar("inicio")
 		case "v":
 			v.cuentas = !v.cuentas

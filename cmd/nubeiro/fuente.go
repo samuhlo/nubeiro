@@ -41,6 +41,8 @@ type fuente struct {
 	// versionAlLanzar es la versión que estaba en uso al pedir actualizar o
 	// volver desde la vista de sistema.
 	versionAlLanzar string
+	// busca es el proveedor con cuyas palabras se busca; nil: aún no se ha mirado.
+	busca *archivo.Proveedor
 }
 
 func (f *fuente) Version() string { return version }
