@@ -1,9 +1,9 @@
 # Que un enunciado pegado dé la receta que pide
 
-Estado: activo · Rama: feat/enunciado-fiel · Tests: `scripts/check.sh`
+Estado: en espera · Rama: feat/enunciado-fiel · Tests: `scripts/check.sh`
 Autorización: construir lo pedido («me gustaria que si pego en la practica algo asi, que me lo pueda resolver la app […] Necesito que esto vaya fino», Samu, 2026-12-08). Fusionar, etiquetar y publicar esperan a que lo pida.
 Objetivo: que «receta nueva · con ia» sobre un enunciado como el de la U02-T04 (Docker, ECR y AWS Batch sobre EC2) dé una receta que monta lo que el enunciado pide, que los ficheros del .zip no bloqueen y que `limpiar` deje la cuenta como estaba.
-Siguiente: T4.
+Siguiente: T5, que espera a Samu: generar la receta con esta versión y lanzarla en un Learner Lab.
 
 ## Pedidos
 
@@ -19,6 +19,7 @@ Siguiente: T4.
 - **Batch sobre EC2, en piezas aparte** (`batch-entorno-ec2`, `batch-definicion-ec2`) y no con un interruptor en las de Fargate: los JSON no comparten campos y `lotes` no se toca. El rol de instancia vale por defecto `LabInstanceProfile`: es para Learner Lab («En cuanto la receta, es para un learner lab», Samu, 2026-12-08), donde `ecsInstanceRole` no se puede crear.
 - **`crea: sí` en un valor de tipo `carpeta`:** puede no existir; nubeiro la crea al empezar la ejecución (no en seco ni al comprobar) y `limpiar` no la toca, porque lo de dentro es tuyo. Explícito y no deducido del primer paso a mano: `web-estatica` sube una carpeta que tiene que existir.
 - **`sugiere:` en un paso a mano:** una orden que se enseña en su línea, con `$`, para copiarla. No se lanza. El .zip se queda a mano, como pidió Samu: su nombre y su forma por dentro no se saben.
+- **La cuenta para la que se escribe es un dato del proveedor:** `limites` en la clase del contexto (`proveedor.yaml`). A la IA se le dice la clase del contexto actual, su región y esos límites. El emulador cuenta los de un Learner Lab, que es lo que ensaya. Añadido tras la primera generación de verdad, que seguía el enunciado y pedía crear el rol a mano.
 - **El grupo de registros se crea antes del trabajo.** Batch lo crea solo al primer trabajo; creándolo la receta, `limpiar` lo borra, y si ya estaba de otra práctica se reutiliza y se queda.
 - Fuera: una receta de serie para la U02-T04; crear `ecsInstanceRole` en una cuenta que deje crear roles; descomprimir el .zip desde nubeiro; una segunda vuelta de la IA que audite la receta contra el enunciado.
 
@@ -27,7 +28,9 @@ Siguiente: T4.
 - [x] T1 · La IA ve qué hace cada pieza — `TestALaIALeLlegaQueHaceCadaPieza` (la petición lleva «sobre Fargate», `vcpu (eleccion: 0.25, 0.5, 1 · defecto 0.25)` y la regla) y `TestPreguntaUsaElMotorElegido` (el resumen del catálogo lleva la descripción).
 - [x] T2 · Carpeta que la receta pide llenar — `TestUnaCarpetaQueSeCreaNoBloqueaYElPasoAManoSugiereLaOrden` (la carpeta está al llegar al paso, la orden sale en su línea, limpiar no la toca), `TestLaOrdenSugeridaEnJSON`, `TestLaOrdenSugeridaEnSecoAlLeerYEnElGuion` (en seco no se crea), `TestElValidadorConoceCreaYSugiere`, `TestUnaCarpetaConCreaPuedeNoExistirTodavia` y la parada en pantalla; sin `crea` sigue rechazándose (`TestUnaCarpetaSeLeeConElHomeYTieneQueExistir`).
 - [x] T3 · Batch sobre EC2 y grupo de registros — las tres piezas pasan `go test ./catalogo` (validador y AWS CLI instalado) y un ensayo con `tests/aws-falso/aws`, que ahora sabe de Batch, ECR y Logs: entorno EC2 (`minvCpus` 0, `LabInstanceProfile`), cola, definición sin orden y con ella, trabajo; `encargo limpiar` lanza `delete-log-group`. Sin correr en una cuenta real.
-- [ ] T4 · Aceptación — generación de verdad desde el enunciado guardado, en seco y ensayo con el `aws` falso. Blocked by: T1, T2, T3.
+- [x] T4 · Aceptación — generada con el motor `claude` desde el enunciado guardado: `receta comprobar` sin errores ni avisos; usa `batch-entorno-ec2`, `batch-definicion-ec2`, `red-por-defecto` y `logs-grupo-crear`, `LabInstanceProfile` con su porqué, la carpeta con `crea: sí` y un primer paso a mano con `unzip {zip} -d {proyecto}`. Ensayo con el `aws` falso y un `docker` de mentira: para en el paso a mano con la carpeta ya creada, `seguir` hace 16 de 16, `comprobar` da 19 bien · 3 mal · 6 a mano (los 3, de los dobles: no hay imágenes ni informe de verdad) y `limpiar` borra definición, cola, entorno, grupo de registros, imagen, repositorio e imágenes locales, y deja la carpeta.
+- [x] T6 · La receta se escribe para la cuenta donde se lanza — `TestALaIALeLlegaDondeSeVaALanzar`; en la primera generación la receta pedía crear `ecsInstanceRole` a mano y en la segunda usa `LabInstanceProfile`. Pieza `red-por-defecto`.
+- [x] T7 · Los pasos de una pieza respetan su `cuando` dentro de una receta — `TestDentroDeUnaRecetaLosPasosDeUnaPiezaRespetanSuCuando` (rojo: se lanzaban las dos formas; en seco, al lanzar y en el guion).
 - [ ] T5 · La receta generada corre y se limpia en un Learner Lab — espera: Samu, con una sesión de lab.
 
 ## Registro
@@ -35,4 +38,6 @@ Siguiente: T4.
 - 2026-12-08 · Petición: Samu pega el enunciado de la U02-T04 y la vista 003 de la receta que escribió la IA: «parece que la ia lo interpreto mas o menos bien, hasta me hizo el esquema. Pero luego cuando pasamos a las variantes, me pone: carpeta del proyecto: no hay ninguna carpeta «/home/samuh/empresa-samuel-l-batch». Y no deja continuar. Y por otro lado, todo lo que haga, despues de sacar las fotos para el pdf, tendria que borrarlo. Hay alguna opcion rapida ??»
 - 2026-12-08 · Corrección a la propuesta de arreglar solo esa receta: «No, me gustaria que si pego en la practica algo asi, que me lo pueda resolver la app. Lo de los ficheros, es porq hay un zip para bajar con la tarea, igual estaria bien que me dijera donde copiar los archivos y listo ( ponerme el comando para que sea mas rapido incluso ). Necesito que esto vaya fino. En cuanto la receta, es para un learner lab, pero como no la iba hacer que estaba de pruebas tenia el emulador de contextto.»
 - Visto en el ensayo y no tocado (ya pasaba con la de Fargate): lanzando piezas sueltas dentro de un encargo, `batch-cola` no encuentra el entorno recién creado («el encargo abierto no lo trae») y hay que darle el ARN. Dentro de una receta no afecta: va por `con`.
+- Sorpresa del ensayo: dentro de una receta el motor no miraba el `cuando` de los pasos de una pieza (sí al lanzarla sola). Ya pasaba con `dynamodb-tabla` y `bucket-web`; la pieza nueva de la definición dependía de ello. Arreglado en T7. De serie solo cambia `web-estatica` con las ACL a no, que ahora se salta ese paso.
+- La receta generada no se dejó en la configuración de Samu: la 0.1.0-alpha.7 instalada no conoce `crea` ni las piezas nuevas y la daría por rota. Se regenera con esta versión.
 - El enunciado entero está en `~/.config/nubeiro/aws/borradores/trabajo-lotes/enunciado.txt`, junto a la receta que salió mal (pasos «ec2» sobre piezas de Fargate).
