@@ -342,7 +342,7 @@ Con las órdenes a la vista (`V`), cada paso enseña lo que se lanzó de verdad:
 
 Las esperas largas dicen qué se espera y cuánto llevan (`⠹ punto multirregión   esperando «READY»   6 min`). `ctrl+c` pausa: nunca corta una orden a mitad (el recurso quedaría creado sin apuntar), se para al terminar lo que está haciendo o en la espera; al seguir (`x`), se retoma la espera sin repetir la orden.
 
-Un paso a mano también para, sin ser un fallo: su línea dice `a mano`, debajo sale lo que hay que hacer y `x` lo da por hecho y sigue.
+Un paso a mano también para, sin ser un fallo: su línea dice `a mano`, debajo sale lo que hay que hacer y `x` lo da por hecho y sigue. Si el paso sugiere una orden (`sugiere`), sale debajo en su propia línea, entera y con `$`, para copiarla; nubeiro no la lanza.
 
 ```
   ✓ máquina          i-0ab1cd2ef   38 s
@@ -352,10 +352,14 @@ Un paso a mano también para, sin ser un fallo: su línea dice `a mano`, debajo 
     entra en la máquina (ssh ec2-user@54.91.155.98) y monta el disco en
     /mnt/disco_aux
 
+    $ sudo mount /dev/nvme1n1 /mnt/disco_aux
+
   ejecución 0007 guardada · x hecho, sigue · d deshacer · q salir
 ```
 
-En «lo que va a pasar» (004) un paso a mano enseña siempre su texto, para saberlo antes de crear.
+En «lo que va a pasar» (004) un paso a mano enseña siempre su texto y la orden que sugiere, para saberlo antes de crear.
+
+En los valores (003), una carpeta que no existe para con `no hay ninguna carpeta «…»`, salvo la que la receta declara con `crea: sí`: esa es la que un paso a mano pide llenar, nubeiro la crea al empezar a ejecutar y el formulario la deja pasar.
 
 En la pantalla completa, si la sesión caduca a mitad, el paso falla con «la sesión ha caducado»: se conecta en la vista de contexto y `r` reintenta. (En modo plano, nubeiro reconecta solo.)
 
@@ -939,7 +943,7 @@ Con `--ordenes`:
 
 - Sin `--si` pregunta los valores uno a uno, con el valor por defecto entre corchetes (`vpc · cidr [10.0.0.0/16]: `); enter lo deja. Los avanzados y los que un sí/no deja fuera no se preguntan. Un valor que no vale sale como `[ERR] :: VALOR_NO_VALE :: …` y se vuelve a preguntar. Después enseña lo que va a crear y pide `¿crear? [s/N]`.
 - `--valor clave=dato` cambia un valor (se puede repetir). `--hoja <fichero>` pone los de una hoja de valores (`nubeiro receta hoja <nombre> [-o fichero]` la escribe); va después de la variante y antes de los `--valor`. Una hoja con un valor que la receta no tiene, o con un dato que no vale, sale como `[ERR] :: HOJA_NO_VALE :: hoja: … · línea: … · reason: …` y no se lanza nada. `--explica` añade el porqué de cada paso, en minúsculas, debajo de su línea. `--json` saca una línea JSON por evento, empezando por `{"tipo":"inicio",…}` y terminando por `{"tipo":"fin","ejecucion":"0007","estado":"hecha",…}`.
-- `--hasta <paso>` para tras ese paso (su `id`, que sale en `--en-seco --json`): `parada tras «ami» · 15 de 25 · sigue con: nubeiro seguir 0007`, con salida 0. Un paso a mano para igual: `[--]   montar el disco   a mano: …` y `parada en «montar el disco» · hazlo y sigue con: nubeiro seguir 0007`; al seguir sale `[ok]   montar el disco   hecho a mano`. Un `--hasta` que no es de la receta es `[ERR] :: PASO_NO_EXISTE` y no crea ejecución.
+- `--hasta <paso>` para tras ese paso (su `id`, que sale en `--en-seco --json`): `parada tras «ami» · 15 de 25 · sigue con: nubeiro seguir 0007`, con salida 0. Un paso a mano para igual: `[--]   montar el disco   a mano: …`, debajo y sangrada la orden que sugiere si la tiene (`       $ sudo mount …`), y `parada en «montar el disco» · hazlo y sigue con: nubeiro seguir 0007`; al seguir sale `[ok]   montar el disco   hecho a mano`. Un `--hasta` que no es de la receta es `[ERR] :: PASO_NO_EXISTE` y no crea ejecución.
 - `--en-seco` enseña lo que haría, con sus órdenes, y no lanza nada. No hace falta estar conectado: lo que aún no se sabe sale como `<vpc_id>`.
 - En un contexto real, crear pide escribir el nombre del contexto; `--si` no se lo salta, `--confirmar <contexto>` sí.
 - Si un paso falla sin arreglo en la receta, debajo del `[ERR]` sale `la receta no trae arreglo para esto · pregunta: nubeiro arreglo 0007`.
@@ -972,8 +976,8 @@ Para guiones y agentes. Con `--json` cada cosa es una línea JSON con su `tipo` 
 | `recetas --json` | `{"tipo":"receta","nombre","titulo","grupo","modulo","origen","fuente","servicios":[…],"variantes":[{"nombre","describe"}],"describe"}`; un borrador lleva además `"borrador":true` (su `fuente` es `propia`) |
 | `buscar <texto> --json` | `{"tipo":"receta"\|"pieza"\|"tipo_recurso","nombre","titulo","lanzar"}` |
 | `piezas --json` | `{"tipo":"pieza","nombre","titulo","servicios":[…],"sobre","describe","fuente"}` |
-| `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso (`"manual"` en vez de `ordenes` si es a mano) y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
-| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"},"parada":{"paso","manual","sigue"}}`; `paso` y `arreglo` solo si falló; `parada`, si paró tras `--hasta` o en un paso a mano (no es un fallo: sin `error`, salida 0) |
+| `receta <n> --en-seco --json` | una `{"tipo":"plan","numero","paso","titulo","hace","explica","ordenes":[…]}` por paso (`"manual"` en vez de `ordenes` si es a mano, y `"sugiere"` si el paso sugiere una orden) y `{"tipo":"fin","estado":"en seco","receta","contexto","region","pasos"}` |
+| `receta <n> --json` · `pieza` · `seguir` | `{"tipo":"inicio",…}`, una por evento del motor (`tipo`, `paso`, `titulo`, `orden`, `texto`, `region`; el de un paso a mano, `sugiere` si lo tiene) y `{"tipo":"fin","ejecucion","estado","hechos","pasos","error","paso","arreglo":{"cambia","dice","sigue"},"parada":{"paso","manual","sugiere","sigue"}}`; `paso` y `arreglo` solo si falló; `parada`, si paró tras `--hasta` o en un paso a mano (no es un fallo: sin `error`, salida 0) |
 | `ejecuciones --json` | `{"tipo":"ejecucion","numero","receta","titulo","estado","hechos","pasos","contexto","region","inicio","encargo"}` |
 | `ver --json` | `{"tipo":"tipo_recurso","nombre","titulo","plural","grupo","servicio","cuenta","error"}` |
 | `ver <tipo> --json` | `{"tipo":"recurso","recurso","id","nombre","columnas":{…},"ejecucion"}` |

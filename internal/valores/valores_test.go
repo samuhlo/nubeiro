@@ -368,3 +368,37 @@ func TestUnaCarpetaSeLeeConElHomeYTieneQueExistir(t *testing.T) {
 		t.Errorf("una ruta entera también vale: %v", err)
 	}
 }
+
+// Una carpeta con «crea» es la que la receta pide llenar en un paso a mano:
+// puede faltar, y el formulario no para por ello.
+func TestUnaCarpetaConCreaPuedeNoExistirTodavia(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "un-fichero"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := archivo.LeerReceta([]byte("receta: x\ntitulo: x\nvalores:\n" +
+		"  proyecto: { titulo: proyecto, tipo: carpeta, crea: sí, defecto: ~/taller }\n" +
+		"  subir: { titulo: subir, tipo: si_no, defecto: no }\n" +
+		"  web: { titulo: web, tipo: carpeta, crea: sí, defecto: ~/web, cuando: subir }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Nuevo(&r.Cabecera, perfil(t), aws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := f.Validar(); len(errs) != 0 {
+		t.Errorf("una carpeta con «crea» que falta no para el formulario: %v", errs)
+	}
+	// Solo las que se preguntan: «web» depende de un sí/no que está a no.
+	if got := f.CarpetasPorCrear(); len(got) != 1 || got[0] != filepath.Join(home, "taller") {
+		t.Errorf("por crear = %v", got)
+	}
+	if err := f.Cambiar("proyecto", "~/otra"); err != nil {
+		t.Errorf("otra que tampoco existe: %v", err)
+	}
+	if err := f.Cambiar("proyecto", "~/un-fichero"); err == nil || !strings.Contains(err.Error(), "no es una carpeta") {
+		t.Errorf("un fichero no es una carpeta: %v", err)
+	}
+}

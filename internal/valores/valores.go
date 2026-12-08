@@ -275,6 +275,18 @@ func (f *Formulario) Validar() []error {
 	return errs
 }
 
+// CarpetasPorCrear son las carpetas con «crea» que se preguntan: las que
+// tienen que existir antes del primer paso.
+func (f *Formulario) CarpetasPorCrear() []string {
+	var cs []string
+	for _, v := range f.orden {
+		if v.Def.Tipo == "carpeta" && bool(v.Def.Crea) && f.Visible(v.Nombre) && v.Texto() != "" {
+			cs = append(cs, v.Texto())
+		}
+	}
+	return cs
+}
+
 // ParaVariante son los valores que se guardarían como variante: los de la
 // variante elegida y los tuyos, en el orden de la receta.
 func (f *Formulario) ParaVariante() archivo.Ordenado[archivo.Dato] {

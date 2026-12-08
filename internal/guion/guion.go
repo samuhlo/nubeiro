@@ -124,6 +124,12 @@ func Escribir(n *archivo.Nube, e archivo.Entrada[archivo.Receta], f *valores.For
 	for _, l := range calculados {
 		b.WriteString(l + "\n")
 	}
+	// Las carpetas con «crea»: donde un paso a mano pide copiar ficheros.
+	for _, v := range f.Valores() {
+		if v.Def.Tipo == "carpeta" && bool(v.Def.Crea) && f.Visible(v.Nombre) {
+			fmt.Fprintf(&b, "mkdir -p \"${%s}\"\n", variable(v.Nombre))
+		}
+	}
 	b.WriteString("\n")
 	b.WriteString(cuerpo)
 	if len(w.borrar) > 0 {
@@ -171,6 +177,9 @@ func (w *escritor) paso(n int, p archivo.Paso) {
 	if p.Manual != "" {
 		// Un paso a mano: el guion lo dice y espera a que la persona lo haga.
 		w.linea("echo " + w.convertir("a mano: "+strings.Join(strings.Fields(p.Manual), " "), dentroDobles, true))
+		if s := strings.Join(strings.Fields(p.Sugiere), " "); s != "" {
+			w.linea("echo " + w.convertir("  "+s, dentroDobles, true))
+		}
 		w.linea("read -r -p 'enter cuando esté hecho: ' _")
 		w.cerrar(p, antes)
 		return

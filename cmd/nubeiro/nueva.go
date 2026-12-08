@@ -112,6 +112,11 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 		"Una pieza vale si hace lo que pide el enunciado: lee qué hace y qué valores admite antes de usarla. " +
 		"Una variante distinta de lo pedido (Fargate donde se pide EC2, otro motor, otro tipo de recurso) no vale: si ninguna pieza hace exactamente lo pedido, escribe la orden a mano. " +
 		"El título y el «explica» de cada paso cuentan lo que el paso hace de verdad, no lo que dice el enunciado. " +
+		// MOTIVO -> Una carpeta sin «crea» tiene que existir al abrir el
+		// formulario: la receta pedía llenarla en su primer paso y no dejaba
+		// llegar a él.
+		"Si el enunciado trae ficheros en un adjunto (un .zip) o manda escribirlos en una carpeta del equipo, declara esa carpeta con «tipo: carpeta» y «crea: sí», " +
+		"y pon un primer paso «manual» que diga qué ficheros copiar en ella, con «sugiere:» la orden que lo hace (por ejemplo «unzip {zip} -d {proyecto}», con el .zip como otro valor). " +
 		"Lo que el enunciado pide y la receta no puede hacer (algo de la consola, una captura), dilo en un paso «manual» o en una comprobación «manual»; no lo des por hecho. " +
 		// MOTIVO -> Sin esto la receta funciona pero no enseña nada: su ficha
 		// sale vacía. El validador solo avisa, así que hay que pedirlo aquí.

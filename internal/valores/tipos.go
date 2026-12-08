@@ -1,6 +1,7 @@
 package valores
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -63,8 +64,14 @@ func leer(v *Valor, texto string, prov archivo.Proveedor) (archivo.Dato, error) 
 		return partirLista(texto), nil
 	case "carpeta":
 		d.Texto = ConHome(texto)
-		if st, err := os.Stat(d.Texto); err != nil || !st.IsDir() {
+		st, err := os.Stat(d.Texto)
+		switch {
+		// Con «crea», la carpeta puede faltar: se crea al empezar a ejecutar.
+		case err != nil && bool(v.Def.Crea) && errors.Is(err, os.ErrNotExist):
+		case err != nil:
 			return d, fmt.Errorf("%s: no hay ninguna carpeta «%s»", t, texto)
+		case !st.IsDir():
+			return d, fmt.Errorf("%s: «%s» no es una carpeta", t, texto)
 		}
 	}
 	return d, nil

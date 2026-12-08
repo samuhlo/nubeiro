@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/enunciado-fiel · Tests: `scripts/check.sh`
 Autorización: construir lo pedido («me gustaria que si pego en la practica algo asi, que me lo pueda resolver la app […] Necesito que esto vaya fino», Samu, 2026-12-08). Fusionar, etiquetar y publicar esperan a que lo pida.
 Objetivo: que «receta nueva · con ia» sobre un enunciado como el de la U02-T04 (Docker, ECR y AWS Batch sobre EC2) dé una receta que monta lo que el enunciado pide, que los ficheros del .zip no bloqueen y que `limpiar` deje la cuenta como estaba.
-Siguiente: T2.
+Siguiente: T3.
 
 ## Pedidos
 
@@ -25,7 +25,7 @@ Siguiente: T2.
 ## Tareas
 
 - [x] T1 · La IA ve qué hace cada pieza — `TestALaIALeLlegaQueHaceCadaPieza` (la petición lleva «sobre Fargate», `vcpu (eleccion: 0.25, 0.5, 1 · defecto 0.25)` y la regla) y `TestPreguntaUsaElMotorElegido` (el resumen del catálogo lleva la descripción).
-- [ ] T2 · Carpeta que la receta pide llenar — `crea: sí`, `sugiere:` en el paso a mano, en formulario, motor, pantalla, modo plano, json, guion y documento; formato y petición a la IA lo cuentan. Blocked by: none.
+- [x] T2 · Carpeta que la receta pide llenar — `TestUnaCarpetaQueSeCreaNoBloqueaYElPasoAManoSugiereLaOrden` (la carpeta está al llegar al paso, la orden sale en su línea, limpiar no la toca), `TestLaOrdenSugeridaEnJSON`, `TestLaOrdenSugeridaEnSecoAlLeerYEnElGuion` (en seco no se crea), `TestElValidadorConoceCreaYSugiere`, `TestUnaCarpetaConCreaPuedeNoExistirTodavia` y la parada en pantalla; sin `crea` sigue rechazándose (`TestUnaCarpetaSeLeeConElHomeYTieneQueExistir`).
 - [ ] T3 · Batch sobre EC2 y grupo de registros — piezas `batch-entorno-ec2`, `batch-definicion-ec2` y `logs-grupo-crear`. Blocked by: none.
 - [ ] T4 · Aceptación — generación de verdad desde el enunciado guardado, en seco y ensayo con el `aws` falso. Blocked by: T1, T2, T3.
 - [ ] T5 · La receta generada corre y se limpia en un Learner Lab — espera: Samu, con una sesión de lab.

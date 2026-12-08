@@ -60,6 +60,8 @@ type Evento struct {
 	Orden  string // la orden lanzada, tal como se enseña
 	Texto  string // qué se espera, el resumen o el error
 	Region string
+	// Sugiere es la orden que un paso a mano enseña para copiarla.
+	Sugiere string
 }
 
 // Motor ejecuta recetas de una nube en un contexto.
@@ -115,6 +117,8 @@ type Parada struct {
 	Paso   string
 	Titulo string
 	Manual string // lo que hay que hacer, si paró en un paso a mano
+	// Sugiere es la orden que ese paso enseña para copiarla; no se lanza.
+	Sugiere string
 }
 
 func (e *Parada) Error() string {
@@ -276,6 +280,13 @@ func (m *Motor) Ejecutar(ctx context.Context, ej *Ejecucion, f *valores.Formular
 	ej.Estado = EnMarcha
 	if err := ej.Guardar(); err != nil {
 		return err
+	}
+	// MOTIVO -> Una carpeta con «crea» es donde un paso a mano pide copiar
+	// ficheros: tiene que estar antes de llegar a él. Limpiar no la toca.
+	for _, c := range f.CarpetasPorCrear() {
+		if err := os.MkdirAll(c, 0o755); err != nil {
+			return fmt.Errorf("no se puede crear la carpeta «%s»: %w", c, err)
+		}
 	}
 	for i := range cab.Pasos {
 		p := &cab.Pasos[i]
@@ -448,12 +459,16 @@ func (r *corrida) aMano(p *archivo.Paso, pe *Paso, ent *valores.Entorno) error {
 	if err != nil {
 		return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
 	}
+	sugiere, err := ent.Texto(strings.Join(strings.Fields(p.Sugiere), " "))
+	if err != nil {
+		return r.fallaPaso(pe, &ErrorTramo{Codigo: "SUSTITUCION", Claro: err.Error()})
+	}
 	pe.Estado = AMano
-	r.evento(Evento{Tipo: AManoTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: texto})
+	r.evento(Evento{Tipo: AManoTipo, Paso: p.ID, Titulo: pe.Titulo, Texto: texto, Sugiere: sugiere})
 	if err := r.ej.Guardar(); err != nil {
 		return err
 	}
-	return &Parada{Paso: p.ID, Titulo: pe.Titulo, Manual: texto}
+	return &Parada{Paso: p.ID, Titulo: pe.Titulo, Manual: texto, Sugiere: sugiere}
 }
 
 func claveTramo(p *archivo.Paso, i int, sub string) string {
@@ -1051,6 +1066,7 @@ type PasoPlan struct {
 	Hace    bool     // false si «cuando» lo deja fuera
 	Ordenes []string // las órdenes que lanzaría, con lo que aún no se sabe como «<nombre>»
 	Manual  string   // si es un paso a mano: lo que hay que hacer
+	Sugiere string   // y la orden que enseña para copiarla
 }
 
 // Plan dice qué haría la receta con estos valores y qué órdenes lanzaría.
@@ -1082,6 +1098,9 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 				return nil, fmt.Errorf("paso %s: %w", p.ID, err)
 			}
 			pp.Manual = texto
+			if pp.Sugiere, err = ent.Texto(strings.Join(strings.Fields(p.Sugiere), " ")); err != nil {
+				return nil, fmt.Errorf("paso %s: %w", p.ID, err)
+			}
 			plan = append(plan, pp)
 			continue
 		}

@@ -168,6 +168,9 @@ func TestALaIALeLlegaQueHaceCadaPieza(t *testing.T) {
 		"vpc_cidr (cidr · defecto 10.0.0.0/16)",
 		"guarda: entorno_arn",
 		"si ninguna pieza hace exactamente lo pedido",
+		// Los ficheros de un adjunto: la carpeta que se crea y el paso a mano.
+		"«crea: sí»", "«sugiere:»",
+		"| `sugiere` | solo en un paso `manual`",
 	} {
 		if !strings.Contains(pedido, trozo) {
 			t.Errorf("falta %q en lo que se le manda al agente", trozo)
