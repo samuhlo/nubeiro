@@ -1,0 +1,22 @@
+pieza: logs-grupo-crear
+titulo: crear un grupo de registros
+describe: >
+  Crea un grupo de registros de CloudWatch Logs. Batch y ECS crean el suyo
+  al primer uso y entonces nadie lo borra; creado antes con esta pieza,
+  limpiar se lo lleva con lo demás. Si ya existía, se reutiliza y se queda.
+servicios: [cloudwatch]
+grupo: contenedores y lotes
+resumen: para que limpiar también borre los registros
+valores:
+  grupo_logs: { titulo: grupo de registros, defecto: /aws/batch/job, explica: "El de los trabajos de Batch es /aws/batch/job." }
+pasos:
+  - id: grupo
+    titulo: grupo de registros
+    explica: >
+      Lo que los contenedores escriben por pantalla se guarda en un grupo de
+      registros, en un flujo por contenedor. El grupo no cuesta por existir,
+      pero lo guardado sí, y no se borra solo.
+    existe: aws logs describe-log-groups --log-group-name-prefix {grupo_logs}
+    guarda_si_existe: { grupo_logs_arn: "logGroups[?logGroupName=='{grupo_logs}'].arn | [0]" }
+    orden: aws logs create-log-group --log-group-name {grupo_logs}
+    deshace: aws logs delete-log-group --log-group-name {grupo_logs}

@@ -137,6 +137,10 @@ type Clase struct {
 	// NoLanza son los programas que no se lanzan en un contexto de esta
 	// clase, cada uno con su porqué.
 	NoLanza map[string]string `yaml:"no_lanza"`
+	// Limites es lo que una receta tiene que saber de las cuentas de esta
+	// clase: lo que no dejan hacer y lo que traen en su lugar. Se le dice a
+	// la ia que escribe una receta para un contexto de esta clase.
+	Limites string `yaml:"limites"`
 }
 
 // Anade es lo que nubeiro pone al final de cada orden del programa: el perfil

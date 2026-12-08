@@ -332,6 +332,10 @@ func TestPreguntaUsaElMotorElegido(t *testing.T) {
 	if !strings.Contains(p.doble.Entradas[claudePregunta(p)], "cómo monto un bucket") {
 		t.Errorf("la pregunta no le llega al motor por la entrada")
 	}
+	// Del catálogo le llega qué hace cada pieza, no solo su título.
+	if !strings.Contains(p.doble.Entradas[claudePregunta(p)], "- batch-entorno · crear un entorno de cómputo de batch · Crea un entorno de cómputo de Batch sobre Fargate") {
+		t.Errorf("al motor no le llega la descripción de las piezas")
+	}
 	// n_ein trabaja desde la carpeta del motor, no desde donde se lanza nubeiro.
 	if info, err := os.Stat(carpetaIA(p, "claude")); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("carpeta del motor: %v %v", info, err)

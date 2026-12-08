@@ -1,0 +1,57 @@
+pieza: batch-entorno-ec2
+titulo: crear un entorno de cómputo de batch sobre ec2
+describe: >
+  Crea un entorno de cómputo de Batch administrado sobre máquinas EC2: Batch
+  las enciende cuando hay trabajos y las apaga al acabar, entre un mínimo y
+  un máximo de vCPU. Para Fargate, sin máquinas, la pieza «batch-entorno».
+servicios: [batch, ec2]
+grupo: contenedores y lotes
+resumen: máquinas ec2 que batch enciende y apaga
+valores:
+  entorno_nombre:   { titulo: entorno · nombre, defecto: "{perfil.alumno}-batch-ec2-env" }
+  min_vcpu:         { titulo: vcpu como poco, tipo: numero, defecto: 0, explica: "Con 0 no queda ninguna máquina encendida cuando no hay trabajos." }
+  max_vcpu:         { titulo: vcpu como mucho, tipo: numero, defecto: 2 }
+  tipos_instancia:  { titulo: tipos de instancia, defecto: default_x86_64, explica: "default_x86_64 deja elegir a Batch entre las familias m6i, c6i y r6i; también vale una familia (c6i) o un tipo (t3.medium)." }
+  estrategia:       { titulo: estrategia de asignación, tipo: eleccion, de: [BEST_FIT_PROGRESSIVE, BEST_FIT], defecto: BEST_FIT_PROGRESSIVE }
+  perfil_instancia: { titulo: rol de instancia, defecto: LabInstanceProfile, explica: "El perfil de instancia con el que las máquinas se registran en ECS. En Learner Lab no se crean roles: se usa LabInstanceProfile; en una cuenta propia, ecsInstanceRole." }
+  subred_id:        { titulo: subred (con salida a internet), tipo: recurso, de: subred }
+  grupo_id:         { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
+pasos:
+  - id: entorno
+    titulo: entorno de cómputo
+    explica: >
+      Un entorno administrado sobre EC2 es un grupo de máquinas que Batch
+      enciende y apaga solo, y que se registran en un clúster de ECS para
+      ejecutar los contenedores. Con el mínimo a 0 no cuesta nada mientras no
+      hay trabajos; a cambio, el primero espera unos minutos a que arranque
+      una máquina.
+    existe: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+    guarda_si_existe: { entorno_arn: "computeEnvironments[?status!='DELETED' && status!='DELETING'].computeEnvironmentArn | [0]" }
+    orden: >
+      aws batch create-compute-environment --compute-environment-name {entorno_nombre}
+      --type MANAGED --state ENABLED --compute-resources file://{fichero:batch-recursos-ec2.json}
+    guarda: { entorno_arn: computeEnvironmentArn }
+    espera:
+      orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+      extrae: "computeEnvironments[0].status"
+      hasta: VALID
+      falla_si: INVALID
+      cada: 5s
+      maximo: 5m
+    # MOTIVO -> Batch no borra un entorno activo ni tiene «wait»: se
+    # deshabilita, se espera, se borra y se espera a que desaparezca. Al
+    # borrarlo, Batch termina las máquinas que le queden.
+    deshace:
+      - aws batch update-compute-environment --compute-environment {entorno_nombre} --state DISABLED
+      - orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+        extrae: "join(' ', [computeEnvironments[0].state, computeEnvironments[0].status])"
+        hasta: DISABLED VALID
+        cada: 5s
+        maximo: 5m
+      - aws batch delete-compute-environment --compute-environment {entorno_nombre}
+      - orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
+        extrae: "length(computeEnvironments[?status!='DELETED'])"
+        hasta: "0"
+        cada: 5s
+        maximo: 10m
+    consola: entorno-batch

@@ -150,7 +150,10 @@ type Valor struct {
 	DentroDe  string `yaml:"dentro_de"`
 	SinSolape Dato   `yaml:"sin_solape"`
 	Explica   string `yaml:"explica"`
-	Linea     int    `yaml:"-"`
+	// Crea vale en una carpeta: puede no existir todavía, porque la receta
+	// pide llenarla en un paso a mano. Se crea al empezar la ejecución.
+	Crea  SiNo `yaml:"crea"`
+	Linea int  `yaml:"-"`
 }
 
 func (v *Valor) UnmarshalYAML(n *yaml.Node) error {
@@ -202,6 +205,9 @@ type Paso struct {
 	// máquina y montar un disco): la ejecución para aquí, lo dice y, al
 	// seguir, lo da por hecho.
 	Manual string `yaml:"manual"`
+	// Sugiere es una orden que el paso a mano enseña para copiarla: no se
+	// lanza. Lleva las mismas sustituciones que el texto.
+	Sugiere string `yaml:"sugiere"`
 	// Opciones se añaden a Orden según un sí/no: «ip_fija: --private-ip-address
 	// {ip_privada}» (o «no ip_fija: …»).
 	Opciones Ordenado[string] `yaml:"opciones"`

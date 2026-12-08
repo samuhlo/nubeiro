@@ -90,7 +90,11 @@ func (im *impresora) linea(marca, titulo, texto string) {
 // evento pinta un evento del motor.
 func (im *impresora) evento(e ejecucion.Evento) {
 	if im.json {
-		im.escribirJSON(map[string]any{"tipo": e.Tipo, "paso": e.Paso, "titulo": im.titulo(e), "orden": e.Orden, "texto": e.Texto, "region": e.Region})
+		l := map[string]any{"tipo": e.Tipo, "paso": e.Paso, "titulo": im.titulo(e), "orden": e.Orden, "texto": e.Texto, "region": e.Region}
+		if e.Sugiere != "" {
+			l["sugiere"] = e.Sugiere
+		}
+		im.escribirJSON(l)
 		return
 	}
 	clave := e.Paso + "|" + e.Tramo
@@ -125,7 +129,12 @@ func (im *impresora) evento(e ejecucion.Evento) {
 		im.linea("[--]", im.titulo(e), "no se hace")
 		im.debajo(e.Paso, clave)
 	case ejecucion.AManoTipo:
-		im.linea("[--]", im.titulo(e), "a mano: "+e.Texto)
+		texto := "a mano: " + e.Texto
+		if e.Sugiere != "" {
+			// Debajo de la fila, como las órdenes: se copia de ahí.
+			texto += "\n$ " + e.Sugiere
+		}
+		im.linea("[--]", im.titulo(e), texto)
 		im.debajo(e.Paso, clave)
 	}
 }

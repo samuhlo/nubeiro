@@ -1,0 +1,35 @@
+pieza: red-por-defecto
+titulo: buscar la red por defecto
+describe: >
+  Busca lo que cada cuenta trae hecho en la región: la VPC por defecto, una
+  de sus subredes (públicas, con salida a internet) y su grupo de seguridad
+  «default». No crea ni borra nada: guarda sus ids para montar dentro un
+  entorno de Batch, una tarea de ECS o una máquina.
+servicios: [vpc]
+grupo: redes
+resumen: la vpc, una subred y el grupo que trae la cuenta
+pasos:
+  - id: vpc
+    titulo: vpc por defecto
+    explica: >
+      Las cuentas traen una VPC por defecto en cada región. Se busca su id
+      para crear lo demás dentro. No se crea ni se borra.
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+    deshace: "no"
+  - id: subred
+    titulo: subred por defecto
+    explica: >
+      Cada zona de la VPC por defecto tiene una subred pública: lo que se
+      lanza en ella recibe IP pública y sale a internet sin NAT.
+    orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=default-for-az,Values=true
+    guarda: { subred_id: "Subnets[0].SubnetId" }
+    deshace: "no"
+  - id: grupo
+    titulo: grupo de seguridad por defecto
+    explica: >
+      Cada VPC trae un grupo de seguridad «default», que deja salir todo y
+      solo deja entrar a lo que lleva el mismo grupo.
+    orden: aws ec2 describe-security-groups --filters Name=group-name,Values=default Name=vpc-id,Values={vpc_id}
+    guarda: { grupo_id: "SecurityGroups[0].GroupId" }
+    deshace: "no"

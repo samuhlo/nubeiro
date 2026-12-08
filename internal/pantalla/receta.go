@@ -964,6 +964,9 @@ func (v *Plan) Pintar(a *App) string {
 			for _, l := range partir("a mano: "+p.Manual, 70) {
 				b.WriteString("       " + gris(l) + "\n")
 			}
+			if p.Sugiere != "" {
+				b.WriteString("       " + gris("$ "+p.Sugiere) + "\n")
+			}
 		}
 		if (v.todas || v.ver[i]) && p.Hace {
 			for _, o := range p.Ordenes {
@@ -1291,6 +1294,10 @@ func (v *Ejecutando) Pintar(a *App) string {
 		b.WriteString("  " + amarillo("a mano · "+v.parada.Titulo) + "\n")
 		for _, l := range partir(v.parada.Manual, 70) {
 			b.WriteString("    " + texto(l) + "\n")
+		}
+		if v.parada.Sugiere != "" {
+			// Entera en su línea, sin partir: es para copiarla.
+			b.WriteString("\n    " + amarillo("$ "+v.parada.Sugiere) + "\n")
 		}
 		b.WriteString("\n  " + texto("ejecución "+v.ej.Numero+" guardada · x hecho, sigue · d deshacer · q salir") + "\n")
 	case v.pausada:

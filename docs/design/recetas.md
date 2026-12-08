@@ -132,7 +132,7 @@ Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas 
 
 ### Claves de un valor
 
-`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`, `carpeta`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada; y cualquier otro que no se pregunta vale su defecto, aunque la variante diga otro: con «claves propias» a no, las máquinas usan `vockey`), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR.
+`titulo`, `explica`, `tipo` (`texto`, `cidr`, `numero`, `si_no`, `eleccion`, `recurso`, `lista`, `region`, `tamaño`, `carpeta`), `defecto`, `avanzado`, `cuando` (solo se pregunta si otro valor está a sí; un sí/no que no se pregunta cuenta como no: el NAT, si no hay subred privada; y cualquier otro que no se pregunta vale su defecto, aunque la variante diga otro: con «claves propias» a no, las máquinas usan `vockey`), `de` (de dónde sale la lista de opciones), `dentro_de` y `sin_solape` para CIDR, y `crea` para una carpeta que puede no existir todavía.
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
@@ -156,8 +156,9 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `deshace` | cómo se borra; lo usa «limpiar», en orden inverso. Una orden o una lista de órdenes que se lanzan en orden (`[terminate-instances …, wait instance-terminated …]`). `deshace: "no"` dice que no hay nada que deshacer (subir un fichero que se va con el bucket, una etiqueta). Un elemento de la lista puede ser una pregunta que se repite hasta una respuesta, con la forma de una espera (`{ orden: …, extrae: …, hasta: DISABLED }`): para lo que AWS CLI no sabe esperar, como deshabilitar una cola de Batch antes de borrarla |
 | `etiquetas` | etiquetas de lo que crea este paso, además de las del perfil y las de la receta (`funcion: web`). Las de la receta llegan también a lo que crean sus piezas; una etiqueta que queda vacía no se pone |
 | `consola` | qué página de la consola abre el enlace de este recurso |
-| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces: con `guarda`, a la receta solo le llega lo renombrado; sin él, todo lo que guarda la pieza. La pieza solo ve sus valores y lo que guardan sus pasos, no lo guardado por la receta; sus ficheros van junto a la pieza |
-| `manual` | en vez de `orden`: algo que haces tú (entrar en una máquina y montar un disco). La ejecución para ahí, dice el texto con sus datos puestos (`ssh ec2-user@{base_ip}`) y, al seguir, lo da por hecho. Solo lleva su texto, su `cuando` y su `explica`. En el guion es un `echo` y una espera a que pulses enter; en `comprobar` sale «a mano» |
+| `usa` + `con` | en vez de `orden`: ejecuta una pieza con esos valores. Aquí `guarda` renombra lo que guarda la pieza (`guarda: { publica_id: subred_id }`), para usar la misma pieza dos veces: con `guarda`, a la receta solo le llega lo renombrado; sin él, todo lo que guarda la pieza. La pieza solo ve sus valores y lo que guardan sus pasos, no lo guardado por la receta; sus ficheros van junto a la pieza. El `cuando` de un paso de la pieza se mira con los valores de la pieza, los que le da el `con`: una pieza con dos formas de hacer lo mismo (`cuando: con_orden` y `cuando: no con_orden`) hace solo la que toca |
+| `manual` | en vez de `orden`: algo que haces tú (entrar en una máquina y montar un disco). La ejecución para ahí, dice el texto con sus datos puestos (`ssh ec2-user@{base_ip}`) y, al seguir, lo da por hecho. Solo lleva su texto, su `sugiere`, su `cuando` y su `explica`. En el guion es un `echo` y una espera a que pulses enter; en `comprobar` sale «a mano» |
+| `sugiere` | solo en un paso `manual`: una orden que se enseña en su propia línea, con sus datos puestos, para copiarla (`unzip {zip} -d {proyecto}`). nubeiro no la lanza ni mira que su programa esté declarado |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
 | `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada; si el dato viene vacío (la contraseña de Windows tarda unos minutos), falla sin escribir nada y se puede volver a intentar. La línea del paso dice dónde quedó. «limpiar» lo borra al terminar, cuando ya no queda nada en la nube para lo que sirva |
 | `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
@@ -285,7 +286,7 @@ puertos_copia: [22, 80, 443] # puertos de la copia [variante] · solo si copia
 | `lista` | varios separados por comas |
 | `region` | una de las `regiones` del proveedor |
 | `tamaño` | un número con `MB`, `GB` o `TB` (`500 GB`, `5 TB`) |
-| `carpeta` | una carpeta de tu equipo que existe; `~` al principio es tu home (AWS CLI no lo entiende y le llega la ruta entera) |
+| `carpeta` | una carpeta de tu equipo que existe; `~` al principio es tu home (AWS CLI no lo entiende y le llega la ruta entera). Con `crea: sí` puede no existir: es la carpeta que la receta pide llenar (los ficheros de un adjunto del enunciado); nubeiro la crea al empezar a ejecutar y nunca la borra |
 
 ### Cómo se ejecuta
 
@@ -297,6 +298,7 @@ puertos_copia: [22, 80, 443] # puertos de la copia [variante] · solo si copia
 - **Fallo.** Un fallo para la ejecución, que queda «a medias»; no se borra nada. Si el código está en `si_falla`, se guarda el arreglo propuesto. Si la orden ya se lanzó y faltaba la espera, al seguir se retoma la espera sin repetir la orden.
 - **Programas.** Antes de empezar se mira que estén instalados los de `programas`; una orden de un programa no declarado no se lanza.
 - **Ficheros.** Un `{fichero:…}` se escribe, con sus sustituciones, en `ficheros/` de la ejecución.
+- **Carpetas.** Una carpeta con `crea: sí` que no existe se crea antes del primer paso (no en seco ni al comprobar). Así un primer paso `manual` puede pedir que se copien ahí unos ficheros, con la orden en su `sugiere`. `limpiar` no la toca: lo de dentro es tuyo.
 
 - **Parar donde se dice.** Con `--hasta <paso>` la ejecución para tras ese paso aunque queden más, y un paso `manual` la para siempre. No es un fallo: queda «a medias», sale con 0 y `seguir` continúa. Sirve para hacer algo a mano en mitad de una receta: montar hasta la máquina, hacer lo de dentro, y seguir con la AMI.
 - **Seguir.** Es volver a ejecutar con los valores que tenía la ejecución (se pueden corregir antes): lo terminado no se repite; un paso que se saltó porque su `cuando` no se cumplía y que con los valores corregidos ya toca, se hace (uno que saltó una persona sigue saltado); y una espera a medias se retoma sin lanzar otra vez su orden.
@@ -571,6 +573,8 @@ errores:
 ```
 
 Una clase con `temporal: sí` hace temporales sus contextos: salen aparte de los fijos y se pueden quitar (`nubeiro contexto quitar`). Quitar uno borra su perfil del programa, y como AWS CLI no tiene orden para eso, `quitar` dice de qué archivos se quita su sección (`[{perfil}]`, con todo lo que hay hasta la sección siguiente): `variable` es la del entorno que cambia el archivo de sitio y `solo` limita la línea al perfil que se llama así (en `config`, `default` no lleva `profile` delante). Es lo único que nubeiro escribe en `~/.aws` sin pasar por `aws` (ADR 0002).
+
+Una clase puede llevar `limites`: un texto con lo que una receta tiene que saber de sus cuentas, lo que no dejan hacer y lo que traen en su lugar (en un Learner Lab no se crean roles: están `LabRole` y `LabInstanceProfile`). Cuando la IA escribe una receta nueva, se le dice la clase del contexto actual, su región y esos límites, para que la receta se pueda lanzar ahí aunque el enunciado pida otra cosa.
 
 Conectar pegando credenciales (Learner Lab) también se declara en el proveedor: qué claves trae el bloque, cuántos caracteres de cada una se pueden enseñar, cómo se escriben en el perfil y qué se comprueba según la clase.
 

@@ -427,6 +427,9 @@ func (a *app) recetaEjecutar(args []string) int {
 			switch {
 			case p.Manual != "":
 				l["manual"] = p.Manual
+				if p.Sugiere != "" {
+					l["sugiere"] = p.Sugiere
+				}
 			case p.Hace:
 				l["ordenes"] = p.Ordenes
 			}
@@ -553,6 +556,9 @@ func (a *app) pintarPlan(plan []ejecucion.PasoPlan, conOrdenes, conExplica bool)
 		}
 		if p.Manual != "" && p.Hace {
 			fmt.Fprintln(a.sal, "       a mano: "+p.Manual)
+			if p.Sugiere != "" {
+				fmt.Fprintln(a.sal, "       $ "+p.Sugiere)
+			}
 		}
 		if conOrdenes && p.Hace {
 			for _, o := range p.Ordenes {
@@ -679,6 +685,9 @@ func (a *app) correrEjecucion(m *ejecucion.Motor, ej *ejecucion.Ejecucion, f *va
 			p := map[string]string{"paso": parada.Paso, "sigue": "nubeiro seguir " + ej.Numero}
 			if parada.Manual != "" {
 				p["manual"] = parada.Manual
+				if parada.Sugiere != "" {
+					p["sugiere"] = parada.Sugiere
+				}
 			}
 			fin["parada"] = p
 		}

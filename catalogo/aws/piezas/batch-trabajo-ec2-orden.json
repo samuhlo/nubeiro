@@ -1,0 +1,8 @@
+{
+  "image": "{imagen}",
+  "command": ["sh", "-c", "{orden_trabajo}"],
+  "resourceRequirements": [
+    { "type": "VCPU", "value": "{vcpu}" },
+    { "type": "MEMORY", "value": "{memoria}" }
+  ]
+}

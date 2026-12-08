@@ -98,7 +98,7 @@ func (r *recetaFalsa) Ejecutar(_ context.Context, ej *ejecucion.Ejecucion, avisa
 		if p.ID == "maquina" && r.aMano && r.vueltas == 1 {
 			p.Estado = ejecucion.AMano
 			avisar(ejecucion.Evento{Tipo: ejecucion.AManoTipo, Paso: p.ID, Texto: "entra en la máquina y monta el disco en /datos"})
-			return &ejecucion.Parada{Paso: p.ID, Titulo: p.Titulo, Manual: "entra en la máquina y monta el disco en /datos"}
+			return &ejecucion.Parada{Paso: p.ID, Titulo: p.Titulo, Manual: "entra en la máquina y monta el disco en /datos", Sugiere: "sudo mount /dev/nvme1n1 /datos"}
 		}
 		if p.ID == "maquina" && r.falla && r.vueltas == 1 {
 			e := &ejecucion.ErrorTramo{Codigo: "UnauthorizedOperation", Claro: "este lab no deja usar t3.large", Orden: "aws ec2 run-instances --instance-type t3.large",
@@ -421,7 +421,7 @@ func TestUnPasoAManoParaLoDiceYSigue(t *testing.T) {
 	for _, trozo := range []string{
 		"  ✓ vpc       vpc-0a1b2c3d",
 		"  · máquina   a mano",
-		"  a mano · máquina\n    entra en la máquina y monta el disco en /datos",
+		"  a mano · máquina\n    entra en la máquina y monta el disco en /datos\n\n    $ sudo mount /dev/nvme1n1 /datos\n",
 		"ejecución 0007 guardada · x hecho, sigue · d deshacer · q salir",
 	} {
 		if !strings.Contains(p, trozo) {

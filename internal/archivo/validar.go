@@ -370,6 +370,9 @@ func (v *validador) cabecera() {
 		if val.Tipo != "" && !slices.Contains(TiposDeValor, val.Tipo) {
 			v.error(val.Linea, fmt.Sprintf("%s: el tipo «%s» no existe; los tipos son %s", donde, val.Tipo, strings.Join(TiposDeValor, ", ")))
 		}
+		if bool(val.Crea) && val.Tipo != "carpeta" {
+			v.error(val.Linea, donde+": «crea» solo vale en un valor de tipo carpeta")
+		}
 		if val.DentroDe != "" && !v.esValorDeTipo(val.DentroDe, "cidr") {
 			v.error(val.Linea, fmt.Sprintf("%s: «dentro_de: %s» tiene que ser un valor de tipo cidr", donde, val.DentroDe))
 		}
@@ -456,7 +459,10 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	case hace > 1:
 		v.error(p.Linea, donde+": tiene más de una de orden, usa, calcula y manual; es una sola")
 	case p.Manual != "" && (p.Repite != "" || p.Espera != nil || p.Existe != ""):
-		v.error(p.Linea, donde+": un paso a mano solo lleva su texto, su «cuando» y su «explica»")
+		v.error(p.Linea, donde+": un paso a mano solo lleva su texto, su «sugiere», su «cuando» y su «explica»")
+	}
+	if p.Sugiere != "" && p.Manual == "" {
+		v.error(p.Linea, donde+": «sugiere» solo va en un paso a mano: es la orden que se enseña para copiarla")
 	}
 	v.cuando(donde, p.Linea, p.Cuando)
 	v.region(donde, p.Linea, p.Region)
@@ -485,6 +491,9 @@ func (v *validador) paso(p *Paso, base ambito, guardados, ids map[string]bool) [
 	}
 	if p.Manual != "" {
 		v.textos(donde, p.Linea, antes, p.Manual)
+		if p.Sugiere != "" {
+			v.textos(donde, p.Linea, antes, p.Sugiere)
+		}
 	}
 	for _, c := range p.Opciones.Claves {
 		for _, x := range CuandoDeOpcion(c) {
