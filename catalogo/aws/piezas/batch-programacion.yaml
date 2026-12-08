@@ -27,6 +27,8 @@ pasos:
       aws scheduler create-schedule --name {programacion_nombre}
       --schedule-expression {expresion} --schedule-expression-timezone {zona_horaria}
       --flexible-time-window Mode=OFF --target file://{fichero:programacion-objetivo.json}
-    guarda: { programacion_arn: ScheduleArn }
+    # programacion_creada es su id para nubeiro (el tipo programacion se lista
+    # por nombre) y la respuesta solo trae el ARN: se guarda el nombre dado.
+    guarda: { programacion_arn: ScheduleArn, programacion_creada: "'{programacion_nombre}'" }
     deshace: aws scheduler delete-schedule --name {programacion_nombre}
     consola: programacion

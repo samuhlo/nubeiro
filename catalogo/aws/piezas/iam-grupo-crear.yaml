@@ -18,6 +18,7 @@ pasos:
     existe: aws iam get-group --group-name {grupo_iam}
     guarda_si_existe: { grupo_iam_arn: Group.Arn }
     orden: aws iam create-group --group-name {grupo_iam}
-    guarda: { grupo_iam_arn: Group.Arn }
+    # grupo_creado es su id para nubeiro (el tipo grupo-iam se lista por nombre).
+    guarda: { grupo_iam_arn: Group.Arn, grupo_creado: Group.GroupName }
     deshace: aws iam delete-group --group-name {grupo_iam}
     consola: grupo-iam

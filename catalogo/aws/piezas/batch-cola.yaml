@@ -22,7 +22,8 @@ pasos:
     orden: >
       aws batch create-job-queue --job-queue-name {cola_nombre} --priority {prioridad}
       --compute-environment-order order=1,computeEnvironment={entorno_arn}
-    guarda: { cola_arn: jobQueueArn }
+    # cola_creada es su id para nubeiro (el tipo cola-batch se lista por nombre).
+    guarda: { cola_arn: jobQueueArn, cola_creada: jobQueueName }
     espera:
       orden: aws batch describe-job-queues --job-queues {cola_nombre}
       extrae: "jobQueues[0].status"

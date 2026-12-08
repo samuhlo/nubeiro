@@ -18,7 +18,8 @@ pasos:
     existe: aws ec2 describe-key-pairs --key-names {clave_nombre}
     guarda_si_existe: { clave_id: "KeyPairs[0].KeyPairId" }
     orden: aws ec2 create-key-pair --key-name {clave_nombre} --key-format pem {etiquetas:key-pair:clave_nombre}
-    guarda: { clave_id: KeyPairId }
+    # clave_creada es su id para nubeiro (el tipo par-claves se lista por nombre).
+    guarda: { clave_id: KeyPairId, clave_creada: KeyName }
     guarda_en_fichero: { ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }
     deshace: aws ec2 delete-key-pair --key-name {clave_nombre}
     consola: par-claves

@@ -19,6 +19,7 @@ pasos:
     existe: aws iam get-user --user-name {usuario_nombre}
     guarda_si_existe: { usuario_arn: User.Arn }
     orden: aws iam create-user --user-name {usuario_nombre}
-    guarda: { usuario_arn: User.Arn }
+    # usuario_creado es su id para nubeiro (el tipo usuario-iam se lista por nombre).
+    guarda: { usuario_arn: User.Arn, usuario_creado: User.UserName }
     deshace: aws iam delete-user --user-name {usuario_nombre}
     consola: usuario-iam

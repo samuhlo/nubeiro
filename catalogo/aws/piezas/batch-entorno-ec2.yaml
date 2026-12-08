@@ -30,7 +30,9 @@ pasos:
     orden: >
       aws batch create-compute-environment --compute-environment-name {entorno_nombre}
       --type MANAGED --state ENABLED --compute-resources file://{fichero:batch-recursos-ec2.json}
-    guarda: { entorno_arn: computeEnvironmentArn }
+    # entorno_creado es su id para nubeiro (el tipo entorno-batch se lista por
+    # nombre): así el explorador lo marca como mío y un encargo lo propone.
+    guarda: { entorno_arn: computeEnvironmentArn, entorno_creado: computeEnvironmentName }
     espera:
       orden: aws batch describe-compute-environments --compute-environments {entorno_nombre}
       extrae: "computeEnvironments[0].status"
