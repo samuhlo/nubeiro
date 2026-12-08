@@ -179,8 +179,10 @@ if clave == "batch create-compute-environment":
     nombre = opcion("--compute-environment-name")
     hacer("entornos", nombre, {"computeEnvironmentName": nombre, "computeEnvironmentArn": arn("batch", "compute-environment/" + nombre),
                                "state": "ENABLED", "status": "VALID", "computeResources": del_fichero("--compute-resources")})
-    decir({"computeEnvironmentArn": de("entornos", nombre)["computeEnvironmentArn"]})
+    decir({"computeEnvironmentName": nombre, "computeEnvironmentArn": de("entornos", nombre)["computeEnvironmentArn"]})
 if clave == "batch describe-compute-environments":
+    if "--compute-environments" not in args:
+        decir({"computeEnvironments": list(hechos.get("entornos", {}).values())})
     e = de("entornos", corto(opcion("--compute-environments")))
     decir({"computeEnvironments": [e] if e else []})
 if clave == "batch update-compute-environment":
@@ -197,8 +199,10 @@ if clave == "batch create-job-queue":
     hacer("colas", nombre, {"jobQueueName": nombre, "jobQueueArn": arn("batch", "job-queue/" + nombre), "state": "ENABLED", "status": "VALID",
                             "priority": int(opcion("--priority", "1")),
                             "computeEnvironmentOrder": [{"order": 1, "computeEnvironment": opcion("--compute-environment-order").rpartition("computeEnvironment=")[2]}]})
-    decir({"jobQueueArn": de("colas", nombre)["jobQueueArn"]})
+    decir({"jobQueueName": nombre, "jobQueueArn": de("colas", nombre)["jobQueueArn"]})
 if clave == "batch describe-job-queues":
+    if "--job-queues" not in args:
+        decir({"jobQueues": list(hechos.get("colas", {}).values())})
     c = de("colas", corto(opcion("--job-queues")))
     decir({"jobQueues": [c] if c else []})
 if clave == "batch update-job-queue":
@@ -216,9 +220,9 @@ if clave == "batch register-job-definition":
                                    "containerProperties": del_fichero("--container-properties")})
     decir({"jobDefinitionArn": de("definiciones", nombre)["jobDefinitionArn"]})
 if clave == "batch describe-job-definitions":
-    por_arn = opcion("--job-definitions")
+    por_arn, por_nombre = opcion("--job-definitions"), opcion("--job-definition-name")
     ds = [d for d in hechos.get("definiciones", {}).values()
-          if d["jobDefinitionName"] == opcion("--job-definition-name") or d["jobDefinitionArn"] == por_arn]
+          if not (por_arn or por_nombre) or d["jobDefinitionName"] == por_nombre or d["jobDefinitionArn"] == por_arn]
     decir({"jobDefinitions": ds})
 if clave == "batch deregister-job-definition":
     por_arn = opcion("--job-definition")

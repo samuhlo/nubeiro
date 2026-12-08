@@ -316,3 +316,66 @@ func TestLaZonaPorDefectoSigueLaRegionDelContexto(t *testing.T) {
 		mirar(n, e.Valor.Valores)
 	}
 }
+
+// ultimoNombre es el último nombre de una expresión: «Vpc.VpcId» → «VpcId».
+func ultimoNombre(expresion string) string {
+	campos := strings.FieldsFunc(expresion, func(r rune) bool {
+		return !(r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
+	})
+	if len(campos) == 0 {
+		return ""
+	}
+	return campos[len(campos)-1]
+}
+
+// Lo que una pieza crea se reconoce después por su id: así el explorador lo
+// marca como «mío» y, dentro de un encargo, la acción siguiente lo trae
+// puesto. Para eso el paso que crea un tipo de recurso tiene que guardar lo
+// mismo que ese tipo usa de id en su lista. Visto con batch-cola, que no
+// encontraba el entorno recién creado: se guardaba su ARN y el tipo se lista
+// por nombre.
+func TestLaPiezaQueCreaUnRecursoGuardaSuId(t *testing.T) {
+	// Los tipos cuya lista es de textos sueltos (id «@»): qué texto es.
+	listaDa := map[string]string{"cluster-ecs": "clusterArn", "definicion-tarea": "taskDefinitionArn", "tarea": "taskArn", "tabla-dynamodb": "TableName"}
+	// Pendientes: su orden de crear no devuelve nada de lo que sacar el
+	// nombre, y un «guarda» con el nombre dado cambiaría su guion. Hasta que
+	// un paso pueda decir el id de lo que crea, no salen como «mío».
+	pendientes := map[string]bool{"bucket-crear": true, "alarma-cpu": true, "presupuesto-crear": true, "auto-scaling-crear": true}
+	n := archivo.Cargar(archivo.Fuente{Nombre: "serie", FS: FS}).Nubes["aws"]
+	for nombre, pz := range n.Piezas {
+		for _, p := range pz.Valor.Pasos {
+			if p.Consola == "" || p.Orden == "" || len(p.Deshace) == 0 || p.Deshace[0] == "no" {
+				continue
+			}
+			tipo, ok := n.BuscarRecurso(p.Consola)
+			if !ok {
+				continue
+			}
+			id := ultimoNombre(tipo.Valor.Lista.ID)
+			if tipo.Valor.Lista.ID == "@" {
+				id = listaDa[p.Consola]
+			}
+			var expresiones []string
+			for _, k := range p.Guarda.Claves {
+				expresiones = append(expresiones, p.Guarda.Mapa[k])
+			}
+			if p.Espera != nil {
+				for _, k := range p.Espera.Guarda.Claves {
+					expresiones = append(expresiones, p.Espera.Guarda.Mapa[k])
+				}
+			}
+			casa := false
+			for _, e := range expresiones {
+				// Un literal con un valor entre llaves es el nombre que se dio.
+				literal := strings.HasPrefix(e, "'{") && strings.HasSuffix(e, "}'")
+				casa = casa || literal || (id != "" && ultimoNombre(e) == id)
+			}
+			switch {
+			case casa && pendientes[nombre]:
+				t.Errorf("pieza %s: ya guarda el id de lo que crea; quítala de pendientes", nombre)
+			case !casa && !pendientes[nombre]:
+				t.Errorf("pieza %s, paso %s: crea un «%s», que se identifica por %s, y guarda %v", nombre, p.ID, p.Consola, tipo.Valor.Lista.ID, expresiones)
+			}
+		}
+	}
+}

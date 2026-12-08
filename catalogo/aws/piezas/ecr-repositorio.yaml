@@ -21,6 +21,7 @@ pasos:
     orden: >
       aws ecr create-repository --repository-name {repo_nombre}
       --image-tag-mutability {inmutable} --tags Key=Name,Value={repo_nombre}
-    guarda: { repo_uri: repository.repositoryUri }
+    # repo_creado es su id para nubeiro (el tipo repositorio-ecr se lista por nombre).
+    guarda: { repo_uri: repository.repositoryUri, repo_creado: repository.repositoryName }
     deshace: aws ecr delete-repository --repository-name {repo_nombre} --force
     consola: repositorio-ecr
