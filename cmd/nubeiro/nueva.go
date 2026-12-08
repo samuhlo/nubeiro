@@ -106,6 +106,13 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 	b.WriteString("Escribe una receta de nubeiro, una herramienta que monta infraestructura en la nube lanzando AWS CLI. " +
 		"Una receta es un archivo YAML con los pasos de una práctica entera. Sigue el formato de abajo al pie de la letra: las claves que no existen son un error. " +
 		"Usa las piezas del catálogo («usa:» y «con:») siempre que haya una para lo que toca; una orden de aws escrita a mano, solo para lo que ninguna pieza hace, con su «existe», su «guarda» y su «deshace». " +
+		// MOTIVO -> Con solo el título, «crear un entorno de cómputo de batch»
+		// pasó por el de EC2 que pedía el enunciado y era de Fargate: la receta
+		// decía EC2 en sus títulos y montaba otra cosa.
+		"Una pieza vale si hace lo que pide el enunciado: lee qué hace y qué valores admite antes de usarla. " +
+		"Una variante distinta de lo pedido (Fargate donde se pide EC2, otro motor, otro tipo de recurso) no vale: si ninguna pieza hace exactamente lo pedido, escribe la orden a mano. " +
+		"El título y el «explica» de cada paso cuentan lo que el paso hace de verdad, no lo que dice el enunciado. " +
+		"Lo que el enunciado pide y la receta no puede hacer (algo de la consola, una captura), dilo en un paso «manual» o en una comprobación «manual»; no lo des por hecho. " +
 		// MOTIVO -> Sin esto la receta funciona pero no enseña nada: su ficha
 		// sale vacía. El validador solo avisa, así que hay que pedirlo aquí.
 		"La receta se explica sola: lleva «describe» (qué monta y cuándo se usa, en dos o tres frases), «resumen», «servicios» y «esquema», " +
@@ -113,21 +120,9 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 		"Cada paso lleva «explica»: qué es y por qué se hace. Todo valor lleva «defecto». Escribe en castellano. " +
 		"Devuelve solo el archivo, dentro de un bloque ```yaml, sin nada más.\n\n")
 	fmt.Fprintf(&b, "# La receta se llama\n%s\n\n# Qué tiene que montar\n%s\n\n", nombre, descripcion)
-	b.WriteString("# Piezas del catálogo (nombre · qué hace · valores que recibe en «con» · lo que guarda)\n")
+	b.WriteString("# Piezas del catálogo (nombre · título; qué hace; los valores que recibe en «con», cada uno con su tipo, sus opciones y su defecto; lo que guarda)\n")
 	for _, k := range ordenadas(n.Piezas) {
-		pz := n.Piezas[k].Valor
-		var vs, gs []string
-		for _, v := range pz.Valores.Claves {
-			vs = append(vs, v)
-		}
-		for _, p := range pz.Pasos {
-			for _, g := range append(append([]string{}, p.Guarda.Claves...), p.GuardaSiExiste.Claves...) {
-				if !contieneTexto(gs, g) {
-					gs = append(gs, g)
-				}
-			}
-		}
-		fmt.Fprintf(&b, "- %s · %s · con: %s · guarda: %s\n", k, pz.Titulo, strings.Join(vs, ", "), strings.Join(gs, ", "))
+		b.WriteString(piezaParaAgente(k, n.Piezas[k].Valor))
 	}
 	b.WriteString("\n# Plantilla de una receta\n" + strings.ReplaceAll(string(plantilla), "__NOMBRE__", nombre) + "\n")
 	if e, ok := n.Recetas["bucket"]; ok {

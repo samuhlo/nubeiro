@@ -147,3 +147,30 @@ func TestLaRecetaDeLaIAQueSigueSinEsquemaLoDice(t *testing.T) {
 		t.Errorf("salida:\n%s", p.sal)
 	}
 }
+
+// La ia elige pieza por lo que la pieza hace, no por su título: le llega la
+// descripción (ahí dice que el entorno de batch es de fargate) y cada valor
+// con su tipo, sus opciones y su defecto.
+func TestALaIALeLlegaQueHaceCadaPieza(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	conAgente(t, p)
+	p.responde(lineaAgente, recetaDelAgente)
+	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	pedido := p.doble.Entradas[lineaAgente]
+	for _, trozo := range []string{
+		"- batch-entorno · crear un entorno de cómputo de batch\n",
+		"Crea un entorno de cómputo de Batch sobre Fargate: de dónde salen la cpu y la memoria de los trabajos, sin máquinas que cuidar.",
+		"vcpu (eleccion: 0.25, 0.5, 1 · defecto 0.25)",
+		"subred_id (recurso: subred)",
+		"vpc_cidr (cidr · defecto 10.0.0.0/16)",
+		"guarda: entorno_arn",
+		"si ninguna pieza hace exactamente lo pedido",
+	} {
+		if !strings.Contains(pedido, trozo) {
+			t.Errorf("falta %q en lo que se le manda al agente", trozo)
+		}
+	}
+}

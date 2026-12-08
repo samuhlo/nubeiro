@@ -166,10 +166,66 @@ func (a *app) catalogoParaAgente() string {
 			if pz.Sobre != "" {
 				linea += " · sobre " + pz.Sobre
 			}
+			if d := strings.Join(strings.Fields(pz.Describe), " "); d != "" {
+				linea += " · " + d
+			}
 			b.WriteString(linea + "\n")
 		}
 	}
 	return b.String()
+}
+
+// piezaParaAgente cuenta una pieza a quien va a escribir una receta con ella:
+// qué hace, qué valores recibe en «con» y qué guarda.
+func piezaParaAgente(nombre string, pz archivo.Pieza) string {
+	var b strings.Builder
+	b.WriteString("- " + nombre + " · " + pz.Titulo + "\n")
+	if d := strings.Join(strings.Fields(pz.Describe), " "); d != "" {
+		b.WriteString("  qué hace: " + d + "\n")
+	}
+	var vs, gs []string
+	for _, k := range pz.Valores.Claves {
+		vs = append(vs, valorParaAgente(k, pz.Valores.Mapa[k]))
+	}
+	for _, p := range pz.Pasos {
+		for _, g := range append(append([]string{}, p.Guarda.Claves...), p.GuardaSiExiste.Claves...) {
+			if !contieneTexto(gs, g) {
+				gs = append(gs, g)
+			}
+		}
+	}
+	b.WriteString("  con: " + strings.Join(vs, ", ") + "\n")
+	b.WriteString("  guarda: " + strings.Join(gs, ", ") + "\n")
+	return b.String()
+}
+
+// valorParaAgente es un valor de una pieza con lo que hace falta para darle
+// un dato que valga: «vcpu (eleccion: 0.25, 0.5, 1 · defecto 0.25)».
+func valorParaAgente(nombre string, v archivo.Valor) string {
+	var partes []string
+	tipo := v.Tipo
+	switch {
+	case v.De.EsLista:
+		tipo += ": " + strings.Join(v.De.Lista, ", ")
+	case v.De.Texto != "":
+		tipo += ": " + v.De.Texto
+	}
+	if tipo != "" {
+		partes = append(partes, tipo)
+	}
+	switch {
+	case v.Defecto.EsLista:
+		partes = append(partes, "defecto "+strings.Join(v.Defecto.Lista, ", "))
+	case v.Defecto.Hay && v.Defecto.Texto != "":
+		partes = append(partes, "defecto "+v.Defecto.Texto)
+	}
+	if v.Cuando != "" {
+		partes = append(partes, "solo si "+v.Cuando)
+	}
+	if len(partes) == 0 {
+		return nombre
+	}
+	return nombre + " (" + strings.Join(partes, " · ") + ")"
 }
 
 // comoSeUsa es la skill sin su ficha: lo que un agente tiene que saber de
