@@ -364,3 +364,85 @@ func TestElValidadorConoceCreaYSugiere(t *testing.T) {
 		}
 	}
 }
+
+// -----------------------------------------------------------------------------
+// Dentro de una receta, los pasos de una pieza respetan su «cuando»
+// -----------------------------------------------------------------------------
+
+const piezaDosCaminos = `pieza: red-de-una-forma
+titulo: crear una red de una de dos formas
+valores:
+  red_nombre: { titulo: red · nombre, defecto: red }
+  grande:     { titulo: grande, tipo: si_no, defecto: no }
+pasos:
+  - id: normal
+    titulo: red normal
+    cuando: no grande
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={red_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc --cidr-block 10.0.0.0/24
+    guarda: { vpc_id: Vpc.VpcId }
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+  - id: grande
+    titulo: red grande
+    cuando: grande
+    existe: aws ec2 describe-vpcs --filters Name=tag:Name,Values={red_nombre}
+    guarda_si_existe: { vpc_id: "Vpcs[0].VpcId" }
+    orden: aws ec2 create-vpc --cidr-block 10.0.0.0/16
+    guarda: { vpc_id: Vpc.VpcId }
+    deshace: aws ec2 delete-vpc --vpc-id {vpc_id}
+`
+
+const recetaConPiezaDeDosCaminos = `receta: red-grande
+titulo: una red grande
+pasos:
+  - id: red
+    titulo: red
+    usa: red-de-una-forma
+    con: { red_nombre: cloud-samu, grande: sí }
+`
+
+// La pieza registra o crea de una forma o de otra según un sí/no: dentro de
+// una receta se hace solo la que toca, como cuando la pieza se lanza sola.
+func TestDentroDeUnaRecetaLosPasosDeUnaPiezaRespetanSuCuando(t *testing.T) {
+	p := nuevaPrueba(t)
+	conPerfiles(p)
+	escribirPropia(t, p, "aws/piezas/red-de-una-forma.yaml", piezaDosCaminos)
+	escribirPropia(t, p, "aws/recetas/red-grande/receta.yaml", recetaConPiezaDeDosCaminos)
+	p.hay = func(string) bool { return true }
+	p.cuentaVacia("cloud-samu")
+	p.responde("aws ec2 create-vpc --cidr-block 10.0.0.0/16"+awsAcademy, `{"Vpc":{"VpcId":"vpc-grande"}}`)
+
+	if codigo := p.correr("receta", "red-grande", "--en-seco"); codigo != 0 {
+		t.Fatalf("en seco: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if strings.Contains(p.sal.String(), "10.0.0.0/24") || !strings.Contains(p.sal.String(), "aws ec2 create-vpc --cidr-block 10.0.0.0/16") {
+		t.Errorf("en seco sale la forma que no toca:\n%s", p.sal)
+	}
+
+	if codigo := p.correr("receta", "red-grande", "--si"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	if cuantasPedidas(p.doble, "10.0.0.0/24") != 0 || cuantasPedidas(p.doble, "create-vpc --cidr-block 10.0.0.0/16") != 1 {
+		t.Errorf("se lanzó la forma que no toca:\n%s", p.sal)
+	}
+	if !strings.Contains(p.sal.String(), "vpc-grande") || strings.Contains(p.sal.String(), "red normal") {
+		t.Errorf("salida:\n%s", p.sal)
+	}
+
+	if codigo := p.correr("receta", "guion", "red-grande"); codigo != 0 {
+		t.Fatalf("guion: código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	// El guion lo decide al correr, con el sí/no que le da la receta.
+	guion := p.sal.String()
+	for _, trozo := range []string{"GRANDE=\"sí\"\n", "if [ \"$GRANDE\" != 'sí' ]; then\n", "if [ \"$GRANDE\" = 'sí' ]; then\n"} {
+		if !strings.Contains(guion, trozo) {
+			t.Errorf("falta %q en el guion:\n%s", trozo, guion)
+		}
+	}
+	ruta := filepath.Join(t.TempDir(), "red.sh")
+	os.WriteFile(ruta, []byte(guion), 0o600)
+	if out, err := exec.Command("bash", "-n", ruta).CombinedOutput(); err != nil {
+		t.Errorf("el guion no pasa bash -n: %v\n%s", err, out)
+	}
+}

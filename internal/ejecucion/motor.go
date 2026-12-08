@@ -387,6 +387,12 @@ func (r *corrida) paso(ctx context.Context, p *archivo.Paso, pe *Paso) error {
 			subpasos, form, leer = pieza.Valor.Pasos, pf, pieza.Fichero
 		}
 		for _, sp := range subpasos {
+			// GUARD -> El «cuando» de un paso de la pieza se mira con los
+			// valores de la pieza: sin esto, una pieza con dos formas de
+			// hacer lo mismo hacía la primera y reutilizaba su resultado.
+			if p.Usa != "" && !form.CumpleTodo(sp.Cuando) {
+				continue
+			}
 			clave := claveTramo(p, i, sp.ID)
 			t := pe.tramo(clave, titulo(sp))
 			if !t.Estado.Terminado() {
@@ -1113,6 +1119,9 @@ func (m *Motor) Plan(receta string, f *valores.Formulario) ([]PasoPlan, error) {
 			}
 		}
 		for _, sp := range subpasos {
+			if p.Usa != "" && !form.CumpleTodo(sp.Cuando) {
+				continue
+			}
 			regionSub := pp.Region
 			if p.Usa != "" && sp.Region != "" {
 				if rs, err := r.entornoCon(form, leer, ent.Guardados, pp.Region).Texto(sp.Region); err == nil {

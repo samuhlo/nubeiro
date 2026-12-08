@@ -270,7 +270,18 @@ func (w *escritor) usa(t string, p archivo.Paso) {
 		if sp.Region != "" {
 			w.region = w.convertir(sp.Region, fueraComillas, true)
 		}
+		// El «cuando» de un paso de la pieza se decide al correr el guion,
+		// con los valores de la pieza recién puestos.
+		antes := w.sangria
+		if len(sp.Cuando) > 0 {
+			w.linea("if " + prueba(sp.Cuando...) + "; then")
+			w.sangria += "  "
+		}
 		w.tramo(st, sp)
+		if len(sp.Cuando) > 0 {
+			w.sangria = antes
+			w.linea("fi")
+		}
 		w.region = region
 	}
 	w.leer, w.actual = w.e.Fichero, nil
