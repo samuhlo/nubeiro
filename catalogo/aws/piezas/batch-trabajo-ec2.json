@@ -1,0 +1,7 @@
+{
+  "image": "{imagen}",
+  "resourceRequirements": [
+    { "type": "VCPU", "value": "{vcpu}" },
+    { "type": "MEMORY", "value": "{memoria}" }
+  ]
+}

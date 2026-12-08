@@ -1,0 +1,53 @@
+pieza: batch-definicion-ec2
+titulo: registrar una definición de trabajo de batch para ec2
+describe: >
+  Registra una definición de trabajo de Batch para entornos de EC2: la
+  imagen, la cpu y la memoria de cada trabajo que se envíe con ella. Sin
+  orden propia, el contenedor ejecuta la de su imagen (el CMD del
+  Dockerfile). No lleva roles: la imagen la baja el rol de las máquinas.
+  Para Fargate, la pieza «batch-definicion».
+servicios: [batch]
+grupo: contenedores y lotes
+resumen: para entornos de ec2, con la orden de la imagen
+valores:
+  definicion_nombre: { titulo: definición · nombre, defecto: "{perfil.alumno}-procesar-pedidos" }
+  imagen:            { titulo: imagen, defecto: "public.ecr.aws/amazonlinux/amazonlinux:latest", explica: "La de un repositorio de ECR va entera: <cuenta>.dkr.ecr.<región>.amazonaws.com/<repositorio>:<etiqueta>." }
+  con_orden:         { titulo: orden propia, tipo: si_no, defecto: no, explica: "A no, el contenedor ejecuta la orden de su imagen (CMD)." }
+  orden_trabajo:     { titulo: orden, defecto: "echo procesando pedidos; sleep 15; exit 0", cuando: con_orden, explica: "Una línea de sh, sin comillas dobles." }
+  vcpu:              { titulo: vcpu, tipo: numero, defecto: 1 }
+  memoria:           { titulo: memoria (mib), tipo: numero, defecto: 2048 }
+  intentos:          { titulo: intentos, tipo: numero, defecto: 1, explica: "Con más de uno, Batch lo reintenta si falla." }
+pasos:
+  - id: definicion
+    titulo: definición de trabajo
+    cuando: no con_orden
+    explica: >
+      La definición dice qué contenedor corre, con cuántos recursos y cuántas
+      veces se intenta. Sin orden, el contenedor arranca con la de su imagen.
+      Lo que escribe por pantalla va a CloudWatch Logs (awslogs), al grupo
+      /aws/batch/job. Cada cambio es una revisión.
+    existe: aws batch describe-job-definitions --job-definition-name {definicion_nombre} --status ACTIVE
+    guarda_si_existe: { definicion_arn: "jobDefinitions[0].jobDefinitionArn" }
+    orden: >
+      aws batch register-job-definition --job-definition-name {definicion_nombre} --type container
+      --platform-capabilities EC2 --container-properties file://{fichero:batch-trabajo-ec2.json}
+      --retry-strategy attempts={intentos}
+    guarda: { definicion_arn: jobDefinitionArn }
+    deshace: aws batch deregister-job-definition --job-definition {definicion_arn}
+    consola: definicion-trabajo
+  - id: definicion_con_orden
+    titulo: definición de trabajo con su orden
+    cuando: con_orden
+    explica: >
+      La definición dice qué contenedor corre, qué orden, con cuántos
+      recursos y cuántas veces se intenta. La orden sustituye a la de la
+      imagen. Cada cambio es una revisión.
+    existe: aws batch describe-job-definitions --job-definition-name {definicion_nombre} --status ACTIVE
+    guarda_si_existe: { definicion_arn: "jobDefinitions[0].jobDefinitionArn" }
+    orden: >
+      aws batch register-job-definition --job-definition-name {definicion_nombre} --type container
+      --platform-capabilities EC2 --container-properties file://{fichero:batch-trabajo-ec2-orden.json}
+      --retry-strategy attempts={intentos}
+    guarda: { definicion_arn: jobDefinitionArn }
+    deshace: aws batch deregister-job-definition --job-definition {definicion_arn}
+    consola: definicion-trabajo

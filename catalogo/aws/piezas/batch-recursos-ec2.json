@@ -1,0 +1,10 @@
+{
+  "type": "EC2",
+  "allocationStrategy": "{estrategia}",
+  "minvCpus": {min_vcpu},
+  "maxvCpus": {max_vcpu},
+  "instanceTypes": ["{tipos_instancia}"],
+  "instanceRole": "{perfil_instancia}",
+  "subnets": ["{subred_id}"],
+  "securityGroupIds": ["{grupo_id}"]
+}

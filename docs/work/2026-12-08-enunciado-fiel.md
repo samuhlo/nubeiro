@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/enunciado-fiel · Tests: `scripts/check.sh`
 Autorización: construir lo pedido («me gustaria que si pego en la practica algo asi, que me lo pueda resolver la app […] Necesito que esto vaya fino», Samu, 2026-12-08). Fusionar, etiquetar y publicar esperan a que lo pida.
 Objetivo: que «receta nueva · con ia» sobre un enunciado como el de la U02-T04 (Docker, ECR y AWS Batch sobre EC2) dé una receta que monta lo que el enunciado pide, que los ficheros del .zip no bloqueen y que `limpiar` deje la cuenta como estaba.
-Siguiente: T3.
+Siguiente: T4.
 
 ## Pedidos
 
@@ -26,7 +26,7 @@ Siguiente: T3.
 
 - [x] T1 · La IA ve qué hace cada pieza — `TestALaIALeLlegaQueHaceCadaPieza` (la petición lleva «sobre Fargate», `vcpu (eleccion: 0.25, 0.5, 1 · defecto 0.25)` y la regla) y `TestPreguntaUsaElMotorElegido` (el resumen del catálogo lleva la descripción).
 - [x] T2 · Carpeta que la receta pide llenar — `TestUnaCarpetaQueSeCreaNoBloqueaYElPasoAManoSugiereLaOrden` (la carpeta está al llegar al paso, la orden sale en su línea, limpiar no la toca), `TestLaOrdenSugeridaEnJSON`, `TestLaOrdenSugeridaEnSecoAlLeerYEnElGuion` (en seco no se crea), `TestElValidadorConoceCreaYSugiere`, `TestUnaCarpetaConCreaPuedeNoExistirTodavia` y la parada en pantalla; sin `crea` sigue rechazándose (`TestUnaCarpetaSeLeeConElHomeYTieneQueExistir`).
-- [ ] T3 · Batch sobre EC2 y grupo de registros — piezas `batch-entorno-ec2`, `batch-definicion-ec2` y `logs-grupo-crear`. Blocked by: none.
+- [x] T3 · Batch sobre EC2 y grupo de registros — las tres piezas pasan `go test ./catalogo` (validador y AWS CLI instalado) y un ensayo con `tests/aws-falso/aws`, que ahora sabe de Batch, ECR y Logs: entorno EC2 (`minvCpus` 0, `LabInstanceProfile`), cola, definición sin orden y con ella, trabajo; `encargo limpiar` lanza `delete-log-group`. Sin correr en una cuenta real.
 - [ ] T4 · Aceptación — generación de verdad desde el enunciado guardado, en seco y ensayo con el `aws` falso. Blocked by: T1, T2, T3.
 - [ ] T5 · La receta generada corre y se limpia en un Learner Lab — espera: Samu, con una sesión de lab.
 
@@ -34,4 +34,5 @@ Siguiente: T3.
 
 - 2026-12-08 · Petición: Samu pega el enunciado de la U02-T04 y la vista 003 de la receta que escribió la IA: «parece que la ia lo interpreto mas o menos bien, hasta me hizo el esquema. Pero luego cuando pasamos a las variantes, me pone: carpeta del proyecto: no hay ninguna carpeta «/home/samuh/empresa-samuel-l-batch». Y no deja continuar. Y por otro lado, todo lo que haga, despues de sacar las fotos para el pdf, tendria que borrarlo. Hay alguna opcion rapida ??»
 - 2026-12-08 · Corrección a la propuesta de arreglar solo esa receta: «No, me gustaria que si pego en la practica algo asi, que me lo pueda resolver la app. Lo de los ficheros, es porq hay un zip para bajar con la tarea, igual estaria bien que me dijera donde copiar los archivos y listo ( ponerme el comando para que sea mas rapido incluso ). Necesito que esto vaya fino. En cuanto la receta, es para un learner lab, pero como no la iba hacer que estaba de pruebas tenia el emulador de contextto.»
+- Visto en el ensayo y no tocado (ya pasaba con la de Fargate): lanzando piezas sueltas dentro de un encargo, `batch-cola` no encuentra el entorno recién creado («el encargo abierto no lo trae») y hay que darle el ARN. Dentro de una receta no afecta: va por `con`.
 - El enunciado entero está en `~/.config/nubeiro/aws/borradores/trabajo-lotes/enunciado.txt`, junto a la receta que salió mal (pasos «ec2» sobre piezas de Fargate).

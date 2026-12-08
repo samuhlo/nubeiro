@@ -2,8 +2,8 @@
 recurso: entorno-batch
 titulo: entorno de cómputo
 que_es: >
-  De dónde saca Batch la cpu y la memoria para ejecutar los trabajos; aquí,
-  Fargate.
+  De dónde saca Batch la cpu y la memoria para ejecutar los trabajos:
+  Fargate, sin máquinas, o máquinas EC2 que enciende y apaga él.
 plural: entornos de cómputo
 grupo: contenedores y lotes
 orden: 5

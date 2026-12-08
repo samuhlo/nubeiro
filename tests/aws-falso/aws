@@ -5,7 +5,8 @@
 # nubeiro, sin cuenta ni red. Se pone el primero en el PATH. Contesta lo justo
 # para que el motor avance: la cuenta está vacía (lo que se busca por nombre
 # no existe), lo que se crea recibe un id nuevo y lo que se lee por id sale
-# con datos. Apunta cada orden en $AWS_FALSO_DIR/ordenes.log.
+# con datos. De Batch, ECR y Logs lleva la cuenta de lo creado: existe hasta
+# que se borra. Apunta cada orden en $AWS_FALSO_DIR/ordenes.log.
 #
 #   AWS_FALSO_DIR   carpeta de estado (obligatoria): contador, discos, tipos
 #   AWS_FALSO_FALLA «ec2 run-instances=UnauthorizedOperation» hace fallar esa
@@ -133,6 +134,128 @@ if clave == "ec2 describe-instances":
 if clave == "ec2 describe-volumes":
     disco = opcion("--volume-ids", "vol-0000")
     decir({"Volumes": [{"VolumeId": disco, "State": "in-use", "Size": estado["discos"].get(disco, 8)}]})
+
+# -----------------------------------------------------------------------------
+# Batch, ECR y Logs: lo que se crea existe hasta que se borra, para que el
+# «existe» de antes diga que no y la espera de después diga que sí.
+# -----------------------------------------------------------------------------
+hechos = estado.setdefault("hechos", {})
+
+
+def falla(codigo):
+    sys.stderr.write("\nAn error occurred (%s) when calling the operation: aws falso\n" % codigo)
+    sys.exit(254)
+
+
+def hacer(tipo, nombre, dato):
+    hechos.setdefault(tipo, {})[nombre] = dato
+    guardar()
+
+
+def de(tipo, nombre):
+    return hechos.get(tipo, {}).get(nombre)
+
+
+def arn(servicio_aws, resto):
+    return "arn:aws:%s:us-east-1:471200008830:%s" % (servicio_aws, resto)
+
+
+if clave == "batch create-compute-environment":
+    nombre = opcion("--compute-environment-name")
+    hacer("entornos", nombre, {"computeEnvironmentName": nombre, "computeEnvironmentArn": arn("batch", "compute-environment/" + nombre),
+                               "state": "ENABLED", "status": "VALID"})
+    decir({"computeEnvironmentArn": de("entornos", nombre)["computeEnvironmentArn"]})
+if clave == "batch describe-compute-environments":
+    e = de("entornos", opcion("--compute-environments"))
+    decir({"computeEnvironments": [e] if e else []})
+if clave == "batch update-compute-environment":
+    e = de("entornos", opcion("--compute-environment"))
+    if e:
+        hacer("entornos", e["computeEnvironmentName"], dict(e, state=opcion("--state", e["state"])))
+    decir({})
+if clave == "batch delete-compute-environment":
+    hechos.get("entornos", {}).pop(opcion("--compute-environment"), None)
+    guardar()
+    decir({})
+if clave == "batch create-job-queue":
+    nombre = opcion("--job-queue-name")
+    hacer("colas", nombre, {"jobQueueName": nombre, "jobQueueArn": arn("batch", "job-queue/" + nombre), "state": "ENABLED", "status": "VALID"})
+    decir({"jobQueueArn": de("colas", nombre)["jobQueueArn"]})
+if clave == "batch describe-job-queues":
+    c = de("colas", opcion("--job-queues"))
+    decir({"jobQueues": [c] if c else []})
+if clave == "batch update-job-queue":
+    c = de("colas", opcion("--job-queue"))
+    if c:
+        hacer("colas", c["jobQueueName"], dict(c, state=opcion("--state", c["state"])))
+    decir({})
+if clave == "batch delete-job-queue":
+    hechos.get("colas", {}).pop(opcion("--job-queue"), None)
+    guardar()
+    decir({})
+if clave == "batch register-job-definition":
+    nombre = opcion("--job-definition-name")
+    hacer("definiciones", nombre, {"jobDefinitionName": nombre, "jobDefinitionArn": arn("batch", "job-definition/%s:1" % nombre), "status": "ACTIVE"})
+    decir({"jobDefinitionArn": de("definiciones", nombre)["jobDefinitionArn"]})
+if clave == "batch describe-job-definitions":
+    por_arn = opcion("--job-definitions")
+    ds = [d for d in hechos.get("definiciones", {}).values()
+          if d["jobDefinitionName"] == opcion("--job-definition-name") or d["jobDefinitionArn"] == por_arn]
+    decir({"jobDefinitions": ds})
+if clave == "batch deregister-job-definition":
+    por_arn = opcion("--job-definition")
+    hechos["definiciones"] = {k: d for k, d in hechos.get("definiciones", {}).items() if d["jobDefinitionArn"] != por_arn}
+    guardar()
+    decir({})
+if clave == "batch submit-job":
+    decir({"jobId": nuevo("job"), "jobName": opcion("--job-name")})
+if clave == "batch describe-jobs":
+    trabajo = opcion("--jobs")
+    decir({"jobs": [{"jobId": trabajo, "status": "SUCCEEDED", "attempts": [{}],
+                     "container": {"logStreamName": "aws-falso/default/" + trabajo}}]})
+
+if clave == "ecr describe-repositories":
+    r = de("repositorios", opcion("--repository-names"))
+    if not r:
+        falla("RepositoryNotFoundException")
+    decir({"repositories": [r]})
+if clave == "ecr create-repository":
+    nombre = opcion("--repository-name")
+    hacer("repositorios", nombre, {"repositoryName": nombre, "repositoryUri": "471200008830.dkr.ecr.us-east-1.amazonaws.com/" + nombre})
+    decir({"repository": de("repositorios", nombre)})
+if clave == "ecr delete-repository":
+    hechos.get("repositorios", {}).pop(opcion("--repository-name"), None)
+    guardar()
+    decir({})
+if clave == "ecr get-login-password":
+    print("aws-falso-no-es-una-contraseña")
+    sys.exit(0)
+# La imagen la sube docker, que aquí no avisa: la primera vez que se pregunta
+# no está (el «existe» de antes de subirla) y después sí (la espera).
+if clave == "ecr describe-images":
+    imagen = opcion("--repository-name") + "@" + opcion("--image-ids")
+    if not de("imagenes", imagen):
+        hacer("imagenes", imagen, True)
+        falla("ImageNotFoundException")
+    decir({"imageDetails": [{"imageDigest": "sha256:0000", "imageTags": [opcion("--image-ids").removeprefix("imageTag=")]}]})
+if clave == "ecr batch-delete-image":
+    hechos.get("imagenes", {}).pop(opcion("--repository-name") + "@" + opcion("--image-ids"), None)
+    guardar()
+    decir({})
+
+if clave == "logs describe-log-groups":
+    prefijo = opcion("--log-group-name-prefix")
+    decir({"logGroups": [g for g in hechos.get("grupos_logs", {}).values() if g["logGroupName"].startswith(prefijo)]})
+if clave == "logs create-log-group":
+    nombre = opcion("--log-group-name")
+    hacer("grupos_logs", nombre, {"logGroupName": nombre, "arn": arn("logs", "log-group:" + nombre)})
+    decir({})
+if clave == "logs delete-log-group":
+    hechos.get("grupos_logs", {}).pop(opcion("--log-group-name"), None)
+    guardar()
+    decir({})
+if clave == "logs get-log-events":
+    decir({"events": [{"message": "aws falso: lo que escribió el trabajo"}]})
 
 respuestas = {
     "ec2 describe-vpcs": {"Vpcs": [{"VpcId": "vpc-serie", "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
