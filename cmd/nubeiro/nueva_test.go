@@ -177,3 +177,37 @@ func TestALaIALeLlegaQueHaceCadaPieza(t *testing.T) {
 		}
 	}
 }
+
+// La receta se escribe para la cuenta en la que se va a lanzar: en un
+// learner lab no se crean roles, diga lo que diga el enunciado. Lo que sabe
+// de cada clase de cuenta es un dato del proveedor.
+func TestALaIALeLlegaDondeSeVaALanzar(t *testing.T) {
+	p := nuevaPrueba(t)
+	conLab(t, p)
+	conAgente(t, p)
+	p.responde(lineaAgente, recetaDelAgente)
+	if codigo := p.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola"); codigo != 0 {
+		t.Fatalf("código %d\n%s%s", codigo, p.sal, p.err)
+	}
+	pedido := p.doble.Entradas[lineaAgente]
+	for _, trozo := range []string{
+		"# Dónde se va a lanzar\nUna cuenta de clase «learner lab», en la región us-east-1.",
+		"No deja crear roles ni perfiles de instancia",
+		"LabInstanceProfile",
+		"usa lo que la cuenta trae",
+	} {
+		if !strings.Contains(pedido, trozo) {
+			t.Errorf("falta %q en lo que se le manda al agente", trozo)
+		}
+	}
+
+	// Una cuenta de la que el proveedor no dice nada no añade nada.
+	q := nuevaPrueba(t)
+	conPerfiles(q)
+	conAgente(t, q)
+	q.responde(lineaAgente, recetaDelAgente)
+	q.correr("receta", "nueva", "mi-red", "--desde", "una", "vpc", "sola")
+	if strings.Contains(q.doble.Entradas[lineaAgente], "# Dónde se va a lanzar") {
+		t.Error("sin límites que contar no hay sección")
+	}
+}

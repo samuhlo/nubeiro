@@ -574,6 +574,8 @@ errores:
 
 Una clase con `temporal: sí` hace temporales sus contextos: salen aparte de los fijos y se pueden quitar (`nubeiro contexto quitar`). Quitar uno borra su perfil del programa, y como AWS CLI no tiene orden para eso, `quitar` dice de qué archivos se quita su sección (`[{perfil}]`, con todo lo que hay hasta la sección siguiente): `variable` es la del entorno que cambia el archivo de sitio y `solo` limita la línea al perfil que se llama así (en `config`, `default` no lleva `profile` delante). Es lo único que nubeiro escribe en `~/.aws` sin pasar por `aws` (ADR 0002).
 
+Una clase puede llevar `limites`: un texto con lo que una receta tiene que saber de sus cuentas, lo que no dejan hacer y lo que traen en su lugar (en un Learner Lab no se crean roles: están `LabRole` y `LabInstanceProfile`). Cuando la IA escribe una receta nueva, se le dice la clase del contexto actual, su región y esos límites, para que la receta se pueda lanzar ahí aunque el enunciado pida otra cosa.
+
 Conectar pegando credenciales (Learner Lab) también se declara en el proveedor: qué claves trae el bloque, cuántos caracteres de cada una se pueden enseñar, cómo se escriben en el perfil y qué se comprueba según la clase.
 
 ```yaml

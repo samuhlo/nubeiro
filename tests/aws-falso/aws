@@ -98,7 +98,7 @@ if clave == "ec2 describe-network-interfaces":
 
 # Lo que se busca con filtros no existe, salvo lo que la cuenta trae de serie.
 filtros = " ".join(args)
-de_serie = "is-default" in filtros or "default-for-az" in filtros
+de_serie = "is-default" in filtros or "default-for-az" in filtros or "group-name,Values=default" in filtros
 if "--filters" in args and not de_serie:
     decir({})
 
@@ -156,6 +156,21 @@ def de(tipo, nombre):
     return hechos.get(tipo, {}).get(nombre)
 
 
+def del_fichero(nombre):
+    """Lo que dice el JSON que una opción pasa con file://, o nada."""
+    ruta = opcion(nombre).removeprefix("file://")
+    try:
+        with open(ruta) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def corto(nombre):
+    """Batch admite el nombre o el ARN: aquí se guarda por nombre."""
+    return nombre.rpartition("/")[2]
+
+
 def arn(servicio_aws, resto):
     return "arn:aws:%s:us-east-1:471200008830:%s" % (servicio_aws, resto)
 
@@ -163,39 +178,42 @@ def arn(servicio_aws, resto):
 if clave == "batch create-compute-environment":
     nombre = opcion("--compute-environment-name")
     hacer("entornos", nombre, {"computeEnvironmentName": nombre, "computeEnvironmentArn": arn("batch", "compute-environment/" + nombre),
-                               "state": "ENABLED", "status": "VALID"})
+                               "state": "ENABLED", "status": "VALID", "computeResources": del_fichero("--compute-resources")})
     decir({"computeEnvironmentArn": de("entornos", nombre)["computeEnvironmentArn"]})
 if clave == "batch describe-compute-environments":
-    e = de("entornos", opcion("--compute-environments"))
+    e = de("entornos", corto(opcion("--compute-environments")))
     decir({"computeEnvironments": [e] if e else []})
 if clave == "batch update-compute-environment":
-    e = de("entornos", opcion("--compute-environment"))
+    e = de("entornos", corto(opcion("--compute-environment")))
     if e:
         hacer("entornos", e["computeEnvironmentName"], dict(e, state=opcion("--state", e["state"])))
     decir({})
 if clave == "batch delete-compute-environment":
-    hechos.get("entornos", {}).pop(opcion("--compute-environment"), None)
+    hechos.get("entornos", {}).pop(corto(opcion("--compute-environment")), None)
     guardar()
     decir({})
 if clave == "batch create-job-queue":
     nombre = opcion("--job-queue-name")
-    hacer("colas", nombre, {"jobQueueName": nombre, "jobQueueArn": arn("batch", "job-queue/" + nombre), "state": "ENABLED", "status": "VALID"})
+    hacer("colas", nombre, {"jobQueueName": nombre, "jobQueueArn": arn("batch", "job-queue/" + nombre), "state": "ENABLED", "status": "VALID",
+                            "priority": int(opcion("--priority", "1")),
+                            "computeEnvironmentOrder": [{"order": 1, "computeEnvironment": opcion("--compute-environment-order").rpartition("computeEnvironment=")[2]}]})
     decir({"jobQueueArn": de("colas", nombre)["jobQueueArn"]})
 if clave == "batch describe-job-queues":
-    c = de("colas", opcion("--job-queues"))
+    c = de("colas", corto(opcion("--job-queues")))
     decir({"jobQueues": [c] if c else []})
 if clave == "batch update-job-queue":
-    c = de("colas", opcion("--job-queue"))
+    c = de("colas", corto(opcion("--job-queue")))
     if c:
         hacer("colas", c["jobQueueName"], dict(c, state=opcion("--state", c["state"])))
     decir({})
 if clave == "batch delete-job-queue":
-    hechos.get("colas", {}).pop(opcion("--job-queue"), None)
+    hechos.get("colas", {}).pop(corto(opcion("--job-queue")), None)
     guardar()
     decir({})
 if clave == "batch register-job-definition":
     nombre = opcion("--job-definition-name")
-    hacer("definiciones", nombre, {"jobDefinitionName": nombre, "jobDefinitionArn": arn("batch", "job-definition/%s:1" % nombre), "status": "ACTIVE"})
+    hacer("definiciones", nombre, {"jobDefinitionName": nombre, "jobDefinitionArn": arn("batch", "job-definition/%s:1" % nombre), "status": "ACTIVE",
+                                   "containerProperties": del_fichero("--container-properties")})
     decir({"jobDefinitionArn": de("definiciones", nombre)["jobDefinitionArn"]})
 if clave == "batch describe-job-definitions":
     por_arn = opcion("--job-definitions")
@@ -260,6 +278,7 @@ if clave == "logs get-log-events":
 respuestas = {
     "ec2 describe-vpcs": {"Vpcs": [{"VpcId": "vpc-serie", "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
     "ec2 describe-subnets": {"Subnets": [{"SubnetId": "subnet-serie", "CidrBlock": "172.31.0.0/20"}]},
+    "ec2 describe-security-groups": {"SecurityGroups": [{"GroupId": "sg-serie", "GroupName": "default"}]},
     "ec2 create-vpc": lambda: {"Vpc": {"VpcId": nuevo("vpc")}},
     "ec2 create-subnet": lambda: {"Subnet": {"SubnetId": nuevo("subnet")}},
     "ec2 create-security-group": lambda: {"GroupId": nuevo("sg")},

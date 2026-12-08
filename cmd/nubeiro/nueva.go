@@ -125,6 +125,7 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 		"Cada paso lleva «explica»: qué es y por qué se hace. Todo valor lleva «defecto». Escribe en castellano. " +
 		"Devuelve solo el archivo, dentro de un bloque ```yaml, sin nada más.\n\n")
 	fmt.Fprintf(&b, "# La receta se llama\n%s\n\n# Qué tiene que montar\n%s\n\n", nombre, descripcion)
+	b.WriteString(a.dondeSeLanza(n.Proveedor))
 	b.WriteString("# Piezas del catálogo (nombre · título; qué hace; los valores que recibe en «con», cada uno con su tipo, sus opciones y su defecto; lo que guarda)\n")
 	for _, k := range ordenadas(n.Piezas) {
 		b.WriteString(piezaParaAgente(k, n.Piezas[k].Valor))
@@ -200,6 +201,26 @@ func (a *app) crearConIA(ctx context.Context, nombre, descripcion string) (recet
 		}
 	}
 	return h, nil
+}
+
+// dondeSeLanza le cuenta a la ia la cuenta para la que escribe: la clase del
+// contexto actual y lo que el proveedor dice de sus límites. Vacío si no hay
+// contexto o de su clase no hay nada que contar.
+// MOTIVO -> Un enunciado manda crear un rol y en un Learner Lab no se puede:
+// sin esto la receta lo pedía a mano y no había forma de hacerlo.
+func (a *app) dondeSeLanza(p archivo.Proveedor) string {
+	e, err := a.entornoConexion("")
+	if err != nil || e.c.Proveedor != p.Proveedor {
+		return ""
+	}
+	limites := strings.Join(strings.Fields(p.Contextos.Clases[e.c.Clase].Limites), " ")
+	if limites == "" {
+		return ""
+	}
+	return "# Dónde se va a lanzar\nUna cuenta de clase «" + e.c.Clase + "», en la región " + e.c.Region + ". " + limites + "\n" +
+		"La receta tiene que poder lanzarse ahí. Donde el enunciado pide algo que esa cuenta no deja (crear un rol, otra región), usa lo que la cuenta trae " +
+		"y dilo en el «explica» del paso: qué pedía el enunciado y qué se usa en su lugar. " +
+		"La región y el perfil no se escriben en la receta: son los del contexto.\n\n"
 }
 
 // faltasDeReceta mira lo que hace que una receta se explique sola: su
