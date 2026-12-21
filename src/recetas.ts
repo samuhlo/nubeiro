@@ -1,14 +1,14 @@
 import { listaDeSerie, nombreProveedor, programa, resumen } from './catalogo'
 
-const contexto = Bun.which(programa)
+export const contexto = Bun.which(programa)
   ? 'sin conectar'
   : `${nombreProveedor}: no se pueden listar los perfiles: ${programa}: programa no encontrado`
 
 const recetas = listaDeSerie()
 const ancho = (texto: string) => Bun.stringWidth(texto)
-const rellenar = (texto: string, n: number) => texto + ' '.repeat(Math.max(0, n - ancho(texto)))
+export const rellenar = (texto: string, n: number) => texto + ' '.repeat(Math.max(0, n - ancho(texto)))
 
-function cortar(texto: string, n: number) {
+export function cortar(texto: string, n: number) {
   if (ancho(texto) <= n) return texto
   let linea = ''
   for (const letra of texto) {
@@ -18,7 +18,7 @@ function cortar(texto: string, n: number) {
   return linea + '…'
 }
 
-function partir(texto: string, n: number) {
+export function partir(texto: string, n: number) {
   const lineas: string[] = []
   let linea = ''
   for (const palabra of texto.trim().split(/\s+/)) {
@@ -56,7 +56,7 @@ function ficha(cursor: number, n: number) {
   return [...filas, '', 'sin pantalla', `nubeiro receta ${datos.nombre}`]
 }
 
-function ventana(lista: string[], foco: number, alto: number) {
+export function ventana(lista: string[], foco: number, alto: number) {
   if (lista.length <= alto) return lista
   const inicio = Math.max(0, Math.min(foco - Math.floor((alto - 2) / 2), lista.length - alto + 2))
   const fin = Math.min(lista.length, inicio + alto - (inicio ? 2 : 1))
@@ -70,9 +70,9 @@ function ventana(lista: string[], foco: number, alto: number) {
 
 export const ultima = recetas.length
 
-export function pantallaRecetas(cursor: number, columnas = 80, alto = 0) {
+export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprobar = false) {
   const fila = (i: number, titulo: string) => (cursor === i ? '  ▸ ' : '    ') + titulo
-  const lista = [fila(0, '+ receta nueva')]
+  const lista = comprobar ? [] : [fila(0, '+ receta nueva')]
   let foco = 0
   recetas.forEach((r, i) => {
     if (r.grupo !== recetas[i - 1]?.grupo) lista.push('    ' + r.grupo)
@@ -80,11 +80,11 @@ export function pantallaRecetas(cursor: number, columnas = 80, alto = 0) {
     lista.push(fila(i + 1, r.titulo))
   })
   const cabecera = [
-    `  nubeiro   recetas         ${contexto}`,
+    `  nubeiro   ${comprobar ? 'comprobar       ' : 'recetas         '}${contexto}`,
     '  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema',
-    '', '  // 002  RECETAS · por tema', '',
+    '', comprobar ? '  // 009  COMPROBAR · elige la receta · por tema' : '  // 002  RECETAS · por tema', '',
   ]
-  const pie = alto ? '  ↑↓ mover · q salir' : '  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir'
+  const pie = alto ? '  ↑↓ mover · esc inicio · q salir' : comprobar ? '  enter elegir · l leer · m agrupar · f buscar · esc inicio · q salir' : '  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir'
   const espacio = alto ? Math.max(1, alto - cabecera.length - 2) : Infinity
   let cuerpo: string[]
   if (columnas < 70) {

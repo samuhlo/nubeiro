@@ -1,6 +1,7 @@
 import proveedor from '../catalogo/aws/proveedor.yaml'
 
-interface Receta {
+export interface Receta {
+  resumen?: string
   receta: string
   titulo: string
   grupo: string
@@ -10,7 +11,7 @@ interface Receta {
   esquema?: string
   servicios: string[]
   variantes?: Record<string, { describe?: string }>
-  pasos: { calcula?: unknown }[]
+  pasos: { calcula?: unknown; usa?: string; titulo?: string }[]
   comprobaciones?: { orden?: string; usa?: string }[]
 }
 
@@ -21,11 +22,26 @@ const serie = import.meta.glob<Receta>('../catalogo/aws/recetas/*/receta.yaml', 
 
 export const programa: string = proveedor.programa
 export const nombreProveedor: string = proveedor.proveedor
-const grupos: string[] = proveedor.grupos
+export interface Pieza {
+  pieza: string
+  titulo: string
+  sobre?: string
+  servicios?: string[]
+  describe?: string
+  resumen?: string
+}
+
+export const piezas = Object.values(import.meta.glob<Pieza>('../catalogo/aws/piezas/*.yaml', {
+  eager: true, import: 'default',
+})).sort((a, b) => comparar(a.pieza, b.pieza))
+
+export const serviciosNube: { servicio: string; titulo: string; recursos?: string[]; grupo: string; que_es: string }[] = proveedor.servicios
+export const palabras: Record<string, string> = proveedor.palabras
+export const grupos: string[] = proveedor.grupos
 const servicios = new Map<string, string>()
 for (const { servicio, titulo } of proveedor.servicios) servicios.set(servicio, titulo)
 
-function soloCalcula(r: Receta) {
+export function soloCalcula(r: Receta) {
   return r.pasos.length > 0 && r.pasos.every(p => p.calcula != null)
     && !r.comprobaciones?.some(c => c.orden || c.usa)
 }
@@ -35,13 +51,15 @@ function posicion(grupo: string) {
   return indice < 0 ? grupos.length : indice
 }
 
-function comparar(a: string, b: string) {
+export function comparar(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
 function orden(r: Receta) {
   return r.orden && r.orden > 0 ? r.orden : 1 << 30
 }
+
+export const calculos = Object.values(serie).filter(soloCalcula)
 
 export function listaDeSerie() {
   return Object.values(serie)

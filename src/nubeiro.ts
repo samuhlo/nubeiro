@@ -8,14 +8,22 @@ const cabecera = `nubeiro ${version.trim()}`
 
 const unaVez = opciones.some(arg => arg === '-once' || arg === '--once')
 const vista = opciones.filter(arg => arg !== '-once' && arg !== '--once')
-if (vista.length === 2 && ['-vista', '--vista'].includes(vista[0]) && vista[1] === 'recetas') {
+if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
+  const { vistas } = await import('./inicio')
+  const nombre = vista[1] === 'piezas' ? 'acciones' : vista[1] ?? 'inicio'
   const interactiva = process.stdin.isTTY && process.stdout.isTTY
-  if (unaVez || !interactiva) {
-    const { pantallaRecetas } = await import('./recetas')
-    console.log(pantallaRecetas(1) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
+  if (vista.length === 1) {
+    console.error('[ERR] :: OPCION_NO_VALE :: reason: flag needs an argument: -vista; mira «nubeiro ayuda»')
+    process.exitCode = 2
+  } else if (!vistas.includes(nombre)) {
+    console.error(`[ERR] :: VISTA_NO_EXISTE :: vista: ${nombre} · reason: no hay ninguna vista «${nombre}»; hay ${vistas.join(', ')}`)
+    process.exitCode = 2
+  } else if (unaVez || !interactiva) {
+    const { pintar, primero } = await import('./vistas')
+    console.log(pintar(nombre, primero(nombre), 80, 0) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
   } else {
-    const { navegarRecetas } = await import('./terminal')
-    await navegarRecetas()
+    const { navegar } = await import('./terminal')
+    await navegar(nombre)
   }
 } else switch (orden) {
   case 'version':

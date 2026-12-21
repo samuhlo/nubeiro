@@ -1,0 +1,19 @@
+import { expect, test } from 'bun:test'
+import { ejecutar } from './comparar'
+
+const dir = process.env.PARIDAD
+if (!dir) throw new Error('Prepara la referencia según tests/paridad/README.md')
+const version = (await Bun.file(new URL('../../VERSION', import.meta.url)).text()).trim()
+
+function comparar(...casos: string[]) {
+  for (const caso of casos) {
+    test(`fase B: ${caso || 'inicio'}`, () => {
+      const args = caso ? caso.split(' ') : []
+      const base = ejecutar(`${dir}/go9`, args)
+      const nueva = ejecutar(`${dir}/nubeiro-ts`, args)
+      expect(nueva).toEqual({ ...base, salida: base.salida.replace('nubeiro 0.1.0-alpha.9', `nubeiro ${version}`) })
+    })
+  }
+}
+
+comparar('', '--once', '-vista inicio', '--vista ayuda', '-vista nada', '-vista', '-vista contexto', '-vista explorar', '-vista ejecuciones', '-vista comprobar')

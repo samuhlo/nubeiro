@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T08, inicio, navegación compartida y vistas directas. La fase A queda comprobada; T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: completar los datos de las vistas desde T09–T14 y cerrar la navegación T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -41,6 +41,7 @@ Siguiente: T08, inicio, navegación compartida y vistas directas. La fase A qued
 
 ### B · Recuperar la experiencia local y los límites de seguridad
 
+- [x] T08a · Entrada y navegación compartida — diez comparaciones sin terminal y recorrido recetas → inicio → ayuda → inicio → recetas en tmux contra Go. Pedidos: P2.
 - [ ] T08 · Inicio y navegación — reproducir marca, vistas directas, ayuda, búsqueda común, teclas globales, salidas sin terminal, sin color y con terminal estrecha. Pedidos: P2. Blocked by: T07.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [ ] T10 · Opciones e identidades — cambiar una clave sin reescribir las demás, conservar comentarios, selección, hogares alternativos y permisos, y releer en Go. Pedidos: P2. Blocked by: T08.
