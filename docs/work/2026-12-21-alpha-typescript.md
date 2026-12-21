@@ -1,9 +1,9 @@
 # nubeiro · primera alpha en TypeScript
 
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
-Autorización: planificación. No incluye implementar, cambiar datos, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
+Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: con autorización para implementar, empezar por T01 y T02. No hay código de la migración todavía.
+Siguiente: T01, fijar los contratos de la alpha Go.
 
 ## Pedidos
 
@@ -19,7 +19,7 @@ Siguiente: con autorización para implementar, empezar por T01 y T02. No hay có
 
 ## Decisiones
 
-- Propuesta de entrega: `0.1.0-alpha.10` en preview si sigue libre. Si hay otra entrega Go antes, actualizar la referencia, incorporar las diferencias y usar el siguiente número. No cambiar la versión ni el instalador durante el desarrollo. Conservar intactos los tags y adjuntos anteriores.
+- Entrega elegida: `0.1.1-alpha.1` en preview. Alinear ahora VERSION y el instalador; comprobar de nuevo en T34. Si hay otra entrega Go antes, actualizar la referencia e incorporar las diferencias. Conservar intactos los tags y adjuntos anteriores.
 - Desarrollar en paralelo al Go de referencia, no dos programas instalados permanentemente. Mantener Go operativo hasta demostrar paridad. Cerrar cada tarea con pruebas, documentación afectada y un commit. Empezar cada comportamiento por una prueba que pase en Go y revele su ausencia o diferencia en TypeScript. Mantener un informe acumulativo de casos pendientes, no una segunda lista de tareas.
 - TypeScript estricto y Bun fijado con dependencias bloqueadas. Separar el motor de las dos interfaces. Mantener el proveedor como datos y cada operación de nube como proceso `aws`, sin SDK. Conservar los formatos de configuración y estado, sin conversión irreversible ni escritura simultánea de los dos motores. No rediseñar pantallas, añadir funciones ni corregir comportamientos históricos a escondidas.
 - Probar AOT y OpenTUI antes de extender la pantalla. Compilar en cada destino; medir tamaño, arranque y memoria en el ejecutable real. Usar recorte solo si pasa los mismos controles. Si falla AOT, comparar con JIT para diagnosticar; no cambiar el objetivo de entrega ni quitar una plataforma sin acordarlo. La [investigación](../research/2026-12-21-bun-compile.md) no demuestra todavía la compatibilidad de la pantalla.
@@ -30,6 +30,7 @@ Siguiente: con autorización para implementar, empezar por T01 y T02. No hay có
 
 ### A · Demostrar viabilidad antes de trasladar el motor
 
+- [x] T00 · Fijar 0.1.1-alpha.1 en versión e instalador — build-release e installer-e2e con el binario Go: 11 pasos en Linux amd64. Pedidos: P1.
 - [ ] T01 · Fijar la referencia — reproducir la alpha Go, ejecutar sus controles y registrar el inventario de contratos y casos con su prueba y tarea de destino. Pedidos: P2. Blocked by: none.
 - [ ] T02 · Comparar dos programas — ejecutar versión, ayuda y una orden desconocida en hogares aislados y demostrar que el comparador detecta una diferencia deliberada. Pedidos: P1, P2. Blocked by: T01.
 - [ ] T03 · Primera consulta en TypeScript — compilar versión, ayuda y listado de recetas en JSON con catálogo embebido y comparar desde fuera del repositorio. Pedidos: P1, P2. Blocked by: T02.
@@ -84,3 +85,5 @@ Siguiente: con autorización para implementar, empezar por T01 y T02. No hay có
 ## Registro
 
 2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
+
+2026-12-21 · «Cambia la version, a 0.1.1 porque es un salgo gordo, y empieza a trabajar.» Elección: «0.1.1-alpha.1». Sustituye la propuesta 0.1.0-alpha.10; no cambia el canal ni la referencia.
