@@ -39,9 +39,12 @@ for (const programa of ['go9', 'nubeiro-ts']) {
         } while (Date.now() < fin)
         throw new Error(`No apareció ${texto}:\n${pantalla}`)
       }
+      const ajustes = programa === 'go9' && process.platform === 'darwin'
+        ? "stty -a | sed 's/ -pendin / pendin /g'"
+        : 'stty -g'
       try {
         tmux('new-session', '-d', '-x', '110', '-y', '32',
-          'antes=$(stty -g); PATH=. ./nubeiro -vista recetas; test "$antes" = "$(stty -g)" && echo restaurada; exec /bin/sh')
+          `antes=$(${ajustes}); PATH=. ./nubeiro -vista recetas; test -n "$antes" && test "$antes" = "$(${ajustes})" && echo restaurada; exec /bin/sh`)
         expect(await ver('RED PÚBLICA Y PRIVADA')).toContain('▸ red pública y privada')
         tmux('send-keys', 'g')
         await ver('▸ + receta nueva')

@@ -13,6 +13,19 @@ Con Bun 1.5.0 y `tmux` en el PATH, ejecutar `bun install --frozen-lockfile`, `bu
 
 La prueba de terminal usa su propio servidor tmux y compara la misma secuencia en Go y TypeScript, incluidos los ajustes de `stty` antes y después. Para abrir solo la lista y la ficha de serie: `"$PARIDAD/nubeiro-ts" -vista recetas`. Flechas, `j/k`, `g/G`, Inicio y Fin mueven el cursor; `q` o Ctrl+C cierran la pantalla. No consulta todavía perfiles reales ni ejecuta recetas. La prueba sin terminal compara el hogar sin `aws`.
 
+En macOS, solo para la referencia Go, se compara `stty -a` sin distinguir `pendin` de `-pendin`: después de redimensionar y salir con `q` o Ctrl+C, la alpha.9 deja activo ese indicador de entrada pendiente. Se comprobó que solo cambiaba ese bit (`lflag` de `5cb` a `200005cb`). TypeScript debe restaurar `stty -g` sin excepciones en los dos sistemas.
+
+Para ensayar el lanzador compilado sin habilitar órdenes en la CLI, desde la raíz y con el directorio temporal anterior:
+
+```bash
+mkdir -p "$PARIDAD/falso"
+cp tests/aws-falso/aws "$PARIDAD/falso/aws"
+bun compile tests/paridad/consulta.ts --outfile "$PARIDAD/falso/consulta"
+(cd "$PARIDAD/falso" && env -i HOME="$PWD" PATH=/usr/bin:/bin AWS_FALSO_DIR="$PWD" ./consulta)
+```
+
+Repetir con `--trim` en cada plataforma. La consulta ejecuta el doble por ruta absoluta; requiere Python 3, no una cuenta. Es una prueba del lanzador por separado, no de la integración con la vista.
+
 ## Inventario de contratos
 
 Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:

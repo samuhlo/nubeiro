@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T06, repetir en macOS arm64 con un destino autorizado. No usar el homelab ni subir la rama sin permiso.
+Siguiente: T07, probar la vuelta a Go sobre una copia de una ejecución pausada. El ensayo temporal de T06 en macmini terminó y se retiró su carpeta.
 
 ## Pedidos
 
@@ -36,7 +36,7 @@ Siguiente: T06, repetir en macOS arm64 con un destino autorizado. No usar el hom
 - [x] T03 · Primera consulta en TypeScript — bun check y bun run paridad: 14 pruebas con AOT Linux, versión, ayuda y alias, errores y las 13 recetas de serie en JSON idénticas a Go. Pedidos: P1, P2.
 - [x] T04 · Primera pantalla — 24 pruebas con Bun y AOT: vista única idéntica en hogar sin aws, recorrido de lista y ficha en tmux 110×32 → 56×25 → 110×32, terminal restaurada con q y Ctrl+C en Go y TypeScript. Pedidos: P2.
 - [x] T05 · Primera orden cancelable — 3 pruebas con bun test y bun test --aot: consulta STS falsa, rechazo 254, cancelación antes y durante la orden con comprobación del PID. Sin exponer órdenes libres desde la CLI. Pedidos: P2.
-- [ ] T06 · Probar los dos destinos — construir nativamente, comprobar la lista, pantalla y consulta sin herramientas de desarrollo y medir AOT con y sin recorte. Parar ante incompatibilidades. Pedidos: P1, P2. Blocked by: T04, T05.
+- [x] T06 · Probar los dos destinos — Linux amd64 y macOS arm64, AOT normal y recortado: 24/24 por combinación, bun check y consulta STS falsa del lanzador compilado aparte con PATH mínimo. Pedidos: P1, P2.
 - [ ] T07 · Ensayar la vuelta temprana — leer una ejecución Go pausada, guardar un avance simulado y demostrar en una copia que Go lo entiende sin perder campos. Pedidos: P2. Blocked by: T06.
 
 ### B · Recuperar la experiencia local y los límites de seguridad
@@ -86,6 +86,8 @@ Siguiente: T06, repetir en macOS arm64 con un destino autorizado. No usar el hom
 
 2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
 
-2026-12-21 · T06 parcial: Linux amd64, OpenTUI 0.9.19, Bun 1.5.0. Tras retirar la copia de fuentes y dependencias, 24 pruebas verdes por variante. Vista única sin aws, medianas de 11 medidas tras 3 calentamientos: AOT 106,60 MB, 4,46 ms y 26,11 MiB RSS; con recorte 104,60 MB, 4,46 ms y 25,70 MiB. Avisos de Bun por importaciones dinámicas, Worker, node:ffi y musl; no se ejercitaron esas rutas. No confundir la prueba del lanzador con una consulta desde el ejecutable final. Pendiente macOS. El contexto real y las acciones del pie siguen en T08–T13 y T25.
+2026-12-21 · T06 macOS 26.3 arm64 en macmini: misma metodología de vista única, AOT 87,52 MB, 7,62 ms y 19,03 MiB RSS; recorte 85,83 MB, 8,10 ms y 18,97 MiB. Se mantiene AOT normal. Solo la referencia Go deja PENDIN al salir: excepción documentada en las pruebas, sin relajar TypeScript. Sin cambios globales ni uso del emulador.
+
+2026-12-21 · T06 Linux: Linux amd64, OpenTUI 0.9.19, Bun 1.5.0. Tras retirar la copia de fuentes y dependencias, 24 pruebas verdes por variante. Vista única sin aws, medianas de 11 medidas tras 3 calentamientos: AOT 106,60 MB, 4,46 ms y 26,11 MiB RSS; con recorte 104,60 MB, 4,46 ms y 25,70 MiB. Avisos de Bun por importaciones dinámicas, Worker, node:ffi y musl; no se ejercitaron esas rutas. No confundir la prueba del lanzador con una consulta desde el ejecutable final. El contexto real y las acciones del pie siguen en T08–T13 y T25.
 
 2026-12-21 · «Cambia la version, a 0.1.1 porque es un salgo gordo, y empieza a trabajar.» Elección: «0.1.1-alpha.1». Sustituye la propuesta 0.1.0-alpha.10; no cambia el canal ni la referencia.
