@@ -1,0 +1,46 @@
+# Paridad con la última alpha Go
+
+Referencia inmutable: `v0.1.0-alpha.9` (`fa9e99e9748800115c1bf7ef07b17f88e869bcdb`). Construir desde el tag, nunca desde la versión que se está desarrollando. En una terminal bash, desde la raíz:
+
+```bash
+export PARIDAD=$(mktemp -d)
+mkdir "$PARIDAD/base"
+git archive fa9e99e9748800115c1bf7ef07b17f88e869bcdb | tar -xf - -C "$PARIDAD/base"
+(cd "$PARIDAD/base" && scripts/check.sh && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X main.inyectada=0.1.0-alpha.9' -o "$PARIDAD/go9" ./cmd/nubeiro)
+```
+
+## Inventario de contratos
+
+Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:
+
+```bash
+git grep -n '^func Test' v0.1.0-alpha.9 -- '*_test.go'
+git grep -nE 'NewFlagSet|\.(String|Bool|Int|Var)\(' v0.1.0-alpha.9 -- cmd/nubeiro
+git show v0.1.0-alpha.9:docs/design/terminal.md
+```
+
+En cada fila se compara también el rechazo de entradas inválidas y la ausencia de efectos tras un rechazo. Las pruebas sin otra indicación son las de `cmd/nubeiro` del tag, por nombre de archivo sin `_test.go`. Los paquetes se refieren a `internal/`. Los casos transversales se comprueban en cada familia afectada, no solo en el primer uso.
+
+| Tarea | Entrada y efecto que conservar | Pruebas Go de referencia |
+|---|---|---|
+| T02–03 | `version`, `-version`, `--version`, `ayuda`, `-h`, `-help`, `--help`, orden desconocida, `recetas --json` | main, version, json |
+| T04, T08 | Sin orden, `-vista`, `--vista`, `-once`, `--once`, inicio 000, ayuda 013, navegación, marca, terminal y modo plano | main, pantalla; paquetes pantalla, marca, plano |
+| T05 | Procesos, códigos, flujos y cancelación | paquete orden |
+| T07, T16–17 | Intercambiar ejecuciones pausadas entre versiones, continuar y deshacer | ejecutar, tramos; paquete ejecucion |
+| T09 | `recetas`, `receta`, `piezas`, `buscar`, vistas 002 y 008, catálogo propio y de serie | buscar, receta, fuente_receta, json; catalogo y paquete archivo |
+| T10 | `opciones`, `identidad`, vista 015, perfil y preferencias, hogares XDG | opciones, identidad; paquetes hogar, clave y archivo/editar |
+| T11 | `contexto`, `conectar`, vista 001 y perfiles de AWS CLI | contexto, conectar; paquete contexto |
+| T12 | `emulador`, aislamiento de contexto y túnel | emulador; archivo/emulador, contexto/emulador y pantalla/emulador |
+| T13 | `receta`, valores, hojas, variantes, guion, vistas 003 y 004 | hoja, receta, ejecutar; paquetes valores y guion |
+| T14 | `coste`, `tarifa`, vista 014 y cálculo sin ejecución | tarifa, pantalla; paquetes calculo, ejecucion/calcula |
+| T15–17 | `receta`, `seguir`, `limpiar`, vistas 005, 006 y 010, regiones, errores y recuperación | ejecutar, tramos, json, identidad; paquetes orden y ejecucion |
+| T18 | `ejecuciones`, `comprobar`, vistas 009 y 010, informes | cronologia, comprobar, json; paquetes comprobar y documento |
+| T19–21 | `ver`, `pieza`, `etiquetar`, `borrar`, `orden`, `entrar`, `copiar`, vistas 007 y 011 | ver, acciones, basesdatos, dentro, orden, entrar; paquete explorar |
+| T22 | `encargo`, lotes, identidad y recursos creados | encargo |
+| T23 | `llega`, `enunciado`, `simulacros`, `simulacro` | llega, enunciado, simulacro |
+| T24 | `ia`, `pregunta`, `arreglo`, motores sin herramientas | ia, agente; paquetes ia y pantalla/opciones_ia |
+| T25 | `receta`, `_editar`, vista 016, borradores y editor | nueva, editar, editor, borrador; paquete pantalla/nueva |
+| T26 | `skill`, consumidor externo, filas y JSON por línea | skill, json; `skills/nubeiro/SKILL.md` |
+| T27–31 | `doctor`, `instalar`, `actualizar`, `novedades`, `volver`, `desinstalar`, vista 012, caché y enlace | main, entrega, novedad; paquetes doctor, entrega, pantalla/novedad y `scripts/installer-e2e.sh` |
+
+T32 cruza los resultados con el inventario del tag, incluidos los casos de varios paquetes. T34–37 verifican los binarios instalados y la matriz de recetas; las pruebas locales no sustituyen esa evidencia.

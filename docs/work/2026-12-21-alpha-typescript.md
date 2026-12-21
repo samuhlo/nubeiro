@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T01, fijar los contratos de la alpha Go.
+Siguiente: T02, comparar ejecutables.
 
 ## Pedidos
 
@@ -31,7 +31,7 @@ Siguiente: T01, fijar los contratos de la alpha Go.
 ### A · Demostrar viabilidad antes de trasladar el motor
 
 - [x] T00 · Fijar 0.1.1-alpha.1 en versión e instalador — build-release e installer-e2e con el binario Go: 11 pasos en Linux amd64. Pedidos: P1.
-- [ ] T01 · Fijar la referencia — reproducir la alpha Go, ejecutar sus controles y registrar el inventario de contratos y casos con su prueba y tarea de destino. Pedidos: P2. Blocked by: none.
+- [x] T01 · Fijar la referencia — scripts/check.sh pasó en fa9e99e; [inventario](../../tests/paridad/README.md) contrastado con 45 entradas del despachador, 17 vistas y 658 declaraciones de pruebas. Pedidos: P2.
 - [ ] T02 · Comparar dos programas — ejecutar versión, ayuda y una orden desconocida en hogares aislados y demostrar que el comparador detecta una diferencia deliberada. Pedidos: P1, P2. Blocked by: T01.
 - [ ] T03 · Primera consulta en TypeScript — compilar versión, ayuda y listado de recetas en JSON con catálogo embebido y comparar desde fuera del repositorio. Pedidos: P1, P2. Blocked by: T02.
 - [ ] T04 · Primera pantalla — navegar la lista y ficha de una receta, redimensionar, interrumpir y recuperar la terminal sin depender del árbol de fuentes. Pedidos: P2. Blocked by: T03.
