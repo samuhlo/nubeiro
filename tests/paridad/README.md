@@ -9,7 +9,7 @@ git archive fa9e99e9748800115c1bf7ef07b17f88e869bcdb | tar -xf - -C "$PARIDAD/ba
 (cd "$PARIDAD/base" && scripts/check.sh && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X main.inyectada=0.1.0-alpha.9' -o "$PARIDAD/go9" ./cmd/nubeiro)
 ```
 
-Con Bun 1.5.0, ejecutar `bun install --frozen-lockfile`, `bun check` y `bun run paridad` en la misma terminal. El comparador usa un hogar y directorio de trabajo vacío por proceso, sin heredar perfiles, rutas de herramientas ni variables XDG.
+Con Bun 1.5.0, ejecutar `bun install --frozen-lockfile`, `bun check` y `bun run paridad` en la misma terminal. El último comando compila el ejecutable AOT en `$PARIDAD/nubeiro-ts` antes de comparar. Es un binario parcial de desarrollo: el texto de ayuda describe el destino de la migración, no las órdenes ya disponibles. La entrega normal sigue siendo Go. El comparador usa un hogar y directorio de trabajo vacío por proceso, sin heredar perfiles, rutas de herramientas ni variables XDG.
 
 ## Inventario de contratos
 

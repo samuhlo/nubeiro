@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T03, primera consulta compilada.
+Siguiente: T05, primera orden cancelable; T04 también está desbloqueada.
 
 ## Pedidos
 
@@ -33,7 +33,7 @@ Siguiente: T03, primera consulta compilada.
 - [x] T00 · Fijar 0.1.1-alpha.1 en versión e instalador — build-release e installer-e2e con el binario Go: 11 pasos en Linux amd64. Pedidos: P1.
 - [x] T01 · Fijar la referencia — scripts/check.sh pasó en fa9e99e; [inventario](../../tests/paridad/README.md) contrastado con 45 entradas del despachador, 17 vistas y 658 declaraciones de pruebas. Pedidos: P2.
 - [x] T02 · Comparar ejecutables — bun check y 4 pruebas con dos ejecuciones aisladas de la referencia y diferencias deliberadas en cada flujo y código; T03 contrasta el segundo binario. Pedidos: P1, P2.
-- [ ] T03 · Primera consulta en TypeScript — compilar versión, ayuda y listado de recetas en JSON con catálogo embebido y comparar desde fuera del repositorio. Pedidos: P1, P2. Blocked by: T02.
+- [x] T03 · Primera consulta en TypeScript — bun check y bun run paridad: 14 pruebas con AOT Linux, versión, ayuda y alias, errores y las 13 recetas de serie en JSON idénticas a Go. Pedidos: P1, P2.
 - [ ] T04 · Primera pantalla — navegar la lista y ficha de una receta, redimensionar, interrumpir y recuperar la terminal sin depender del árbol de fuentes. Pedidos: P2. Blocked by: T03.
 - [ ] T05 · Primera orden cancelable — lanzar una consulta falsa, capturar ambos flujos, tratar error y cancelación y comprobar que no queda el proceso. Pedidos: P2. Blocked by: T03.
 - [ ] T06 · Probar los dos destinos — construir nativamente, comprobar la lista, pantalla y consulta sin herramientas de desarrollo y medir AOT con y sin recorte. Parar ante incompatibilidades. Pedidos: P1, P2. Blocked by: T04, T05.
