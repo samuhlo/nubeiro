@@ -1,6 +1,5 @@
 import ayuda from './ayuda.txt' with { type: 'text' }
 import version from '../VERSION' with { type: 'text' }
-import { recetasDeSerie } from './catalogo'
 
 const opciones = Bun.argv.slice(2)
 const [orden, ...args] = opciones
@@ -37,14 +36,11 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
   case '--help':
     process.stdout.write(`${cabecera} · ${ayuda}`)
     break
-  case 'recetas':
-    if (args.length === 1 && args[0] === '--json') {
-      for (const receta of recetasDeSerie()) console.log(JSON.stringify(receta))
-    } else {
-      console.error('[ERR] :: OPCION_NO_VALE :: reason: nubeiro recetas [--por tema|modulo|servicio] [--json]')
-      process.exitCode = 2
-    }
+  case 'recetas': case 'piezas': case 'buscar': {
+    const { listarCatalogo } = await import('./buscar')
+    listarCatalogo(orden, args)
     break
+  }
   default:
     console.error(`[ERR] :: ORDEN_DESCONOCIDA :: orden: ${orden} · reason: mira «nubeiro ayuda»`)
     process.exitCode = 2

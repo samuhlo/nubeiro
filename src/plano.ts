@@ -1,0 +1,29 @@
+export function fallo(codigo: string, razon: string, detalle = '', salida = 2) {
+  console.error(`[ERR] :: ${codigo} :: ${detalle ? detalle + ' · ' : ''}reason: ${razon}`)
+  process.exitCode = salida
+}
+
+export function json(dato: unknown) {
+  console.log(JSON.stringify(dato).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')))
+}
+
+export function tabla(filas: string[][], ignorarTitulos = false) {
+  const anchos: number[] = []
+  for (const fila of filas) if (!ignorarTitulos || fila.length > 1) fila.forEach((s, i) => { anchos[i] = Math.max(anchos[i] ?? 0, Bun.stringWidth(s)) })
+  for (const fila of filas) console.log(fila.map((s, i) => s + ' '.repeat(Math.max(0, (anchos[i] ?? 0) - Bun.stringWidth(s)))).join('   ').trimEnd())
+}
+
+export function listar(titulo: string, filas: { grupo: string; columnas: string[] }[]) {
+  console.log('nubeiro · ' + titulo)
+  if (!filas.length) return console.log('  ninguna')
+  const lineas: string[][] = []
+  let grupo = ''
+  for (const fila of filas) {
+    if (fila.grupo !== grupo) {
+      grupo = fila.grupo
+      lineas.push(['  ' + grupo])
+    }
+    lineas.push(['  ' + fila.columnas[0], ...fila.columnas.slice(1)])
+  }
+  tabla(lineas, titulo === 'recetas')
+}

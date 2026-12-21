@@ -67,7 +67,12 @@ for (const programa of ['go9', 'nubeiro-ts']) {
         tmux('send-keys', 'Escape')
         await ver('▸ r  Recetas')
         tmux('send-keys', 'r')
-        await ver('002  RECETAS')
+        await ver('RED PÚBLICA Y PRIVADA')
+        tmux('send-keys', 'm')
+        await ver('por módulo')
+        tmux('send-keys', 'f', 'p', 'e', 'e', 'r', 'i', 'n', 'g')
+        await ver('▸ peering entre dos vpc')
+        tmux('send-keys', 'Enter')
         tmux('send-keys', salida)
         expect(await ver('restaurada')).not.toContain('RED PÚBLICA Y PRIVADA')
       } finally {

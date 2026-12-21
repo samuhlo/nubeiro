@@ -1,6 +1,12 @@
 import proveedor from '../catalogo/aws/proveedor.yaml'
 
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { configuracion } from './hogar'
+
 export interface Receta {
+  fuente?: string
+  borrador?: boolean
   resumen?: string
   receta: string
   titulo: string
@@ -23,6 +29,7 @@ const serie = import.meta.glob<Receta>('../catalogo/aws/recetas/*/receta.yaml', 
 export const programa: string = proveedor.programa
 export const nombreProveedor: string = proveedor.proveedor
 export interface Pieza {
+  fuente?: string
   pieza: string
   titulo: string
   sobre?: string
@@ -31,7 +38,7 @@ export interface Pieza {
   resumen?: string
 }
 
-export const piezas = Object.values(import.meta.glob<Pieza>('../catalogo/aws/piezas/*.yaml', {
+const piezasSerie = Object.values(import.meta.glob<Pieza>('../catalogo/aws/piezas/*.yaml', {
   eager: true, import: 'default',
 })).sort((a, b) => comparar(a.pieza, b.pieza))
 
@@ -59,24 +66,61 @@ function orden(r: Receta) {
   return r.orden && r.orden > 0 ? r.orden : 1 << 30
 }
 
-export const calculos = Object.values(serie).filter(soloCalcula)
+interface Recurso { recurso: string; titulo: string; plural?: string; que_es?: string }
+const tipos = Object.values(import.meta.glob<Recurso>('../catalogo/aws/recursos/*.yaml', {
+  eager: true, import: 'default',
+}))
 
-export function listaDeSerie() {
-  return Object.values(serie)
+function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) => string) {
+  const mapa = new Map(base.map(v => [nombre(v), v]))
+  const dir = join(configuracion, nombreProveedor, carpeta)
+  const borrador = carpeta === 'borradores'
+  if (existsSync(dir)) for (const entrada of readdirSync(dir, { withFileTypes: true })) {
+    const receta = clase === 'receta'
+    if (receta ? !entrada.isDirectory() : !entrada.isFile() || !entrada.name.endsWith('.yaml')) continue
+    const clave = receta ? entrada.name : entrada.name.slice(0, -5)
+    if (borrador && mapa.has(clave)) continue
+    const ruta = join(dir, entrada.name, receta ? 'receta.yaml' : '')
+    if (!existsSync(ruta)) continue
+    const dato = Bun.YAML.parse(readFileSync(ruta, 'utf8'))
+    if (!dato || typeof dato !== 'object' || !('titulo' in dato) || typeof dato.titulo !== 'string') continue
+    mapa.set(clave, { ...dato, [clase]: clave, fuente: 'propia', borrador } as T)
+  }
+  return [...mapa.values()].sort((a, b) => comparar(nombre(a), nombre(b)))
+}
+
+export const piezas = propios('piezas', 'pieza', piezasSerie, p => p.pieza)
+export const recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
+const propias = propios('recetas', 'receta', Object.values(serie), r => r.receta)
+export const todas = propios('borradores', 'receta', propias, r => r.receta)
+export const calculos = todas.filter(soloCalcula)
+
+export function grupo(r: Receta, por: string) {
+  if (por === 'módulo') return r.origen?.split(' · ')[0] || 'sin módulo'
+  if (por === 'servicio') return servicios.get(r.servicios?.[0]) ?? 'sin servicio'
+  return r.grupo || 'sin grupo'
+}
+
+export function listaDeSerie(por = 'tema') {
+  const indice = (r: Receta) => por === 'módulo' ? Number(!r.origen) : por === 'servicio'
+    ? (r.servicios?.length ? serviciosNube.findIndex(s => s.servicio === r.servicios[0]) : servicios.size)
+    : posicion(r.grupo)
+  return todas
     .filter(r => !soloCalcula(r))
-    .sort((a, b) => posicion(a.grupo) - posicion(b.grupo)
-      || comparar(a.grupo, b.grupo) || orden(a) - orden(b) || comparar(a.receta, b.receta))
+    .sort((a, b) => indice(a) - indice(b)
+      || comparar(grupo(a, por), grupo(b, por)) || orden(a) - orden(b) || comparar(a.receta, b.receta))
 }
 
 export function resumen(r: Receta) {
   return {
+    borrador: r.borrador || undefined,
     describe: r.describe?.trim().replace(/\s+/g, ' ') || undefined,
-    fuente: 'serie',
-    grupo: r.grupo,
-    modulo: r.origen.split(' · ', 1)[0],
+    fuente: r.fuente ?? 'serie',
+    grupo: r.grupo ?? '',
+    modulo: r.origen?.split(' · ', 1)[0] ?? '',
     nombre: r.receta,
-    origen: r.origen,
-    servicios: r.servicios.map(id => servicios.get(id) || id),
+    origen: r.origen ?? '',
+    servicios: (r.servicios ?? []).map(id => servicios.get(id) || id),
     tipo: 'receta',
     titulo: r.titulo,
     variantes: Object.entries(r.variantes ?? {}).map(([nombre, v]) => ({

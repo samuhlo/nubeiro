@@ -1,5 +1,5 @@
 import { ayuda, inicio, vistas } from './inicio'
-import { contexto, pantallaRecetas, ultima } from './recetas'
+import { contexto, pantallaRecetas, Seleccion } from './recetas'
 
 export const titulos: Record<string, string> = {
   contexto: '001  CONTEXTO', acciones: '011  ACCIONES · por servicio', calculadora: '014  CALCULADORA · cuánto cuesta, con precios de lista',
@@ -17,11 +17,10 @@ export function cabecera(vista: string) {
   return `  nubeiro   ${vista.padEnd(16)}${contexto}\n  ${vistas.slice(1, -1).join(' ')}\n\n  // ${titulos[vista]}\n\n`
 }
 
-export function pintar(vista: string, cursor: number, columnas: number, alto: number, fase = 1) {
+export function pintar(vista: string, cursor: number, columnas: number, alto: number, fase = 1, seleccion?: Seleccion) {
   if (vista === 'inicio') return inicio(cursor, columnas, alto, fase)
   if (vista === 'ayuda') return ayuda(cursor, alto)
-  if (vista === 'recetas') return pantallaRecetas(cursor, columnas, alto)
-  if (vista === 'comprobar') return pantallaRecetas(cursor, columnas, alto, true)
+  if (primero(vista)) return pantallaRecetas(cursor, columnas, alto, vista === 'comprobar', seleccion)
   const cuerpo = vista === 'ejecuciones' ? 'ninguna' : `✗ ${contexto}`
   return cabecera(vista) + `  ${cuerpo}\n\n  ${pies[vista] ? pies[vista] + ' · ' : ''}esc inicio · q salir`
 }
@@ -33,5 +32,5 @@ export function primero(vista: string) {
 export function limite(vista: string) {
   if (vista === 'inicio') return vistas.length - 3
   if (vista === 'ayuda') return 30
-  return primero(vista) ? ultima : 0
+  return 0
 }

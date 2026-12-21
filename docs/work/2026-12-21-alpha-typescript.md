@@ -43,6 +43,7 @@ Siguiente: completar los datos de las vistas desde T09–T14 y cerrar la navegac
 
 - [x] T08a · Entrada y navegación compartida — diez comparaciones sin terminal y recorrido recetas → inicio → ayuda → inicio → recetas en tmux contra Go. Pedidos: P2.
 - [ ] T08 · Inicio y navegación — reproducir marca, vistas directas, ayuda, búsqueda común, teclas globales, salidas sin terminal, sin color y con terminal estrecha. Pedidos: P2. Blocked by: T07.
+- [x] T09a · Listas y búsqueda — 22 comparaciones de fase B, catálogo propio y borrador en hogar temporal y 7 pruebas de terminal con filtro y cambio de agrupación. Pedidos: P2.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [ ] T10 · Opciones e identidades — cambiar una clave sin reescribir las demás, conservar comentarios, selección, hogares alternativos y permisos, y releer en Go. Pedidos: P2. Blocked by: T08.
 - [ ] T11 · Contextos — listar, conectar y quitar solo temporales, comprobar confirmaciones, región, perfiles ajenos intactos y ausencia de secretos en errores. Pedidos: P2. Blocked by: T10.

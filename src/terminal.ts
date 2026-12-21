@@ -1,4 +1,5 @@
 import { createCliRenderer, TextRenderable } from '@opentui/core'
+import { Seleccion } from './recetas'
 import { entradas } from './inicio'
 import { limite, pintar, primero } from './vistas'
 
@@ -8,6 +9,7 @@ export async function navegar(vista: string) {
   let animar = vista === 'inicio' && !process.env.NO_COLOR && process.env.TERM !== 'dumb'
   let reloj: Timer | undefined
   try {
+    const listas = new Map([['recetas', new Seleccion()], ['comprobar', new Seleccion()]])
     const cursores = new Map<string, number>()
     let anterior = 'inicio'
     const texto = new TextRenderable(terminal, { wrapMode: 'none' })
@@ -15,13 +17,26 @@ export async function navegar(vista: string) {
     const repintar = () => {
       const fase = animar ? Math.min(1, (Date.now() - inicio) / 2400) : 1
       if (fase === 1) clearInterval(reloj)
-      texto.content = pintar(vista, cursor(), terminal.width, terminal.height, fase)
+      texto.content = pintar(vista, cursor(), terminal.width, terminal.height, fase, listas.get(vista))
     }
     terminal.root.add(texto)
     terminal.on('resize', repintar)
     terminal.keyInput.on('keypress', tecla => {
       animar = false
-      const mover = (n: number) => cursores.set(vista, Math.max(vista === 'comprobar' ? 1 : 0, Math.min(limite(vista), n)))
+      const lista = listas.get(vista)
+      const maximo = lista?.filas().length ?? limite(vista)
+      const mover = (n: number) => cursores.set(vista, Math.max(vista === 'comprobar' || lista?.filtro ? 1 : 0, Math.min(maximo, n)))
+      if (lista?.buscando) {
+        if (tecla.name === 'return') lista.buscando = false
+        else if (tecla.name === 'escape') { lista.buscando = false; lista.filtro = '' }
+        else if (tecla.name === 'backspace') lista.filtro = lista.filtro.slice(0, -1)
+        else if (tecla.sequence.length === 1 && !tecla.ctrl) lista.filtro += tecla.sequence
+        cursores.set(vista, 1)
+        return repintar()
+      }
+      if (lista && tecla.name === 'f') { lista.buscando = true; return repintar() }
+      if (lista && tecla.name === 'm') { mover(lista.agrupar(cursor())); return repintar() }
+      if (lista?.filtro && tecla.name === 'escape') { lista.filtro = ''; return repintar() }
       const destino = vista === 'inicio' ? entradas.find(e => e.atajo === tecla.name) : undefined
       if (destino) vista = destino.vista
       else if (tecla.sequence === '?' && vista !== 'ayuda') {
@@ -43,9 +58,9 @@ export async function navegar(vista: string) {
         case 'down': case 'j': mover(cursor() + 1); break
         case 'up': case 'k': mover(cursor() - 1); break
         case 'home': mover(0); break
-        case 'end': mover(limite(vista)); break
+        case 'end': mover(maximo); break
         case 'space': if (vista === 'ayuda') mover(cursor() + terminal.height - 6); break
-        case 'g': mover(tecla.shift ? limite(vista) : 0); break
+        case 'g': mover(tecla.shift ? maximo : 0); break
         default: return
       }
       repintar()

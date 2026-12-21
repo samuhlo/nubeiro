@@ -1,10 +1,34 @@
-import { listaDeSerie, nombreProveedor, programa, resumen } from './catalogo'
+import { grupo, listaDeSerie, nombreProveedor, programa, resumen, serviciosNube, type Receta } from './catalogo'
+import { coincide } from './buscar'
 
 export const contexto = Bun.which(programa)
   ? 'sin conectar'
   : `${nombreProveedor}: no se pueden listar los perfiles: ${programa}: programa no encontrado`
 
-const recetas = listaDeSerie()
+export class Seleccion {
+  por = 'tema'
+  filtro = ''
+  buscando = false
+
+  filas() {
+    const lista = listaDeSerie(this.por).filter(r => {
+      const f = resumen(r)
+      return coincide([r.receta, r.titulo, r.resumen, r.origen, ...f.servicios].join(' '), this.filtro)
+    })
+    const borradores = lista.filter(r => r.borrador).map(r => ({ r, grupo: 'borradores' }))
+    const resto = lista.filter(r => !r.borrador)
+    if (this.por !== 'servicio') return [...borradores, ...resto.map(r => ({ r, grupo: grupo(r, this.por) }))]
+    return [...borradores, ...[...serviciosNube, { servicio: '', titulo: 'sin servicio' }].flatMap(s => resto
+      .filter(r => r.servicios?.length ? r.servicios.includes(s.servicio) : !s.servicio)
+      .map(r => ({ r, grupo: s.titulo })))]
+  }
+
+  agrupar(cursor: number) {
+    const nombre = this.filas()[cursor - 1]?.r.receta
+    this.por = this.por === 'tema' ? 'módulo' : this.por === 'módulo' ? 'servicio' : 'tema'
+    return this.filas().findIndex(f => f.r.receta === nombre) + 1
+  }
+}
 const ancho = (texto: string) => Bun.stringWidth(texto)
 export const rellenar = (texto: string, n: number) => texto + ' '.repeat(Math.max(0, n - ancho(texto)))
 
@@ -31,14 +55,13 @@ export function partir(texto: string, n: number) {
   return [...lineas, linea]
 }
 
-function ficha(cursor: number, n: number) {
-  if (cursor === 0) return [
+function ficha(receta: Receta | undefined, n: number) {
+  if (!receta) return [
     'RECETA NUEVA', 'una receta tuya, de dos maneras:', '',
     ...partir('con ia: pegas un enunciado o cuentas con tus palabras qué quieres montar, y la ia la escribe con las piezas del catálogo, su esquema y su explicación.', n), '',
     ...partir('a mano: parte de la plantilla y se abre en nvim.', n), '',
     ...partir('nace borrador: la pruebas y, si te convence, la fijas.', n),
   ]
-  const receta = recetas[cursor - 1]
   const datos = resumen(receta)
   const titulo = datos.titulo.toUpperCase()
   const servicios = datos.servicios.join(' · ')
@@ -68,34 +91,36 @@ export function ventana(lista: string[], foco: number, alto: number) {
   ]
 }
 
-export const ultima = recetas.length
-
-export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprobar = false) {
+export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprobar = false, seleccion = new Seleccion()) {
+  const recetas = seleccion.filas()
+  const actual = recetas[cursor - 1]?.r
   const fila = (i: number, titulo: string) => (cursor === i ? '  ▸ ' : '    ') + titulo
-  const lista = comprobar ? [] : [fila(0, '+ receta nueva')]
+  const lista = comprobar || seleccion.filtro || seleccion.buscando ? [] : [fila(0, '+ receta nueva')]
   let foco = 0
   recetas.forEach((r, i) => {
     if (r.grupo !== recetas[i - 1]?.grupo) lista.push('    ' + r.grupo)
     if (cursor === i + 1) foco = lista.length
-    lista.push(fila(i + 1, r.titulo))
+    lista.push(fila(i + 1, r.r.titulo))
   })
   const cabecera = [
     `  nubeiro   ${comprobar ? 'comprobar       ' : 'recetas         '}${contexto}`,
     '  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema',
-    '', comprobar ? '  // 009  COMPROBAR · elige la receta · por tema' : '  // 002  RECETAS · por tema', '',
+    '', (comprobar ? '  // 009  COMPROBAR · elige la receta' : '  // 002  RECETAS') + ' · por ' + seleccion.por,
+    seleccion.buscando || seleccion.filtro ? '  buscar: ' + seleccion.filtro : '',
   ]
-  const pie = alto ? '  ↑↓ mover · esc inicio · q salir' : comprobar ? '  enter elegir · l leer · m agrupar · f buscar · esc inicio · q salir' : '  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir'
+  if (!lista.length) return [...cabecera, '  ninguna', '', '  esc volver · q salir'].join('\n')
+  const pie = alto ? '  ↑↓ mover · m agrupar · f buscar · esc inicio · q salir' : comprobar ? '  enter elegir · l leer · m agrupar · f buscar · esc inicio · q salir' : '  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir'
   const espacio = alto ? Math.max(1, alto - cabecera.length - 2) : Infinity
   let cuerpo: string[]
   if (columnas < 70) {
-    const detalle = ficha(cursor, Math.max(20, columnas - 4))
+    const detalle = ficha(actual, Math.max(20, columnas - 4))
     const limite = Math.min(6, Math.floor(espacio / 2), detalle.length)
     cuerpo = [...ventana(lista, foco, Math.max(3, espacio - limite - 1)), '',
       ...detalle.slice(0, limite).map(l => '  ' + l)]
   } else {
     const izquierda = Math.min(columnas - 37, Math.max(...lista.map(ancho)) + 2)
     const visibles = ventana(lista, foco, Math.max(3, espacio))
-    const detalle = ficha(cursor, columnas - izquierda - 3)
+    const detalle = ficha(actual, columnas - izquierda - 3)
     const filas = Math.min(espacio, Math.max(visibles.length, detalle.length))
     cuerpo = Array.from({ length: filas }, (_, i) => {
       const titulo = cortar(visibles[i] ?? '', izquierda - 1)
