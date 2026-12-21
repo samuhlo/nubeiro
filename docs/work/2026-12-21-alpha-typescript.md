@@ -1,0 +1,86 @@
+# nubeiro · primera alpha en TypeScript
+
+Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
+Autorización: planificación. No incluye implementar, cambiar datos, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
+Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
+Siguiente: con autorización para implementar, empezar por T01 y T02. No hay código de la migración todavía.
+
+## Pedidos
+
+- P1 · «lanzar la nueva version alpha en typescript» → un único ejecutable de nubeiro por plataforma, con catálogo y skill dentro, sin delegar funciones en Go ni exigir Bun, Node o Go instalados. Probar desde una carpeta vacía en Linux amd64 y macOS arm64, instalar de cero, actualizar desde la alpha anterior, volver y actualizar otra vez. Verificar los adjuntos publicados y el canal preview.
+- P2 · «que funcione todo igual que en la version actual» → la referencia es `v0.1.0-alpha.9` (`fa9e99e`), no solo la ayuda. Inventariar órdenes, alias, opciones, combinaciones rechazadas, vistas, atajos, consumidores, archivos y efectos observables. Vincular cada caso a una tarea, la prueba de referencia y el resultado en TypeScript. Cero casos sin cubrir o diferencias sin resolver antes de publicar.
+
+### Cómo demostrar la paridad
+
+- Usar dos ejecutables y hogares temporales separados, con las mismas entradas y sin los directorios XDG del usuario. Congelar respuestas, reloj e identificadores donde proceda. Comparar stdout y stderr por separado, espacios, JSON por línea, códigos 0/1/2, argumentos y orden de los procesos, archivos y permisos. Solo normalizar diferencias inevitables identificadas individualmente, como versión y rutas temporales. Conservar pruebas negativas: una orden rechazada no produce efectos.
+- Partir de las 658 declaraciones de pruebas Go, del despachador, los guiones, la skill, las vistas 000–016 y las que aparezcan en el código. Cada garantía recibe prueba externa o equivalente de módulo; no basta con contar pruebas. Contrastar las vistas deterministas y conducir una pseudoterminal con las mismas teclas, tamaños, interrupciones y comprobaciones de restauración. Revisar visualmente las diferencias antes de aceptarlas.
+- Comparar también versiones en serie sobre una misma copia de estado: Go → TypeScript → Go y al revés. No usar credenciales reales en capturas. Repetir con fallos entre pasos y durante la limpieza. Verificar que no se repiten creaciones ni se borran recursos ajenos.
+- Usar primero `tests/aws-falso`, dobles de programas y servidor local de entregas. Nunca comparar dos motores lanzando la misma operación real. Ensayar después, con permiso, en el emulador solo en `macmini` y en una cuenta de pruebas acotada. Registrar receta, variante, resultado, comprobación y limpieza. Un ensayo falso o emulado no acredita una receta en AWS. No ocultar bloqueos por permisos o por limitaciones conocidas del emulador.
+
+## Decisiones
+
+- Propuesta de entrega: `0.1.0-alpha.10` en preview si sigue libre. Si hay otra entrega Go antes, actualizar la referencia, incorporar las diferencias y usar el siguiente número. No cambiar la versión ni el instalador durante el desarrollo. Conservar intactos los tags y adjuntos anteriores.
+- Desarrollar en paralelo al Go de referencia, no dos programas instalados permanentemente. Mantener Go operativo hasta demostrar paridad. Cerrar cada tarea con pruebas, documentación afectada y un commit. Empezar cada comportamiento por una prueba que pase en Go y revele su ausencia o diferencia en TypeScript. Mantener un informe acumulativo de casos pendientes, no una segunda lista de tareas.
+- TypeScript estricto y Bun fijado con dependencias bloqueadas. Separar el motor de las dos interfaces. Mantener el proveedor como datos y cada operación de nube como proceso `aws`, sin SDK. Conservar los formatos de configuración y estado, sin conversión irreversible ni escritura simultánea de los dos motores. No rediseñar pantallas, añadir funciones ni corregir comportamientos históricos a escondidas.
+- Probar AOT y OpenTUI antes de extender la pantalla. Compilar en cada destino; medir tamaño, arranque y memoria en el ejecutable real. Usar recorte solo si pasa los mismos controles. Si falla AOT, comparar con JIT para diagnosticar; no cambiar el objetivo de entrega ni quitar una plataforma sin acordarlo. La [investigación](../research/2026-12-21-bun-compile.md) no demuestra todavía la compatibilidad de la pantalla.
+- Mantener las comprobaciones existentes mientras haya Go. Antes de retirarlo, trasladar sus garantías a los controles de TypeScript y conservar la referencia reproducible desde el tag. Revisar especialmente perfiles, datos, concurrencia, confirmaciones, contratos de agentes y distribución. Una diferencia de seguridad bloquea el avance aunque la referencia también falle.
+- La [distribución](../distribucion.md) conserva canales, nombres de adjuntos, sumas, procedencia y publicación de los mismos bytes comprobados en la matriz del tag. El instalador puede elegir preview si no hay estable: la alpha no es un entorno aislado. La candidata interna no se publica hasta superar todas las puertas y contar con la petición expresa de Samu.
+
+## Tareas
+
+### A · Demostrar viabilidad antes de trasladar el motor
+
+- [ ] T01 · Fijar la referencia — reproducir la alpha Go, ejecutar sus controles y registrar el inventario de contratos y casos con su prueba y tarea de destino. Pedidos: P2. Blocked by: none.
+- [ ] T02 · Comparar dos programas — ejecutar versión, ayuda y una orden desconocida en hogares aislados y demostrar que el comparador detecta una diferencia deliberada. Pedidos: P1, P2. Blocked by: T01.
+- [ ] T03 · Primera consulta en TypeScript — compilar versión, ayuda y listado de recetas en JSON con catálogo embebido y comparar desde fuera del repositorio. Pedidos: P1, P2. Blocked by: T02.
+- [ ] T04 · Primera pantalla — navegar la lista y ficha de una receta, redimensionar, interrumpir y recuperar la terminal sin depender del árbol de fuentes. Pedidos: P2. Blocked by: T03.
+- [ ] T05 · Primera orden cancelable — lanzar una consulta falsa, capturar ambos flujos, tratar error y cancelación y comprobar que no queda el proceso. Pedidos: P2. Blocked by: T03.
+- [ ] T06 · Probar los dos destinos — construir nativamente, comprobar la lista, pantalla y consulta sin herramientas de desarrollo y medir AOT con y sin recorte. Parar ante incompatibilidades. Pedidos: P1, P2. Blocked by: T04, T05.
+- [ ] T07 · Ensayar la vuelta temprana — leer una ejecución Go pausada, guardar un avance simulado y demostrar en una copia que Go lo entiende sin perder campos. Pedidos: P2. Blocked by: T06.
+
+### B · Recuperar la experiencia local y los límites de seguridad
+
+- [ ] T08 · Inicio y navegación — reproducir marca, vistas directas, ayuda, búsqueda común, teclas globales, salidas sin terminal, sin color y con terminal estrecha. Pedidos: P2. Blocked by: T07.
+- [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
+- [ ] T10 · Opciones e identidades — cambiar una clave sin reescribir las demás, conservar comentarios, selección, hogares alternativos y permisos, y releer en Go. Pedidos: P2. Blocked by: T08.
+- [ ] T11 · Contextos — listar, conectar y quitar solo temporales, comprobar confirmaciones, región, perfiles ajenos intactos y ausencia de secretos en errores. Pedidos: P2. Blocked by: T10.
+- [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.
+- [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
+- [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.
+
+### C · Ejecutar, seguir y limpiar sin perder trabajo
+
+- [ ] T15 · Primera ejecución completa — comparar confirmación, órdenes, esperas, extracción JMESPath, eventos, IDs y resultado persistido de una receta con el proveedor falso. Pedidos: P2. Blocked by: T13.
+- [ ] T16 · Seguir — detener por tramo, paso a mano, cancelación o error y reanudar en cualquiera de las versiones con la identidad original, sin repetir efectos. Pedidos: P2. Blocked by: T15.
+- [ ] T17 · Limpiar — comprobar orden inverso, región, confirmaciones, fallo parcial y continuación entre versiones sin tocar recursos ajenos. Pedidos: P2. Blocked by: T16.
+- [ ] T18 · Historial y comprobaciones — listar ejecuciones, contrastar resultados automáticos y a mano, informes y exportaciones en modo plano y pantalla. Pedidos: P2. Blocked by: T17.
+- [ ] T19 · Explorador — listar, filtrar, consultar detalle y origen de recursos, distinguir los propios y comprobar navegación y recuperación de errores. Pedidos: P2. Blocked by: T18.
+- [ ] T20 · Acciones — ejecutar piezas, etiquetar, borrar y registrar órdenes libres con confirmaciones y rechazos equivalentes. Pedidos: P2. Blocked by: T19.
+- [ ] T21 · Acceso y copia — probar entrar y copiar con procesos simulados, argumentos exactos, fallos y bloqueo en el emulador. Pedidos: P2. Blocked by: T19.
+- [ ] T22 · Encargos — agrupar ejecuciones, resolver valores anteriores, etiquetas e identidad, comprobar, exportar y limpiar también por lotes. Pedidos: P2. Blocked by: T20.
+- [ ] T23 · Prácticas — comparar enunciados, alcance, simulacros y corrección contra respuestas preparadas. Pedidos: P2. Blocked by: T18.
+- [ ] T24 · Motores de IA — reproducir selección, sesiones, modelos, esfuerzo, preguntas y arreglo con dobles, sin herramientas en las preguntas ni claves guardadas. Pedidos: P2. Blocked by: T12.
+- [ ] T25 · Recetas propias — crear a mano o por IA, editar, ensayar, fijar y quitar borradores, respetar ejecuciones sin limpiar y probar el editor externo. Pedidos: P2. Blocked by: T17, T24.
+- [ ] T26 · Agentes externos — entregar la skill embebida y conducir una práctica completa desde fuera, con errores, recuperación y contratos planos y JSON. Pedidos: P2. Blocked by: T14, T21, T22, T23, T25.
+
+### D · Instalar y poder volver
+
+- [ ] T27 · Sistema y doctor — comprobar requisitos, resolución de programas, versiones, avisos y fallos sin modificar el hogar al diagnosticar. Pedidos: P1, P2. Blocked by: T12.
+- [ ] T28 · Instalación limpia — probar selección de canal, versión, sumas, instalación opcional de AWS CLI y protección de instalaciones ajenas con el servidor local. Pedidos: P1, P2. Blocked by: T27.
+- [ ] T29 · Actualización reversible — pasar del Go publicado a TypeScript, volver, actualizar otra vez y probar desinstalación, descarga corrupta y arranque fallido en hogares desechables. Pedidos: P1, P2. Blocked by: T28, T17.
+- [ ] T30 · Actualizar desde la pantalla — comprobar novedades, caché, modo sin red, preferencias, reinicio de la vista de sistema y vuelta atrás. Pedidos: P1, P2. Blocked by: T29.
+- [ ] T31 · Preparar la matriz — construir una vez por plataforma, juntar adjuntos, verificar sistema limpio en Arch y Ubuntu e instalación en macOS, y bloquear publicación si falta un destino. Pedidos: P1. Blocked by: T30.
+
+### E · Cerrar paridad y lanzar solo con autorización
+
+- [ ] T32 · Auditoría de paridad — cerrar el inventario contra ambos ejecutables, revisar visualmente todas las vistas y repetir todas las recetas y variantes con AWS falso, incluidos fallos y limpieza. Pedidos: P2. Blocked by: T26, T31.
+- [ ] T33 · Sustituir Go en la entrega — dejar solo TypeScript como implementación activa, mantener comparación con el tag, adaptar controles, ADR, instrucciones, documentación y skill y repetir la suite completa. Pedidos: P1, P2. Blocked by: T32.
+- [ ] T34 · Preparar la candidata — comprobar número libre, alinear versión e instalador, escribir notas y verificar binarios instalados en ambos destinos y reversibilidad desde la última Go. Pedidos: P1, P2. Blocked by: T33.
+- [ ] T35 · Ensayo del emulador — con permiso, comparar cada pasada con la referencia en el Mac mini y justificar cada limitación sin admitir regresiones. Pedidos: P2. Blocked by: T34.
+- [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35.
+- [ ] T37 · Dictamen de salida — revisar riesgos y evidencias, repetir controles tras cualquier corrección y bloquear ante huecos de paridad, datos incompatibles, limpieza pendiente o plataforma sin probar. Pedidos: P1, P2. Blocked by: T36.
+- [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
+
+## Registro
+
+2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
