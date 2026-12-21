@@ -2,10 +2,22 @@ import ayuda from './ayuda.txt' with { type: 'text' }
 import version from '../VERSION' with { type: 'text' }
 import { recetasDeSerie } from './catalogo'
 
-const [orden, ...args] = Bun.argv.slice(2)
+const opciones = Bun.argv.slice(2)
+const [orden, ...args] = opciones
 const cabecera = `nubeiro ${version.trim()}`
 
-switch (orden) {
+const unaVez = opciones.some(arg => arg === '-once' || arg === '--once')
+const vista = opciones.filter(arg => arg !== '-once' && arg !== '--once')
+if (vista.length === 2 && ['-vista', '--vista'].includes(vista[0]) && vista[1] === 'recetas') {
+  const interactiva = process.stdin.isTTY && process.stdout.isTTY
+  if (unaVez || !interactiva) {
+    const { pantallaRecetas } = await import('./recetas')
+    console.log(pantallaRecetas(1) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
+  } else {
+    const { navegarRecetas } = await import('./terminal')
+    await navegarRecetas()
+  }
+} else switch (orden) {
   case 'version':
   case '-version':
   case '--version':

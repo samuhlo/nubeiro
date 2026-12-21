@@ -9,7 +9,9 @@ git archive fa9e99e9748800115c1bf7ef07b17f88e869bcdb | tar -xf - -C "$PARIDAD/ba
 (cd "$PARIDAD/base" && scripts/check.sh && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X main.inyectada=0.1.0-alpha.9' -o "$PARIDAD/go9" ./cmd/nubeiro)
 ```
 
-Con Bun 1.5.0, ejecutar `bun install --frozen-lockfile`, `bun check` y `bun run paridad` en la misma terminal. El último comando compila el ejecutable AOT en `$PARIDAD/nubeiro-ts` antes de comparar. Es un binario parcial de desarrollo: el texto de ayuda describe el destino de la migración, no las órdenes ya disponibles. La entrega normal sigue siendo Go. El comparador usa un hogar y directorio de trabajo vacío por proceso, sin heredar perfiles, rutas de herramientas ni variables XDG.
+Con Bun 1.5.0 y `tmux` en el PATH, ejecutar `bun install --frozen-lockfile`, `bun check` y `bun run paridad` en la misma terminal. El último comando compila el ejecutable AOT en `$PARIDAD/nubeiro-ts` antes de comparar. Es un binario parcial de desarrollo: el texto de ayuda describe el destino de la migración, no las órdenes ya disponibles. La entrega normal sigue siendo Go. El comparador usa un hogar y directorio de trabajo vacío por proceso, sin heredar perfiles, rutas de herramientas ni variables XDG.
+
+La prueba de terminal usa su propio servidor tmux y compara la misma secuencia en Go y TypeScript, incluidos los ajustes de `stty` antes y después. Para abrir solo la lista y la ficha de serie: `"$PARIDAD/nubeiro-ts" -vista recetas`. Flechas, `j/k`, `g/G`, Inicio y Fin mueven el cursor; `q` o Ctrl+C cierran la pantalla. No consulta todavía perfiles reales ni ejecuta recetas. La prueba sin terminal compara el hogar sin `aws`.
 
 ## Inventario de contratos
 
