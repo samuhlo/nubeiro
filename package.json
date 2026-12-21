@@ -1,0 +1,11 @@
+{
+  "name": "nubeiro",
+  "private": true,
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "paridad": "bun test tests/paridad"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  }
+}

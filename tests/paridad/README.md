@@ -9,6 +9,8 @@ git archive fa9e99e9748800115c1bf7ef07b17f88e869bcdb | tar -xf - -C "$PARIDAD/ba
 (cd "$PARIDAD/base" && scripts/check.sh && CGO_ENABLED=0 go build -trimpath -ldflags '-s -w -X main.inyectada=0.1.0-alpha.9' -o "$PARIDAD/go9" ./cmd/nubeiro)
 ```
 
+Con Bun 1.5.0, ejecutar `bun install --frozen-lockfile`, `bun check` y `bun run paridad` en la misma terminal. El comparador usa un hogar y directorio de trabajo vacío por proceso, sin heredar perfiles, rutas de herramientas ni variables XDG.
+
 ## Inventario de contratos
 
 Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:
