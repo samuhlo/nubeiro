@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T05, primera orden cancelable; T04 también está desbloqueada.
+Siguiente: T04, primera pantalla compilada con navegación y restauración de la terminal.
 
 ## Pedidos
 
@@ -35,7 +35,7 @@ Siguiente: T05, primera orden cancelable; T04 también está desbloqueada.
 - [x] T02 · Comparar ejecutables — bun check y 4 pruebas con dos ejecuciones aisladas de la referencia y diferencias deliberadas en cada flujo y código; T03 contrasta el segundo binario. Pedidos: P1, P2.
 - [x] T03 · Primera consulta en TypeScript — bun check y bun run paridad: 14 pruebas con AOT Linux, versión, ayuda y alias, errores y las 13 recetas de serie en JSON idénticas a Go. Pedidos: P1, P2.
 - [ ] T04 · Primera pantalla — navegar la lista y ficha de una receta, redimensionar, interrumpir y recuperar la terminal sin depender del árbol de fuentes. Pedidos: P2. Blocked by: T03.
-- [ ] T05 · Primera orden cancelable — lanzar una consulta falsa, capturar ambos flujos, tratar error y cancelación y comprobar que no queda el proceso. Pedidos: P2. Blocked by: T03.
+- [x] T05 · Primera orden cancelable — 3 pruebas con bun test y bun test --aot: consulta STS falsa, rechazo 254, cancelación antes y durante la orden con comprobación del PID. Sin exponer órdenes libres desde la CLI. Pedidos: P2.
 - [ ] T06 · Probar los dos destinos — construir nativamente, comprobar la lista, pantalla y consulta sin herramientas de desarrollo y medir AOT con y sin recorte. Parar ante incompatibilidades. Pedidos: P1, P2. Blocked by: T04, T05.
 - [ ] T07 · Ensayar la vuelta temprana — leer una ejecución Go pausada, guardar un avance simulado y demostrar en una copia que Go lo entiende sin perder campos. Pedidos: P2. Blocked by: T06.
 
