@@ -9,6 +9,7 @@
     "@types/bun": "1.5.0"
   },
   "dependencies": {
-    "@opentui/core": "0.9.19"
+    "@opentui/core": "0.9.19",
+    "jsonc-parser": "3.3.1"
   }
 }

@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T07, probar la vuelta a Go sobre una copia de una ejecución pausada. El ensayo temporal de T06 en macmini terminó y se retiró su carpeta.
+Siguiente: T08, inicio, navegación compartida y vistas directas. La fase A queda comprobada; T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -37,7 +37,7 @@ Siguiente: T07, probar la vuelta a Go sobre una copia de una ejecución pausada.
 - [x] T04 · Primera pantalla — 24 pruebas con Bun y AOT: vista única idéntica en hogar sin aws, recorrido de lista y ficha en tmux 110×32 → 56×25 → 110×32, terminal restaurada con q y Ctrl+C en Go y TypeScript. Pedidos: P2.
 - [x] T05 · Primera orden cancelable — 3 pruebas con bun test y bun test --aot: consulta STS falsa, rechazo 254, cancelación antes y durante la orden con comprobación del PID. Sin exponer órdenes libres desde la CLI. Pedidos: P2.
 - [x] T06 · Probar los dos destinos — Linux amd64 y macOS arm64, AOT normal y recortado: 24/24 por combinación, bun check y consulta STS falsa del lanzador compilado aparte con PATH mínimo. Pedidos: P1, P2.
-- [ ] T07 · Ensayar la vuelta temprana — leer una ejecución Go pausada, guardar un avance simulado y demostrar en una copia que Go lo entiende sin perder campos. Pedidos: P2. Blocked by: T06.
+- [x] T07 · Ensayar la vuelta temprana — Go alpha.9 pausó una receta con AWS falso; TypeScript completó el paso manual en una copia privada y Go siguió sin repetir la VPC y limpió en orden inverso. Linux: 27 pruebas normales y AOT; bun check y scripts/check.sh. Pedidos: P2.
 
 ### B · Recuperar la experiencia local y los límites de seguridad
 
