@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: completar la validación del catálogo en T09 (`receta comprobar`, errores por línea, recursos, tarifas y comprobaciones) y los contextos en T11. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: completar la validación del catálogo en T09 (`receta comprobar`, errores por línea, recursos, tarifas y comprobaciones) y aislar el emulador en T12 con dobles locales de los programas, nunca con el homelab. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -55,7 +55,7 @@ Siguiente: completar la validación del catálogo en T09 (`receta comprobar`, er
 - [x] T11a · Consultar, elegir y quitar contextos en modo plano — pruebas con AWS falso, intercambio Go ↔ TypeScript, permisos, perfil compartido y rechazo de borrado de un perfil fijo aunque falle o salga vacía la lista. Pedidos: P2.
 - [x] T11b · Conectar en modo plano — ocho secuencias con el programa falso, cinco contrastes de argumentos y ausencia de aws, pegado en tmux sin eco de secretos y restauración en los dos ejecutables. Pedidos: P2.
 - [x] T11c · Vista 001 — comparar salida y órdenes de dos hogares y navegar con tmux, elegir, mostrar la orden y rechazar la conexión al emulador y la retirada de un fijo. Pedidos: P2.
-- [ ] T11 · Contextos — listar, conectar y quitar solo temporales, comprobar confirmaciones, región, perfiles ajenos intactos y ausencia de secretos en errores. Pedidos: P2. Blocked by: T10.
+- [x] T11 · Contextos — T11a–c y recorrido en tmux en ambos ejecutables: alta, bloque incompleto, reintento sin eco, conexión, doble confirmación, SSO simulado y recuperación de la terminal. La diferencia de seguridad de T11a queda abierta en T32 y T37. Pedidos: P2.
 - [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.
 - [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
 - [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.

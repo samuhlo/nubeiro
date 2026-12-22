@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ejecutar } from './comparar'
@@ -81,6 +81,24 @@ for (const programa of ['go9', 'nubeiro-ts']) {
           await ver('no se conecta: a lo arranca y x lo para')
           tmux('send-keys', 'k', 'Enter')
           await ver('ahora en «academy»')
+          tmux('send-keys', 's')
+          await ver('pulsa p para pegar credenciales')
+          tmux('send-keys', 'n')
+          await ver('nombre del contexto')
+          tmux('send-keys', 'curso', 'Enter')
+          await ver('curso · pegar credenciales')
+          tmux('send-keys', 'aws_secret_access_key=NO-IMPRIMIR', 'Enter', 'Enter')
+          expect(await ver('falta «aws_access_key_id»')).not.toContain('NO-IMPRIMIR')
+          tmux('send-keys', 'r')
+          await ver('pega y pulsa enter dos veces')
+          tmux('send-keys', 'aws_access_key_id=PRUEBA-NO-IMPRIMIR', 'Enter', 'aws_secret_access_key=NO-IMPRIMIR', 'Enter', 'aws_session_token=TOKEN-NO-IMPRIMIR', 'Enter', 'Enter')
+          expect(await ver('guardadas en el perfil')).not.toContain('NO-IMPRIMIR')
+          tmux('send-keys', 'Enter')
+          await ver('▸ curso')
+          tmux('send-keys', 'd')
+          await ver('d otra vez para quitar «curso»')
+          tmux('send-keys', 'd')
+          await ver('«curso» quitado')
           tmux('send-keys', 'Left')
           await ver('▸ r  Recetas')
         }
@@ -151,6 +169,16 @@ for (const programa of ['go9', 'nubeiro-ts']) {
           tmux('send-keys', 'aws_secret_access_key=SECRETO-NO-IMPRIMIR', 'Enter', 'aws_session_token=TOKEN-NO-IMPRIMIR', 'Enter', 'Enter')
           expect(await ver('guardadas en el perfil')).not.toContain('NO-IMPRIMIR')
           await ver('\nconexion-restaurada')
+          writeFileSync(join(hogar, '.config/nubeiro/contextos.yaml'), 'actual: instituto\ncontextos:\n  instituto: { proveedor: aws, perfil: academy, clase: sso }\n')
+          tmux('send-keys', `antes=$(${ajustes}); AWS_FALSO_DIR="$PWD" PATH="$PWD" ./nubeiro -vista contexto; test "$antes" = "$(${ajustes})" && echo sso-restaurada`, 'Enter')
+          await ver('▸ instituto')
+          tmux('send-keys', 's')
+          await ver('iniciar sesión')
+          await ver('4712 0000 8830')
+          tmux('send-keys', 'Enter')
+          await ver('▸ instituto')
+          tmux('send-keys', 'q')
+          await ver('\nsso-restaurada')
         }
       } finally {
         try { tmux('kill-server') } finally { rmSync(hogar, { recursive: true, force: true }) }

@@ -28,7 +28,7 @@ export async function navegar(vista: string) {
       if (terminal.isDestroyed) return
       if (vista === 'contexto') {
         if (!contextos) {
-          contextos = new VistaContextos()
+          contextos = new VistaContextos(terminal)
           void contextos.cargar().then(repintar)
         }
         texto.content = contextos.pintar()
@@ -44,6 +44,11 @@ export async function navegar(vista: string) {
     }
     terminal.root.add(texto)
     terminal.on('resize', repintar)
+    terminal.keyInput.on('paste', evento => {
+      if (vista !== 'contexto' || !contextos) return
+      contextos.pegar(new TextDecoder().decode(evento.bytes))
+      repintar()
+    })
     terminal.keyInput.on('keypress', tecla => {
       animar = false
       aviso = ''

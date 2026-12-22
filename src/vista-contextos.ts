@@ -5,6 +5,7 @@ import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { contexto, rellenar } from './recetas'
 import { cabecera } from './vistas'
+import { enmascarar, prepararConexion, type PasoConexion, type TerminalSesion } from './conectar'
 
 interface Fila {
   nombre: string
@@ -27,6 +28,58 @@ export class VistaContextos {
   error = ''
   confirmar = ''
   ocupado = false
+
+  private modo: 'nuevo' | 'pegar' | 'resultado' | '' = ''
+  private nombre = ''
+  private bloque = ''
+  private como = ''
+  private pasos: PasoConexion[] = []
+  private mostrarOrdenes = false
+  private sso = false
+
+  constructor(private terminal?: TerminalSesion) {}
+
+  pegar(texto: string) {
+    if (this.modo !== 'pegar' || this.ocupado) return
+    this.bloque += texto.replace(/\r\n?/g, '\n')
+  }
+
+  private async abrirConexion(nombre: string, sso: boolean) {
+    this.ocupado = true
+    this.sso = sso
+    this.nombre = nombre
+    this.bloque = ''
+    this.pasos = []
+    this.mostrarOrdenes = false
+    this.modo = ''
+    try {
+      const e = await prepararConexion(nombre)
+      if (sso && !e.tipo.inicia) { this.aviso = `«${nombre}» no se conecta con sso; pulsa p para pegar credenciales`; return }
+      if (!sso && e.tipo.inicia) { this.aviso = `«${nombre}» se conecta con sso; pulsa s`; return }
+      if (sso) {
+        this.modo = 'resultado'
+        this.pasos = await e.iniciar(undefined, this.terminal)
+      } else {
+        this.como = e.tipo.como || 'pega el bloque de credenciales y pulsa enter dos veces'
+        this.modo = 'pegar'
+      }
+    } catch (e) { this.aviso = (e as Error).message }
+    finally { this.ocupado = false }
+  }
+
+  private async enviar() {
+    this.ocupado = true
+    try {
+      const e = await prepararConexion(this.nombre)
+      if (e.tipo.inicia) throw new Error('este contexto usa sso')
+      this.pasos = await e.iniciar(this.bloque)
+    } catch (e) { this.aviso = (e as Error).message }
+    finally {
+      this.bloque = ''
+      this.modo = 'resultado'
+      this.ocupado = false
+    }
+  }
 
   async cargar() {
     this.ocupado = true
@@ -88,11 +141,37 @@ export class VistaContextos {
     finally { this.ocupado = false }
   }
 
-  tecla(t: { name: string; shift: boolean }) {
-    if (this.ocupado) return false
+  tecla(t: { name: string; shift: boolean; sequence: string }) {
+    if (this.ocupado) return !!this.modo
+    if (this.modo) {
+      if (t.name === 'escape' || (this.modo === 'resultado' && t.name === 'return')) {
+        this.modo = ''
+        this.bloque = this.aviso = ''
+        return this.cargar()
+      }
+      if (this.modo === 'resultado') {
+        if (t.name === 'q') return false
+        if (t.name === 'v') this.mostrarOrdenes = !this.mostrarOrdenes
+        if (!this.sso && t.name === 'r') { this.modo = 'pegar'; this.aviso = ''; this.pasos = [] }
+        return true
+      }
+      if (t.name === 'return') {
+        if (this.modo === 'nuevo') return this.nombre ? this.abrirConexion(this.nombre, false) : true
+        if (this.bloque.endsWith('\n') && this.bloque.trim()) return this.enviar()
+        this.bloque += '\n'
+      } else if (t.name === 'backspace') {
+        if (this.modo === 'nuevo') this.nombre = [...this.nombre].slice(0, -1).join('')
+        else if (!this.bloque.endsWith('\n')) this.bloque = [...this.bloque].slice(0, -1).join('')
+      } else if ([...t.sequence].length === 1 && t.sequence >= ' ') {
+        if (this.modo === 'pegar') this.pegar(t.sequence)
+        else if (!/[ /]/.test(t.sequence)) this.nombre += t.sequence
+      }
+      return true
+    }
     const f = this.filas[this.cursor]
     const confirmado = this.confirmar === f?.nombre
     this.confirmar = this.aviso = ''
+    if (t.name === 'n') { this.nombre = ''; this.modo = 'nuevo'; return true }
     if (!f) return false
     switch (t.name) {
       case 'j': case 'down': this.cursor = Math.min(this.filas.length - 1, this.cursor + 1); break
@@ -105,7 +184,7 @@ export class VistaContextos {
         else this.ver.add(this.cursor)
         break
       case 'p': case 's':
-        if (!f.emulador) return false
+        if (!f.emulador) return this.abrirConexion(f.nombre, t.name === 's')
         this.aviso = `«${f.nombre}» no se conecta: a lo arranca y x lo para`
         break
       case 'd':
@@ -123,7 +202,25 @@ export class VistaContextos {
   }
 
   pintar() {
+    if (this.modo === 'nuevo') return cabecera('contexto', '001  CONTEXTO · nuevo', this.linea) + `  nombre del contexto (será también el del perfil de aws cli)\n\n  ▸ ${this.nombre}▏\n\n  enter seguir · esc volver`
     const lineas: string[] = []
+    if (this.modo) {
+      const accion = this.sso ? 'iniciar sesión' : 'pegar credenciales'
+      if (!this.sso) lineas.push('  ' + this.como, '')
+      if (this.modo === 'pegar') {
+        for (const l of this.bloque.split('\n').filter(Boolean)) lineas.push('  │ ' + enmascarar(l))
+        if (!this.bloque) lineas.push('  │')
+        lineas.push('', '  pega y pulsa enter dos veces · esc volver')
+      } else {
+        if (this.aviso) lineas.push('  ✗ ' + this.aviso)
+        for (const p of this.pasos) {
+          lineas.push(`  ${p.codigo ? '✗' : '✓'} ${p.clave}   ${p.valor}` + (p.origen ? `   [${p.origen}]` : ''))
+          if (this.mostrarOrdenes) for (const orden of p.ordenes ?? []) lineas.push('      $ ' + orden)
+        }
+        lineas.push('', `  enter seguir · ${this.sso ? '' : 'r pegar otra vez · '}v ver órdenes · q salir`)
+      }
+      return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, this.linea) + lineas.join('\n')
+    }
     if (this.ocupado) lineas.push('  mirando los contextos…')
     if (this.error) lineas.push('  ✗ ' + this.error)
     const ancho = (campo: 'nombre' | 'resumen' | 'estado') => Math.max(0, ...this.filas.map(f => Bun.stringWidth(f[campo]))) + 3
