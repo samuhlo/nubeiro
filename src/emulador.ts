@@ -241,11 +241,12 @@ async function escribirPerfil(texto: string) {
   return { paso, ocultar }
 }
 
-function progreso(clave: string, texto: string) {
-  console.log(`[..]   ${clave.padEnd(ancho)}   ${texto}`)
+interface Avisos {
+  hecho: (paso: Paso) => void
+  progreso: (clave: string, texto: string) => void
 }
 
-async function crear(alla: Remoto, reconstruir: boolean, hecho: (p: Paso) => void) {
+async function crear(alla: Remoto, reconstruir: boolean, { hecho, progreso }: Avisos) {
   const imagen = d.imagen
   const previa = await alla(imagen.hay)
   const construir = reconstruir || !!previa.codigo
@@ -282,7 +283,7 @@ async function abrirTunel(alla: Remoto, propio: boolean): Promise<Paso> {
   return { clave: 'túnel', origen: partir(d.remoto.tunel.abre)[0], valor: `${tunel.codigo ? '' : 'ya estaba '}abierto · ${direccion} → ${d.equipo}`, orden: tunel.orden }
 }
 
-async function esperar(alla: Remoto, propio: boolean) {
+async function esperar(alla: Remoto, propio: boolean, progreso: Avisos['progreso']) {
   const segundos = parseFloat(d.salud.espera) || 30
   let claves: string | undefined
   for (let ms = 0; ; ms += 500) {
@@ -310,15 +311,15 @@ async function esperar(alla: Remoto, propio: boolean) {
   throw new FalloEmulador('EMULADOR_NO_CONTESTA', 'paso: salud', razon)
 }
 
-async function arrancar(alla: Remoto, corre: Respuesta, ver: boolean, reconstruir: boolean) {
-  const hecho = (p: Paso) => imprimir([p], ver, ancho)
+async function arrancar(alla: Remoto, corre: Respuesta, avisos: Avisos, reconstruir: boolean) {
+  const { hecho, progreso } = avisos
   prepararCarpeta()
   if (!process.env.XDG_RUNTIME_DIR) mkdirSync(estado, { recursive: true, mode: 0o700 })
   const propio = !corre.salida.trim()
-  if (propio) await crear(alla, reconstruir, hecho)
+  if (propio) await crear(alla, reconstruir, avisos)
   else hecho({ clave: 'emulador', valor: `ya estaba en marcha · ${await titulo(alla)}`, origen, orden: corre.orden })
   hecho(await abrirTunel(alla, propio))
-  const { claves, salud } = await esperar(alla, propio)
+  const { claves, salud } = await esperar(alla, propio, progreso)
   hecho({ clave: 'salud', valor: `${d.salud.dice} · https://${direccion}`, origen: partir(d.salud.orden)[0], orden: salud.orden })
   const { paso, ocultar } = await escribirPerfil(claves)
   hecho(paso)
@@ -336,7 +337,6 @@ async function arrancar(alla: Remoto, corre: Respuesta, ver: boolean, reconstrui
   prepararHogar()
   const a = contextosCompatibles()
   guardar({ ...a, contextos: { ...a.contextos, [c.nombre]: { ...c, cuenta: detalle.cuenta } } })
-  console.log(`trabaja ahí con «nubeiro contexto ${c.nombre}», o añade «--contexto ${c.nombre}» a una orden`)
 }
 
 function retirarFicheros() {
@@ -389,34 +389,47 @@ async function mirar(alla: Remoto) {
   return corre
 }
 
+export async function manejarEmulador(nombre: string, accion: 'arrancar' | 'vaciar' | 'parar' | 'estado', avisos: Avisos, reconstruir = false) {
+  if (nombre !== d.contexto) throw new Error(`«${nombre}» no es el emulador`)
+  for (const orden of [d.remoto.lanza, d.remoto.tunel.abre, d.salud.orden]) {
+    const [programa] = partir(orden)
+    if (!Bun.which(programa)) throw new FalloEmulador('FALTA_PROGRAMA', `programa: ${programa}`, `«${programa}» no está instalado y el emulador lo necesita`)
+  }
+  const alla = await preparar()
+  if (accion === 'vaciar') {
+    for (const paso of await parar(alla, await mirar(alla))) avisos.hecho(paso)
+    await comprobarProgramas()
+  }
+  if (accion === 'arrancar' || accion === 'vaciar') {
+    await protegerPerfil()
+    return arrancar(alla, await mirar(alla), avisos, reconstruir)
+  }
+  const corre = await mirar(alla)
+  const pasos = accion === 'parar' ? await parar(alla, corre) : await consultar(alla, corre)
+  for (const paso of pasos) avisos.hecho(paso)
+}
+
 export async function emulador(args: string[]) {
   let razon = 'opción no válida'
   const op = argumentos(args, ['en-seco', 'ordenes', 'reconstruir'], [], r => { razon = r })
   if (!op) return fallo('OPCION_NO_VALE', razon)
   const accion = op.sueltos[0] ?? 'estado'
-  if (op.sueltos.length > 1 || !['estado', 'arrancar', 'parar', 'vaciar'].includes(accion)) return fallo('ORDEN_NO_VALE', 'nubeiro emulador [estado|arrancar|parar|vaciar]')
+  if (op.sueltos.length > 1 || (accion !== 'estado' && accion !== 'arrancar' && accion !== 'parar' && accion !== 'vaciar')) return fallo('ORDEN_NO_VALE', 'nubeiro emulador [estado|arrancar|parar|vaciar]')
   console.log(`nubeiro · emulador · ${accion === 'estado' ? '' : accion + ' · '}${d.equipo}`)
   if (op.activas.has('en-seco')) {
     console.log('en seco · no se lanza nada')
     return plan(accion)
   }
-  for (const orden of [d.remoto.lanza, d.remoto.tunel.abre, d.salud.orden]) {
-    const [programa] = partir(orden)
-    if (!Bun.which(programa)) return fallo('FALTA_PROGRAMA', `«${programa}» no está instalado y el emulador lo necesita`, `programa: ${programa}`, 1)
-  }
   const ver = op.activas.has('ordenes')
+  const arranque = accion === 'arrancar' || accion === 'vaciar'
+  const pasos: Paso[] = []
   try {
-    const alla = await preparar()
-    if (accion === 'vaciar') {
-      for (const paso of await parar(alla, await mirar(alla))) imprimir([paso], ver, ancho)
-      await comprobarProgramas()
-    }
-    if (accion === 'arrancar' || accion === 'vaciar') {
-      await protegerPerfil()
-      return await arrancar(alla, await mirar(alla), ver, op.activas.has('reconstruir'))
-    }
-    const corre = await mirar(alla)
-    imprimir(accion === 'parar' ? await parar(alla, corre) : await consultar(alla, corre), ver)
+    await manejarEmulador(d.contexto, accion, {
+      hecho: p => arranque ? imprimir([p], ver, ancho) : pasos.push(p),
+      progreso: (clave, texto) => console.log(`[..]   ${clave.padEnd(ancho)}   ${texto}`),
+    }, op.activas.has('reconstruir'))
+    if (arranque) console.log(`trabaja ahí con «nubeiro contexto ${c.nombre}», o añade «--contexto ${c.nombre}» a una orden`)
+    else imprimir(pasos, ver)
   } catch (e) {
     if (e instanceof FalloEmulador) return fallo(e.codigo, e.message, e.detalle, 1)
     return fallo('EMULADOR_NO_SE_MIRA', (e as Error).message, 'paso: emulador', 1)

@@ -5,6 +5,7 @@ import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { contexto, rellenar } from './recetas'
 import { cabecera } from './vistas'
+import { manejarEmulador } from './emulador'
 import { enmascarar, prepararConexion, type PasoConexion, type TerminalSesion } from './conectar'
 
 interface Fila {
@@ -33,11 +34,60 @@ export class VistaContextos {
   private nombre = ''
   private bloque = ''
   private como = ''
-  private pasos: PasoConexion[] = []
+  private pasos: (PasoConexion & { nota?: boolean })[] = []
   private mostrarOrdenes = false
   private sso = false
+  private siempre = false
 
-  constructor(private terminal?: TerminalSesion) {}
+  private accion?: 'arrancar' | 'parar'
+  private ahora?: PasoConexion
+
+  constructor(private terminal?: TerminalSesion, private repintar?: () => void) {}
+
+  private async operar(nombre: string, accion: 'arrancar' | 'parar') {
+    this.nombre = nombre
+    this.accion = accion
+    this.pasos = []
+    this.modo = 'resultado'
+    this.mostrarOrdenes = false
+    this.ocupado = true
+    this.repintar?.()
+    try {
+      await manejarEmulador(nombre, accion, {
+        hecho: p => {
+          this.ahora = undefined
+          this.pasos.push({ ...p, ordenes: p.orden.split('\n') })
+          this.repintar?.()
+        },
+        progreso: (clave, valor) => {
+          this.ahora = { clave, valor }
+          this.repintar?.()
+        },
+      })
+    } catch (e) { this.aviso = (e as Error).message }
+    finally {
+      this.ahora = undefined
+      await this.refrescarLinea()
+      this.mostrarOrdenes = this.siempre
+      this.ocupado = false
+    }
+  }
+
+  private actualizarLinea(nombre: string, region: string, estado: string, id: string) {
+    const cuenta = id.length > 8 ? id.slice(0, 4) + '…' + id.slice(-4) : id
+    const extra = estado.startsWith('conectado') || estado === 'en marcha' ? [cuenta, estado.split(' · ')[1]] : [estado]
+    this.linea = [nombre, region, ...extra].filter(Boolean).join(' · ')
+  }
+
+  private async refrescarLinea() {
+    try {
+      const { actual, guardia } = await listar(archivo(), hogar().perfil.region ?? '')
+      if (!actual) { this.linea = 'sin contextos'; return }
+      const detalle = { cuenta: '', orden: '' }
+      const estado = await sesion(actual, guardia, detalle)
+      this.actualizarLinea(actual.nombre, actual.region, estado, detalle.cuenta)
+    } catch { this.linea = 'no se pudieron leer los contextos' }
+  }
 
   pegar(texto: string) {
     if (this.modo !== 'pegar' || this.ocupado) return
@@ -81,24 +131,20 @@ export class VistaContextos {
     }
   }
 
-  async cargar() {
+  async cargar(seleccion?: string) {
     this.ocupado = true
     this.error = ''
     this.filas = []
     try {
       prepararHogar()
       const a = archivo(), h = hogar(), region = h.perfil.region ?? ''
-      this.todas = h.prefs.ver_ordenes === 'siempre'
+      this.todas = this.siempre = h.prefs.ver_ordenes === 'siempre'
       const { actual } = await listar(a, region)
       const { cs, guardia } = await listar(a, region)
       const filas = await Promise.all(cs.map(async c => {
         const detalle = { cuenta: '', orden: '' }
         const estado = c.sinPerfil ? `el perfil «${c.perfil}» ya no existe` : await sesion(c, guardia, detalle)
-        if (c.nombre === actual?.nombre) {
-          const cuenta = detalle.cuenta.length > 8 ? detalle.cuenta.slice(0, 4) + '…' + detalle.cuenta.slice(-4) : detalle.cuenta
-          const extra = estado.startsWith('conectado') || estado === 'en marcha' ? [cuenta, estado.split(' · ')[1]] : [estado]
-          this.linea = [c.nombre, c.region, ...extra].filter(Boolean).join(' · ')
-        }
+        if (c.nombre === actual?.nombre) this.actualizarLinea(c.nombre, c.region, estado, detalle.cuenta)
         return {
           nombre: c.nombre, estado, orden: detalle.orden, origen: c.origen, actual: c.nombre === actual?.nombre,
           resumen: `${c.clase} · ${c.region}` + (si(c.real) ? ' · real' : ''), temporal: c.esTemporal, emulador: si(clases[c.clase]?.emulador),
@@ -109,7 +155,7 @@ export class VistaContextos {
         orden: '', origen: 'catálogo', temporal: false, emulador: true, actual: false,
       })
       this.filas = filas.sort((a, b) => Number(a.temporal) - Number(b.temporal))
-      this.cursor = Math.max(0, this.filas.findIndex(f => f.actual))
+      this.cursor = Math.max(0, this.filas.findIndex(f => seleccion ? f.nombre === seleccion : f.actual))
     } catch {
       this.error = Bun.which(proveedor.programa) ? 'no se pudieron leer los contextos' : contexto
       this.linea = this.error
@@ -142,17 +188,23 @@ export class VistaContextos {
   }
 
   tecla(t: { name: string; shift: boolean; sequence: string }) {
+    if (this.ocupado && this.accion) {
+      if (t.name === 'v') this.mostrarOrdenes = !this.mostrarOrdenes
+      return t.name !== 'q'
+    }
     if (this.ocupado) return !!this.modo
     if (this.modo) {
-      if (t.name === 'escape' || (this.modo === 'resultado' && t.name === 'return')) {
+      if (t.name === 'escape' || (this.modo === 'resultado' && (t.name === 'return' || t.name === 'left'))) {
+        const seleccion = this.accion ? this.nombre : undefined
+        this.accion = undefined
         this.modo = ''
         this.bloque = this.aviso = ''
-        return this.cargar()
+        return this.cargar(seleccion)
       }
       if (this.modo === 'resultado') {
         if (t.name === 'q') return false
         if (t.name === 'v') this.mostrarOrdenes = !this.mostrarOrdenes
-        if (!this.sso && t.name === 'r') { this.modo = 'pegar'; this.aviso = ''; this.pasos = [] }
+        if (!this.accion && !this.sso && t.name === 'r') { this.modo = 'pegar'; this.aviso = ''; this.pasos = [] }
         return true
       }
       if (t.name === 'return') {
@@ -183,6 +235,10 @@ export class VistaContextos {
         else if (this.ver.has(this.cursor)) this.ver.delete(this.cursor)
         else this.ver.add(this.cursor)
         break
+      case 'a': case 'x':
+        if (f.emulador) return this.operar(f.nombre, t.name === 'a' ? 'arrancar' : 'parar')
+        this.aviso = `«${f.nombre}» es una cuenta, no un emulador`
+        break
       case 'p': case 's':
         if (!f.emulador) return this.abrirConexion(f.nombre, t.name === 's')
         this.aviso = `«${f.nombre}» no se conecta: a lo arranca y x lo para`
@@ -205,19 +261,25 @@ export class VistaContextos {
     if (this.modo === 'nuevo') return cabecera('contexto', '001  CONTEXTO · nuevo', this.linea) + `  nombre del contexto (será también el del perfil de aws cli)\n\n  ▸ ${this.nombre}▏\n\n  enter seguir · esc volver`
     const lineas: string[] = []
     if (this.modo) {
-      const accion = this.sso ? 'iniciar sesión' : 'pegar credenciales'
-      if (!this.sso) lineas.push('  ' + this.como, '')
+      const accion = this.accion ?? (this.sso ? 'iniciar sesión' : 'pegar credenciales')
+      if (!this.sso && !this.accion) lineas.push('  ' + this.como, '')
       if (this.modo === 'pegar') {
         for (const l of this.bloque.split('\n').filter(Boolean)) lineas.push('  │ ' + enmascarar(l))
         if (!this.bloque) lineas.push('  │')
         lineas.push('', '  pega y pulsa enter dos veces · esc volver')
       } else {
         if (this.aviso) lineas.push('  ✗ ' + this.aviso)
-        for (const p of this.pasos) {
-          lineas.push(`  ${p.codigo ? '✗' : '✓'} ${p.clave}   ${p.valor}` + (p.origen ? `   [${p.origen}]` : ''))
+        const pasos = this.ahora ? [...this.pasos, { ...this.ahora, nota: true }] : this.pasos
+        if (this.accion && this.ocupado && !pasos.length) lineas.push(this.accion === 'arrancar'
+          ? '  arrancando… la primera vez construye la imagen y tarda un minuto' : '  esperando a que termine…')
+        const ancho = (campo: 'clave' | 'valor') => Math.max(0, ...pasos.map(p => Bun.stringWidth(p[campo]))) + 3
+        const clave = ancho('clave'), valor = ancho('valor')
+        for (const p of pasos) {
+          const marca = p.codigo ? '✗' : p.nota ? '·' : '✓'
+          lineas.push(`  ${marca} ${rellenar(p.clave, clave)}` + (p.origen ? `${rellenar(p.valor, valor)}[${p.origen}]` : p.valor))
           if (this.mostrarOrdenes) for (const orden of p.ordenes ?? []) lineas.push('      $ ' + orden)
         }
-        lineas.push('', `  enter seguir · ${this.sso ? '' : 'r pegar otra vez · '}v ver órdenes · q salir`)
+        lineas.push('', `  enter seguir · ${this.sso || this.accion ? '' : 'r pegar otra vez · '}v ver órdenes · q salir`)
       }
       return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, this.linea) + lineas.join('\n')
     }

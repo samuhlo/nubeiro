@@ -14,17 +14,23 @@ case "$programa $*" in
     printf '%s\\n' "$guion" >> "$LLAMADAS"
     case "$guion" in
       *'uname -s'*)
+        if [ "$CASO" = vista ]; then /bin/sleep 0.3; fi
         if [ "$CASO" = ausente ]; then echo 'sin conexión' >&2; exit 255; fi
         printf '/Users/prueba\\nDarwin\\narm64\\n501\\n20\\n';;
       *'command -v'*) if [ "$CASO" = falta ]; then echo docker; fi;;
       *'docker ps -q'*)
         if [ "$CASO" = fallo ]; then echo 'no responde docker' >&2; exit 1; fi
-        case "$CASO" in parado|nuevo|construir|imagen|tunel|siembra|desviado|retraso|agotado) :;; *) if [ ! -f "$HOME/parado" ]; then echo id; fi;; esac;;
-      *'docker image inspect'*) if [ "$CASO" = construir ] || [ "$CASO" = imagen ]; then exit 1; fi;;
+        case "$CASO" in vista) if [ -f "$HOME/activo" ] && [ ! -f "$HOME/parado" ]; then echo id; fi;; parado|nuevo|construir|imagen|tunel|siembra|desviado|retraso|agotado) :;; *) if [ ! -f "$HOME/parado" ]; then echo id; fi;; esac;;
+      *'docker image inspect'*) if [ "$CASO" = construir ] || [ "$CASO" = imagen ] || [ "$CASO" = vista ]; then exit 1; fi;;
       *'docker logs'*) echo 'no inicia';;
-      *'docker build'*) if [ "$CASO" = imagen ]; then printf 'paso 1\\nfalló la imagen\\n' >&2; exit 1; fi;;
-      *'mkdir -p '*|*'docker run -d '*) :;;
+      *'docker build'*) if [ "$CASO" = vista ]; then /bin/sleep 0.3; fi; if [ "$CASO" = imagen ]; then printf 'paso 1\\nfalló la imagen\\n' >&2; exit 1; fi;;
+      *'mkdir -p '*) :;;
+      *'docker run -d '*) : > "$HOME/activo";;
       *'cat '*emulator_credentials)
+        if [ "$CASO" = vista ]; then
+          if [ ! -f "$HOME/intento" ]; then : > "$HOME/intento"; exit 1; fi
+          /bin/sleep 0.3
+        fi
         if [ "$CASO" = retraso ] && [ ! -f "$HOME/intento" ]; then : > "$HOME/intento"; exit 1; fi
         echo 'aws_access_key_id=EMULATORprueba'; echo 'aws_secret_access_key=secreto-falso';;
       *'cat '*ca.pem) echo certificado;;
@@ -37,14 +43,76 @@ case "$programa $*" in
   'ssh -o '*'-L 127.0.0.1:9297:127.0.0.1:9297 macmini') case "$CASO" in tunel|reponer) printf 'puerto ocupado\\notra línea\\n' >&2; exit 1;; esac;;
   'ssh -S '*'-O exit macmini') if [ "$CASO" = cierre ]; then echo 'no se cerró' >&2; exit 1; fi; : > "$HOME/cerrado";;
   'curl '*https://127.0.0.1:9297/__admin/health) if [ "$CASO" != cerrado ] && [ "$CASO" != agotado ]; then echo ok; fi;;
-  'aws configure list-profiles') case "$CASO" in ajeno|cambiado) echo emulador;; ilegible) exit 1;; esac;;
+  'aws configure list-profiles') case "$CASO" in vista) echo aula; if [ -f "$HOME/activo" ]; then echo emulador; fi;; ajeno|cambiado) echo emulador;; ilegible) exit 1;; esac;;
   'aws configure set '*) if [ "$CASO" = secreto ]; then echo 'fallo: secreto-falso' >&2; exit 1; fi;;
   'aws configure get endpoint_url --profile emulador') if [ "$CASO" = externo ] || [ "$CASO" = desviado ] || [ "$CASO" = ajeno ] || [ "$CASO" = cambiado ]; then echo https://example.org; else echo https://127.0.0.1:9297; fi;;
-  'aws iam '*|'aws ec2 '*) if [ "$CASO" = siembra ]; then echo 'sin permiso' >&2; exit 1; fi; echo '{}';;
+  'aws iam '*|'aws ec2 '*) if [ "$CASO" = siembra ] || [ -f "$HOME/denegado" ]; then echo 'sin permiso' >&2; exit 1; fi; echo '{}';;
+  'aws sts get-caller-identity '*'--profile aula '*) if [ -f "$HOME/activo" ]; then echo '{"Account":"123400005678"}'; else echo '{"Account":"000000000000"}'; fi;;
   'aws sts get-caller-identity '*) if [ "$CASO" = caducado ]; then echo InvalidClientTokenId >&2; exit 1; fi; echo '{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:root"}';;
   *) exit 91;;
 esac
 `
+
+for (const bin of ['go9', 'nubeiro-ts']) test(`${bin}: vista 001 arranca, muestra el progreso y para el emulador`, async () => {
+  const casa = mkdtempSync(join(tmpdir(), 'vista-emulador-'))
+  const llamadas = join(casa, 'llamadas')
+  const tmux = (...args: string[]) => {
+    const r = Bun.spawnSync(['tmux', '-S', join(casa, 'socket'), '-f', '/dev/null', ...args], {
+      cwd: casa, env: { HOME: casa, PATH: process.env.PATH, LANG: 'en_US.UTF-8', SHELL: '/bin/sh' },
+    })
+    if (r.exitCode) throw new Error(r.stderr.toString())
+    return r.stdout.toString()
+  }
+  async function ver(texto: string, ...teclas: string[]) {
+    if (teclas.length) tmux('send-keys', ...teclas)
+    const fin = Date.now() + 2500
+    let vista = ''
+    do {
+      vista = tmux('capture-pane', '-p')
+      if (vista.includes(texto)) return vista
+      await Bun.sleep(25)
+    } while (Date.now() < fin)
+    throw new Error(`No apareció ${texto}:\n${vista.trimEnd()}`)
+  }
+  try {
+    symlinkSync(join(process.env.PARIDAD!, bin), join(casa, 'nubeiro'))
+    for (const programa of ['ssh', 'aws', 'docker', 'curl', 'scp']) writeFileSync(join(casa, programa), doble, { mode: 0o700 })
+    tmux('new-session', '-d', '-x', '190', '-y', '55', 'PATH="$PWD" CASO=vista LLAMADAS="$PWD/llamadas" ./nubeiro -vista contexto; echo terminada; exec /bin/sh')
+    await ver('sin arrancar')
+    await ver('«aula» es una cuenta, no un emulador', 'a')
+    await ver('«aula» es una cuenta, no un emulador', 'x')
+    await ver('a lo arranca y x lo para', 'j', 'p')
+    expect(readFileSync(llamadas, 'utf8')).not.toContain('ssh <')
+    await ver('arrancando…', 'a')
+    await ver('· imagen   construyendo nubeiro-aws-emulator en macmini')
+    const progreso = await ver('esperando a que conteste')
+    expect(progreso).toContain('✓ túnel')
+    expect(progreso).not.toContain('construyendo')
+    expect(progreso).not.toContain('✓ contexto')
+    const lista = await ver('✓ contexto')
+    expect(lista).toContain('✓ vockey')
+    expect(lista).not.toContain('configure set')
+    expect(await ver('1234…5678')).toContain('enter seguir')
+    tmux('send-keys', 'v')
+    const ordenes = await ver('<oculto>')
+    expect(ordenes).not.toContain('secreto-falso')
+    expect(ordenes).not.toContain('EMULATORprueba')
+    await ver('fijos', 'Enter')
+    expect(await ver('en marcha')).toContain('▸ emulador')
+    await ver('esperando a que termine…', 'x')
+    expect(await ver('lo que había creado ya no está')).toContain('cerrado')
+    await ver('fijos', 'Left')
+    await ver('a arrancar · x parar', 'G')
+    writeFileSync(join(casa, 'denegado'), '')
+    const fallo = await ver('✗ sin permiso', 'a')
+    expect(fallo).toContain('✓ perfil')
+    expect(fallo).not.toContain('✓ contexto')
+    await ver('terminada', 'q')
+    expect(readFileSync(llamadas, 'utf8')).toContain('docker stop')
+  } finally {
+    try { tmux('kill-server') } finally { rmSync(casa, { recursive: true, force: true }) }
+  }
+}, 15_000)
 
 function simular(bin: string, accion: string, caso: string, ver = true, reconstruir = false) {
   const casa = mkdtempSync(join(tmpdir(), 'remoto-'))

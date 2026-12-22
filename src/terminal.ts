@@ -28,7 +28,7 @@ export async function navegar(vista: string) {
       if (terminal.isDestroyed) return
       if (vista === 'contexto') {
         if (!contextos) {
-          contextos = new VistaContextos(terminal)
+          contextos = new VistaContextos(terminal, repintar)
           void contextos.cargar().then(repintar)
         }
         texto.content = contextos.pintar()
