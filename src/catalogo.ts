@@ -3,9 +3,12 @@ import proveedor from '../catalogo/aws/proveedor.yaml'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configuracion } from './hogar'
-import { parse } from 'yaml'
+import { isMap, LineCounter, parseDocument } from 'yaml'
 
-type Espera = string | { orden: string; extrae: string; hasta: string }
+export const regiones: string[] = proveedor.regiones
+export const fuentes = new WeakMap<object, { ruta: string; declarado: string; linea: (...camino: (string | number)[]) => number }>()
+
+type Espera = string | { orden: string; extrae: string; hasta: string; guarda?: Record<string, string>; falla_si?: string; dice?: string }
 export interface Paso {
   id: string
   titulo?: string
@@ -23,15 +26,25 @@ export interface Paso {
   deshace?: Espera | Espera[]
   manual?: string
   sugiere?: string
-  calcula?: { tarifa: string; escenarios: string }
+  guarda?: Record<string, string>
+  guarda_si_existe?: Record<string, string>
+  etiquetas?: Record<string, string>
+  consola?: string
+  si_falla?: Record<string, { cambia?: string }>
+  guarda_en_fichero?: { ruta?: string; extrae?: string }
+  calcula?: { tarifa: string; escenarios: string; cuenta_por_grupo?: string; lineas?: { cuando?: string | string[]; concepto: string; grupo?: string; region?: string; cantidad?: string }[] }
 }
 
 interface Cabecera {
+  variantes?: Record<string, { describe?: string }>
   origen?: string
   esquema?: string
-  valores?: Record<string, { titulo?: string }>
+  programas?: string[]
+  patrones?: Record<string, string>
+  etiquetas?: Record<string, string>
+  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
   pasos: Paso[]
-  comprobaciones?: { titulo: string; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
+  comprobaciones?: { titulo: string; cuando?: string | string[]; pista?: string; variante?: string; region?: string; contiene?: string; extrae?: string; con?: Record<string, string>; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
 }
 
 export interface Receta extends Cabecera {
@@ -46,7 +59,6 @@ export interface Receta extends Cabecera {
   describe?: string
   esquema?: string
   servicios: string[]
-  variantes?: Record<string, { describe?: string }>
 }
 
 const serie = import.meta.glob<Receta>('../catalogo/aws/recetas/*/receta.yaml', {
@@ -94,29 +106,107 @@ function orden(r: Receta) {
   return r.orden && r.orden > 0 ? r.orden : 1 << 30
 }
 
-interface Recurso { recurso: string; titulo: string; plural?: string; que_es?: string }
+interface Recurso {
+  recurso: string; titulo: string; plural?: string; que_es?: string
+  detalle?: { titulo: string; recurso?: string; filtro?: string }[]
+  lista?: { desde?: string; orden?: string }
+  ver?: { orden?: string; campos?: { titulo: string; recurso?: string }[] }
+  consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string
+}
 const tipos = Object.values(import.meta.glob<Recurso>('../catalogo/aws/recursos/*.yaml', {
   eager: true, import: 'default',
 }))
 
 export const erroresCatalogo: { ruta: string; razon: string }[] = []
 const cabecera = new Set('titulo grupo proveedor origen programas describe resumen esquema servicios orden patrones etiquetas valores variantes pasos comprobaciones'.split(' '))
-const camposPaso = new Set('id titulo explica cuando region repite existe guarda_si_existe orden manual sugiere opciones entrada etiquetas guarda espera deshace consola usa con calcula si_falla'.split(' '))
+const camposPaso = new Set('id titulo explica cuando region repite existe guarda_si_existe orden manual sugiere opciones entrada etiquetas guarda guarda_en_fichero espera deshace consola usa con calcula si_falla'.split(' '))
 
-function decodificar(texto: string, clase: string) {
-  const dato = parse(texto, { maxAliasCount: 50 })
+export function documentoYaml(texto: string) {
+  const contador = new LineCounter()
+  const doc = parseDocument(texto, { lineCounter: contador })
+  const error = doc.errors[0]
+  if (error) {
+    if (error.code === 'BAD_INDENT' && /[\[{]\s*$/.test(texto)) throw new Error(`línea ${texto.trimEnd().split('\n').length}: el yaml no se entiende (did not find expected node content)`)
+    throw new Error(`línea ${contador.linePos(error.pos[0]).line}: el yaml no se entiende (${error.code})`)
+  }
+  function linea(...camino: (string | number)[]) {
+    const nodo = doc.getIn(camino, true) as { range?: number[] } | undefined
+    return contador.linePos(nodo?.range?.[0] ?? 0).line
+  }
+  function revisar(camino: (string | number)[], permitidas: Set<string>) {
+    const nodo = doc.getIn(camino, true)
+    if (!isMap(nodo)) return
+    const errores: string[] = []
+    for (const { key } of nodo.items) {
+      const nombre = String(key)
+      if (permitidas.has(nombre)) continue
+      const pos = (key as { range?: number[] }).range?.[0] ?? 0
+      const pista = /[ ()«»]/.test(nombre) ? ': ¿una coma dentro de un texto sin comillas? ponlo entre comillas' : ''
+      errores.push(`línea ${contador.linePos(pos).line}: clave desconocida «${nombre}»${pista}`)
+    }
+    if (errores.length) throw new Error(errores.join('; '))
+  }
+  return { dato: doc.toJS({ maxAliasCount: 50 }), linea, revisar }
+}
+
+const camposValor = new Set('titulo tipo defecto avanzado cuando de dentro_de sin_solape explica crea'.split(' '))
+const camposEspera = new Set('orden extrae hasta falla_si dice cada maximo guarda'.split(' '))
+const camposComprobacion = new Set('titulo orden region extrae contiene manual usa con cuando variante pista total es'.split(' '))
+
+function decodificar(texto: string, clase: string, ruta: string) {
+  const { dato, linea, revisar } = documentoYaml(texto)
   if (!dato || typeof dato !== 'object' || Array.isArray(dato)) throw new Error('se esperaba un mapa')
-  if (clase === 'recurso') return dato
-  for (const campo of Object.keys(dato)) {
-    if (!cabecera.has(campo) && campo !== clase && !(clase === 'pieza' && campo === 'sobre')) throw new Error(`clave desconocida «${campo}»`)
+  fuentes.set(dato, { ruta, declarado: String(dato[clase] ?? ''), linea })
+  type Camino = (string | number)[]
+  function invalido(camino: Camino, valor: unknown): never {
+    const texto = Array.isArray(valor) ? '!!seq' : typeof valor === 'object' ? '!!map' : valor
+    throw new Error(`línea ${linea(...camino)}: «${texto}» no vale aquí`)
   }
-  for (const clave of ['pasos', 'servicios', 'comprobaciones']) {
+  function objeto(camino: Camino, valor: unknown) {
+    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) invalido(camino, valor)
+  }
+  function filas(camino: Camino, valor: unknown) {
+    if (valor == null) return
+    if (!Array.isArray(valor)) invalido(camino, valor)
+    for (const i of valor.keys()) objeto([...camino, i], valor[i])
+  }
+  if (clase === 'recurso') {
+    filas(['detalle'], dato.detalle)
+    filas(['ver', 'campos'], dato.ver?.campos)
+    if (dato.que_es != null) dato.que_es = String(dato.que_es)
+  }
+  if (clase === 'tarifa') {
+    for (const k of Object.keys(dato.conceptos ?? {})) {
+      const c = dato.conceptos[k] ??= {}
+      objeto(['conceptos', k], c)
+      filas(['conceptos', k, 'tramos'], c.tramos)
+    }
+  }
+  if (clase === 'simulacro') for (const k of ['titulo', 'enunciado']) dato[k] = String(dato[k] ?? '')
+  if (clase !== 'receta' && clase !== 'pieza') return dato
+  revisar([], new Set([...cabecera, clase, ...(clase === 'pieza' ? ['sobre'] : [])]))
+  for (const clave of ['valores', 'variantes']) {
+    if (dato[clave] == null) continue
+    objeto([clave], dato[clave])
+    for (const k of Object.keys(dato[clave])) {
+      objeto([clave, k], dato[clave][k] ??= {})
+      if (clave === 'valores') revisar([clave, k], camposValor)
+    }
+  }
+  for (const clave of ['pasos', 'servicios', 'comprobaciones', 'programas']) {
     dato[clave] ??= []
-    if (!Array.isArray(dato[clave])) throw new Error(`«${clave}» tiene que ser una lista`)
+    if (!Array.isArray(dato[clave])) invalido([clave], dato[clave])
   }
-  for (const paso of dato.pasos) {
-    if (!paso || typeof paso !== 'object' || Array.isArray(paso)) throw new Error('se esperaba un paso')
-    for (const clave of Object.keys(paso)) if (!camposPaso.has(clave)) throw new Error(`clave desconocida «${clave}»`)
+  for (const clave of ['pasos', 'comprobaciones']) {
+    filas([clave], dato[clave])
+    for (const [i, entrada] of dato[clave].entries()) {
+      revisar([clave, i], clave === 'pasos' ? camposPaso : camposComprobacion)
+      if (entrada.usa != null) entrada.usa = String(entrada.usa)
+      if (clave === 'pasos') {
+        revisar(['pasos', i, 'espera'], camposEspera)
+        filas(['pasos', i, 'calcula', 'lineas'], entrada.calcula?.lineas)
+      }
+    }
   }
   for (const campo of ['titulo', 'origen', 'grupo', 'describe', 'resumen', 'esquema']) {
     if (typeof dato[campo] === 'object' && dato[campo] !== null) throw new Error(`«${campo}» tiene que ser un texto`)
@@ -129,7 +219,7 @@ function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) =>
   const mapa = new Map(base.map(v => [nombre(v), v]))
   const dir = join(configuracion, nombreProveedor, carpeta)
   const borrador = carpeta === 'borradores'
-  if (existsSync(dir)) for (const entrada of readdirSync(dir, { withFileTypes: true })) {
+  if (existsSync(dir)) for (const entrada of readdirSync(dir, { withFileTypes: true }).sort((a, b) => comparar(a.name, b.name))) {
     const receta = clase === 'receta'
     if (receta ? !entrada.isDirectory() : !entrada.isFile() || !entrada.name.endsWith('.yaml')) continue
     const clave = receta ? entrada.name : entrada.name.slice(0, -5)
@@ -140,8 +230,10 @@ function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) =>
       continue
     }
     try {
-      const dato = decodificar(readFileSync(ruta, 'utf8'), clase)
-      mapa.set(clave, { ...dato, [clase]: clave, fuente: 'propia', borrador } as T)
+      const dato = decodificar(readFileSync(ruta, 'utf8'), clase, ruta)
+      dato[clase] = clave
+      if (receta || clase === 'pieza') Object.assign(dato, { fuente: 'propia', borrador })
+      mapa.set(clave, dato)
     } catch (e) {
       mapa.delete(clave)
       erroresCatalogo.push({ ruta, razon: (e as Error).message })
@@ -150,24 +242,41 @@ function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) =>
   return [...mapa.values()].sort((a, b) => comparar(nombre(a), nombre(b)))
 }
 
+const propias = propios('recetas', 'receta', Object.values(serie), r => r.receta)
+const conBorradores = propios('borradores', 'receta', propias, r => r.receta)
 export const piezas = propios('piezas', 'pieza', piezasSerie, p => p.pieza)
 export const recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
-const propias = propios('recetas', 'receta', Object.values(serie), r => r.receta)
+export const origenVariante = new WeakMap<object, { ruta: string; linea: number }>()
 function conVariantes(r: Receta): Receta {
   const ruta = join(configuracion, nombreProveedor, 'variantes', r.receta + '.yaml')
   if (!existsSync(ruta)) return r
   try {
-    const variantes = parse(readFileSync(ruta, 'utf8'), { maxAliasCount: 50 })
+    const { dato: variantes, linea } = documentoYaml(readFileSync(ruta, 'utf8'))
     const mapa = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
     if (!mapa(variantes) || !Object.values(variantes).every(mapa)) throw new Error('una variante son pares «valor: dato»')
-    return { ...r, variantes: { ...r.variantes, ...variantes } }
+    for (const k of Object.keys(variantes)) origenVariante.set(variantes[k], { ruta, linea: linea(k) })
+    const combinada = { ...r, variantes: { ...r.variantes, ...variantes } }
+    const fuente = fuentes.get(r)
+    if (fuente) fuentes.set(combinada, fuente)
+    return combinada
   } catch (e) {
     erroresCatalogo.push({ ruta, razon: (e as Error).message })
     return r
   }
 }
 
-export const todas = propios('borradores', 'receta', propias, r => r.receta).map(conVariantes)
+interface Lista { lista: string; orden: string }
+interface Simulacro { simulacro: string; titulo: string; enunciado: string; receta: string; variante?: string; valores?: Record<string, unknown> }
+interface Tarifa {
+  tarifa: string
+  fecha?: string
+  conceptos?: Record<string, { precio?: number; tramos?: { gb?: number }[]; pide?: { servicio?: string } }>
+  actualiza?: Record<string, string>
+}
+export const listas = propios('listas', 'lista', Object.values(import.meta.glob<Lista>('../catalogo/aws/listas/*.yaml', { eager: true, import: 'default' })), l => l.lista)
+export const tarifas = propios('tarifas', 'tarifa', Object.values(import.meta.glob<Tarifa>('../catalogo/aws/tarifas/*.yaml', { eager: true, import: 'default' })), t => t.tarifa)
+export const simulacros = propios('simulacros', 'simulacro', Object.values(import.meta.glob<Simulacro>('../catalogo/aws/simulacros/*.yaml', { eager: true, import: 'default' })), s => s.simulacro)
+export const todas = conBorradores.map(conVariantes)
 export const calculos = todas.filter(soloCalcula)
 
 export function buscarPieza(ref: string) {

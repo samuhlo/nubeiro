@@ -87,7 +87,10 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
   }
   case 'receta': {
     if (!args.length) fallo('FALTA_RECETA', 'di qué receta: nubeiro receta <nombre>, o nubeiro receta comprobar')
-    else if (args[0] === 'leer') {
+    else if (args[0] === 'comprobar') {
+      const { comprobarCatalogo } = await import('./comprobar-catalogo')
+      comprobarCatalogo(args[1], temporal)
+    } else if (args[0] === 'leer') {
       const { leerReceta } = await import('./documento')
       leerReceta(args[1])
     } else fallo('OPCION_NO_VALE', 'di qué receta: nubeiro receta <nombre> [opciones]')

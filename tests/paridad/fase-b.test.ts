@@ -22,6 +22,8 @@ const recetas = readdirSync(new URL('recetas/', catalogo))
 const piezas = readdirSync(new URL('piezas/', catalogo)).filter(n => n.endsWith('.yaml')).map(n => 'aws/piezas/' + n.slice(0, -5))
 comparar('receta', 'receta leer', 'receta leer desconocida', 'receta leer bucket-crear', ...[...recetas, ...piezas].map(n => `receta leer ${n}`))
 
+comparar('receta comprobar', 'receta comprobar desconocida', 'receta comprobar aws/piezas/bucket-crear', ...[...recetas, ...piezas.map(p => p.split('/').at(-1))].map(n => `receta comprobar ${n}`))
+
 comparar('conectar', 'conectar --json', 'conectar --region', 'conectar --ordenes', 'conectar --ordenes=mal')
 comparar('contexto', 'contexto --json', 'contexto --region', 'contexto --temporal no', 'contexto --real mal')
 comparar('opciones', 'opciones --json', 'opciones region', 'opciones nada', 'opciones recetas_por modulo', 'opciones recetas_por otro', 'opciones mirar_versiones no', 'opciones ver_ordenes siempre', 'identidad', 'identidad --json', 'identidad guardar curso', 'identidad nadie')

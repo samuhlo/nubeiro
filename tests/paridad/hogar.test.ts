@@ -10,6 +10,57 @@ function ejecutar(programa: string, hogar: string, args: string[], xdg?: string)
   return [p.exitCode, p.stdout.toString(), p.stderr.toString()]
 }
 
+test('comprobar separa los errores de lectura, las referencias y los avisos por línea sin lanzar órdenes', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'comprobar '))
+  function poner(nombre: string, texto: string) {
+    const ruta = join(hogar, '.config/nubeiro/aws', nombre)
+    mkdirSync(join(ruta, '..'), { recursive: true })
+    writeFileSync(ruta, texto)
+  }
+  try {
+    poner('recetas/rara/receta.yaml', `receta: mal
+valores:
+  red: { tipo: nada, dentro_de: falta }
+pasos:
+  - id: uno
+    orden: otro {nada} {fichero:datos.json} {fichero:ausente} {fichero:../fuera}
+    guarda: { dato: 'mal[' }
+  - id: uno
+    usa: ausente
+    region: inventada
+comprobaciones:
+  - titulo: coste
+    total: { grupo: algo }
+    es: texto
+  - titulo: guardado
+    orden: aws {dato}
+    variante: falta
+`)
+    poner('recetas/rota/receta.yaml', 'receta: rota\nerror: aquí\n')
+    poner('recetas/rara/datos.json', '{"v":"{fichero64:otro.sh}","nombre":"{inventado}","otro":"{fichero:otro.sh}"}')
+    poner('recetas/rara/otro.sh', 'echo ${HOME} {fichero64:datos.json} {etiquetas:vpc}')
+    const malformadas = ['valores: {a: null}', 'pasos: texto', 'comprobaciones: [texto]', 'pasos: [{id: a, usa: 123}]', 'pasos: [{id: a, orden: aws, calcula: {lineas: mal}}]', 'titulo: [']
+    malformadas.forEach((dato, i) => poner(`recetas/r${i}/receta.yaml`, `receta: r${i}\n${dato}\n`))
+    poner('recetas/rota2/receta.yaml', 'receta: rota2\nvalores:\n  red: { tipe: texto }\n')
+    poner('variantes/rara.yaml', 'externa:\n  desconocido: texto\n')
+    poner('piezas/bucket-crear.yaml', 'pieza: bucket-crear\ndescribe: prueba\nservicios: [s3]\npasos:\n  - id: falla\n    orden: aws {fichero:ausente}\n    deshace: no\n')
+    poner('borradores/bucket/receta.yaml', 'receta: bucket\n')
+    poner('recursos/nuevo.yaml', 'recurso: nuevo\nlista: { desde: nada }\nconsola: "{invalida}"\n')
+    poner('listas/nueva.yaml', 'lista: otra\n')
+    poner('tarifas/prueba.yaml', 'tarifa: prueba\nconceptos:\n  a: { precio: 0, tramos: [{gb: -1}] }\n  b: {}\n')
+    poner('simulacros/reto.yaml', 'simulacro: reto\nreceta: rara\nvariante: ninguna\n')
+    for (const args of [['receta', 'comprobar', 'rara'], ['receta', 'comprobar']]) {
+      const ref = ejecutar('go9', hogar, args)
+      expect(ref[0]).toBe(1)
+      expect(ref[1]).toContain('línea: 5')
+      expect(ref[1]).not.toContain('«{dato}»')
+      expect(ref[1]).toContain('fichero «otro.sh»')
+      expect(ref[1]).toContain('variantes/rara.yaml · línea: 2')
+      expect(ejecutar('nubeiro-ts', hogar, args)).toEqual(ref)
+    }
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})
+
 test('la carpeta decide el nombre, el borrador no tapa y una copia rota no vuelve a la de serie', () => {
   const hogar = mkdtempSync(join(tmpdir(), 'prioridad '))
   const dir = join(hogar, '.config/nubeiro/aws')
@@ -106,7 +157,7 @@ exit 3
   expect(probar('nubeiro-ts')).toEqual(referencia)
 })
 
-for (const orden of ['opciones', 'identidad']) {
+for (const orden of ['opciones', 'identidad', 'receta comprobar']) {
   test(`${orden} crea las mismas plantillas y carpetas que Go solo tras aceptar las opciones`, () => {
     function estrenar(programa: string) {
       const hogar = mkdtempSync(join(tmpdir(), 'estreno '))
@@ -114,9 +165,9 @@ for (const orden of ['opciones', 'identidad']) {
       const estado = join(hogar, 'estado/nubeiro')
       const dir = join(xdg, 'nubeiro')
       try {
-        expect(ejecutar(programa, hogar, [orden, '--mal'], xdg)[0]).toBe(2)
+        if (orden !== 'receta comprobar') expect(ejecutar(programa, hogar, [orden, '--mal'], xdg)[0]).toBe(2)
         expect(existsSync(xdg) || existsSync(estado)).toBe(false)
-        expect(ejecutar(programa, hogar, [orden], xdg)[0]).toBe(0)
+        expect(ejecutar(programa, hogar, orden.split(' '), xdg)[0]).toBe(0)
         const archivos = ['perfil.yaml', 'preferencias.yaml'].map(n => join(dir, n))
         const permisos = [dir, estado, join(estado, 'ejecuciones'), ...archivos].map(ruta => statSync(ruta).mode & 0o777)
         expect(existsSync(join(hogar, '.local'))).toBe(false)
