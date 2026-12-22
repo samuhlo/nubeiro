@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { isIP } from 'node:net'
 import { parse, stringify } from 'yaml'
 import proveedor from '../catalogo/aws/proveedor.yaml'
@@ -31,6 +31,7 @@ interface Clase {
   temporal?: string
   endpoint?: string
   parado?: string[]
+  no_lanza?: Record<string, string>
   de_otro?: string[]
   dura?: string
 }
@@ -94,17 +95,60 @@ export async function existePerfil(perfil: string) {
   return (await lineas(datos.perfiles)).includes(perfil)
 }
 
+function perfilOrden(args: string[]) {
+  const [opcion] = proveedor.anade.perfil
+  const perfiles = args.flatMap((arg, i) => arg === opcion ? [args[i + 1] ?? '']
+    : arg.startsWith(opcion + '=') ? [arg.slice(opcion.length + 1)] : [])
+  if (perfiles.length > 1 || perfiles.some(p => !p || p.startsWith('-'))) throw new Error('perfil ambiguo; no se lanza nada')
+  return perfiles[0]
+}
+
 export class Guardia {
   private comprobados = new Map<string, number>()
   constructor(private guardados: Guardado[]) {}
 
+  private clase(perfil: string) {
+    let actuales: Guardado[]
+    try { actuales = Object.values(archivo().contextos ?? {}) }
+    catch { throw new Error('no se pueden leer los contextos; no se lanza nada') }
+    const c = [...this.guardados, ...actuales].find(c => c.proveedor === proveedor.proveedor && c.perfil === perfil && si(clases[c.clase ?? '']?.emulador))
+    return c ? clases[c.clase!] : undefined
+  }
+
+  async lanzar(peticion: Parameters<typeof lanzar>[0], perfil: string, señal?: AbortSignal) {
+    const { args, entorno } = peticion
+    señal?.throwIfAborted()
+    const programa = basename(args[0] ?? '')
+    const nube = programa === proveedor.programa
+    const indicado = nube ? perfilOrden(args) : undefined
+    if (indicado && perfil && indicado !== perfil) throw new Error('el perfil no coincide con el contexto; no se lanza nada')
+    const destino = indicado || perfil
+    const clase = destino && this.clase(destino)
+    if (clase) {
+      const razon = clase.no_lanza?.[programa]
+      if (razon) throw new Error(`aquí no se lanza «${programa}»: ${razon}`)
+      const sustituye = args.some(a => {
+        const opcion = a.split('=')[0]
+        return opcion.startsWith('--e') && '--endpoint-url'.startsWith(opcion)
+      })
+      if (!nube || !indicado || sustituye || !await this.local(clase, destino, entorno)) throw new Error('sin endpoint')
+    }
+    return lanzar(peticion, señal)
+  }
+
   async permite(perfil: string) {
-    const clase = this.guardados.find(c => c.perfil === perfil && si(clases[c.clase ?? '']?.emulador))
-    if (!clase) return true
-    const orden = clases[clase.clase!].endpoint
-    const ignorar = process.env.AWS_IGNORE_CONFIGURED_ENDPOINT_URLS?.trim().toLowerCase()
-    if (!orden || (ignorar && ignorar !== 'false') || process.env.AWS_ENDPOINT_URL || Object.keys(process.env).some(k => k.startsWith('AWS_ENDPOINT_URL_'))) return false
-    if (Date.now() - (this.comprobados.get(perfil) ?? 0) < 10_000) return true
+    const clase = this.clase(perfil)
+    return !clase || this.local(clase, perfil)
+  }
+
+  private async local(clase: Clase, perfil: string, entorno?: Record<string, string>) {
+    const orden = clase.endpoint
+    const env = { ...process.env, ...entorno }
+    const ignorar = env.AWS_IGNORE_CONFIGURED_ENDPOINT_URLS?.trim().toLowerCase()
+    if (!orden || (ignorar && ignorar !== 'false') || env.AWS_ENDPOINT_URL || Object.keys(env).some(k => k.startsWith('AWS_ENDPOINT_URL_'))) return false
+    if (entorno && ['AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE', 'PATH', 'HOME'].some(k => k in entorno && entorno[k] !== process.env[k])) return false
+    const edad = Date.now() - (this.comprobados.get(perfil) ?? 0)
+    if (edad >= 0 && edad < 10_000 && this.comprobados.has(perfil)) return true
     const destinos = await lineas(orden, perfil)
     if (destinos.length !== 1 || !local(destinos[0])) return false
     this.comprobados.set(perfil, Date.now())
@@ -149,11 +193,15 @@ export function ordenPerfil(orden: string | string[], c: Pick<Contexto, 'perfil'
 
 export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: string; orden: string; motivo?: string }) {
   const clase = clases[c.clase]
-  if (!await guardia.permite(c.perfil)) return 'sin endpoint'
   const { errores, quien_soy } = proveedor
   const args = ordenPerfil(quien_soy.orden, c)
+  let r
+  try { r = await guardia.lanzar({ args }, c.perfil) }
+  catch (e) {
+    if ((e as Error).message === 'sin endpoint') return 'sin endpoint'
+    throw e
+  }
   if (detalle) detalle.orden = args.join(' ')
-  const r = await lanzar({ args })
   if (c.sinPerfil) return `el perfil «${c.perfil}» ya no existe`
   if (r.codigo) {
     if (clase?.parado?.some(s => r.error.includes(s))) return 'parado'

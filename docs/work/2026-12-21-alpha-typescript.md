@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: completar la guardia de T12 para órdenes con perfil y programas externos. Probar con dobles locales de los programas, nunca con el homelab. En T09 quedan las formas de YAML incorrecto no cubiertas, el proveedor y el emulador propios, y contrastar el inventario de archivo antes de cerrar. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: en T09 quedan las formas de YAML incorrecto no cubiertas, el proveedor y el emulador propios, y contrastar el inventario de archivo antes de cerrar. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -62,7 +62,7 @@ Siguiente: completar la guardia de T12 para órdenes con perfil y programas exte
 - [x] T12c · Estado y parada en modo plano — 55 pruebas de emulador, contextos y lanzador con 317 aserciones; guiones SSH, argumentos, salud, sesión, fallos y archivos restantes. Se bloquea el destino ajeno aun sin contexto, la retirada por enlace y el falso éxito al cerrar el túnel. Pedidos: P2.
 - [x] T12d · Arrancar y vaciar en modo plano — contraste con Go de imagen, túnel, espera agotada, perfil, siembra, contexto y fallos con dobles. Comprobados permisos 0600 y conservación del contexto elegido. Pedidos: P2.
 - [x] T12e · Emulador en la vista 001 — tmux en Go y TypeScript: 28 aserciones de progreso, cuenta actualizada, órdenes ocultando claves, selección, parada y fallo parcial. Pedidos: P2.
-- [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.
+- [x] T12 · Guardia y emulador — 84 pruebas dirigidas y 512 aserciones de contexto, lanzador, conexión y emulador. La sesión y la siembra pasan por la guardia; T15, T20 y T21 deben usarla al añadir cada consumidor (incluido el paso a mano). Pedidos: P2.
 - [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
 - [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.
 

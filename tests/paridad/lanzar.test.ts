@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, watch } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lanzar } from '../../src/lanzar'
@@ -27,6 +27,58 @@ test('cancelar una orden ya iniciada espera a que desaparezca su proceso', async
     aviso.close()
     rmSync(hogar, { recursive: true, force: true })
   }
+})
+
+test('la guardia decide con el perfil de la orden, el contexto y el destino vigentes', () => {
+  const casa = mkdtempSync(join(tmpdir(), 'guardia-'))
+  try {
+    const dir = join(casa, '.config/nubeiro')
+    mkdirSync(dir, { recursive: true })
+    for (const programa of ['aws', 'curl', 'docker', 'ssh', 'scp']) writeFileSync(join(casa, programa), `#!/bin/sh
+case "$*" in
+  'configure get endpoint_url --profile ensayo') echo consulta >> llamadas; read -r url < destino; echo "$url";;
+  *) echo "\${0##*/} $*" >> llamadas;;
+esac
+`, { mode: 0o700 })
+    const prueba = `
+      import { Guardia } from ${JSON.stringify(join(import.meta.dir, '../../src/contextos.ts'))}
+      import { writeFileSync } from 'node:fs'
+      const g = new Guardia([])
+      const orden = async (args, perfil = '', entorno) => {
+        try { await g.lanzar({ args, entorno }, perfil); return 'lanzada' }
+        catch (e) { return e.message }
+      }
+      const ruta = '.config/nubeiro/contextos.yaml'
+      const args = ['aws', 'sts', '--profile', 'ensayo']
+      writeFileSync('destino', 'https://fuera.invalid')
+      writeFileSync(ruta, 'contextos: {local: {proveedor: aws, perfil: ensayo, clase: emulador}}')
+      const estados = [await orden(args), await orden(['aws', 'sts', '--profile=ensayo'])]
+      writeFileSync('destino', 'https://127.0.0.1:9297')
+      estados.push(await orden(args), await orden(['aws', 'sts', '--profile=ensayo']))
+      for (const programa of ['curl', 'ssh', 'scp', 'docker']) estados.push(await orden([programa, 'destino'], 'ensayo'))
+      estados.push(await orden([...args, '--endpoint-url=https://fuera.invalid']), await orden([...args, '--profile', 'aula']))
+      estados.push(await orden(args, 'ensayo', { AWS_ENDPOINT_URL_STS: 'https://fuera.invalid' }))
+      estados.push(await orden(['aws', 'sts', '--profile', 'aula'], 'ensayo'))
+      estados.push(await orden(['aws', 'sts', '--profile', 'aula'], 'aula'), await orden(['curl', 'destino'], 'aula'))
+      const antes = Date.now()
+      Date.now = () => antes + 11000
+      writeFileSync('destino', 'https://fuera.invalid')
+      estados.push(await orden(args))
+      writeFileSync(ruta, 'contextos: [')
+      estados.push(await orden(['aws', 'sts', '--profile', 'aula']))
+      console.log(JSON.stringify(estados))`
+    const p = Bun.spawnSync([process.execPath, '-e', prueba], { cwd: casa, env: { HOME: casa, PATH: casa } })
+    expect(p.stderr.toString()).toBe('')
+    const estados = JSON.parse(p.stdout.toString())
+    expect(estados.slice(0, 2)).toEqual(['sin endpoint', 'sin endpoint'])
+    expect(estados.slice(2, 4)).toEqual(['lanzada', 'lanzada'])
+    for (const [i, programa] of ['curl', 'ssh', 'scp', 'docker'].entries()) expect(estados[i + 4]).toContain(`aquí no se lanza «${programa}»`)
+    expect(estados.slice(8, 12)).not.toContain('lanzada')
+    expect(estados.slice(12)).toEqual(['lanzada', 'lanzada', 'sin endpoint', 'no se pueden leer los contextos; no se lanza nada'])
+    expect(readFileSync(join(casa, 'llamadas'), 'utf8').trim().split('\n')).toEqual([
+      'consulta', 'consulta', 'consulta', 'aws sts --profile ensayo', 'aws sts --profile=ensayo', 'aws sts --profile aula', 'curl destino', 'consulta',
+    ])
+  } finally { rmSync(casa, { recursive: true, force: true }) }
 })
 
 const aws = join(import.meta.dir, '../aws-falso/aws')

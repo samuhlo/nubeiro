@@ -325,10 +325,16 @@ async function arrancar(alla: Remoto, corre: Respuesta, avisos: Avisos, reconstr
   hecho(paso)
   const guardia = new Guardia([c])
   if (propio) for (const s of d.siembra) {
-    if (!await guardia.permite(c.perfil)) sinPerfil('sin endpoint')
-    const r = await ejecutar(ordenPerfil(partir(s.orden), c), undefined, proveedor.entorno)
-    if (r.codigo) throw new FalloEmulador('EMULADOR_SIN_SEMBRAR', 'paso: ' + s.titulo, ocultar(r.razon))
-    hecho({ clave: s.titulo, valor: 'creado', origen: s.origen, orden: r.orden })
+    const args = ordenPerfil(partir(s.orden), c)
+    try {
+      const r = await guardia.lanzar({ args, entorno: proveedor.entorno }, c.perfil)
+      if (r.codigo) throw new Error(r.error.trim() || `salida ${r.codigo} sin mensaje`)
+    } catch (e) {
+      const razon = (e as Error).message
+      if (razon === 'sin endpoint') sinPerfil(razon)
+      throw new FalloEmulador('EMULADOR_SIN_SEMBRAR', 'paso: ' + s.titulo, ocultar(razon))
+    }
+    hecho({ clave: s.titulo, valor: 'creado', origen: s.origen, orden: mostrar(args) })
   }
   const detalle = { cuenta: '', orden: '', motivo: '' }
   const situacion = await sesion(c, guardia, detalle)
