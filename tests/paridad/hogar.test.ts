@@ -39,6 +39,37 @@ for (const caso of ['emulador incompleto', 'equipo y órdenes', 'clave desconoci
   } finally { rmSync(casa, { recursive: true, force: true }) }
 })
 
+test('comprobar conserva la línea y el diagnóstico de YAML roto también en archivos sueltos', () => {
+  const casa = mkdtempSync(join(tmpdir(), 'diagnosticos-'))
+  const ejemplos = {
+    'recetas/repetida/receta': 'receta: repetida\ntitulo: uno\ntitulo: dos',
+    'recetas/comillas/receta': 'receta: comillas\ntitulo: "sin cerrar',
+    'recetas/dos/receta': 'receta: dos\ntitulo: uno: dos',
+    'recetas/tab/receta': 'receta: tab\npasos:\n\t- id: hola',
+    'recetas/lista/receta': 'receta: lista\npasos: [uno, dos',
+    'recetas/calculo/receta': 'receta: calculo\npasos:\n  - calcula:\n      lineas: [{grupo: a, cantidads: 2}]',
+    'recetas/espera/receta': 'receta: espera\npasos:\n  - espera: {minuto: 1}',
+    'recetas/mapa/receta': 'receta: mapa\npasos: {id: uno}',
+    'recetas/valor/receta': 'receta: valor\nvalores:\n  nombre: {titulo: Ejemplo, con espacios}',
+    'recursos/grupo': 'recurso: grupo\nlista: {columna: una}\nver:\n  campos: [{titu: algo}]',
+    'listas/algo': 'lista: algo\nelemento: a',
+    'tarifas/precio': 'tarifa: precio\nconceptos:\n  primero:\n    tramos: [{gb: 1, coste: 0}]',
+    'simulacros/reloj': 'simulacro: reloj\nminutos: 5',
+  }
+  try {
+    for (const [ruta, contenido] of Object.entries(ejemplos)) {
+      const nombre = join(casa, '.config/nubeiro/aws', ruta + '.yaml')
+      mkdirSync(join(nombre, '..'), { recursive: true })
+      writeFileSync(nombre, contenido + '\n')
+    }
+    const args = ['receta', 'comprobar']
+    const base = ejecutar('go9', casa, args)
+    expect(base[0]).toBe(1)
+    for (const ruta of Object.keys(ejemplos)) expect(base[1]).toContain(ruta + '.yaml')
+    expect(ejecutar('nubeiro-ts', casa, args)).toEqual(base)
+  } finally { rmSync(casa, { recursive: true, force: true }) }
+})
+
 test('comprobar separa los errores de lectura, las referencias y los avisos por línea sin lanzar órdenes', () => {
   const hogar = mkdtempSync(join(tmpdir(), 'comprobar '))
   function poner(nombre: string, texto: string) {

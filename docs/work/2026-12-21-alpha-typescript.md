@@ -48,6 +48,7 @@ Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de ar
 - [x] T09c · Prioridad y variantes de las recetas — 21 aserciones contra Go con colisiones, copias rotas, variantes externas, borradores y preferencias de agrupación válidas e inválidas. Pedidos: P2.
 - [x] T09d · Comprobar el catálogo en modo plano — 124 comparaciones de `receta comprobar` con Go y 19 aserciones sobre archivos propios, diagnósticos por línea, ficheros, variantes, recursos, listas, tarifas, simulacros y estreno del hogar. Pedidos: P2.
 - [x] T09e · Comprobar proveedor y emulador propios — 12 contrastes con Go para claves, servicios, clases, programas, equipo, tipos, puertos y campos obligatorios. Pedidos: P2.
+- [x] T09f · Diagnósticos de YAML — 25 pruebas de hogar, 235 aserciones; 13 archivos mal formados contrastados en una pasada con la referencia, incluidos varios errores en el mismo archivo. Pedidos: P2.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
