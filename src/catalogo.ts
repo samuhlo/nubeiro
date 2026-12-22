@@ -9,6 +9,7 @@ import { isMap, LineCounter, parseDocument, visit } from 'yaml'
 export const erroresCatalogo: { ruta: string; razon: string }[] = []
 const proveedor = definicion('proveedor', deSerie)?.dato ?? deSerie
 export const clasesCatalogo = proveedor.contextos?.clases ?? {}
+export const origenPerfiles = proveedor.contextos?.donde ?? deSerie.contextos.donde
 export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string; linea: (...camino: (string | number)[]) => number }>()
 

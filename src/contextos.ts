@@ -4,6 +4,7 @@ import { isIP } from 'node:net'
 import { parse, stringify } from 'yaml'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { configuracion, estado } from './hogar'
+import { clasesCatalogo, origenPerfiles } from './catalogo'
 import { quitarPerfil } from './quitar-perfil'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { hogar } from './opciones'
@@ -46,9 +47,26 @@ export interface Contexto extends Guardado {
 }
 
 const datos = proveedor.contextos
-export const clases: Record<string, Clase> = datos.clases
 const ruta = join(configuracion, 'contextos.yaml')
 export const si = (valor: unknown) => ['sí', 'si', 's', 'true', 'yes'].includes(String(valor).trim().toLowerCase())
+
+export const clases: Record<string, Clase> = clasesDeContexto()
+
+function clasesDeContexto(): Record<string, Clase> {
+  const base: Record<string, Clase> = datos.clases
+  const protegida = Object.values(base).find(c => si(c.emulador))!
+  const clases = new Map(Object.entries(base))
+  for (const [nombre, propia] of Object.entries(clasesCatalogo as Record<string, Clase>)) {
+    if (!propia || typeof propia !== 'object') continue
+    const anterior = clases.get(nombre)
+    if (si(anterior?.emulador) || si(propia.emulador)) {
+      clases.set(nombre, protegida)
+      continue
+    }
+    clases.set(nombre, { ...anterior, temporal: propia.temporal, dura: propia.dura, como: propia.como })
+  }
+  return Object.fromEntries(clases)
+}
 
 export function archivo(): Archivo {
   if (!existsSync(ruta)) return {}
@@ -176,7 +194,7 @@ export async function listar(a: Archivo, region: string) {
   function resolver(nombre: string, g: Guardado): Contexto {
     const d = info.get(g.perfil)
     const clase = g.clase || (d?.sso ? 'sso' : 'perfil')
-    return { ...g, nombre, clase, region: g.region || d?.region || region, origenRegion: g.region ? 'contextos' : d?.region ? datos.donde : 'perfil', origen: d ? datos.donde : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal) }
+    return { ...g, nombre, clase, region: g.region || d?.region || region, origenRegion: g.region ? 'contextos' : d?.region ? origenPerfiles : 'perfil', origen: d ? origenPerfiles : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal) }
   }
   const cs = guardados.map(([nombre, g]) => resolver(nombre, g))
   for (const perfil of perfiles) if (!guardados.some(([, g]) => g.perfil === perfil)) cs.push(resolver(perfil, { perfil, proveedor: proveedor.proveedor }))
@@ -249,7 +267,7 @@ export function retirar(a: Archivo, c: Contexto, cs: Contexto[], actual?: Contex
   else {
     const tocados = quitarPerfil(datos.quitar, c.perfil, c.esTemporal)
     if (tocados.length) filas.push(['[ok]', 'perfil', `${c.perfil} · borrado`, tocados.join(', ')])
-    else filas.push(['[--]', 'perfil', `${c.perfil} · no estaba en ${datos.donde}`])
+    else filas.push(['[--]', 'perfil', `${c.perfil} · no estaba en ${origenPerfiles}`])
   }
   if (a.actual === c.nombre) delete a.actual
   delete a.contextos?.[c.nombre]

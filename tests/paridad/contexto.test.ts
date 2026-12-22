@@ -3,13 +3,17 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-function ensayar(programa: string, archivo: string, falla = '', endpoint?: string, vista = false, entorno: Record<string, string> = {}) {
+function ensayar(programa: string, archivo: string, falla = '', endpoint?: string, vista = false, entorno: Record<string, string> = {}, proveedor?: string) {
   const hogar = mkdtempSync(join(tmpdir(), 'contextos '))
   const dir = join(hogar, '.config/nubeiro')
   try {
     mkdirSync(dir, { recursive: true })
     const ruta = join(dir, 'contextos.yaml')
     if (archivo) writeFileSync(ruta, archivo)
+    if (proveedor) {
+      mkdirSync(join(dir, 'aws'))
+      writeFileSync(join(dir, 'aws/proveedor.yaml'), proveedor)
+    }
     symlinkSync(Bun.which('python3')!, join(hogar, 'python3'))
     const falso = join(process.cwd(), 'tests/aws-falso/aws')
     if (endpoint === undefined) symlinkSync(falso, join(hogar, 'aws'))
@@ -127,6 +131,16 @@ for (const codigo of [0, 1]) test(`un listado vacío con salida ${codigo} nunca 
 })
 
 const lab = 'actual: curso\ncontextos:\n  curso: { proveedor: aws, perfil: academy, clase: learner lab, region: us-west-2, real: sí }\n'
+const original = readFileSync(join(import.meta.dir, '../../catalogo/aws/proveedor.yaml'), 'utf8')
+for (const vista of [false, true]) test(`el proveedor propio decide la clase y el origen de los perfiles, vista: ${vista}`, () => {
+  const propio = original.replace('temporal: sí', 'temporal: no').replace('donde: ~/.aws', 'donde: perfiles locales')
+  const base = ensayar('go9', lab, '', undefined, vista, {}, propio)
+  expect(base.codigo).toBe(0)
+  expect(base.salida).toContain('perfiles locales')
+  expect(base.salida).not.toContain('temporal')
+  expect(ensayar('nubeiro-ts', lab, '', undefined, vista, {}, propio)).toEqual(base)
+})
+
 test('vista 001: contexto actual, temporales, cuenta corta, emulador disponible y órdenes', () => {
   for (const datos of ['', lab]) {
     const referencia = ensayar('go9', datos, '', undefined, true)
@@ -140,6 +154,22 @@ test('vista 001: contexto actual, temporales, cuenta corta, emulador disponible 
 })
 
 const emulador = 'contextos:\n  local: { proveedor: aws, perfil: academy, clase: emulador, region: us-east-1 }\n'
+test('una clase propia de emulador hereda el bloqueo y no puede dar por local otro destino', () => {
+  const propio = original.replace('    emulador:\n', '    copia:\n      emulador: sí\n      endpoint: aws configure get region --profile {perfil}\n    emulador:\n')
+  const r = ensayar('nubeiro-ts', emulador.replace('clase: emulador', 'clase: copia'), '', 'https://fuera.invalid', false, {}, propio)
+  expect(r.ordenes).toContain('get endpoint_url')
+  expect(r.ordenes).not.toContain('sts')
+  expect(r.salida).toContain('sin endpoint')
+})
+
+test('un proveedor propio no puede desactivar la guardia ni sustituir la consulta de destino', () => {
+  for (const propio of [original.replace('emulador: sí', 'emulador: no'), original.replace('get endpoint_url', 'get region')]) {
+    const r = ensayar('nubeiro-ts', emulador, '', 'https://fuera.invalid', false, {}, propio)
+    expect(r.ordenes).not.toContain('sts')
+    expect(r.salida).toContain('sin endpoint')
+  }
+})
+
 for (const [nombre, destino, entorno] of [
   ['ignorar la configuración', 'https://127.0.0.1:9297', { AWS_IGNORE_CONFIGURED_ENDPOINT_URLS: 'true' }],
   ['endpoint global', 'https://127.0.0.1:9297', { AWS_ENDPOINT_URL: 'https://example.org' }],
