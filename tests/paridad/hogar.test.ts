@@ -76,6 +76,15 @@ test('las dos versiones comparten el perfil XDG sin tapar identidades ni perder 
     expect(ejecutarEn('go9', 'identidad', 'guardar', 'curso', '--alumno', 'ana')[0]).toBe(0)
     const antes = readFileSync(archivo, 'utf8')
     for (const args of [
+      ['--identidad', 'curso', 'opciones', 'alumno'], ['opciones', '--identidad=curso', 'identidad', '--json'],
+      ['opciones', 'alumno', '-identidad=curso', '-identidad', 'casa'], ['opciones', 'alumno'],
+    ]) {
+      const referencia = ejecutarEn('go9', ...args)
+      expect(referencia[0]).toBe(0)
+      expect(ejecutarEn('nubeiro-ts', ...args)).toEqual(referencia)
+      expect(readFileSync(archivo, 'utf8')).toBe(antes)
+    }
+    for (const args of [
       ['opciones', 'defecto.disco', '--quitar'], ['opciones', 'defecto.disco', 'grande'],
       ['opciones', 'alumno', 'curso'], ['opciones', 'region', '--mal'], ['opciones', 'alumno', '--quitar'],
       ['opciones', 'etiquetas.Equipo', '--renombrar', 'Otra'], ['identidad', 'guardar', 'otro', '--alumno', 'no vale'],

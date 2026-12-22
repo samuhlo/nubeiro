@@ -1,7 +1,29 @@
 import ayuda from './ayuda.txt' with { type: 'text' }
 import version from '../VERSION' with { type: 'text' }
 
-const opciones = Bun.argv.slice(2)
+import { separarIdentidad } from './argumentos'
+import { fallo } from './plano'
+
+const { args: opciones, identidad: temporal } = separarIdentidad(Bun.argv.slice(2))
+if (temporal === undefined) {
+  fallo('OPCION_NO_VALE', 'di cuál: --identidad <nombre>')
+  process.exit(2)
+}
+if (temporal) {
+  const { hogar } = await import('./opciones')
+  const { prepararHogar } = await import('./configuracion')
+  try {
+    prepararHogar()
+    const { nombres } = hogar()
+    if (!nombres.includes(temporal)) {
+      fallo('IDENTIDAD_DESCONOCIDA', `no hay ninguna identidad «${temporal}»; están ${nombres.join(', ')}`, `identidad: ${temporal}`)
+      process.exit(2)
+    }
+  } catch (error) {
+    fallo('HOGAR_ROTO', error instanceof Error ? error.message : String(error), '', 1)
+    process.exit(1)
+  }
+}
 const [orden, ...args] = opciones
 const cabecera = `nubeiro ${version.trim()}`
 
@@ -38,10 +60,9 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     break
   case 'opciones': case 'identidad': {
     const { identidad, ordenOpciones } = await import('./opciones')
-    const { fallo } = await import('./plano')
-    const ejecutar = orden === 'identidad' ? identidad : ordenOpciones
     try {
-      ejecutar(args.filter(a => a !== '--json'), args.includes('--json'))
+      if (orden === 'identidad') identidad(args)
+      else ordenOpciones(args, temporal)
     } catch (error) {
       fallo('HOGAR_ROTO', error instanceof Error ? error.message : String(error), '', 1)
     }
