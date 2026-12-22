@@ -68,6 +68,11 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     }
     break
   }
+  case 'contexto': {
+    const { contexto } = await import('./contextos')
+    await contexto(args)
+    break
+  }
   case 'receta': {
     if (!args.length) fallo('FALTA_RECETA', 'di qué receta: nubeiro receta <nombre>, o nubeiro receta comprobar')
     else if (args[0] === 'leer') {

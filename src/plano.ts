@@ -7,6 +7,11 @@ export function json(dato: unknown) {
   console.log(JSON.stringify(dato).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')))
 }
 
+export function escribir(filas: [string, string, string, string?][]) {
+  const ancho = Math.max(0, ...filas.map(([, , valor, origen]) => origen ? Bun.stringWidth(valor) : 0))
+  tabla(filas.map(([marca, clave, valor, origen]) => [marca, clave, origen ? valor + ' '.repeat(ancho + 3 - Bun.stringWidth(valor)) + `[${origen}]` : valor]))
+}
+
 export function tabla(filas: string[][], ignorarTitulos = false) {
   const anchos: number[] = []
   for (const fila of filas) if (!ignorarTitulos || fila.length > 1) fila.forEach((s, i) => { anchos[i] = Math.max(anchos[i] ?? 0, Bun.stringWidth(s)) })

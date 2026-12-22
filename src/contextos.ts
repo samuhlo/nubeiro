@@ -1,0 +1,265 @@
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { isIP } from 'node:net'
+import { parse, stringify } from 'yaml'
+import proveedor from '../catalogo/aws/proveedor.yaml'
+import { configuracion, estado } from './hogar'
+import { quitarPerfil } from './quitar-perfil'
+import { guardarPrivado, prepararHogar } from './configuracion'
+import { hogar } from './opciones'
+import { lanzar } from './lanzar'
+import { escribir, fallo, tabla } from './plano'
+
+interface Guardado {
+  perfil: string
+  proveedor: string
+  region?: string
+  clase?: string
+  temporal?: string | boolean
+  real?: string | boolean
+  endpoint?: string
+  conectado?: string
+  cuenta?: string
+}
+interface Archivo { actual?: string; contextos?: Record<string, Guardado> }
+interface Clase {
+  emulador?: string
+  temporal?: string
+  endpoint?: string
+  parado?: string[]
+  de_otro?: string[]
+  dura?: string
+}
+interface Contexto extends Guardado {
+  nombre: string
+  region: string
+  clase: string
+  origen: string
+  sinPerfil: boolean
+  esTemporal: boolean
+}
+
+const datos = proveedor.contextos
+const clases: Record<string, Clase> = datos.clases
+const ruta = join(configuracion, 'contextos.yaml')
+const si = (valor: unknown) => ['sí', 'si', 's', 'true', 'yes'].includes(String(valor).trim().toLowerCase())
+
+function archivo(): Archivo {
+  if (!existsSync(ruta)) return {}
+  if (!lstatSync(ruta).isFile()) throw new Error('archivo de contextos no válido')
+  const a = parse(readFileSync(ruta, 'utf8'), { maxAliasCount: 0 }) ?? {}
+  if (typeof a !== 'object' || Object.keys(a).some(k => k !== 'contextos' && k !== 'actual')) throw new Error(`${ruta}: archivo de contextos no válido`)
+  if (Array.isArray(a) || (a.contextos && (typeof a.contextos !== 'object' || Array.isArray(a.contextos)))) throw new Error('mapa de contextos no válido')
+  for (const c of Object.values(a.contextos ?? {}) as Guardado[]) {
+    if (Object.keys(c).some(k => !['perfil', 'proveedor', 'clase', 'region', 'real', 'temporal', 'endpoint', 'conectado', 'cuenta'].includes(k))) throw new Error('clave de contexto no válida')
+    for (const marca of [c.real, c.temporal]) if (marca != null && !si(marca) && !['no', 'n', 'false'].includes(String(marca).toLowerCase())) throw new Error('marca de contexto no válida')
+    if (!c || typeof c.perfil !== 'string' || !c.perfil || typeof c.proveedor !== 'string' || c.perfil.startsWith('-')) throw new Error(`${ruta}: perfil no válido`)
+  }
+  return a
+}
+
+function guardar(a: Archivo) {
+  const cabecera = '# contextos de nubeiro: lo que nubeiro sabe de cada perfil además de lo que\n# guarda el programa de la nube. Aquí no hay credenciales.\n'
+  const entradas = Object.entries(a.contextos ?? {}).sort(([x], [y]) => Buffer.compare(Buffer.from(x), Buffer.from(y)))
+  const contextos = Object.fromEntries(entradas.map(([nombre, g]) => [nombre, {
+    proveedor: g.proveedor, perfil: g.perfil, region: g.region || undefined, clase: g.clase || undefined,
+    real: si(g.real) ? 'sí' : 'no', endpoint: g.endpoint || undefined, conectado: g.conectado || undefined,
+    cuenta: g.cuenta ? String(g.cuenta) : undefined, temporal: g.temporal == null ? undefined : si(g.temporal) ? 'sí' : 'no',
+  }]))
+  const texto = stringify({ actual: a.actual || undefined, contextos: entradas.length ? contextos : undefined }, { lineWidth: 0 })
+  guardarPrivado(ruta, cabecera + texto)
+}
+
+function local(direccion: string) {
+  if (!/^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?(?:\/|$)/.test(direccion)) return false
+  try {
+    const host = new URL(direccion).hostname
+    return host === 'localhost' || host === '[::1]' || (isIP(host) === 4 && host.startsWith('127.'))
+  } catch { return false }
+}
+
+async function lineas(orden: string, perfil = '') {
+  const args = orden.split(/\s+/).map(s => s === '{perfil}' ? perfil : s)
+  const r = await lanzar({ args })
+  if (r.codigo && orden === datos.perfiles) throw new Error('no se pueden listar los perfiles')
+  return r.codigo ? [] : r.salida.split('\n').map(l => l.trim()).filter(Boolean)
+}
+
+class Guardia {
+  private comprobados = new Map<string, number>()
+  constructor(private guardados: Guardado[]) {}
+
+  async permite(perfil: string) {
+    const clase = this.guardados.find(c => c.perfil === perfil && si(clases[c.clase ?? '']?.emulador))
+    if (!clase) return true
+    const orden = clases[clase.clase!].endpoint
+    if (!orden || process.env.AWS_ENDPOINT_URL || Object.keys(process.env).some(k => k.startsWith('AWS_ENDPOINT_URL_'))) return false
+    if (Date.now() - (this.comprobados.get(perfil) ?? 0) < 10_000) return true
+    const [destino] = await lineas(orden, perfil)
+    if (!destino || !local(destino)) return false
+    this.comprobados.set(perfil, Date.now())
+    return true
+  }
+}
+
+async function listar(a: Archivo, region: string) {
+  if (!Bun.which(proveedor.programa)) throw new Error(`${proveedor.proveedor}: no se pueden listar los perfiles: ${proveedor.programa}: programa no encontrado`)
+  const guardados = Object.entries(a.contextos ?? {}).filter(([, g]) => g.proveedor === proveedor.proveedor)
+  const guardia = new Guardia(guardados.map(([, g]) => g))
+  const perfiles = await lineas(datos.perfiles)
+  const info = new Map<string, { region?: string; sso: boolean }>()
+  await Promise.all(perfiles.map(async perfil => {
+    if (perfil.startsWith('-')) throw new Error('perfil no válido')
+    async function consultar(orden: string) {
+      if (!orden || !await guardia.permite(perfil)) return
+      return (await lineas(orden, perfil))[0]
+    }
+    const r = await consultar(datos.region)
+    let sso = false
+    for (const orden of datos.sso) if (await consultar(orden)) { sso = true; break }
+    info.set(perfil, { region: r, sso })
+  }))
+  function resolver(nombre: string, g: Guardado): Contexto {
+    const d = info.get(g.perfil)
+    const clase = g.clase || (d?.sso ? 'sso' : 'perfil')
+    return { ...g, nombre, clase, region: g.region || d?.region || region, origen: d ? datos.donde : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal) }
+  }
+  const cs = guardados.map(([nombre, g]) => resolver(nombre, g))
+  for (const perfil of perfiles) if (!guardados.some(([, g]) => g.perfil === perfil)) cs.push(resolver(perfil, { perfil, proveedor: proveedor.proveedor }))
+  cs.sort((a, b) => Buffer.compare(Buffer.from(a.nombre), Buffer.from(b.nombre)))
+  const actual = cs.find(c => c.nombre === a.actual) ?? cs[0]
+  return { cs, actual, guardia }
+}
+
+async function sesion(c: Contexto, guardia: Guardia) {
+  const clase = clases[c.clase]
+  if (!await guardia.permite(c.perfil)) return 'sin endpoint'
+  const { anade, errores, quien_soy } = proveedor
+  const args = [...quien_soy.orden.split(/\s+/), ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
+  const r = await lanzar({ args })
+  if (c.sinPerfil) return `el perfil «${c.perfil}» ya no existe`
+  if (r.codigo) {
+    if (clase?.parado?.some(s => r.error.includes(s))) return 'parado'
+    if (clase?.de_otro?.some(s => r.error.includes(s))) return 'perfil de otro arranque'
+    const codigo = r.error.match(new RegExp(errores.forma))?.[1] ?? errores.textos.find((t: { contiene: string }) => r.error.includes(t.contiene))?.codigo
+    if (errores.caducada.includes(codigo)) return 'sesión caducada'
+    if (errores.sin_conectar.includes(codigo)) return 'sin conectar'
+    return 'desconocido'
+  }
+  if (si(clase?.emulador)) return 'en marcha'
+  if (c.conectado && clase?.dura?.endsWith('h')) {
+    const minutos = Math.floor((Date.parse(c.conectado) - Date.now()) / 60000 + Number(clase.dura.slice(0, -1)) * 60)
+    if (minutos > 0) return 'conectado · ' + [minutos >= 60 ? `${Math.floor(minutos / 60)} h` : '', minutos % 60 ? `${minutos % 60} min` : ''].filter(Boolean).join(' ')
+  }
+  return 'conectado'
+}
+
+function sinLimpiar(nombre: string) {
+  const dir = join(estado, 'ejecuciones')
+  const numeros: string[] = []
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory() || !/^\d+$/.test(e.name)) continue
+    try {
+      const ej = JSON.parse(readFileSync(join(dir, e.name, 'ejecucion.json'), 'utf8'))
+      if (ej.contexto === nombre && !['limpiada', 'sin empezar'].includes(ej.estado)) numeros.push(ej.numero)
+    } catch { continue }
+  }
+  return numeros.sort()
+}
+
+function resumen(c: Contexto) {
+  return `${c.nombre} · ${c.region}` + (si(c.real) ? ' · real' : '') + (c.esTemporal ? ' · temporal' : '')
+}
+
+function retirar(a: Archivo, c: Contexto, cs: Contexto[], actual?: Contexto) {
+  const otro = Object.entries(a.contextos ?? {}).find(([nombre, g]) => nombre !== c.nombre && g.proveedor === c.proveedor && g.perfil === c.perfil)
+  const pendientes = sinLimpiar(c.nombre)
+  const filas: [string, string, string, string?][] = []
+  if (otro) filas.push(['[--]', 'perfil', `${c.perfil} · se queda: lo usa «${otro[0]}»`])
+  else {
+    try {
+      const tocados = quitarPerfil(datos.quitar, c.perfil, c.esTemporal)
+      if (tocados.length) filas.push(['[ok]', 'perfil', `${c.perfil} · borrado`, tocados.join(', ')])
+      else filas.push(['[--]', 'perfil', `${c.perfil} · no estaba en ${datos.donde}`])
+    } catch (e) { return fallo('PERFIL_NO_SE_BORRA', (e as Error).message, `perfil: ${c.perfil}`, 1) }
+  }
+  if (a.actual === c.nombre) delete a.actual
+  delete a.contextos?.[c.nombre]
+  guardar(a)
+  filas.push(['[ok]', 'contexto', `${c.nombre} · quitado`, 'contextos'])
+  if (pendientes.length) filas.push(['[--]', 'sin limpiar', `${pendientes.join(', ')}: lo que crearon sigue en la cuenta`])
+  if (actual === c) {
+    const siguiente = cs.find(v => v.nombre !== c.nombre)
+    filas.push(['[--]', 'ahora', siguiente ? `${resumen(siguiente)}: elige otro con nubeiro contexto <nombre>` : 'ninguno: conecta uno con nubeiro conectar <nombre>'])
+  }
+  console.log('nubeiro · contexto · quitar')
+  escribir(filas)
+}
+
+export async function contexto(args: string[]) {
+  const nombres: string[] = []
+  const cambios = new Map<string, string>()
+  for (let i = 0; i < args.length; i++) {
+    const opcion = args[i].match(/^--?([^=]+)(?:=(.*))?$/)
+    if (!opcion) { nombres.push(args[i]); continue }
+    const [, clave, valor] = opcion
+    if (!['real', 'region', 'temporal'].includes(clave)) return fallo('OPCION_NO_VALE', `flag provided but not defined: -${clave}`)
+    const dato = valor ?? args[++i]
+    if (dato === undefined) return fallo('OPCION_NO_VALE', `flag needs an argument: -${clave}`)
+    if (dato) cambios.set(clave, dato)
+  }
+  for (const clave of ['real', 'temporal']) {
+    const valor = cambios.get(clave)
+    if (valor && !si(valor) && !['no', 'n', 'false'].includes(valor.trim().toLowerCase())) return fallo('OPCION_NO_VALE', `«${valor}» no es sí ni no`, `opción: --${clave}`)
+  }
+  if (!nombres.length && cambios.size) return fallo('OPCION_NO_VALE', 'di qué contexto: nubeiro contexto <nombre> …', 'opción: --real/--temporal/--region')
+  let region: string
+  try {
+    prepararHogar()
+    region = hogar().perfil.region ?? ''
+  } catch (e) { return fallo('HOGAR_ROTO', (e as Error).message, '', 1) }
+  try {
+    const a = archivo()
+    const { cs, actual, guardia } = await listar(a, region)
+    if (nombres.length) {
+      const quitar = nombres[0] === 'quitar' && !cambios.size && nombres.length === 2
+      const nombre = nombres[quitar ? 1 : 0]
+      const c = cs.find(c => c.nombre === nombre)
+      if (!c && !quitar && nombre === 'quitar' && !cambios.size) return fallo('FALTA_CONTEXTO', 'di cuál: nubeiro contexto quitar <nombre>')
+      if (!c) return fallo('CONTEXTO_NO_EXISTE', `no hay ningún contexto «${nombre}»; mira «nubeiro contexto»`, `contexto: ${nombre}`, 1)
+      if (quitar) {
+        if (si(clases[c.clase]?.emulador)) return fallo('CONTEXTO_FIJO', 'es el emulador y no se quita: se para con nubeiro emulador parar', `contexto: ${nombre}`, 1)
+        if (!c.esTemporal && !c.sinPerfil) return fallo('CONTEXTO_FIJO', `es fijo (${c.clase}) y no se quita; si es de usar y tirar, dilo antes: nubeiro contexto ${nombre} --temporal sí`, `contexto: ${nombre}`, 1)
+        return retirar(a, c, cs, actual)
+      }
+      a.actual = nombre
+      if (cambios.size) {
+        c.real = cambios.get('real') ?? c.real
+        c.temporal = cambios.get('temporal') ?? c.temporal
+        c.region = cambios.get('region') ?? c.region
+        if (c.temporal != null) c.esTemporal = si(c.temporal)
+        a.contextos = { ...a.contextos, [nombre]: c }
+      }
+      guardar(a)
+      console.log('nubeiro · contexto · ' + resumen(c))
+      return
+    }
+    const estados = await Promise.all(cs.map(c => sesion(c, guardia)))
+    const filas: string[][] = []
+    for (const temporal of [false, true]) {
+      if (!cs.some(c => c.esTemporal === temporal)) continue
+      filas.push([temporal ? 'temporales' : 'fijos'])
+      cs.forEach((c, i) => {
+        if (c.esTemporal !== temporal) return
+        const resumen = `${c.clase} · ${c.region}` + (si(c.real) ? ' · real' : '')
+        filas.push([(c === actual ? '▸ ' : '  ') + c.nombre, resumen, estados[i], `[${c.origen}]`])
+      })
+    }
+    console.log('nubeiro · contexto')
+    tabla(filas, true)
+  } catch (e) {
+    const noInstalado = `${proveedor.proveedor}: no se pueden listar los perfiles: ${proveedor.programa}: programa no encontrado`
+    const razon = e instanceof Error && [noInstalado, 'no se pueden listar los perfiles'].includes(e.message) ? e.message : 'no se pudieron leer los contextos'
+    fallo('CONTEXTOS_ROTOS', razon, '', 1)
+  }
+}

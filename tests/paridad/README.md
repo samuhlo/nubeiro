@@ -34,6 +34,8 @@ Repetir con `--trim` en cada plataforma. La consulta ejecuta el doble por ruta a
 
 `fase-b.test.ts` compara el documento de `receta leer` para cada carpeta de recetas y cada pieza YAML de serie, incluida la expansión de sus pasos. En tmux se abre la vista 008 con `l`, se recorren sus páginas y se vuelve a la lista. Con `aws` ausente se contrasta el aviso; con el doble se prueba la lectura, no el estado del contexto ni las acciones de editar, exportar o ejecutar.
 
+`contexto.test.ts` usa exclusivamente perfiles de prueba en hogares desechables y `tests/aws-falso`. Compara las órdenes de consulta, sesiones, selección en ambas direcciones, enlaces, permisos y retirada de perfiles compartidos. No uses `contexto quitar` con perfiles reales. **Diferencia de seguridad:** si falla `configure list-profiles`, Go alpha.9 puede considerar desaparecido un perfil fijo y borrar su sección. TypeScript rechaza la operación; tampoco borra la sección de un perfil fijo si el listado tiene éxito pero sale vacío. La referencia publicada no se ha modificado.
+
 ## Inventario de contratos
 
 Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:

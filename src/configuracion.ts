@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { isMap, isScalar, parseDocument, type ParsedNode } from 'yaml'
@@ -120,9 +120,14 @@ export function cambiar(archivo: Archivo, cambios: Cambio[]) {
   documento(datos)
   if (datos === anterior) return
   mkdirSync(configuracion, { recursive: true, mode: 0o700 })
+  guardarPrivado(ruta, datos)
+}
+
+export function guardarPrivado(ruta: string, datos: string | Uint8Array, permisos = 0o600) {
   const temporal = ruta + '.' + crypto.randomUUID()
   try {
     writeFileSync(temporal, datos, { flag: 'wx', mode: 0o600 })
+    if (permisos !== 0o600) chmodSync(temporal, permisos)
     renameSync(temporal, ruta)
   } finally { rmSync(temporal, { force: true }) }
 }

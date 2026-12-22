@@ -52,6 +52,7 @@ Siguiente: completar la validación del catálogo en T09 (`receta comprobar`, er
 - [x] T10c · Selección por orden y sintaxis de opciones e identidad — 85 pruebas de paridad, incluidas 16 combinaciones adicionales y cuatro consultas sobre el mismo perfil sin persistir la selección. Pedidos: P2.
 - [x] T10d · Opciones de IA en modo plano — 67 aserciones con Go y programas simulados: lista fija, filtro, ambigüedad, sesión, errores sin escritura, preferencias compatibles y motor propio. Quedan en T24 la interfaz de IA y la validación completa de motores propios. Pedidos: P2.
 - [x] T10 · Opciones e identidades — comparación directa de la vista 015 y recorrido en tmux en ambos ejecutables: edición, rechazo, cancelación, lista de elecciones, alta, cambio de nombre y doble confirmación. T10a–d cubren perfil y preferencias. Pedidos: P2.
+- [x] T11a · Consultar, elegir y quitar contextos en modo plano — pruebas con AWS falso, intercambio Go ↔ TypeScript, permisos, perfil compartido y rechazo de borrado de un perfil fijo aunque falle o salga vacía la lista. Pedidos: P2.
 - [ ] T11 · Contextos — listar, conectar y quitar solo temporales, comprobar confirmaciones, región, perfiles ajenos intactos y ausencia de secretos en errores. Pedidos: P2. Blocked by: T10.
 - [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.
 - [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
@@ -91,6 +92,8 @@ Siguiente: completar la validación del catálogo en T09 (`receta comprobar`, er
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-22 · T11a: reproducido en hogares desechables que Go alpha.9 borra la sección de un perfil fijo si `aws configure list-profiles` falla. TypeScript debe rechazarlo; también comprueba que no quede la sección si el listado está vacío. Diferencia de seguridad explícita para T32 y T37: no igualar el borrado ni cambiar el tag. Queda pendiente el dictamen de paridad.
 
 2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
 
