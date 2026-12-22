@@ -44,7 +44,9 @@ La vista 001 se contrasta con `-vista contexto` en los dos grupos y con el emula
 
 Para el emulador, `contexto.test.ts` contrasta IPv4, IPv6 y `localhost`. Comprueba además que ni un alias del mismo perfil pueda consultar la cuenta si la dirección es ambigua, el perfil devuelve dos destinos o el entorno de AWS CLI sustituye o ignora el destino configurado. Son rechazos de seguridad de TypeScript, no una garantía de la alpha Go.
 
-`emulador.test.ts` contrasta los planes `--en-seco` con la referencia, incluidos el túnel, el perfil, las claves ocultas y la siembra. En el PATH solo hay dobles que delatan si se lanzan. Sin `--en-seco`, el ejecutable parcial comprueba si faltan programas pero todavía no gestiona el emulador.
+`emulador.test.ts` contrasta los planes `--en-seco` con la referencia, incluidos el túnel, el perfil, las claves ocultas y la siembra. En seco, los dobles del PATH delatan cualquier lanzamiento. Para `estado` y `parar` se comparan los argumentos, el guion enviado a ssh, la consulta de salud en loopback, la sesión, los fallos y los archivos que quedan en un hogar temporal. No se ejecutan los guiones recibidos ni se conecta con el homelab. Fuera de las pruebas, el ejecutable parcial ya puede consultar y parar el emulador; `arrancar` y `vaciar` solo admiten el plan en seco.
+
+Diferencias de seguridad con Go: `estado` comprueba el destino incluso antes de guardar el contexto y aísla la consulta local de salud de proxies y preferencias de curl. `parar` rechaza la retirada de archivos a través de una carpeta enlazada y avisa si falla el cierre del túnel en vez de darlo por cerrado.
 
 ## Inventario de contratos
 

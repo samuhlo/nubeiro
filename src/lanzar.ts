@@ -1,14 +1,15 @@
 interface Peticion {
   args: string[]
+  entrada?: string
   entorno?: Record<string, string>
 }
 
-export async function lanzar({ args, entorno }: Peticion, señal?: AbortSignal) {
+export async function lanzar({ args, entorno, entrada }: Peticion, señal?: AbortSignal) {
   if (!args.length) throw new Error('petición sin programa')
   señal?.throwIfAborted()
   const proceso = Bun.spawn(args, {
     env: { ...process.env, ...entorno },
-    stdin: 'ignore',
+    stdin: entrada === undefined ? 'ignore' : Buffer.from(entrada),
     stdout: 'pipe',
     stderr: 'pipe',
   })

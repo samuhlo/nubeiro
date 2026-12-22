@@ -90,7 +90,7 @@ async function lineas(orden: string, perfil = '') {
   return r.codigo ? [] : r.salida.split('\n').map(l => l.trim()).filter(Boolean)
 }
 
-class Guardia {
+export class Guardia {
   private comprobados = new Map<string, number>()
   constructor(private guardados: Guardado[]) {}
 
@@ -143,7 +143,7 @@ export function ordenPerfil(orden: string | string[], c: Pick<Contexto, 'perfil'
   return [...args, ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
 }
 
-export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: string; orden: string }) {
+export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: string; orden: string; motivo?: string }) {
   const clase = clases[c.clase]
   if (!await guardia.permite(c.perfil)) return 'sin endpoint'
   const { errores, quien_soy } = proveedor
@@ -156,7 +156,8 @@ export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: 
     if (clase?.de_otro?.some(s => r.error.includes(s))) return 'perfil de otro arranque'
     const codigo = r.error.match(new RegExp(errores.forma))?.[1] ?? errores.textos.find((t: { contiene: string }) => r.error.includes(t.contiene))?.codigo
     if (errores.caducada.includes(codigo)) return 'sesión caducada'
-    if (errores.sin_conectar.includes(codigo)) return 'sin conectar'
+    if (errores.sin_conectar.includes(codigo)) return si(clase?.emulador) ? 'perfil de otro arranque' : 'sin conectar'
+    if (detalle) detalle.motivo = r.error.trim().split('\n').at(-1)
     return 'desconocido'
   }
   if (detalle) {
