@@ -62,7 +62,7 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     const { identidad, ordenOpciones } = await import('./opciones')
     try {
       if (orden === 'identidad') identidad(args)
-      else ordenOpciones(args, temporal)
+      else await ordenOpciones(args, temporal)
     } catch (error) {
       fallo('HOGAR_ROTO', error instanceof Error ? error.message : String(error), '', 1)
     }

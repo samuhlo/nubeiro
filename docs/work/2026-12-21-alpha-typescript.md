@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: completar T10 (vista 015 y opciones de IA; propagar la selección por orden a cada consumidor nuevo). Completar los datos de las vistas desde T09–T14 y cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: completar T10 (vista 015; propagar la selección por orden a cada consumidor nuevo). Completar los datos de las vistas desde T09–T14 y cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -48,6 +48,7 @@ Siguiente: completar T10 (vista 015 y opciones de IA; propagar la selección por
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
 - [x] T10c · Selección por orden y sintaxis de opciones e identidad — 85 pruebas de paridad, incluidas 16 combinaciones adicionales y cuatro consultas sobre el mismo perfil sin persistir la selección. Pedidos: P2.
+- [x] T10d · Opciones de IA en modo plano — 67 aserciones con Go y programas simulados: lista fija, filtro, ambigüedad, sesión, errores sin escritura, preferencias compatibles y motor propio. Quedan en T24 la interfaz de IA y la validación completa de motores propios. Pedidos: P2.
 - [ ] T10 · Opciones e identidades — cambiar una clave sin reescribir las demás, conservar comentarios, selección, hogares alternativos y permisos, y releer en Go. Pedidos: P2. Blocked by: T08.
 - [ ] T11 · Contextos — listar, conectar y quitar solo temporales, comprobar confirmaciones, región, perfiles ajenos intactos y ausencia de secretos en errores. Pedidos: P2. Blocked by: T10.
 - [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.

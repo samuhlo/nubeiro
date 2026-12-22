@@ -90,7 +90,7 @@ function errorAlumno(dato: string, h: ReturnType<typeof hogar>) {
   }
 }
 
-export function ordenOpciones(args: string[], temporal = '') {
+export async function ordenOpciones(args: string[], temporal = '') {
   const uso = () => fallo('OPCION_NO_VALE', 'nubeiro opciones [<clave> [<dato>|--quitar|--renombrar <nombre>]] [--json]')
   const entrada = argumentos(args, ['json', 'quitar'], ['renombrar'])
   if (!entrada || entrada.sueltos.length > 2) return uso()
@@ -141,13 +141,17 @@ export function ordenOpciones(args: string[], temporal = '') {
     if (razon) return error(razon)
   }
   if (clave === 'region' && !/^[a-z0-9-]+$/.test(dato)) return error('una región se escribe como us-east-1')
-  if (grupo === 'ia') return error('el motor de ia requiere validación antes de guardarlo')
   if (grupo === 'patrones' && !dato.trim()) return error('un patrón no puede quedar vacío')
   if (grupo === 'patrones' && dato.split('{').length !== dato.split('}').length) return error('hay una llave sin cerrar')
   const numero = grupo === 'defecto' && actual && /^\d+$/.test(actual.dato)
   if (numero && !Number.isFinite(Number(dato))) return error('aquí va un número')
   try {
-    cambiar(archivo, [{ ruta, dato: clave === 'identidad' && dato === h.base.alumno ? undefined : numero ? Number(dato) : dato }])
+    if (grupo === 'ia') {
+      const { elegir } = await import('./motores')
+      const cambios = await elegir(partes[0], dato, h.prefs.ia)
+      if (!cambios) return
+      cambiar(archivo, cambios)
+    } else cambiar(archivo, [{ ruta, dato: clave === 'identidad' && dato === h.base.alumno ? undefined : numero ? Number(dato) : dato }])
   } catch (e) {
     if (e instanceof TextoMultilinea) return error(e.message)
     throw e

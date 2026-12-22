@@ -10,6 +10,63 @@ function ejecutar(programa: string, hogar: string, args: string[], xdg?: string)
   return [p.exitCode, p.stdout.toString(), p.stderr.toString()]
 }
 
+test('cambiar de motor descarta solo elecciones incompatibles y valida modelos con el programa declarado', () => {
+  function probar(programa: string) {
+    const hogar = mkdtempSync(join(tmpdir(), 'motor local '))
+    const preferencias = join(hogar, '.config/nubeiro/preferencias.yaml')
+    const resultados: ReturnType<typeof ejecutar>[] = []
+    function opcion(clave: string, dato?: string, codigo = 0) {
+      const anterior = existsSync(preferencias) && readFileSync(preferencias, 'utf8')
+      const args = ['opciones', `ia.${clave}`]
+      if (dato !== undefined) args.push(dato)
+      const resultado = ejecutar(programa, hogar, args)
+      expect(resultado[0], args.join(' ')).toBe(codigo)
+      if (codigo && anterior) expect(readFileSync(preferencias, 'utf8')).toBe(anterior)
+      resultados.push(resultado)
+    }
+    try {
+      opcion('motor')
+      opcion('motor', 'inexistente', 2)
+      opcion('esfuerzo', 'high', 1)
+      opcion('motor', 'claude')
+      opcion('modelo', 'otro-alias')
+      opcion('esfuerzo', 'high')
+      opcion('motor', 'openai')
+      opcion('modelo')
+      opcion('esfuerzo')
+      opcion('esfuerzo', 'invalido', 2)
+      opcion('modelo', 'sol', 1)
+      writeFileSync(join(hogar, 'nein'), `#!/bin/sh
+printf '%s\\n' "$@" > "$HOME/argumentos"
+printf '%s\\n' 'otro falso' 'openai modelo-sol' 'openai modelo-sol' 'openai modelo-luna'
+`, { mode: 0o700 })
+      opcion('modelo', 'modelo', 2)
+      opcion('modelo', 'falso', 2)
+      opcion('modelo', 'SOL')
+      expect(readFileSync(join(hogar, 'argumentos'), 'utf8').trim().split('\n')).toEqual(['-project', join(hogar, '.config/nubeiro/ia/openai'), '-runtime', 'pi', '--', '--list-models'])
+      opcion('motor', 'openai')
+      opcion('modelo')
+      writeFileSync(join(hogar, 'nein'), '#!/bin/sh\nexit 1\n')
+      opcion('modelo', 'sol', 1)
+      opcion('motor', 'openai-pi')
+      writeFileSync(join(hogar, 'pi'), `#!/bin/sh
+if [ "$3" = auth ]; then printf '%s' '{"status":"ready"}'; exit 0; fi
+printf 'no disponible' >&2
+exit 3
+`, { mode: 0o700 })
+      opcion('modelo', 'sol', 1)
+      opcion('esfuerzo', 'off')
+      opcion('motor', 'claude')
+      opcion('esfuerzo')
+      writeFileSync(join(hogar, '.config/nubeiro/ia.yaml'), 'motores:\n  claude: {programa: propio, pregunta: propio}\n')
+      opcion('esfuerzo', 'high', 2)
+      return resultados
+    } finally { rmSync(hogar, { recursive: true, force: true }) }
+  }
+  const referencia = probar('go9')
+  expect(probar('nubeiro-ts')).toEqual(referencia)
+})
+
 for (const orden of ['opciones', 'identidad']) {
   test(`${orden} crea las mismas plantillas y carpetas que Go solo tras aceptar las opciones`, () => {
     function estrenar(programa: string) {
