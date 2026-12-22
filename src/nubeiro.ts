@@ -68,6 +68,11 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     }
     break
   }
+  case 'conectar': {
+    const { conectar } = await import('./conectar')
+    try { await conectar(args) } catch { fallo('CONTEXTOS_ROTOS', 'no se pudo preparar la conexión', '', 1) }
+    break
+  }
   case 'contexto': {
     const { contexto } = await import('./contextos')
     await contexto(args)

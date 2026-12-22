@@ -129,6 +129,15 @@ for (const programa of ['go9', 'nubeiro-ts']) {
         tmux('send-keys', 'Enter')
         tmux('send-keys', salida)
         expect(await ver('restaurada')).not.toContain('RED PÚBLICA Y PRIVADA')
+        if (salida === 'q') {
+          tmux('send-keys', `antes=$(${ajustes}); AWS_FALSO_DIR="$PWD" PATH="$PWD" ./nubeiro conectar prueba; test "$antes" = "$(${ajustes})" && echo conexion-restaurada`, 'Enter')
+          await ver('pega el bloque')
+          tmux('send-keys', 'aws_access_key_id=PRUEBA-NO-IMPRIMIR', 'Enter')
+          expect(await ver('│ aws_access_key_id=PRUE····')).not.toContain('NO-IMPRIMIR')
+          tmux('send-keys', 'aws_secret_access_key=SECRETO-NO-IMPRIMIR', 'Enter', 'aws_session_token=TOKEN-NO-IMPRIMIR', 'Enter', 'Enter')
+          expect(await ver('guardadas en el perfil')).not.toContain('NO-IMPRIMIR')
+          await ver('\nconexion-restaurada')
+        }
       } finally {
         try { tmux('kill-server') } finally { rmSync(hogar, { recursive: true, force: true }) }
       }

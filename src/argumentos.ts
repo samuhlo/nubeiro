@@ -14,7 +14,7 @@ export function separarIdentidad(args: string[]) {
   return { args: resto, identidad }
 }
 
-export function argumentos(args: string[], marcas: string[], valores: string[]) {
+export function argumentos(args: string[], marcas: string[], valores: string[], rechazar?: (razon: string) => void) {
   const sueltos: string[] = []
   const activas = new Set<string>()
   const datos = new Map<string, string>()
@@ -35,16 +35,16 @@ export function argumentos(args: string[], marcas: string[], valores: string[]) 
     if (marcas.includes(nombre)) {
       if (pegado === undefined || /^(1|t|T|true|True|TRUE)$/.test(pegado)) activas.add(nombre)
       else if (/^(0|f|F|false|False|FALSE)$/.test(pegado)) activas.delete(nombre)
-      else return
+      else { rechazar?.(`invalid boolean value ${JSON.stringify(pegado)} for -${nombre}: parse error`); return }
     } else if (valores.includes(nombre)) {
       const dato = pegado ?? args[++i]
-      if (dato === undefined) return
+      if (dato === undefined) { rechazar?.(`flag needs an argument: -${nombre}`); return }
       if (nombre === 'etiqueta') {
         const pos = dato.indexOf('=')
         if (pos < 1) return
         etiquetas.push([dato.slice(0, pos), dato.slice(pos + 1)])
       } else datos.set(nombre, dato)
-    } else return
+    } else { rechazar?.(`flag provided but not defined: -${nombre}`); return }
   }
   return { sueltos, activas, datos, etiquetas, enJSON: activas.has('json') }
 }

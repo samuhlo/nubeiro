@@ -23,6 +23,10 @@ interface Guardado {
 }
 interface Archivo { actual?: string; contextos?: Record<string, Guardado> }
 interface Clase {
+  pega?: string
+  inicia?: string
+  como?: string
+  comprueba?: { titulo: string; orden: string; origen: string }[]
   emulador?: string
   temporal?: string
   endpoint?: string
@@ -30,7 +34,8 @@ interface Clase {
   de_otro?: string[]
   dura?: string
 }
-interface Contexto extends Guardado {
+export interface Contexto extends Guardado {
+  origenRegion: string
   nombre: string
   region: string
   clase: string
@@ -40,11 +45,11 @@ interface Contexto extends Guardado {
 }
 
 const datos = proveedor.contextos
-const clases: Record<string, Clase> = datos.clases
+export const clases: Record<string, Clase> = datos.clases
 const ruta = join(configuracion, 'contextos.yaml')
-const si = (valor: unknown) => ['sí', 'si', 's', 'true', 'yes'].includes(String(valor).trim().toLowerCase())
+export const si = (valor: unknown) => ['sí', 'si', 's', 'true', 'yes'].includes(String(valor).trim().toLowerCase())
 
-function archivo(): Archivo {
+export function archivo(): Archivo {
   if (!existsSync(ruta)) return {}
   if (!lstatSync(ruta).isFile()) throw new Error('archivo de contextos no válido')
   const a = parse(readFileSync(ruta, 'utf8'), { maxAliasCount: 0 }) ?? {}
@@ -58,7 +63,7 @@ function archivo(): Archivo {
   return a
 }
 
-function guardar(a: Archivo) {
+export function guardar(a: Archivo) {
   const cabecera = '# contextos de nubeiro: lo que nubeiro sabe de cada perfil además de lo que\n# guarda el programa de la nube. Aquí no hay credenciales.\n'
   const entradas = Object.entries(a.contextos ?? {}).sort(([x], [y]) => Buffer.compare(Buffer.from(x), Buffer.from(y)))
   const contextos = Object.fromEntries(entradas.map(([nombre, g]) => [nombre, {
@@ -102,7 +107,7 @@ class Guardia {
   }
 }
 
-async function listar(a: Archivo, region: string) {
+export async function listar(a: Archivo, region: string) {
   if (!Bun.which(proveedor.programa)) throw new Error(`${proveedor.proveedor}: no se pueden listar los perfiles: ${proveedor.programa}: programa no encontrado`)
   const guardados = Object.entries(a.contextos ?? {}).filter(([, g]) => g.proveedor === proveedor.proveedor)
   const guardia = new Guardia(guardados.map(([, g]) => g))
@@ -122,7 +127,7 @@ async function listar(a: Archivo, region: string) {
   function resolver(nombre: string, g: Guardado): Contexto {
     const d = info.get(g.perfil)
     const clase = g.clase || (d?.sso ? 'sso' : 'perfil')
-    return { ...g, nombre, clase, region: g.region || d?.region || region, origen: d ? datos.donde : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal) }
+    return { ...g, nombre, clase, region: g.region || d?.region || region, origenRegion: g.region ? 'contextos' : d?.region ? datos.donde : 'perfil', origen: d ? datos.donde : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal) }
   }
   const cs = guardados.map(([nombre, g]) => resolver(nombre, g))
   for (const perfil of perfiles) if (!guardados.some(([, g]) => g.perfil === perfil)) cs.push(resolver(perfil, { perfil, proveedor: proveedor.proveedor }))
@@ -131,11 +136,16 @@ async function listar(a: Archivo, region: string) {
   return { cs, actual, guardia }
 }
 
+export function ordenPerfil(orden: string, c: Contexto) {
+  const { anade } = proveedor
+  return [...orden.split(/\s+/), ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
+}
+
 async function sesion(c: Contexto, guardia: Guardia) {
   const clase = clases[c.clase]
   if (!await guardia.permite(c.perfil)) return 'sin endpoint'
-  const { anade, errores, quien_soy } = proveedor
-  const args = [...quien_soy.orden.split(/\s+/), ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
+  const { errores, quien_soy } = proveedor
+  const args = ordenPerfil(quien_soy.orden, c)
   const r = await lanzar({ args })
   if (c.sinPerfil) return `el perfil «${c.perfil}» ya no existe`
   if (r.codigo) {

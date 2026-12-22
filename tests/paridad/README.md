@@ -34,6 +34,8 @@ Repetir con `--trim` en cada plataforma. La consulta ejecuta el doble por ruta a
 
 `fase-b.test.ts` compara el documento de `receta leer` para cada carpeta de recetas y cada pieza YAML de serie, incluida la expansión de sus pasos. En tmux se abre la vista 008 con `l`, se recorren sus páginas y se vuelve a la lista. Con `aws` ausente se contrasta el aviso; con el doble se prueba la lectura, no el estado del contexto ni las acciones de editar, exportar o ejecutar.
 
+`conectar.test.ts` usa datos ficticios y un programa local para comparar el pegado, el inicio de sesión simulado, las comprobaciones y los fallos sin revelar lo pegado. Solo se normaliza la fecha de conexión. En tmux se comprueba que la entrada no hace eco de los valores y que la terminal se restaura. El doble registra los argumentos en su hogar desechable: nunca le des credenciales reales.
+
 `contexto.test.ts` usa exclusivamente perfiles de prueba en hogares desechables y `tests/aws-falso`. Compara las órdenes de consulta, sesiones, selección en ambas direcciones, enlaces, permisos y retirada de perfiles compartidos. No uses `contexto quitar` con perfiles reales. **Diferencia de seguridad:** si falla `configure list-profiles`, Go alpha.9 puede considerar desaparecido un perfil fijo y borrar su sección. TypeScript rechaza la operación; tampoco borra la sección de un perfil fijo si el listado tiene éxito pero sale vacío. La referencia publicada no se ha modificado.
 
 ## Inventario de contratos
