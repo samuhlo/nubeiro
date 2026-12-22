@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -19,22 +19,34 @@ case "$programa $*" in
       *'command -v'*) if [ "$CASO" = falta ]; then echo docker; fi;;
       *'docker ps -q'*)
         if [ "$CASO" = fallo ]; then echo 'no responde docker' >&2; exit 1; fi
-        if [ "$CASO" != parado ]; then echo id; fi;;
+        case "$CASO" in parado|nuevo|construir|imagen|tunel|siembra|desviado|retraso|agotado) :;; *) if [ ! -f "$HOME/parado" ]; then echo id; fi;; esac;;
+      *'docker image inspect'*) if [ "$CASO" = construir ] || [ "$CASO" = imagen ]; then exit 1; fi;;
+      *'docker logs'*) echo 'no inicia';;
+      *'docker build'*) if [ "$CASO" = imagen ]; then printf 'paso 1\\nfalló la imagen\\n' >&2; exit 1; fi;;
+      *'mkdir -p '*|*'docker run -d '*) :;;
+      *'cat '*emulator_credentials)
+        if [ "$CASO" = retraso ] && [ ! -f "$HOME/intento" ]; then : > "$HOME/intento"; exit 1; fi
+        echo 'aws_access_key_id=EMULATORprueba'; echo 'aws_secret_access_key=secreto-falso';;
+      *'cat '*ca.pem) echo certificado;;
       *'docker run --rm'*) echo 'Version: 1.2.3';;
-      *'docker stop'*) if [ "$CASO" = ocupado ]; then echo ocupado >&2; exit 1; fi;;
+      *'docker stop'*) if [ "$CASO" = ocupado ]; then echo ocupado >&2; exit 1; fi; : > "$HOME/parado";;
       *'docker ps -aq'*) :;;
       *) exit 92;;
     esac;;
-  'ssh -S '*'-O check macmini') if [ "$CASO" = cerrado ]; then exit 1; fi;;
-  'ssh -S '*'-O exit macmini') if [ "$CASO" = cierre ]; then echo 'no se cerró' >&2; exit 1; fi;;
-  'curl '*https://127.0.0.1:9297/__admin/health) if [ "$CASO" != cerrado ]; then echo ok; fi;;
-  'aws configure get endpoint_url --profile emulador') if [ "$CASO" = externo ] || [ "$CASO" = ajeno ]; then echo https://example.org; else echo https://127.0.0.1:9297; fi;;
+  'ssh -S '*'-O check macmini') case "$CASO" in cerrado|nuevo|tunel|reponer) exit 1;; esac; if [ -f "$HOME/cerrado" ]; then exit 1; fi;;
+  'ssh -o '*'-L 127.0.0.1:9297:127.0.0.1:9297 macmini') case "$CASO" in tunel|reponer) printf 'puerto ocupado\\notra línea\\n' >&2; exit 1;; esac;;
+  'ssh -S '*'-O exit macmini') if [ "$CASO" = cierre ]; then echo 'no se cerró' >&2; exit 1; fi; : > "$HOME/cerrado";;
+  'curl '*https://127.0.0.1:9297/__admin/health) if [ "$CASO" != cerrado ] && [ "$CASO" != agotado ]; then echo ok; fi;;
+  'aws configure list-profiles') case "$CASO" in ajeno|cambiado) echo emulador;; ilegible) exit 1;; esac;;
+  'aws configure set '*) if [ "$CASO" = secreto ]; then echo 'fallo: secreto-falso' >&2; exit 1; fi;;
+  'aws configure get endpoint_url --profile emulador') if [ "$CASO" = externo ] || [ "$CASO" = desviado ] || [ "$CASO" = ajeno ] || [ "$CASO" = cambiado ]; then echo https://example.org; else echo https://127.0.0.1:9297; fi;;
+  'aws iam '*|'aws ec2 '*) if [ "$CASO" = siembra ]; then echo 'sin permiso' >&2; exit 1; fi; echo '{}';;
   'aws sts get-caller-identity '*) if [ "$CASO" = caducado ]; then echo InvalidClientTokenId >&2; exit 1; fi; echo '{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:root"}';;
   *) exit 91;;
 esac
 `
 
-function simular(bin: string, accion: string, caso: string, ver = true) {
+function simular(bin: string, accion: string, caso: string, ver = true, reconstruir = false) {
   const casa = mkdtempSync(join(tmpdir(), 'remoto-'))
   const ficheros = join(casa, '.aws/emulator/9297')
   try {
@@ -43,20 +55,80 @@ function simular(bin: string, accion: string, caso: string, ver = true) {
       mkdirSync(join(casa, 'ajenos'))
       symlinkSync(join(casa, 'ajenos'), ficheros)
     } else mkdirSync(ficheros, { recursive: true })
-    if (caso !== 'externo') {
+    if (caso === 'cambiado' || (caso !== 'externo' && accion !== 'arrancar' && accion !== 'vaciar')) {
       mkdirSync(join(casa, '.config/nubeiro'), { recursive: true })
       writeFileSync(join(casa, '.config/nubeiro/contextos.yaml'), 'contextos:\n  emulador: { proveedor: aws, perfil: emulador, clase: emulador, region: us-east-1 }\n')
     }
     for (const nombre of ['ca.pem', 'emulator_credentials', 'ajeno']) writeFileSync(join(ficheros, nombre), 'prueba')
     for (const programa of ['ssh', 'aws', 'docker', 'curl', 'scp']) writeFileSync(join(casa, programa), doble, { mode: 0o700 })
     writeFileSync(join(casa, 'llamadas'), '')
-    const p = Bun.spawnSync([`${process.env.PARIDAD}/${bin}`, 'emulador', accion, ...ver ? ['--ordenes'] : []], {
+    const p = Bun.spawnSync([`${process.env.PARIDAD}/${bin}`, 'emulador', accion, ...ver ? ['--ordenes'] : [], ...reconstruir ? ['--reconstruir'] : []], {
       cwd: casa, env: { HOME: casa, PATH: casa, CASO: caso, LLAMADAS: join(casa, 'llamadas') }, stdin: 'ignore',
     })
     const normalizar = (b: Buffer) => b.toString().replaceAll(casa, '<casa>')
-    return { codigo: p.exitCode, salida: normalizar(p.stdout), error: normalizar(p.stderr), llamadas: normalizar(readFileSync(join(casa, 'llamadas'))), quedan: readdirSync(ficheros).sort() }
+    const contextos = join(casa, '.config/nubeiro/contextos.yaml')
+    const archivo = existsSync(contextos) ? readFileSync(contextos, 'utf8') : ''
+    if (bin === 'nubeiro-ts' && !p.exitCode && ['arrancar', 'vaciar'].includes(accion)) {
+      for (const nombre of ['ca.pem', 'emulator_credentials']) expect(statSync(join(ficheros, nombre)).mode & 0o777).toBe(0o600)
+      expect(readFileSync(join(ficheros, 'ca.pem'), 'utf8')).toBe('certificado\n')
+    }
+    return { archivo, codigo: p.exitCode, salida: normalizar(p.stdout), error: normalizar(p.stderr), llamadas: normalizar(readFileSync(join(casa, 'llamadas'))), quedan: readdirSync(ficheros).sort() }
   } finally { rmSync(casa, { recursive: true, force: true }) }
 }
+
+function conGuardia(base: ReturnType<typeof simular>) {
+  const destino = 'aws <configure> <get> <endpoint_url> <--profile> <emulador>\n'
+  return { ...base, llamadas: base.llamadas.replace(/^aws <(sts|iam)>/m, destino + '$&') }
+}
+
+test('arrancar repone el perfil sin sembrar ni revelar las claves si ya corría', () => {
+  const base = simular('go9', 'arrancar', 'activo')
+  expect(base.codigo).toBe(0)
+  expect(base.salida).not.toContain('secreto-falso')
+  expect(base.llamadas).not.toContain('aws <iam>')
+  expect(simular('nubeiro-ts', 'arrancar', 'activo')).toEqual(conGuardia(base))
+})
+
+for (const caso of ['nuevo', 'construir', 'imagen', 'tunel', 'reponer', 'ajeno', 'siembra', 'caducado', 'retraso', 'secreto']) test(`arrancar: ${caso}`, () => {
+  const base = simular('go9', 'arrancar', caso)
+  expect(base.codigo).toBe(['nuevo', 'construir', 'retraso'].includes(caso) ? 0 : 1)
+  expect(base.llamadas).not.toMatch(/^docker </m)
+  if (!base.codigo) expect(base.llamadas).toContain('aws <ec2> <create-key-pair>')
+  if (caso === 'tunel') expect(base.llamadas).toContain('docker stop')
+  if (caso === 'reponer') expect(base.llamadas).not.toContain('docker stop')
+  expect(simular('nubeiro-ts', 'arrancar', caso)).toEqual(conGuardia(base))
+})
+
+for (const caso of ['activo', 'ocupado', 'parado']) test(`vaciar --reconstruir: ${caso}`, () => {
+  const base = simular('go9', 'vaciar', caso, true, true)
+  expect(base.codigo).toBe(caso === 'ocupado' ? 1 : 0)
+  expect(base.llamadas.includes('docker build')).toBe(caso !== 'ocupado')
+  expect(simular('nubeiro-ts', 'vaciar', caso, true, true)).toEqual(conGuardia(base))
+})
+
+test('al agotar la espera se para el contenedor nuevo y se retira el túnel', () => {
+  const base = simular('go9', 'arrancar', 'agotado')
+  expect(base.codigo).toBe(1)
+  expect(base.error).toContain('no contestó en 30 s: no inicia; se ha parado')
+  expect(base.quedan).toEqual(['ajeno'])
+  expect(simular('nubeiro-ts', 'arrancar', 'agotado')).toEqual(base)
+}, 90_000)
+
+for (const caso of ['enlace', 'cambiado', 'ilegible']) test(`arrancar no pisa otro perfil ni sigue enlaces: ${caso}`, () => {
+  const r = simular('nubeiro-ts', 'arrancar', caso)
+  expect(r.codigo).toBe(1)
+  expect(r.error).toContain('EMULADOR_SIN_PERFIL')
+  expect(r.llamadas).not.toContain('aws <configure> <set>')
+  expect(r.llamadas).not.toContain('docker run -d')
+})
+
+test('la siembra no sale a una cuenta aunque falle la configuración del destino', () => {
+  const r = simular('nubeiro-ts', 'arrancar', 'desviado')
+  expect(r.codigo).toBe(1)
+  expect(r.error).toContain('sin endpoint')
+  expect(r.llamadas).not.toMatch(/^aws <(sts|iam|ec2)>/m)
+  expect(r.archivo).toBe('')
+})
 
 for (const accion of ['estado', 'parar']) for (const caso of ['parado', 'activo', 'cerrado', 'ausente', 'falta', 'fallo', ...accion === 'parar' ? ['ocupado'] : []]) {
   test(`emulador ${accion}: ${caso}`, () => {

@@ -90,6 +90,10 @@ async function lineas(orden: string, perfil = '') {
   return r.codigo ? [] : r.salida.split('\n').map(l => l.trim()).filter(Boolean)
 }
 
+export async function existePerfil(perfil: string) {
+  return (await lineas(datos.perfiles)).includes(perfil)
+}
+
 export class Guardia {
   private comprobados = new Map<string, number>()
   constructor(private guardados: Guardado[]) {}

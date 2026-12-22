@@ -63,7 +63,7 @@ function mostrar(pasos: PasoConexion[], ver: boolean) {
   }
 }
 
-function motivo(error: string, secretos: string[]) {
+export function motivo(error: string, secretos: string[]) {
   let texto = error.trim()
   for (const secreto of secretos) texto = texto.replaceAll(secreto, '<oculto>')
   return texto.replace(/[\r\n]+/g, ' ')

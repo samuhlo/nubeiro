@@ -3,18 +3,20 @@ import { join } from 'node:path'
 import d from '../catalogo/aws/emulador.yaml'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
-import { Guardia, ordenPerfil, sesion } from './contextos'
+import { archivo, existePerfil, guardar, Guardia, ordenPerfil, sesion } from './contextos'
 import { lanzar } from './lanzar'
-import { realpathSync, unlinkSync } from 'node:fs'
+import { mkdirSync, realpathSync, unlinkSync } from 'node:fs'
+import { guardarPrivado, prepararHogar } from './configuracion'
 import { estado } from './hogar'
 import { partir } from './motores'
 import { fallo } from './plano'
+import { motivo } from './conectar'
 
 function mostrar(args: string[]) {
   return args.map(a => /^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : "'" + a.replaceAll("'", "'\\''") + "'").join(' ')
 }
 
-function equipo(home: string) {
+function equipo(home: string, sistema = '', uid = '', gid = '') {
   const valores: Record<string, string> = {
     home, puerto: String(d.puerto), imagen: d.imagen.nombre, contenedor: d.contenedor.nombre,
     memoria: d.remoto.memoria || d.contenedor.memoria, reposo: String(d.contenedor.reposo),
@@ -27,7 +29,8 @@ function equipo(home: string) {
   for (const k of d.perfil.claves) valores[k.nombre] = '<la de este arranque>'
   function orden(plantilla: string, fichero?: string) {
     if (fichero) valores.fichero = join(valores.ficheros, fichero)
-    return partir(plantilla).filter(x => x !== '{usuario}').map(cambiar)
+    const usuario = Object.hasOwn(d.contenedor.usuario, sistema) ? d.contenedor.usuario[sistema] : ''
+    return partir(plantilla).flatMap(x => x !== '{usuario}' ? [cambiar(x)] : usuario ? partir(usuario.replace('{uid}', uid).replace('{gid}', gid)) : [])
   }
   return Object.assign(orden, { ficheros: valores.ficheros })
 }
@@ -66,8 +69,7 @@ class FalloEmulador extends Error {
   constructor(readonly codigo: string, readonly detalle: string, razon: string) { super(razon) }
 }
 
-function imprimir(pasos: Paso[], ver: boolean) {
-  const ancho = Math.max(...pasos.map(p => p.clave.length))
+function imprimir(pasos: Paso[], ver: boolean, ancho = Math.max(...pasos.map(p => p.clave.length))) {
   const largo = Math.max(...pasos.map(p => p.valor.length))
   for (const p of pasos) {
     console.log(`${p.nota ? '[--]' : '[ok]'}   ${p.clave.padEnd(ancho)}   ${p.valor.padEnd(largo)}   [${p.origen}]`)
@@ -90,30 +92,39 @@ async function ejecutar(args: string[], entrada?: string, entorno?: Record<strin
   }
 }
 
-async function guion(linea: string) {
+async function guion(linea: string, entrada = '') {
   const camino = `export PATH=${d.remoto.camino}:$PATH`
-  const r = await ejecutar(local(d.remoto.lanza), `${camino}\n${linea}\n`)
+  const bloque = entrada ? ` <<'NUBEIRO'\n${entrada.trimEnd()}\nNUBEIRO` : ''
+  const r = await ejecutar(local(d.remoto.lanza), `${camino}\n${linea}${bloque}\n`)
   return { ...r, orden: `${r.orden} <<<${mostrar([camino + '; ' + linea])}` }
 }
 
+function sinEquipo(razon: string): never {
+  throw new FalloEmulador('EQUIPO_NO_CONTESTA', `equipo: ${d.equipo}`, razon.split('\n').at(-1)!)
+}
+
 async function preparar() {
-  function sinEquipo(razon: string): never {
-    throw new FalloEmulador('EQUIPO_NO_CONTESTA', `equipo: ${d.equipo}`, razon.split('\n').at(-1)!)
-  }
   const datos = await guion(d.remoto.como_es)
   if (datos.codigo) sinEquipo(datos.razon)
   const lineas = datos.salida.trim().split('\n')
   if (lineas.length < 5) sinEquipo(`no dice cómo es: contestó «${datos.salida.trim()}»`)
   const arquitectura = lineas[2] === 'x86_64' ? 'amd64' : lineas[2] === 'aarch64' ? 'arm64' : lineas[2]
+  await comprobarProgramas()
+  if (!Object.hasOwn(d.imagen.paquete, arquitectura)) throw new FalloEmulador('EMULADOR_NO_ARRANCA', 'paso: imagen', 'no hay paquete del emulador para un equipo ' + arquitectura)
+  const remoto = equipo(lineas[0], lineas[1].toLowerCase(), lineas[3], lineas[4])
+  return (plantilla: string, fichero?: string) => {
+    const entrada = plantilla === d.imagen.construye ? d.imagen.dockerfile.replaceAll('{paquete}', d.imagen.paquete[arquitectura]) : ''
+    return guion(mostrar(remoto(plantilla, fichero)), entrada)
+  }
+}
+
+async function comprobarProgramas() {
   const c = d.contenedor
   const programas = new Set([d.imagen.hay, d.imagen.construye, c.corre, c.arranca, c.para, ...c.prepara, d.remoto.lee].map(o => partir(o)[0]))
   const r = await guion(`for p in ${[...programas].join(' ')}; do command -v "$p" >/dev/null || echo "$p"; done`)
   if (r.codigo) sinEquipo(r.razon)
   const falta = r.salida.trim().split('\n')[0]
   if (falta) throw new FalloEmulador('FALTA_PROGRAMA', `programa: ${falta}`, `«${falta}» no está instalado en ${d.equipo} y el emulador lo necesita`)
-  if (!Object.hasOwn(d.imagen.paquete, arquitectura)) throw new FalloEmulador('EMULADOR_NO_ARRANCA', 'paso: imagen', 'no hay paquete del emulador para un equipo ' + arquitectura)
-  const remoto = equipo(lineas[0])
-  return (plantilla: string) => guion(mostrar(remoto(plantilla)))
 }
 
 type Remoto = Awaited<ReturnType<typeof preparar>>
@@ -121,21 +132,17 @@ type Respuesta = Awaited<ReturnType<typeof ejecutar>>
 
 async function consultar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
   if (!corre.salida.trim()) return [{ clave: 'emulador', origen, orden: corre.orden, valor: `parado en ${d.equipo} · arráncalo con ${comoArrancar}`, nota: true }]
-  const v = await alla(d.imagen.version.orden)
-  const version = !v.codigo && new RegExp(d.imagen.version.patron).exec(v.salida + v.error)?.[1]
+  const nombre = await titulo(alla)
   const tunel = await ejecutar(local(d.remoto.tunel.esta))
-  const salud = await ejecutar(local(d.salud.orden), undefined, { NO_PROXY: '*', no_proxy: '*', CURL_HOME: '/dev/null', XDG_CONFIG_HOME: '/dev/null', HOME: '/dev/null' })
-  const sano = !salud.codigo && salud.salida.trim() === d.salud.dice
-  const direccion = `127.0.0.1:${d.puerto}`
-  const c = { nombre: d.contexto, perfil: d.contexto, proveedor: proveedor.proveedor, region: d.region, clase: d.clase,
-    origenRegion: 'catálogo', origen: 'catálogo', sinPerfil: false, esTemporal: false }
+  const salud = await comprobarSalud()
+  const sano = salud.sano
   const detalle = { cuenta: '', orden: mostrar(ordenPerfil(proveedor.quien_soy.orden, c)), motivo: '' }
   const estado = Bun.which(proveedor.programa) ? await sesion(c, new Guardia([c]), detalle) : 'desconocido'
-  const cuenta = detalle.cuenta.length > 8 ? detalle.cuenta.slice(0, 4) + '…' + detalle.cuenta.slice(-4) : detalle.cuenta
+  const cuenta = abreviar(detalle.cuenta)
   const nota = estado !== 'en marcha'
   const situacion = nota ? [estado, detalle.motivo, 'ponlo al día con ' + comoArrancar].filter(Boolean).join(' · ') : cuenta
   return [
-    { clave: 'emulador', origen, orden: corre.orden, valor: `en marcha · ${d.titulo}${version ? ' ' + version : ''} · en ${d.equipo}` },
+    { clave: 'emulador', origen, orden: corre.orden, valor: `en marcha · ${nombre}` },
     { clave: 'túnel', origen: partir(d.remoto.tunel.esta)[0], orden: tunel.orden, nota: !!tunel.codigo,
       valor: tunel.codigo ? `cerrado · se repone con ${comoArrancar}` : `abierto · ${direccion} → ${d.equipo}` },
     { clave: 'salud', origen: partir(d.salud.orden)[0], orden: salud.orden, nota: !sano,
@@ -143,6 +150,193 @@ async function consultar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
     { clave: 'contexto', origen: proveedor.quien_soy.origen, orden: detalle.orden, nota,
       valor: [c.nombre, c.region, situacion].filter(Boolean).join(' · ') },
   ]
+}
+
+const direccion = `127.0.0.1:${d.puerto}`
+const c = { nombre: d.contexto, perfil: d.contexto, proveedor: proveedor.proveedor, region: d.region, clase: d.clase,
+  origenRegion: 'catálogo', origen: 'catálogo', sinPerfil: false, esTemporal: false }
+const ancho = Math.max(...['emulador', 'contexto', ...d.siembra.map((s: { titulo: string }) => s.titulo)].map(k => k.length))
+
+function abreviar(cuenta: string) {
+  return cuenta.length > 8 ? cuenta.slice(0, 4) + '…' + cuenta.slice(-4) : cuenta
+}
+
+async function titulo(alla: Remoto) {
+  const v = await alla(d.imagen.version.orden)
+  const version = !v.codigo && new RegExp(d.imagen.version.patron).exec(v.salida + v.error)?.[1]
+  return `${d.titulo}${version ? ' ' + version : ''} · en ${d.equipo}`
+}
+
+async function comprobarSalud() {
+  const r = await ejecutar(local(d.salud.orden), undefined, { NO_PROXY: '*', no_proxy: '*', CURL_HOME: '/dev/null', XDG_CONFIG_HOME: '/dev/null', HOME: '/dev/null' })
+  return { orden: r.orden, sano: !r.codigo && r.salida.trim() === d.salud.dice }
+}
+
+function sinPerfil(razon: string): never {
+  throw new FalloEmulador('EMULADOR_SIN_PERFIL', 'paso: perfil', razon)
+}
+
+function contextosCompatibles() {
+  const a = archivo()
+  const previo = a.contextos?.[c.nombre]
+  if (previo && (previo.perfil !== c.perfil || previo.clase !== c.clase || previo.proveedor !== c.proveedor)) sinPerfil(`ya hay otro contexto «${c.nombre}»`)
+  return a
+}
+
+async function protegerPerfil() {
+  contextosCompatibles()
+  let existe: boolean
+  try { existe = await existePerfil(c.perfil) }
+  catch { sinPerfil('no se pueden listar los perfiles') }
+  if (existe && !await new Guardia([c]).permite(c.perfil)) {
+    sinPerfil(`ya hay un perfil «${c.perfil}» que no es de un emulador y nubeiro no lo pisa; bórralo o renómbralo en ${d.perfil.donde}`)
+  }
+}
+
+async function traer(alla: Remoto) {
+  const datos = new Map<string, string>()
+  for (const nombre of d.remoto.trae) {
+    const r = await alla(d.remoto.lee, nombre)
+    if (r.codigo || !r.salida) return
+    datos.set(join(local.ficheros, nombre), r.salida)
+  }
+  prepararCarpeta()
+  for (const [ruta, contenido] of datos) guardarPrivado(ruta, contenido)
+  return datos.get(local(d.perfil.credenciales)[0])
+}
+
+function prepararCarpeta() {
+  const base = realpathSync(homedir())
+  let dir = base
+  for (const parte of local.ficheros.slice(homedir().length).split('/').filter(Boolean)) {
+    dir = join(dir, parte)
+    try { mkdirSync(dir, { mode: 0o700 }) }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
+    if (realpathSync(dir) !== dir) sinPerfil('la carpeta del emulador es un enlace')
+  }
+}
+
+async function escribirPerfil(texto: string) {
+  const valores = new Map<string, string>()
+  for (const linea of texto.split('\n')) {
+    const pos = linea.indexOf('=')
+    if (pos > 0) valores.set(linea.slice(0, pos).trim(), linea.slice(pos + 1).trim())
+  }
+  const secretos = new Map<string, string>()
+  for (const { nombre } of d.perfil.claves) {
+    const valor = valores.get(nombre)
+    if (!valor) sinPerfil(`falta «${nombre}» en ${local(d.perfil.credenciales)[0]}`)
+    secretos.set(`{${nombre}}`, valor)
+  }
+  const ocultar = (texto: string) => motivo(texto, [...secretos.values()].sort((a, b) => b.length - a.length))
+  const ordenes = []
+  for (const plantilla of d.perfil.escribe) {
+    const partes = partir(plantilla), visibles = local(plantilla)
+    const args = visibles.map((v, i) => secretos.get(partes[i]) ?? v)
+    ordenes.push(mostrar(visibles.map((v, i) => secretos.has(partes[i]) ? '<oculto>' : v)))
+    const r = await ejecutar(args)
+    if (r.codigo) sinPerfil(ocultar(r.razon))
+  }
+  const paso = { clave: 'perfil', origen: d.perfil.donde, valor: `claves y certificado de este arranque en «${c.perfil}»`, orden: ordenes.join('\n') }
+  return { paso, ocultar }
+}
+
+function progreso(clave: string, texto: string) {
+  console.log(`[..]   ${clave.padEnd(ancho)}   ${texto}`)
+}
+
+async function crear(alla: Remoto, reconstruir: boolean, hecho: (p: Paso) => void) {
+  const imagen = d.imagen
+  const previa = await alla(imagen.hay)
+  const construir = reconstruir || !!previa.codigo
+  if (construir) {
+    progreso('imagen', `construyendo ${imagen.nombre} en ${d.equipo}: baja el paquete y tarda un minuto`)
+    const r = await alla(imagen.construye)
+    if (r.codigo) throw new FalloEmulador('EMULADOR_NO_SE_CONSTRUYE', 'paso: imagen', r.razon.split('\n').at(-1)!)
+    previa.orden += '\n' + r.orden
+  }
+  hecho({ clave: 'imagen', origen: partir(imagen.construye)[0], orden: previa.orden, valor: imagen.nombre + (construir ? ' · construida' : ' · ya construida') })
+  const ordenes = []
+  for (const plantilla of [...d.contenedor.prepara, d.contenedor.arranca]) {
+    const r = await alla(plantilla)
+    if (r.codigo) throw new FalloEmulador('EMULADOR_NO_ARRANCA', 'paso: emulador', r.razon)
+    ordenes.push(r.orden)
+  }
+  hecho({ clave: 'emulador', valor: `en marcha · ${await titulo(alla)}`, origen, orden: ordenes.join('\n') })
+}
+
+async function abrirTunel(alla: Remoto, propio: boolean): Promise<Paso> {
+  const tunel = await ejecutar(local(d.remoto.tunel.esta))
+  if (tunel.codigo) {
+    const r = await ejecutar(local(d.remoto.tunel.abre))
+    if (r.codigo) {
+      let razon = r.razon.split('\n')[0]
+      if (propio) {
+        const parada = await alla(d.contenedor.para)
+        razon += parada.codigo ? '; no se ha podido parar: ' + parada.razon : '; el emulador se ha parado'
+      }
+      throw new FalloEmulador('TUNEL_NO_ABRE', 'paso: túnel', razon)
+    }
+    tunel.orden += '\n' + r.orden
+  }
+  return { clave: 'túnel', origen: partir(d.remoto.tunel.abre)[0], valor: `${tunel.codigo ? '' : 'ya estaba '}abierto · ${direccion} → ${d.equipo}`, orden: tunel.orden }
+}
+
+async function esperar(alla: Remoto, propio: boolean) {
+  const segundos = parseFloat(d.salud.espera) || 30
+  let claves: string | undefined
+  for (let ms = 0; ; ms += 500) {
+    if (ms === 500) progreso('salud', 'esperando a que conteste')
+    claves ??= await traer(alla)
+    if (claves) {
+      const salud = await comprobarSalud()
+      if (salud.sano) return { claves, salud }
+    }
+    if (ms >= segundos * 1000) break
+    await Bun.sleep(500)
+  }
+  let razon = `no contestó en ${segundos} s`
+  if (propio) {
+    const registro = await alla(d.contenedor.registro)
+    const ultima = (registro.salida + registro.error).trim().split('\n').at(-1)
+    if (ultima) razon += ': ' + ultima
+    const parada = await alla(d.contenedor.para)
+    if (parada.codigo) razon += '; no se ha podido parar: ' + parada.razon
+    else {
+      await cerrarTunel()
+      razon += '; se ha parado'
+    }
+  }
+  throw new FalloEmulador('EMULADOR_NO_CONTESTA', 'paso: salud', razon)
+}
+
+async function arrancar(alla: Remoto, corre: Respuesta, ver: boolean, reconstruir: boolean) {
+  const hecho = (p: Paso) => imprimir([p], ver, ancho)
+  prepararCarpeta()
+  if (!process.env.XDG_RUNTIME_DIR) mkdirSync(estado, { recursive: true, mode: 0o700 })
+  const propio = !corre.salida.trim()
+  if (propio) await crear(alla, reconstruir, hecho)
+  else hecho({ clave: 'emulador', valor: `ya estaba en marcha · ${await titulo(alla)}`, origen, orden: corre.orden })
+  hecho(await abrirTunel(alla, propio))
+  const { claves, salud } = await esperar(alla, propio)
+  hecho({ clave: 'salud', valor: `${d.salud.dice} · https://${direccion}`, origen: partir(d.salud.orden)[0], orden: salud.orden })
+  const { paso, ocultar } = await escribirPerfil(claves)
+  hecho(paso)
+  const guardia = new Guardia([c])
+  if (propio) for (const s of d.siembra) {
+    if (!await guardia.permite(c.perfil)) sinPerfil('sin endpoint')
+    const r = await ejecutar(ordenPerfil(partir(s.orden), c), undefined, proveedor.entorno)
+    if (r.codigo) throw new FalloEmulador('EMULADOR_SIN_SEMBRAR', 'paso: ' + s.titulo, ocultar(r.razon))
+    hecho({ clave: s.titulo, valor: 'creado', origen: s.origen, orden: r.orden })
+  }
+  const detalle = { cuenta: '', orden: '', motivo: '' }
+  const situacion = await sesion(c, guardia, detalle)
+  if (situacion !== 'en marcha') throw new FalloEmulador('EMULADOR_SIN_PERFIL', 'paso: contexto', 'arrancado, pero su perfil no vale: ' + ocultar(detalle.motivo || situacion))
+  hecho({ clave: 'contexto', origen: proveedor.quien_soy.origen, orden: detalle.orden, valor: [c.nombre, c.region, abreviar(detalle.cuenta)].filter(Boolean).join(' · ') })
+  prepararHogar()
+  const a = contextosCompatibles()
+  guardar({ ...a, contextos: { ...a.contextos, [c.nombre]: { ...c, cuenta: detalle.cuenta } } })
+  console.log(`trabaja ahí con «nubeiro contexto ${c.nombre}», o añade «--contexto ${c.nombre}» a una orden`)
 }
 
 function retirarFicheros() {
@@ -172,6 +366,13 @@ async function parar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
       await Bun.sleep(500)
     }
   }
+  return [
+    { clave: 'emulador', origen, orden, nota: !activo, valor: activo ? 'parado · lo que había creado ya no está' : 'ya estaba parado' },
+    await cerrarTunel(),
+  ]
+}
+
+async function cerrarTunel(): Promise<Paso> {
   retirarFicheros()
   const tunel = await ejecutar(local(d.remoto.tunel.esta))
   if (!tunel.codigo) {
@@ -179,10 +380,13 @@ async function parar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
     if (cierre.codigo) throw new FalloEmulador('EMULADOR_NO_PARA', 'paso: túnel', cierre.razon)
     tunel.orden += '\n' + cierre.orden
   }
-  return [
-    { clave: 'emulador', origen, orden, nota: !activo, valor: activo ? 'parado · lo que había creado ya no está' : 'ya estaba parado' },
-    { clave: 'túnel', origen: partir(d.remoto.tunel.cierra)[0], orden: tunel.orden, nota: !!tunel.codigo, valor: tunel.codigo ? 'ya estaba cerrado' : 'cerrado' },
-  ]
+  return { clave: 'túnel', origen: partir(d.remoto.tunel.cierra)[0], orden: tunel.orden, nota: !!tunel.codigo, valor: tunel.codigo ? 'ya estaba cerrado' : 'cerrado' }
+}
+
+async function mirar(alla: Remoto) {
+  const corre = await alla(d.contenedor.corre)
+  if (corre.codigo) throw new FalloEmulador('EMULADOR_NO_SE_MIRA', 'paso: emulador', corre.razon)
+  return corre
 }
 
 export async function emulador(args: string[]) {
@@ -200,13 +404,19 @@ export async function emulador(args: string[]) {
     const [programa] = partir(orden)
     if (!Bun.which(programa)) return fallo('FALTA_PROGRAMA', `«${programa}» no está instalado y el emulador lo necesita`, `programa: ${programa}`, 1)
   }
-  if (accion === 'arrancar' || accion === 'vaciar') return fallo('ORDEN_NO_VALE', 'esta versión de desarrollo solo admite el arranque en seco')
+  const ver = op.activas.has('ordenes')
   try {
     const alla = await preparar()
-    const corre = await alla(d.contenedor.corre)
-    if (corre.codigo) throw new FalloEmulador('EMULADOR_NO_SE_MIRA', 'paso: emulador', corre.razon)
-    const pasos = accion === 'parar' ? await parar(alla, corre) : await consultar(alla, corre)
-    imprimir(pasos, op.activas.has('ordenes'))
+    if (accion === 'vaciar') {
+      for (const paso of await parar(alla, await mirar(alla))) imprimir([paso], ver, ancho)
+      await comprobarProgramas()
+    }
+    if (accion === 'arrancar' || accion === 'vaciar') {
+      await protegerPerfil()
+      return await arrancar(alla, await mirar(alla), ver, op.activas.has('reconstruir'))
+    }
+    const corre = await mirar(alla)
+    imprimir(accion === 'parar' ? await parar(alla, corre) : await consultar(alla, corre), ver)
   } catch (e) {
     if (e instanceof FalloEmulador) return fallo(e.codigo, e.message, e.detalle, 1)
     return fallo('EMULADOR_NO_SE_MIRA', (e as Error).message, 'paso: emulador', 1)
