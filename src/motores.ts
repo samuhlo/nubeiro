@@ -6,7 +6,7 @@ import { search } from '@jmespath-community/jmespath'
 import serie from '../catalogo/ia.yaml' with { type: 'text' }
 import { configuracion } from './hogar'
 import { lanzar } from './lanzar'
-import { fallo } from './plano'
+import { ErrorOpcion } from './error-opcion'
 import type { Cambio } from './configuracion'
 
 interface Motor {
@@ -19,6 +19,10 @@ interface Motor {
   como_entrar?: string
   entrar?: string
   sesion?: { orden?: string; contiene?: string; vale?: string }
+}
+
+function fallo(codigo: string, razon: string, detalle: string, salida = 2): never {
+  throw new ErrorOpcion(codigo, razon, detalle, salida)
 }
 
 function partir(linea: string) {

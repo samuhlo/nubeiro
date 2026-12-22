@@ -1,5 +1,6 @@
 import { createCliRenderer, TextRenderable } from '@opentui/core'
 import { Seleccion } from './recetas'
+import { VistaOpciones } from './vista-opciones'
 import { entradas } from './inicio'
 import { limite, pintar, primero } from './vistas'
 
@@ -12,17 +13,24 @@ export async function navegar(vista: string) {
     const listas = new Map([['recetas', new Seleccion()], ['comprobar', new Seleccion()]])
     const cursores = new Map<string, number>()
     let anterior = 'inicio'
+    let ajustes: VistaOpciones | undefined
     const texto = new TextRenderable(terminal, { wrapMode: 'none' })
     const cursor = () => cursores.get(vista) ?? primero(vista)
     const repintar = () => {
       const fase = animar ? Math.min(1, (Date.now() - inicio) / 2400) : 1
       if (fase === 1) clearInterval(reloj)
-      texto.content = pintar(vista, cursor(), terminal.width, terminal.height, fase, listas.get(vista))
+      if (vista === 'opciones') ajustes ??= new VistaOpciones()
+      texto.content = pintar(vista, cursor(), terminal.width, terminal.height, fase, listas.get(vista), ajustes)
     }
     terminal.root.add(texto)
     terminal.on('resize', repintar)
     terminal.keyInput.on('keypress', tecla => {
       animar = false
+      if (vista === 'opciones' && ajustes) {
+        const accion = ajustes.tecla(tecla)
+        if (accion instanceof Promise) return void accion.then(repintar)
+        if (accion) return repintar()
+      }
       const lista = listas.get(vista)
       const maximo = lista?.filas().length ?? limite(vista)
       const mover = (n: number) => cursores.set(vista, Math.max(vista === 'comprobar' || lista?.filtro ? 1 : 0, Math.min(maximo, n)))

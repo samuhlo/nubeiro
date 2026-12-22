@@ -111,23 +111,26 @@ export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprob
   if (!lista.length) return [...cabecera, '  ninguna', '', '  esc volver · q salir'].join('\n')
   const pie = alto ? '  ↑↓ mover · m agrupar · f buscar · esc inicio · q salir' : comprobar ? '  enter elegir · l leer · m agrupar · f buscar · esc inicio · q salir' : '  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir'
   const espacio = alto ? Math.max(1, alto - cabecera.length - 2) : Infinity
-  let cuerpo: string[]
+  const cuerpo = conFicha(lista, foco, columnas, espacio, n => ficha(actual, n))
+  const lineas = [...cabecera, ...cuerpo, '', pie]
+  return (alto ? lineas.map(l => cortar(l, columnas)) : lineas).join('\n')
+}
+
+export function conFicha(lista: string[], foco: number, columnas: number, espacio: number, contenido: (n: number) => string[]) {
   if (columnas < 70) {
-    const detalle = ficha(actual, Math.max(20, columnas - 4))
+    const detalle = contenido(Math.max(20, columnas - 4))
     const limite = Math.min(6, Math.floor(espacio / 2), detalle.length)
-    cuerpo = [...ventana(lista, foco, Math.max(3, espacio - limite - 1)), '',
+    return [...ventana(lista, foco, Math.max(3, espacio - limite - 1)), '',
       ...detalle.slice(0, limite).map(l => '  ' + l)]
   } else {
     const izquierda = Math.min(columnas - 37, Math.max(...lista.map(ancho)) + 2)
     const visibles = ventana(lista, foco, Math.max(3, espacio))
-    const detalle = ficha(actual, columnas - izquierda - 3)
+    const detalle = contenido(columnas - izquierda - 3)
     const filas = Math.min(espacio, Math.max(visibles.length, detalle.length))
-    cuerpo = Array.from({ length: filas }, (_, i) => {
+    return Array.from({ length: filas }, (_, i) => {
       const titulo = cortar(visibles[i] ?? '', izquierda - 1)
       const linea = i === filas - 1 && detalle.length > filas ? '…' : detalle[i] ?? ''
       return `${rellenar(titulo, izquierda)}│  ${linea}`.trimEnd()
     })
   }
-  const lineas = [...cabecera, ...cuerpo, '', pie]
-  return (alto ? lineas.map(l => cortar(l, columnas)) : lineas).join('\n')
 }

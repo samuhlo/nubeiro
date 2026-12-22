@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: completar T10 (vista 015; propagar la selección por orden a cada consumidor nuevo). Completar los datos de las vistas desde T09–T14 y cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: completar la lectura y validación del catálogo en T09 y los contextos en T11. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -49,7 +49,7 @@ Siguiente: completar T10 (vista 015; propagar la selección por orden a cada con
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
 - [x] T10c · Selección por orden y sintaxis de opciones e identidad — 85 pruebas de paridad, incluidas 16 combinaciones adicionales y cuatro consultas sobre el mismo perfil sin persistir la selección. Pedidos: P2.
 - [x] T10d · Opciones de IA en modo plano — 67 aserciones con Go y programas simulados: lista fija, filtro, ambigüedad, sesión, errores sin escritura, preferencias compatibles y motor propio. Quedan en T24 la interfaz de IA y la validación completa de motores propios. Pedidos: P2.
-- [ ] T10 · Opciones e identidades — cambiar una clave sin reescribir las demás, conservar comentarios, selección, hogares alternativos y permisos, y releer en Go. Pedidos: P2. Blocked by: T08.
+- [x] T10 · Opciones e identidades — comparación directa de la vista 015 y recorrido en tmux en ambos ejecutables: edición, rechazo, cancelación, lista de elecciones, alta, cambio de nombre y doble confirmación. T10a–d cubren perfil y preferencias. Pedidos: P2.
 - [ ] T11 · Contextos — listar, conectar y quitar solo temporales, comprobar confirmaciones, región, perfiles ajenos intactos y ausencia de secretos en errores. Pedidos: P2. Blocked by: T10.
 - [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.
 - [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
@@ -66,7 +66,7 @@ Siguiente: completar T10 (vista 015; propagar la selección por orden a cada con
 - [ ] T21 · Acceso y copia — probar entrar y copiar con procesos simulados, argumentos exactos, fallos y bloqueo en el emulador. Pedidos: P2. Blocked by: T19.
 - [ ] T22 · Encargos — agrupar ejecuciones, resolver valores anteriores, etiquetas e identidad, comprobar, exportar y limpiar también por lotes. Pedidos: P2. Blocked by: T20.
 - [ ] T23 · Prácticas — comparar enunciados, alcance, simulacros y corrección contra respuestas preparadas. Pedidos: P2. Blocked by: T18.
-- [ ] T24 · Motores de IA — reproducir selección, sesiones, modelos, esfuerzo, preguntas y arreglo con dobles, sin herramientas en las preguntas ni claves guardadas. Pedidos: P2. Blocked by: T12.
+- [ ] T24 · Motores de IA — completar selectores y estado de sesión de la vista 015, validación de motores propios y reproducir selección, sesiones, modelos, esfuerzo, preguntas y arreglo con dobles, sin herramientas en las preguntas ni claves guardadas. Pedidos: P2. Blocked by: T12.
 - [ ] T25 · Recetas propias — crear a mano o por IA, editar, ensayar, fijar y quitar borradores, respetar ejecuciones sin limpiar y probar el editor externo. Pedidos: P2. Blocked by: T17, T24.
 - [ ] T26 · Agentes externos — entregar la skill embebida y conducir una práctica completa desde fuera, con errores, recuperación y contratos planos y JSON. Pedidos: P2. Blocked by: T14, T21, T22, T23, T25.
 

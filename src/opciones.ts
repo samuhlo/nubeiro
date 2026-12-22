@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { cambiar, leer, prepararHogar, TextoMultilinea, type Cambio } from './configuracion'
 import { estado } from './hogar'
 import { argumentos } from './argumentos'
+import { ErrorOpcion } from './error-opcion'
 import { fallo, json } from './plano'
 
 interface Identidad {
@@ -41,7 +42,7 @@ const valores: Record<string, string[]> = {
   ver_ordenes: ['a petición', 'siempre'], recetas_por: ['tema', 'módulo', 'servicio'], mirar_versiones: ['sí', 'no'],
 }
 
-interface Opcion { clave: string; dato: string; origen: string; apartado: string; vale?: string[] }
+export interface Opcion { clave: string; dato: string; origen: string; apartado: string; vale?: string[] }
 export function opciones(h = hogar()) {
   const { base, perfil, nombre, nombres, prefs } = h
   const activa = base.identidades?.[nombre]
@@ -103,15 +104,34 @@ export async function ordenOpciones(args: string[], temporal = '') {
   const consulta = !quitar && !renombrar && sueltos.length < 2
   const h = hogar(consulta ? temporal : ''), lista = opciones(h)
   if (!sueltos.length) return mostrar(lista, enJSON, true)
+  try {
+    const resultado = await aplicarOpcion(clave, pedido, quitar, nuevo, h)
+    if (!resultado) return
+    if (quitar) return console.log(`[ok]   ${clave}   quitada`)
+    mostrar([resultado], enJSON, false)
+  } catch (e) {
+    if (e instanceof ErrorOpcion) return fallo(e.codigo, e.message, e.detalle, e.salida)
+    throw e
+  }
+}
+
+export async function aplicarOpcion(clave: string, pedido?: string, quitar = false, nuevo = '', h = hogar()) {
+  const lista = opciones(h)
+  const renombrar = !!nuevo, consulta = !quitar && !renombrar && pedido === undefined
   const actual = lista.find(o => o.clave === clave)
-  const error = (razon: string) => fallo('OPCION_NO_VALE', razon, `opción: ${clave} · dato: ${quitar ? '' : renombrar ? nuevo : pedido ?? ''}`)
+  function error(razon: string): never {
+    throw new ErrorOpcion('OPCION_NO_VALE', razon, `opción: ${clave} · dato: ${quitar ? '' : renombrar ? nuevo : pedido ?? ''}`)
+  }
+  function desconocida(): never {
+    throw new ErrorOpcion('OPCION_DESCONOCIDA', 'no hay ninguna opción con ese nombre; mira «nubeiro opciones»', `opción: ${clave}`)
+  }
   if (!actual && (clave.startsWith('defecto.') || ['defecto', 'etiquetas', 'patrones'].includes(clave))) {
     const hijas = lista.filter(o => o.clave.startsWith(clave + '.')).map(o => o.clave)
     if (hijas.length) return error(`es un grupo: di cuál de sus claves (${hijas.join(', ')})`)
     if (!clave.includes('.')) return error(`es un grupo: di qué clave, como ${clave}.<nombre>`)
   }
-  if (!actual && !(!consulta && /^(etiquetas|defecto|patrones)\..+/.test(clave))) return fallo('OPCION_DESCONOCIDA', 'no hay ninguna opción con ese nombre; mira «nubeiro opciones»', `opción: ${clave}`)
-  if (consulta && actual) return mostrar([actual], enJSON, false)
+  if (!actual && (consulta || !/^(etiquetas|defecto|patrones)\..+/.test(clave))) return desconocida()
+  if (consulta) return actual
   const [grupo, ...partes] = clave.split('.')
   const dinamica = ['etiquetas', 'patrones'].includes(grupo)
   const ruta = dinamica ? [grupo, partes.join('.')] : clave.split('.')
@@ -120,17 +140,17 @@ export async function ordenOpciones(args: string[], temporal = '') {
   if (quitar) {
     if (clave === 'alumno' || clave === 'identidad') return error('no se puede quitar')
     cambiar(archivo, [{ ruta }])
-    return console.log(`[ok]   ${clave}   quitada`)
+    return actual ?? { clave, dato: '', origen: '', apartado: '' }
   }
   if (renombrar) {
     if (!dinamica) return error('solo cambian de nombre las etiquetas y los patrones')
-    if (!actual) return fallo('OPCION_DESCONOCIDA', 'no hay ninguna opción con ese nombre; mira «nubeiro opciones»', `opción: ${clave}`)
+    if (!actual) return desconocida()
     if (!nuevo.trim() || /[\n\r]/.test(nuevo)) return error('di el nombre nuevo')
     if (lista.some(o => o.clave === `${grupo}.${nuevo}`)) return error(`ya hay «${grupo}.${nuevo}»`)
     cambiar(archivo, [{ ruta, nuevo }])
-    return mostrar([{ ...actual, clave: `${grupo}.${nuevo}` }], enJSON, false)
+    return { ...actual, clave: `${grupo}.${nuevo}` }
   }
-  let dato = pedido
+  let dato = pedido ?? ''
   if (clave === 'recetas_por' && pedido === 'modulo') dato = 'módulo'
   if (clave === 'ver_ordenes' && pedido === 'a peticion') dato = 'a petición'
   if (clave === 'mirar_versiones' && pedido === 'si') dato = 'sí'
@@ -158,7 +178,7 @@ export async function ordenOpciones(args: string[], temporal = '') {
   }
   const resultado = opciones().find(o => o.clave === clave)
   if (!resultado) return error('no se pudo leer el cambio')
-  mostrar([resultado], enJSON, false)
+  return resultado
 }
 
 export function identidad(entrada: string[]) {

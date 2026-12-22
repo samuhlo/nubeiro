@@ -1,4 +1,5 @@
 import { ayuda, inicio, vistas } from './inicio'
+import { VistaOpciones } from './vista-opciones'
 import { contexto, pantallaRecetas, Seleccion } from './recetas'
 
 export const titulos: Record<string, string> = {
@@ -17,7 +18,8 @@ export function cabecera(vista: string) {
   return `  nubeiro   ${vista.padEnd(16)}${contexto}\n  ${vistas.slice(1, -1).join(' ')}\n\n  // ${titulos[vista]}\n\n`
 }
 
-export function pintar(vista: string, cursor: number, columnas: number, alto: number, fase = 1, seleccion?: Seleccion) {
+export function pintar(vista: string, cursor: number, columnas: number, alto: number, fase = 1, seleccion?: Seleccion, ajustes?: VistaOpciones) {
+  if (vista === 'opciones') return cabecera(vista) + (ajustes ?? new VistaOpciones()).pintar(columnas, alto)
   if (vista === 'inicio') return inicio(cursor, columnas, alto, fase)
   if (vista === 'ayuda') return ayuda(cursor, alto)
   if (primero(vista)) return pantallaRecetas(cursor, columnas, alto, vista === 'comprobar', seleccion)
