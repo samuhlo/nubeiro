@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: aislar el emulador en T12 con dobles locales de los programas, nunca con el homelab. En T09 quedan las formas de YAML incorrecto no cubiertas, el proveedor y el emulador propios, y contrastar el inventario de archivo antes de cerrar. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: completar en T12 el estado, la parada, el arranque, el túnel y la vista de emulador con dobles locales de los programas, nunca con el homelab. Mantener el rechazo fuera de `--en-seco` hasta comprobar cada camino. En T09 quedan las formas de YAML incorrecto no cubiertas, el proveedor y el emulador propios, y contrastar el inventario de archivo antes de cerrar. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -58,6 +58,7 @@ Siguiente: aislar el emulador en T12 con dobles locales de los programas, nunca 
 - [x] T11c · Vista 001 — comparar salida y órdenes de dos hogares y navegar con tmux, elegir, mostrar la orden y rechazar la conexión al emulador y la retirada de un fijo. Pedidos: P2.
 - [x] T11 · Contextos — T11a–c y recorrido en tmux en ambos ejecutables: alta, bloque incompleto, reintento sin eco, conexión, doble confirmación, SSO simulado y recuperación de la terminal. La diferencia de seguridad de T11a queda abierta en T32 y T37. Pedidos: P2.
 - [x] T12a · Guardia de consulta del contexto — 10 casos y 46 aserciones: IPv4, IPv6 y localhost contra Go; ni una consulta de cuenta con destinos ambiguos, externos o anulados por el entorno, incluido un alias del perfil. Pedidos: P2.
+- [x] T12b · Emulador en seco — 13 comparaciones con Go de planes, opciones y ausencia de ssh, sin ejecutar programas ni escribir en el hogar. Pedidos: P2.
 - [ ] T12 · Guardia y emulador — bloquear antes de lanzar si el perfil no apunta a loopback, impedir salidas externas y probar estado, arranque, túnel y parada con dobles del único host permitido. Pedidos: P2. Blocked by: T11.
 - [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
 - [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.

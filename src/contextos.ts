@@ -137,9 +137,10 @@ export async function listar(a: Archivo, region: string) {
   return { cs, actual, guardia }
 }
 
-export function ordenPerfil(orden: string, c: Contexto) {
+export function ordenPerfil(orden: string | string[], c: Pick<Contexto, 'perfil' | 'region'>) {
   const { anade } = proveedor
-  return [...orden.split(/\s+/), ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
+  const args = typeof orden === 'string' ? orden.split(/\s+/) : orden
+  return [...args, ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
 }
 
 export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: string; orden: string }) {

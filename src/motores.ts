@@ -25,7 +25,7 @@ function fallo(codigo: string, razon: string, detalle: string, salida = 2): neve
   throw new ErrorOpcion(codigo, razon, detalle, salida)
 }
 
-function partir(linea: string) {
+export function partir(linea: string) {
   const args: string[] = []
   let texto = '', comilla = '', abierto = false
   for (let i = 0; i < linea.length; i++) {

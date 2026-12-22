@@ -44,6 +44,8 @@ La vista 001 se contrasta con `-vista contexto` en los dos grupos y con el emula
 
 Para el emulador, `contexto.test.ts` contrasta IPv4, IPv6 y `localhost`. Comprueba además que ni un alias del mismo perfil pueda consultar la cuenta si la dirección es ambigua, el perfil devuelve dos destinos o el entorno de AWS CLI sustituye o ignora el destino configurado. Son rechazos de seguridad de TypeScript, no una garantía de la alpha Go.
 
+`emulador.test.ts` contrasta los planes `--en-seco` con la referencia, incluidos el túnel, el perfil, las claves ocultas y la siembra. En el PATH solo hay dobles que delatan si se lanzan. Sin `--en-seco`, el ejecutable parcial comprueba si faltan programas pero todavía no gestiona el emulador.
+
 ## Inventario de contratos
 
 Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:

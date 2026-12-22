@@ -75,6 +75,11 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     }
     break
   }
+  case 'emulador': {
+    const { emulador } = await import('./emulador')
+    await emulador(args)
+    break
+  }
   case 'conectar': {
     const { conectar } = await import('./conectar')
     try { await conectar(args) } catch { fallo('CONTEXTOS_ROTOS', 'no se pudo preparar la conexión', '', 1) }
