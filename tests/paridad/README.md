@@ -28,6 +28,8 @@ Repetir con `--trim` en cada plataforma. La consulta ejecuta el doble por ruta a
 
 `bun test tests/paridad/ejecucion.test.ts` usa la referencia de `$PARIDAD/go9` y un PATH con solo Python y el AWS falso. Go crea una VPC simulada y se detiene en un paso a mano. TypeScript cambia solo el estado y la hora de fin de ese paso en una copia. Go retoma la copia y la limpia. La prueba contrasta las órdenes, el contenido original y los permisos. No llama a una cuenta ni prueba todavía `seguir` o `limpiar` implementados en TypeScript.
 
+`bun test tests/paridad/hogar.test.ts` intercambia perfiles entre los dos ejecutables en hogares temporales, también con `XDG_CONFIG_HOME` aparte. Comprueba la selección de identidad, los rechazos sin escritura, los permisos y la conservación de comentarios y claves vecinas. El ejecutable parcial ya puede escribir opciones e identidades: no lo pruebes con tu configuración habitual. La vista 015, las opciones de IA y la selección por orden siguen pendientes.
+
 ## Inventario de contratos
 
 Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:

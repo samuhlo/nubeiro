@@ -1,0 +1,106 @@
+import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync, statSync, existsSync } from 'node:fs'
+import { tmpdir, userInfo } from 'node:os'
+import { join } from 'node:path'
+
+function ejecutar(programa: string, hogar: string, args: string[], xdg?: string) {
+  const p = Bun.spawnSync([`${process.env.PARIDAD}/${programa}`, ...args], {
+    cwd: hogar, env: { HOME: hogar, PATH: hogar, XDG_CONFIG_HOME: xdg }, stdin: 'ignore', stderr: 'pipe', timeout: 5000,
+  })
+  return [p.exitCode, p.stdout.toString(), p.stderr.toString()]
+}
+
+test('una identidad de TypeScript se puede usar desde Go y no se quita mientras se usa', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'perfiles '))
+  const hogares = ['go9', 'nubeiro-ts'].map(programa => join(raiz, programa))
+  try {
+    for (const hogar of hogares) mkdirSync(hogar)
+    for (const args of [
+      ['identidad', 'guardar', 'curso', '--alumno', 'curso1', '--nombre-completo', 'Ana Pérez', '--etiqueta', 'Equipo=web'],
+      ['identidad', 'curso'], ['identidad', '--json'], ['opciones', 'alumno', 'nuevo'],
+      ['identidad', 'quitar', 'curso'], ['identidad', userInfo().username], ['identidad', 'quitar', 'curso'],
+    ]) {
+      const base = ejecutar('go9', hogares[0], args)
+      expect(ejecutar('nubeiro-ts', hogares[1], args), args.join(' ')).toEqual(base)
+      expect(ejecutar('go9', hogares[1], ['identidad', '--json'])).toEqual(ejecutar('go9', hogares[0], ['identidad', '--json']))
+    }
+  } finally { rmSync(raiz, { recursive: true, force: true }) }
+})
+
+test('las dos versiones comparten el perfil XDG sin tapar identidades ni perder comentarios', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'perfil XDG '))
+  const xdg = join(hogar, 'otra configuración')
+  const dir = join(xdg, 'nubeiro')
+  const archivo = join(dir, 'perfil.yaml')
+  const ejecutarEn = (programa: string, ...args: string[]) => ejecutar(programa, hogar, args, xdg)
+  try {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(archivo, 'alumno: casa\nregion: us-east-1\netiquetas:\n  Equipo: web  # mantener\n  Otra: valor\ndefecto:\n  disco: { gib: 8, tipo: gp3 }\n')
+    expect(ejecutarEn('go9', 'identidad', 'guardar', 'curso', '--alumno', 'ana')[0]).toBe(0)
+    const antes = readFileSync(archivo, 'utf8')
+    for (const args of [
+      ['opciones', 'defecto.disco', '--quitar'], ['opciones', 'defecto.disco', 'grande'],
+      ['opciones', 'alumno', 'curso'], ['opciones', 'region', '--mal'], ['opciones', 'alumno', '--quitar'],
+      ['opciones', 'etiquetas.Equipo', '--renombrar', 'Otra'], ['identidad', 'guardar', 'otro', '--alumno', 'no vale'],
+    ]) {
+      const referencia = ejecutarEn('go9', ...args)
+      expect(referencia[0]).toBe(2)
+      expect(ejecutarEn('nubeiro-ts', ...args), args.join(' ')).toEqual(referencia)
+      expect(readFileSync(archivo, 'utf8')).toBe(antes)
+    }
+    expect(ejecutarEn('nubeiro-ts', 'opciones', 'etiquetas.Equipo', '--renombrar', 'Grupo')[0]).toBe(0)
+    expect(readFileSync(archivo, 'utf8')).toBe(antes.replace('Equipo:', 'Grupo:'))
+    expect(statSync(archivo).mode & 0o777).toBe(0o600)
+    expect(ejecutarEn('go9', 'opciones', 'etiquetas.Grupo', '--json')).toEqual(ejecutarEn('nubeiro-ts', 'opciones', 'etiquetas.Grupo', '--json'))
+    expect(ejecutarEn('nubeiro-ts', 'opciones', 'defecto.disco.gib', '--quitar')[0]).toBe(0)
+    expect(ejecutarEn('go9', 'opciones', 'defecto.disco.tipo')).toEqual([0, '[ok]   defecto.disco.tipo   gp3   [perfil]\n', ''])
+    expect(existsSync(join(hogar, '.config'))).toBe(false)
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})
+
+test('añadir una clave respeta la sangría y el formato en línea del grupo', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'sangría '))
+  const dir = join(hogar, '.config/nubeiro')
+  try {
+    mkdirSync(dir, { recursive: true })
+    const archivo = join(dir, 'perfil.yaml')
+    const datos = 'alumno: casa\netiquetas:\n    Otra: uno\nregion: vieja\ndefecto: { tipo: t3.micro } # seguir aquí\n'
+    writeFileSync(archivo, datos)
+    for (const [clave, valor] of [['etiquetas.Equipo', 'web'], ['defecto.ami', 'prueba']]) {
+      expect(ejecutar('nubeiro-ts', hogar, ['opciones', clave, valor])[0]).toBe(0)
+      expect(ejecutar('go9', hogar, ['opciones', clave])).toEqual([0, `[ok]   ${clave}   ${valor}   [perfil]\n`, ''])
+    }
+    expect(readFileSync(archivo, 'utf8')).toBe(datos.replace('region:', '    Equipo: "web"\nregion:').replace('micro }', 'micro, ami: "prueba" }'))
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})
+
+test('no se escribe sobre un perfil incompleto ni se corta un texto de varias líneas', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'perfil incompleto '))
+  const dir = join(hogar, '.config/nubeiro')
+  try {
+    mkdirSync(dir, { recursive: true })
+    const archivo = join(dir, 'perfil.yaml')
+    for (const datos of ['region: vieja\n', 'alumno: casa\nnombre_completo: |\n  Nombre\nregion: vieja\n']) {
+      writeFileSync(archivo, datos)
+      const args = ['opciones', 'nombre_completo', 'Ana']
+      const referencia = ejecutar('go9', hogar, args)
+      expect(referencia[0]).not.toBe(0)
+      expect(ejecutar('nubeiro-ts', hogar, args)).toEqual(referencia)
+      expect(readFileSync(archivo, 'utf8')).toBe(datos)
+    }
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})
+
+test('una opción modifica solo el valor y un rechazo deja el archivo intacto', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'opciones '))
+  const dir = join(hogar, '.config/nubeiro')
+  try {
+    mkdirSync(dir, { recursive: true })
+    const archivo = join(dir, 'perfil.yaml')
+    const datos = '# perfil de prueba\nalumno: casa\nregion: us-east-1  # aquí\ndefecto: { tipo: t3.micro }\n'
+    writeFileSync(archivo, datos)
+    expect(ejecutar('nubeiro-ts', hogar, ['opciones', 'region', 'eu-west-1'])[0]).toBe(0)
+    expect(ejecutar('nubeiro-ts', hogar, ['opciones', 'alumno', 'mal sufijo'])[0]).toBe(2)
+    expect(readFileSync(archivo, 'utf8')).toBe(datos.replace('us-east-1', 'eu-west-1'))
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})

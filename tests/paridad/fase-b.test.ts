@@ -16,5 +16,6 @@ function comparar(...casos: string[]) {
   }
 }
 
+comparar('opciones', 'opciones --json', 'opciones region', 'opciones nada', 'opciones recetas_por modulo', 'opciones recetas_por otro', 'opciones mirar_versiones no', 'opciones ver_ordenes siempre', 'identidad', 'identidad --json', 'identidad guardar curso', 'identidad nadie')
 comparar('recetas', 'recetas --por modulo', 'recetas --por servicio --json', 'piezas', 'piezas --json', 'piezas --mal', 'buscar peering', 'buscar target group --json', 'buscar s3 --json', 'buscar inexistente', 'buscar', 'buscar máquina --json')
 comparar('', '--once', '-vista inicio', '--vista ayuda', '-vista nada', '-vista', '-vista contexto', '-vista explorar', '-vista ejecuciones', '-vista comprobar')

@@ -36,6 +36,17 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
   case '--help':
     process.stdout.write(`${cabecera} · ${ayuda}`)
     break
+  case 'opciones': case 'identidad': {
+    const { identidad, ordenOpciones } = await import('./opciones')
+    const { fallo } = await import('./plano')
+    const ejecutar = orden === 'identidad' ? identidad : ordenOpciones
+    try {
+      ejecutar(args.filter(a => a !== '--json'), args.includes('--json'))
+    } catch (error) {
+      fallo('HOGAR_ROTO', error instanceof Error ? error.message : String(error), '', 1)
+    }
+    break
+  }
   case 'recetas': case 'piezas': case 'buscar': {
     const { listarCatalogo } = await import('./buscar')
     listarCatalogo(orden, args)
