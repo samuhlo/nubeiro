@@ -42,6 +42,8 @@ La vista 001 se contrasta con `-vista contexto` en los dos grupos y con el emula
 
 `contexto.test.ts` usa exclusivamente perfiles de prueba en hogares desechables y `tests/aws-falso`. Compara las órdenes de consulta, sesiones, selección en ambas direcciones, enlaces, permisos y retirada de perfiles compartidos. No uses `contexto quitar` con perfiles reales. **Diferencia de seguridad:** si falla `configure list-profiles`, Go alpha.9 puede considerar desaparecido un perfil fijo y borrar su sección. TypeScript rechaza la operación; tampoco borra la sección de un perfil fijo si el listado tiene éxito pero sale vacío. La referencia publicada no se ha modificado.
 
+Para el emulador, `contexto.test.ts` contrasta IPv4, IPv6 y `localhost`. Comprueba además que ni un alias del mismo perfil pueda consultar la cuenta si la dirección es ambigua, el perfil devuelve dos destinos o el entorno de AWS CLI sustituye o ignora el destino configurado. Son rechazos de seguridad de TypeScript, no una garantía de la alpha Go.
+
 ## Inventario de contratos
 
 Cada garantía se identifica por **paquete y nombre** de prueba en el tag (hay nombres repetidos entre paquetes). La tabla asigna sus fuentes por familia, no da por probada la implementación nueva. Incluye los subcasos de cada prueba. Para obtener la lista exacta de las 658 declaraciones, opciones de cada orden y teclas de cada vista sin mantener una copia de Go:

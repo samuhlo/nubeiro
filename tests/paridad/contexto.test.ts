@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-function ensayar(programa: string, archivo: string, falla = '', endpoint?: string, vista = false) {
+function ensayar(programa: string, archivo: string, falla = '', endpoint?: string, vista = false, entorno: Record<string, string> = {}) {
   const hogar = mkdtempSync(join(tmpdir(), 'contextos '))
   const dir = join(hogar, '.config/nubeiro')
   try {
@@ -29,7 +29,7 @@ exec "$FALSO" "$@"
     if (vista && archivo) writeFileSync(join(dir, 'preferencias.yaml'), 'ver_ordenes: siempre\n')
     const p = Bun.spawnSync([`${process.env.PARIDAD}/${programa}`, ...(vista ? ['-vista'] : []), 'contexto'], {
       cwd: hogar, stdin: 'ignore', timeout: 5000,
-      env: { HOME: hogar, PATH: hogar, AWS_FALSO_DIR: hogar, AWS_FALSO_FALLA: falla, FALSO: falso, DESTINO: endpoint },
+      env: { HOME: hogar, PATH: hogar, AWS_FALSO_DIR: hogar, AWS_FALSO_FALLA: falla, FALSO: falso, DESTINO: endpoint, ...entorno },
     })
     expect(existsSync(ruta) ? readFileSync(ruta, 'utf8') : '').toBe(archivo)
     const log = join(hogar, 'ordenes.log')
@@ -140,10 +140,29 @@ test('vista 001: contexto actual, temporales, cuenta corta, emulador disponible 
 })
 
 const emulador = 'contextos:\n  local: { proveedor: aws, perfil: academy, clase: emulador, region: us-east-1 }\n'
+for (const [nombre, destino, entorno] of [
+  ['ignorar la configuración', 'https://127.0.0.1:9297', { AWS_IGNORE_CONFIGURED_ENDPOINT_URLS: 'true' }],
+  ['endpoint global', 'https://127.0.0.1:9297', { AWS_ENDPOINT_URL: 'https://example.org' }],
+  ['endpoint del servicio', 'https://127.0.0.1:9297', { AWS_ENDPOINT_URL_STS: 'https://example.org' }],
+  ['dos respuestas', 'https://localhost:9297\nhttps://example.org', {}],
+  ['dirección ambigua', 'https://127.001.0.1:9297', {}],
+  ['nombre parecido', 'https://localhost.example.org', {}],
+  ['usuario en la dirección', 'https://localhost@example.org', {}],
+] as const) {
+  test(`el emulador no consulta la cuenta con ${nombre}, tampoco por un alias de perfil`, () => {
+    const alias = emulador + '  alias: { proveedor: aws, perfil: academy, clase: perfil }\n'
+    const r = ensayar('nubeiro-ts', alias, '', destino, false, entorno)
+    expect(r.codigo).toBe(0)
+    expect(r.ordenes).not.toContain(' sts ')
+    expect(r.salida.match(/sin endpoint/g)).toHaveLength(2)
+  })
+}
+
 for (const [titulo, archivo, falla, endpoint] of [
   ['perfil sin guardar', ''], ['región guardada y temporal', lab], ['caducada', lab, 'ExpiredToken', ''],
   ['sin conectar', '', 'InvalidClientTokenId', ''], ['sin endpoint', emulador],
   ['endpoint externo', emulador, '', 'https://example.org:7654'], ['endpoint local', emulador, '', 'https://127.0.0.1:7654'],
+  ['endpoint local', emulador, '', 'https://[::1]:7654'], ['endpoint local', emulador, '', 'https://localhost:7654'],
 ]) {
   test(`contexto: ${titulo}`, () => {
     const referencia = ensayar('go9', archivo, falla, endpoint)

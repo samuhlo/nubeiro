@@ -76,10 +76,10 @@ export function guardar(a: Archivo) {
 }
 
 function local(direccion: string) {
-  if (!/^https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?(?:\/|$)/.test(direccion)) return false
+  const host = /^https?:\/\/(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?(?:\/|$)/.exec(direccion)?.[1]
+  if (!host || (host.startsWith('127.') && isIP(host) !== 4)) return false
   try {
-    const host = new URL(direccion).hostname
-    return host === 'localhost' || host === '[::1]' || (isIP(host) === 4 && host.startsWith('127.'))
+    return new URL(direccion).hostname === host
   } catch { return false }
 }
 
@@ -98,10 +98,11 @@ class Guardia {
     const clase = this.guardados.find(c => c.perfil === perfil && si(clases[c.clase ?? '']?.emulador))
     if (!clase) return true
     const orden = clases[clase.clase!].endpoint
-    if (!orden || process.env.AWS_ENDPOINT_URL || Object.keys(process.env).some(k => k.startsWith('AWS_ENDPOINT_URL_'))) return false
+    const ignorar = process.env.AWS_IGNORE_CONFIGURED_ENDPOINT_URLS?.trim().toLowerCase()
+    if (!orden || (ignorar && ignorar !== 'false') || process.env.AWS_ENDPOINT_URL || Object.keys(process.env).some(k => k.startsWith('AWS_ENDPOINT_URL_'))) return false
     if (Date.now() - (this.comprobados.get(perfil) ?? 0) < 10_000) return true
-    const [destino] = await lineas(orden, perfil)
-    if (!destino || !local(destino)) return false
+    const destinos = await lineas(orden, perfil)
+    if (destinos.length !== 1 || !local(destinos[0])) return false
     this.comprobados.set(perfil, Date.now())
     return true
   }
