@@ -232,9 +232,46 @@ test('parar no borra los ficheros de otra carpeta ni da por cerrado un túnel qu
   expect(cierre.salida).not.toContain('cerrado')
 })
 
-function probar(bin: string, opciones: string, dobles: boolean) {
+const serie = readFileSync(join(import.meta.dir, '../../catalogo/aws/emulador.yaml'), 'utf8')
+for (const [caso, contenido] of Object.entries({
+  puerto: serie.replace('puerto: 9297', 'puerto: 9432').replace('us-east-1', 'eu-west-1'),
+  recursos: serie.replace('memoria: 1g', 'memoria: 3g').replace('reposo: 3600', 'reposo: 7200'),
+  incompleto: 'equipo: macmini',
+  ilegible: 'invalido: sí',
+  'programa ausente': serie.replace('docker build', 'otro build'),
+})) test(`plan con emulador propio: ${caso}`, () => {
+  const args = 'arrancar --en-seco'
+  const base = probar('go9', args, true, contenido)
+  if (caso === 'puerto') expect(base.salida).toContain('127.0.0.1:9432')
+  else if (caso === 'recursos') {
+    expect(base.salida).toContain('--memory=3g')
+    expect(base.salida).toContain('--idle-timeout 7200')
+  } else expect(base.codigo).toBe(1)
+  expect(probar('nubeiro-ts', args, true, contenido)).toEqual(base)
+})
+
+for (const [caso, contenido] of Object.entries({
+  equipo: serie.replace('equipo: macmini', 'equipo: localhost'),
+  'puerto como texto': serie.replace('puerto: 9297', 'puerto: -1'),
+  'argumento de memoria': serie.replace('memoria: 1g', 'memoria: "1g --otra"'),
+  lanzador: serie.replace('lanza: ssh', 'lanza: docker'),
+  destino: serie.replaceAll('https://127.0.0.1', 'https://fuera.invalid'),
+  ficheros: serie.replace('trae: [', 'trae: [../otro, '),
+})) test(`bloquear emulador propio antes de ejecutar: ${caso}`, () => {
+  const r = probar('nubeiro-ts', 'arrancar', true, contenido)
+  expect(r.archivos).not.toContain('lanzados')
+  expect(r.codigo).toBe(1)
+  expect(r.error).toContain('CATALOGO_ROTO')
+})
+
+function probar(bin: string, opciones: string, dobles: boolean, contenido?: string) {
   const casa = mkdtempSync(join(tmpdir(), "emulador de 'prueba' "))
   try {
+    if (contenido) {
+      const dir = join(casa, '.config/nubeiro/aws')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'emulador.yaml'), contenido)
+    }
     if (dobles) for (const programa of ['ssh', 'aws', 'docker', 'curl', 'scp']) {
       writeFileSync(join(casa, programa), '#!/bin/sh\necho "$0" >> "$HOME/lanzados"\nexit 41\n', { mode: 0o700 })
     }

@@ -1,6 +1,10 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import d from '../catalogo/aws/emulador.yaml'
+import serie from '../catalogo/aws/emulador.yaml'
+import { isDeepStrictEqual } from 'node:util'
+import { emuladorCatalogo } from './catalogo'
+import { revisarEmulador } from './comprobar-catalogo'
+import type { Aviso } from './validar'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
 import { archivo, existePerfil, guardar, Guardia, ordenPerfil, sesion } from './contextos'
@@ -11,6 +15,37 @@ import { estado } from './hogar'
 import { partir } from './motores'
 import { fallo } from './plano'
 import { motivo } from './conectar'
+
+class FalloEmulador extends Error {
+  constructor(readonly codigo: string, readonly detalle: string, razon: string) { super(razon) }
+}
+
+function resolver() {
+  if (!emuladorCatalogo) return { error: new FalloEmulador('SIN_EMULADOR', '', 'el catálogo no tiene emulador de ninguna nube') }
+  const { dato, ruta } = emuladorCatalogo
+  const fallo = (razon: string) => ({ error: new FalloEmulador('CATALOGO_ROTO', 'archivo: ' + ruta.replace(homedir() + '/', '~/'), razon) })
+  const avisos: Aviso[] = []
+  revisarEmulador(avisos)
+  if (avisos.length) return fallo(avisos[0].razon)
+  if (dato.equipo !== serie.equipo) return fallo(`el emulador solo puede correr en ${serie.equipo}`)
+  if (dato === serie) return { dato: serie }
+  const { puerto, region, titulo, remoto, contenedor } = dato
+  if (typeof region !== 'string' || !proveedor.regiones.includes(region) || typeof titulo !== 'string' || /[\x00-\x1f]/.test(titulo)) return fallo('región o título del emulador no válido')
+  for (const memoria of [remoto.memoria, contenedor.memoria]) {
+    if (memoria != null && !/^\d+[bkmg]?$/i.test(memoria)) return fallo('memoria del emulador no válida')
+  }
+  const segura = {
+    ...serie, puerto, region, titulo,
+    remoto: { ...serie.remoto, memoria: remoto.memoria },
+    contenedor: { ...serie.contenedor, reposo: contenedor.reposo, memoria: contenedor.memoria },
+  }
+  if (!isDeepStrictEqual(dato, segura)) return fallo('no se puede garantizar el aislamiento del emulador con esta definición propia')
+  return { dato: segura }
+}
+
+const definicion = resolver()
+const d = definicion.dato ?? serie
+export const emuladorDisponible = definicion.dato
 
 function mostrar(args: string[]) {
   return args.map(a => /^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : "'" + a.replaceAll("'", "'\\''") + "'").join(' ')
@@ -63,10 +98,6 @@ interface Paso {
   origen: string
   orden: string
   nota?: boolean
-}
-
-class FalloEmulador extends Error {
-  constructor(readonly codigo: string, readonly detalle: string, razon: string) { super(razon) }
 }
 
 function imprimir(pasos: Paso[], ver: boolean, ancho = Math.max(...pasos.map(p => p.clave.length))) {
@@ -396,6 +427,7 @@ async function mirar(alla: Remoto) {
 }
 
 export async function manejarEmulador(nombre: string, accion: 'arrancar' | 'vaciar' | 'parar' | 'estado', avisos: Avisos, reconstruir = false) {
+  if (definicion.error) throw definicion.error
   if (nombre !== d.contexto) throw new Error(`«${nombre}» no es el emulador`)
   for (const orden of [d.remoto.lanza, d.remoto.tunel.abre, d.salud.orden]) {
     const [programa] = partir(orden)
@@ -421,6 +453,10 @@ export async function emulador(args: string[]) {
   if (!op) return fallo('OPCION_NO_VALE', razon)
   const accion = op.sueltos[0] ?? 'estado'
   if (op.sueltos.length > 1 || (accion !== 'estado' && accion !== 'arrancar' && accion !== 'parar' && accion !== 'vaciar')) return fallo('ORDEN_NO_VALE', 'nubeiro emulador [estado|arrancar|parar|vaciar]')
+  if (definicion.error) {
+    const e = definicion.error
+    return fallo(e.codigo, e.message, e.detalle, 1)
+  }
   console.log(`nubeiro · emulador · ${accion === 'estado' ? '' : accion + ' · '}${d.equipo}`)
   if (op.activas.has('en-seco')) {
     console.log('en seco · no se lanza nada')

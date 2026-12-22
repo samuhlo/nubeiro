@@ -25,7 +25,7 @@ function revisarServicios(avisos: Aviso[]) {
   for (const { recurso } of recursos) if (!dueños.has(recurso)) anotar(`ningún servicio lleva el tipo de recurso «${recurso}» (servicios · recursos)`, true)
 }
 
-function revisarEmulador(avisos: Aviso[]) {
+export function revisarEmulador(avisos: Aviso[]) {
   if (!emuladorCatalogo) return
   const { dato: e, ruta } = emuladorCatalogo
   const mal = (razon: string) => avisos.push({ ruta, linea: 1, razon })

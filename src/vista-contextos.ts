@@ -1,11 +1,10 @@
 import proveedor from '../catalogo/aws/proveedor.yaml'
-import emulador from '../catalogo/aws/emulador.yaml'
 import { archivo, clases, guardar, listar, retirar, sesion, si } from './contextos'
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { contexto, rellenar } from './recetas'
 import { cabecera } from './vistas'
-import { manejarEmulador } from './emulador'
+import { emuladorDisponible as emulador, manejarEmulador } from './emulador'
 import { enmascarar, prepararConexion, type PasoConexion, type TerminalSesion } from './conectar'
 
 interface Fila {
@@ -150,7 +149,7 @@ export class VistaContextos {
           resumen: `${c.clase} · ${c.region}` + (si(c.real) ? ' · real' : ''), temporal: c.esTemporal, emulador: si(clases[c.clase]?.emulador),
         }
       }))
-      if (!filas.some(f => f.nombre === emulador.contexto)) filas.push({
+      if (emulador && !filas.some(f => f.nombre === emulador.contexto)) filas.push({
         nombre: emulador.contexto, resumen: `${emulador.clase} · ${emulador.region}`, estado: `sin arrancar · en ${emulador.equipo}`,
         orden: '', origen: 'catálogo', temporal: false, emulador: true, actual: false,
       })
