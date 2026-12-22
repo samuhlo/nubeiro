@@ -5,10 +5,47 @@ import { join } from 'node:path'
 
 function ejecutar(programa: string, hogar: string, args: string[], xdg?: string) {
   const p = Bun.spawnSync([`${process.env.PARIDAD}/${programa}`, ...args], {
-    cwd: hogar, env: { HOME: hogar, PATH: hogar, XDG_CONFIG_HOME: xdg }, stdin: 'ignore', stderr: 'pipe', timeout: 5000,
+    cwd: hogar, env: { HOME: hogar, PATH: hogar, XDG_CONFIG_HOME: xdg, XDG_STATE_HOME: xdg && join(hogar, 'estado') }, stdin: 'ignore', stderr: 'pipe', timeout: 5000,
   })
   return [p.exitCode, p.stdout.toString(), p.stderr.toString()]
 }
+
+for (const orden of ['opciones', 'identidad']) {
+  test(`${orden} crea las mismas plantillas y carpetas que Go solo tras aceptar las opciones`, () => {
+    function estrenar(programa: string) {
+      const hogar = mkdtempSync(join(tmpdir(), 'estreno '))
+      const xdg = join(hogar, 'config')
+      const estado = join(hogar, 'estado/nubeiro')
+      const dir = join(xdg, 'nubeiro')
+      try {
+        expect(ejecutar(programa, hogar, [orden, '--mal'], xdg)[0]).toBe(2)
+        expect(existsSync(xdg) || existsSync(estado)).toBe(false)
+        expect(ejecutar(programa, hogar, [orden], xdg)[0]).toBe(0)
+        const archivos = ['perfil.yaml', 'preferencias.yaml'].map(n => join(dir, n))
+        const permisos = [dir, estado, join(estado, 'ejecuciones'), ...archivos].map(ruta => statSync(ruta).mode & 0o777)
+        expect(existsSync(join(hogar, '.local'))).toBe(false)
+        return { permisos, datos: archivos.map(ruta => readFileSync(ruta, 'utf8')) }
+      } finally { rmSync(hogar, { recursive: true, force: true }) }
+    }
+    const referencia = estrenar('go9')
+    expect(estrenar('nubeiro-ts')).toEqual(referencia)
+  })
+}
+
+test('estrenar solo las preferencias conserva el perfil sin etiquetas y su salida JSON', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'perfil existente '))
+  const dir = join(hogar, '.config/nubeiro')
+  try {
+    mkdirSync(dir, { recursive: true })
+    const archivo = join(dir, 'perfil.yaml'), perfil = 'alumno: casa\n# conservar\n'
+    writeFileSync(archivo, perfil)
+    const args = ['identidad', '--json']
+    const resultado = ejecutar('nubeiro-ts', hogar, args)
+    expect(readFileSync(archivo, 'utf8')).toBe(perfil)
+    expect(statSync(join(dir, 'preferencias.yaml')).mode & 0o777).toBe(0o600)
+    expect(resultado).toEqual(ejecutar('go9', hogar, args))
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})
 
 test('una identidad de TypeScript se puede usar desde Go y no se quita mientras se usa', () => {
   const raiz = mkdtempSync(join(tmpdir(), 'perfiles '))

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isMap, isScalar, parseDocument, type ParsedNode } from 'yaml'
 import perfil from '../catalogo/perfil.yaml' with { type: 'text' }
 import preferencias from '../catalogo/preferencias.yaml' with { type: 'text' }
-import { configuracion } from './hogar'
+import { configuracion, estado } from './hogar'
 
 const plantillas = { perfil: String(perfil).replace('{usuario}', userInfo().username), preferencias: String(preferencias) }
 export class TextoMultilinea extends Error {
@@ -77,6 +77,17 @@ function poner(datos: string, { ruta, dato, nuevo }: Cambio): string {
     return sangria + '  '.repeat(i) + claveYaml(clave) + ':'
   }).join(salto) + ' ' + escalar + salto
   return datos.slice(0, insertar) + (datos[insertar - 1] === '\n' ? '' : salto) + bloque + datos.slice(insertar)
+}
+
+export function prepararHogar() {
+  for (const dir of [configuracion, join(estado, 'ejecuciones')]) mkdirSync(dir, { recursive: true, mode: 0o700 })
+  for (const [nombre, datos] of Object.entries(plantillas)) {
+    try {
+      writeFileSync(join(configuracion, nombre + '.yaml'), datos, { flag: 'wx', mode: 0o600 })
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
+  }
 }
 
 export function leer<T>(archivo: Archivo): T {

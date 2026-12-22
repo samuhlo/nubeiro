@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cambiar, leer, TextoMultilinea, type Cambio } from './configuracion'
+import { cambiar, leer, prepararHogar, TextoMultilinea, type Cambio } from './configuracion'
 import { estado } from './hogar'
 import { fallo, json } from './plano'
 
@@ -90,13 +90,14 @@ function errorAlumno(dato: string, h: ReturnType<typeof hogar>) {
 }
 
 export function ordenOpciones(args: string[], enJSON: boolean) {
-  const h = hogar(), lista = opciones(h)
-  if (!args.length) return mostrar(lista, enJSON, true)
   const uso = () => fallo('OPCION_NO_VALE', 'nubeiro opciones [<clave> [<dato>|--quitar|--renombrar <nombre>]] [--json]')
   const [clave, pedido, nuevo] = args
   const quitar = pedido === '--quitar', renombrar = pedido === '--renombrar'
-  if (clave.startsWith('-') || (pedido?.startsWith('-') && !quitar && !renombrar)) return uso()
+  if (clave?.startsWith('-') || (pedido?.startsWith('-') && !quitar && !renombrar)) return uso()
   if (args.length > 1 && (args.length !== (renombrar ? 3 : 2) || (renombrar && !nuevo))) return uso()
+  prepararHogar()
+  const h = hogar(), lista = opciones(h)
+  if (!args.length) return mostrar(lista, enJSON, true)
   const actual = lista.find(o => o.clave === clave)
   const error = (razon: string) => fallo('OPCION_NO_VALE', razon, `opción: ${clave} · dato: ${quitar ? '' : renombrar ? nuevo : pedido ?? ''}`)
   if (!actual && (clave.startsWith('defecto.') || ['defecto', 'etiquetas', 'patrones'].includes(clave))) {
@@ -152,6 +153,12 @@ export function ordenOpciones(args: string[], enJSON: boolean) {
 }
 
 export function identidad(args: string[], enJSON: boolean) {
+  const uso = () => fallo('OPCION_NO_VALE', 'nubeiro identidad [<nombre>|guardar <nombre> --alumno a --nombre-completo n --etiqueta k=v|quitar <nombre>] [--json]')
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith('-')) continue
+    if (!['--alumno', '--nombre-completo', '--etiqueta'].includes(args[i]) || ++i === args.length) return uso()
+  }
+  prepararHogar()
   const h = hogar()
   function detalle(nombre: string) {
     const p = hogar().perfilDe(nombre)
@@ -162,7 +169,10 @@ export function identidad(args: string[], enJSON: boolean) {
     const ancho = Math.max(...h.nombres.map(n => n.length))
     for (const nombre of h.nombres) {
       const p = h.perfilDe(nombre)
-      if (enJSON) json({ nombre, en_uso: nombre === h.nombre || undefined, alumno: p.alumno, nombre_completo: p.nombre_completo || undefined, etiquetas: Object.fromEntries(Object.entries(p.etiquetas).sort()) })
+      if (enJSON) {
+        const etiquetas = Object.entries(p.etiquetas).sort()
+        json({ nombre, en_uso: nombre === h.nombre || undefined, alumno: p.alumno, nombre_completo: p.nombre_completo || undefined, etiquetas: etiquetas.length ? Object.fromEntries(etiquetas) : undefined })
+      }
       else console.log(`${nombre === h.nombre ? '▸' : ' '} ${nombre.padEnd(ancho)}   ${detalle(nombre)}`)
     }
     if (!enJSON && h.nombres.length === 1) console.log('guarda otra: nubeiro identidad guardar <nombre> --alumno <sufijo>')
@@ -171,7 +181,6 @@ export function identidad(args: string[], enJSON: boolean) {
   const nombre = args.length === 1 ? args[0] : args[1]
   const dato = `identidad: ${nombre}`
   const invalida = (razon: string) => fallo('OPCION_NO_VALE', razon, dato)
-  const uso = () => fallo('OPCION_NO_VALE', 'nubeiro identidad [<nombre>|guardar <nombre> --alumno a --nombre-completo n --etiqueta k=v|quitar <nombre>] [--json]')
   const desconocida = () => fallo('IDENTIDAD_DESCONOCIDA', `no hay ninguna identidad «${nombre}»; están ${h.nombres.join(', ')}`, dato)
   if (args[0] === 'guardar' && args.length >= 2) {
     if (!/^[\p{L}\p{N}_-]+$/u.test(nombre) || ['guardar','quitar'].includes(nombre)) return invalida('ese nombre no vale: letras, números, «-» y «_», y ni «guardar» ni «quitar»')
