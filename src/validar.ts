@@ -65,9 +65,9 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   const sobre = !receta && r.sobre
   if (sobre && !recurso(sobre)) anotar(`«sobre: ${sobre}» no es un tipo de recurso`)
   const servicios = serviciosNube.map(s => s.servicio)
-  for (const id of r.servicios ?? []) if (!servicios.includes(id)) anotar(`el servicio «${id}» no existe; los servicios son ${servicios.join(', ')}`)
-  if (!r.servicios?.length && !(sobre && serviciosNube.some(s => s.recursos?.includes(sobre)))) anotar(`no dice qué servicios usa (servicios: [${servicios[0]}, …]): no saldrá en ninguno`, true)
-  if (!receta && !r.describe?.trim()) anotar('no tiene «describe»: qué hace y cuándo se usa, para su ficha', true)
+  for (const id of r.servicios ?? []) if (servicios.length && !servicios.includes(id)) anotar(`el servicio «${id}» no existe; los servicios son ${servicios.join(', ')}`)
+  if (servicios.length && !r.servicios?.length && !(sobre && serviciosNube.some(s => s.recursos?.includes(sobre)))) anotar(`no dice qué servicios usa (servicios: [${servicios[0]}, …]): no saldrá en ninguno`, true)
+  if (servicios.length && !receta && !r.describe?.trim()) anotar('no tiene «describe»: qué hace y cuándo se usa, para su ficha', true)
   if (receta) {
     if (!r.esquema?.trim() && r.pasos.some(p => !p.calcula)) anotar('no tiene «esquema»: el dibujo de lo que monta, para su ficha', true)
     const ancho = Math.max(...(r.esquema ?? '').split('\n').map(l => [...l.replace(/ +$/, '')].length))
@@ -128,7 +128,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
       if (!z) return
       if (String(z).includes('{')) {
         for (const m of marcas(z, mal)) if (m.includes(':') || tipo(m.split('.')[0]) !== 'region') mal(`«${m}» no es un valor de tipo region`)
-      } else if (!regiones.includes(z)) mal(`«${z}» no es una región de ${nombreProveedor}`)
+      } else if (regiones.length && !regiones.includes(z)) mal(`«${z}» no es una región de ${nombreProveedor}`)
     }
     function usa(ref: string, con: Paso['con'] = {}) {
       const p = buscarPieza(ref)

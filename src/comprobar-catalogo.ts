@@ -1,9 +1,68 @@
 import { homedir } from 'node:os'
-import { erroresCatalogo, fuentes, listas, nombreProveedor, piezas, recursos, serviciosNube, simulacros, tarifas, todas } from './catalogo'
+import { clasesCatalogo, emuladorCatalogo, erroresCatalogo, fuentes, listas, nombreProveedor, piezas, programa, recursos, serviciosNube, simulacros, tarifas, todas } from './catalogo'
 import { hogar } from './opciones'
 import { prepararHogar } from './configuracion'
 import { fallo } from './plano'
 import { validar, marcas, expresionValida, type Aviso } from './validar'
+
+function revisarServicios(avisos: Aviso[]) {
+  if (!serviciosNube.length) return
+  const ruta = `${nombreProveedor}/proveedor.yaml`
+  const anotar = (razon: string, leve = false) => avisos.push({ ruta, linea: 0, razon, leve })
+  const vistos = new Set<string>(), dueños = new Map<string, string>()
+  for (const s of serviciosNube) {
+    const id = s.servicio
+    if (!id) { anotar('un servicio no tiene nombre (servicio: …)'); continue }
+    if (vistos.has(id)) anotar(`el servicio «${id}» está dos veces`)
+    vistos.add(id)
+    for (const k of ['titulo', 'grupo', 'que_es'] as const) if (!s[k]) anotar(`el servicio «${id}» no tiene «${k}»`)
+    for (const tipo of s.recursos ?? []) {
+      if (!recursos.some(r => r.recurso === tipo)) anotar(`el servicio «${id}» lleva «${tipo}», que no es un tipo de recurso`)
+      if (dueños.has(tipo)) anotar(`el tipo de recurso «${tipo}» está en dos servicios: «${dueños.get(tipo)}» y «${id}»`)
+      dueños.set(tipo, id)
+    }
+  }
+  for (const { recurso } of recursos) if (!dueños.has(recurso)) anotar(`ningún servicio lleva el tipo de recurso «${recurso}» (servicios · recursos)`, true)
+}
+
+function revisarEmulador(avisos: Aviso[]) {
+  if (!emuladorCatalogo) return
+  const { dato: e, ruta } = emuladorCatalogo
+  const mal = (razon: string) => avisos.push({ ruta, linea: 1, razon })
+  function exigir(campos: string) {
+    for (const clave of campos.split(' ')) {
+      const valor = clave.split('.').reduce((obj, k) => obj?.[k], e)
+      if (!String(valor ?? '').trim()) mal(`falta «${clave}»`)
+    }
+  }
+  exigir('emulador titulo contexto clase region carpeta ficheros imagen.nombre imagen.dockerfile imagen.hay imagen.construye contenedor.nombre contenedor.corre contenedor.arranca contenedor.para salud.orden salud.dice perfil.credenciales')
+  const imagen = e.imagen ?? {}, contenedor = e.contenedor ?? {}, perfil = e.perfil ?? {}, remoto = e.remoto ?? {}
+  const clase = e.clase ?? '', equipo = e.equipo ?? '', puerto = e.puerto ?? 0
+  if (puerto <= 0 || puerto > 65535) mal(`«puerto: ${puerto}» no es un puerto`)
+  if (!Object.keys(imagen.paquete ?? {}).length) mal('«imagen.paquete» no dice de dónde se baja para ninguna arquitectura')
+  if (!perfil.escribe?.length || !perfil.claves?.length) mal('«perfil» necesita «claves» y «escribe»')
+  const patron = imagen.version?.patron
+  if (patron) {
+    try { new RegExp(patron) } catch (error) {
+      const razon = (error as Error).message
+      const detalle = patron.lastIndexOf('[') > patron.lastIndexOf(']') ? 'missing closing ]' : razon
+      mal('«imagen.version.patron» no es una expresión regular: error parsing regexp: ' + detalle + ': `' + patron + '`')
+    }
+  }
+  if (!['sí', 'si', 'true', 'yes'].includes(String(clasesCatalogo[clase]?.emulador).toLowerCase())) mal(`«clase: ${clase}» no es una clase de emulador de ${nombreProveedor} (contextos.clases, con «emulador: sí»)`)
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.@-]*$/.test(equipo)) mal(`«equipo: ${equipo}» no es un nombre de equipo: el de ~/.ssh/config, o usuario@equipo`)
+  exigir('remoto.lanza remoto.como_es remoto.lee remoto.tunel.abre remoto.tunel.esta remoto.tunel.cierra')
+  if (!remoto.trae?.length) mal('«remoto.trae» no dice qué ficheros se traen')
+  const tunel = remoto.tunel ?? {}
+  const ordenes = [imagen.hay, imagen.construye, imagen.version?.orden, contenedor.corre, contenedor.arranca,
+    contenedor.para, contenedor.queda, contenedor.registro, e.salud?.orden, ...perfil.escribe ?? [], ...contenedor.prepara ?? [],
+    ...(e.siembra ?? []).map((s: { orden: string }) => s.orden), remoto.lanza, remoto.lee, tunel.abre, tunel.esta, tunel.cierra]
+  const permitidos = new Set([programa, ...e.programas ?? []])
+  for (const orden of ordenes) {
+    const primero = String(orden ?? '').trim().split(/\s+/)[0]
+    if (primero && !permitidos.has(primero)) mal(`la orden «${primero} …» usa un programa que no está en «programas»`)
+  }
+}
 
 function revisarSueltos(avisos: Aviso[]) {
   function archivo(dato: object, clase: string, nombre: string) {
@@ -16,7 +75,7 @@ function revisarSueltos(avisos: Aviso[]) {
   const buscar = (ref: string) => recursos.find(r => r.recurso === ref.replace(/^([^/]+\/)?recursos\//, ''))
   for (const r of recursos) {
     const anotar = archivo(r, 'el recurso', r.recurso)
-    if (!r.que_es?.trim()) anotar('no tiene «que_es»: qué es este tipo de recurso, para su ficha', 1, true)
+    if (serviciosNube.length && !r.que_es?.trim()) anotar('no tiene «que_es»: qué es este tipo de recurso, para su ficha', 1, true)
     for (const d of r.detalle ?? []) if (d.recurso && !buscar(d.recurso)) anotar(`detalle «${d.titulo}»: «${d.recurso}» no es un tipo de recurso`)
     const desde = r.lista?.desde
     if (desde) {
@@ -91,11 +150,8 @@ export function comprobarCatalogo(nombre: string | undefined, temporal: string) 
       const inicio = /^línea (\d+): /.exec(razon)
       avisos.push({ ruta, linea: Number(inicio?.[1] ?? 0), razon: razon.slice(inicio?.[0].length ?? 0) })
     }
-    const ruta = `${nombreProveedor}/proveedor.yaml`
-    for (const s of serviciosNube) for (const tipo of s.recursos ?? []) {
-      if (!recursos.some(r => r.recurso === tipo)) avisos.push({ ruta, linea: 0, razon: `el servicio «${s.servicio}» lleva «${tipo}», que no es un tipo de recurso` })
-    }
-    for (const r of recursos) if (!serviciosNube.some(s => s.recursos?.includes(r.recurso))) avisos.push({ ruta, linea: 0, leve: true, razon: `ningún servicio lleva el tipo de recurso «${r.recurso}» (servicios · recursos)` })
+    revisarServicios(avisos)
+    revisarEmulador(avisos)
     for (const r of [...todas, ...piezas]) avisos.push(...validar(r, patrones))
     revisarSueltos(avisos)
   }

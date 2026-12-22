@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: en T09 quedan las formas de YAML incorrecto no cubiertas, el proveedor y el emulador propios, y contrastar el inventario de archivo antes de cerrar. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de archivo. El proveedor y el emulador propios ya se comprueban; falta su aplicación en las órdenes, sin admitir ningún equipo distinto de macmini. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -47,6 +47,7 @@ Siguiente: en T09 quedan las formas de YAML incorrecto no cubiertas, el proveedo
 - [x] T09b · Leer recetas y piezas — comparación de los 14 documentos de receta y 107 de pieza de serie con Go y navegación por la vista 008 con tmux, con doble de aws y aviso al faltar. El contexto depende de T11, el guion y los valores de T13 y la edición de T25. Pedidos: P2.
 - [x] T09c · Prioridad y variantes de las recetas — 21 aserciones contra Go con colisiones, copias rotas, variantes externas, borradores y preferencias de agrupación válidas e inválidas. Pedidos: P2.
 - [x] T09d · Comprobar el catálogo en modo plano — 124 comparaciones de `receta comprobar` con Go y 19 aserciones sobre archivos propios, diagnósticos por línea, ficheros, variantes, recursos, listas, tarifas, simulacros y estreno del hogar. Pedidos: P2.
+- [x] T09e · Comprobar proveedor y emulador propios — 12 contrastes con Go para claves, servicios, clases, programas, equipo, tipos, puertos y campos obligatorios. Pedidos: P2.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.

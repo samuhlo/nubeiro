@@ -10,6 +10,35 @@ function ejecutar(programa: string, hogar: string, args: string[], xdg?: string)
   return [p.exitCode, p.stdout.toString(), p.stderr.toString()]
 }
 
+for (const caso of ['emulador incompleto', 'equipo y órdenes', 'clave desconocida', 'servicios repetidos', 'proveedor mal escrito', 'clase sin emulador', 'sin servicios', 'puerto inválido', 'servicios como mapa', 'claves como mapa', 'tipo de recurso como mapa', 'emulador válido']) test(`comprobar valida el catálogo propio: ${caso}`, () => {
+  const casa = mkdtempSync(join(tmpdir(), 'catalogo-'))
+  const dir = join(casa, '.config/nubeiro/aws')
+  const serie = (nombre: string) => readFileSync(join(import.meta.dir, '../../catalogo/aws', nombre), 'utf8')
+  try {
+    mkdirSync(dir, { recursive: true })
+    const archivo = join(dir, 'emulador.yaml')
+    const proveedor = join(dir, 'proveedor.yaml')
+    switch (caso) {
+      case 'sin servicios': writeFileSync(proveedor, 'proveedor: aws\nprograma: aws\ncontextos: {clases: {emulador: {emulador: sí}}}\n'); break
+      case 'puerto inválido': writeFileSync(archivo, 'puerto: texto\n'); break
+      case 'servicios como mapa': writeFileSync(proveedor, 'proveedor: aws\nservicios: {a: b}\n'); break
+      case 'claves como mapa': writeFileSync(archivo, 'perfil:\n  claves: {a: b}\n'); break
+      case 'tipo de recurso como mapa': writeFileSync(proveedor, 'servicios:\n  - servicio: vpc\n    recursos: {a: b}\n'); break
+      case 'emulador válido': writeFileSync(archivo, serie('emulador.yaml')); break
+      case 'emulador incompleto': writeFileSync(archivo, 'clase: desconocida\npuerto: 65536\nimagen: {version: {patron: "["}}\n'); break
+      case 'equipo y órdenes': writeFileSync(archivo, serie('emulador.yaml').replace('equipo: macmini', 'equipo: -opcion').replace('docker build', 'otro build')); break
+      case 'clave desconocida': writeFileSync(archivo, 'imagen:\n  desconocida: sí\n'); break
+      case 'servicios repetidos': writeFileSync(proveedor, serie('proveedor.yaml').replace('\nservicios:\n', '\nservicios:\n  - servicio: vpc\n    recursos: [vpc, desconocido]\n  - titulo: sin nombre\n')); break
+      case 'proveedor mal escrito': writeFileSync(proveedor, 'proveedor: aws\nversio_minima: "2"\n'); break
+      case 'clase sin emulador': writeFileSync(proveedor, serie('proveedor.yaml').replace('emulador: sí', 'emulador: no')); break
+    }
+    const args = ['receta', 'comprobar']
+    const base = ejecutar('go9', casa, args)
+    if (caso !== 'sin servicios') expect(base[0]).toBe(caso === 'emulador válido' ? 0 : 1)
+    expect(ejecutar('nubeiro-ts', casa, args)).toEqual(base)
+  } finally { rmSync(casa, { recursive: true, force: true }) }
+})
+
 test('comprobar separa los errores de lectura, las referencias y los avisos por línea sin lanzar órdenes', () => {
   const hogar = mkdtempSync(join(tmpdir(), 'comprobar '))
   function poner(nombre: string, texto: string) {

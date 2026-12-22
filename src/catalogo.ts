@@ -1,11 +1,15 @@
-import proveedor from '../catalogo/aws/proveedor.yaml'
+import deSerie from '../catalogo/aws/proveedor.yaml'
+import emuladorSerie from '../catalogo/aws/emulador.yaml'
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configuracion } from './hogar'
 import { isMap, LineCounter, parseDocument } from 'yaml'
 
-export const regiones: string[] = proveedor.regiones
+export const erroresCatalogo: { ruta: string; razon: string }[] = []
+const proveedor = definicion('proveedor', deSerie)?.dato ?? deSerie
+export const clasesCatalogo = proveedor.contextos?.clases ?? {}
+export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string; linea: (...camino: (string | number)[]) => number }>()
 
 type Espera = string | { orden: string; extrae: string; hasta: string; guarda?: Record<string, string>; falla_si?: string; dice?: string }
@@ -66,8 +70,8 @@ const serie = import.meta.glob<Receta>('../catalogo/aws/recetas/*/receta.yaml', 
   import: 'default',
 })
 
-export const programa: string = proveedor.programa
-export const nombreProveedor: string = proveedor.proveedor
+export const programa: string = proveedor.programa ?? ''
+export const nombreProveedor: string = proveedor.proveedor ?? ''
 export interface Pieza extends Cabecera {
   fuente?: string
   pieza: string
@@ -82,11 +86,11 @@ const piezasSerie = Object.values(import.meta.glob<Pieza>('../catalogo/aws/pieza
   eager: true, import: 'default',
 })).sort((a, b) => comparar(a.pieza, b.pieza))
 
-export const serviciosNube: { servicio: string; titulo: string; recursos?: string[]; grupo: string; que_es: string }[] = proveedor.servicios
-export const palabras: Record<string, string> = proveedor.palabras
-export const grupos: string[] = proveedor.grupos
+export const serviciosNube: { servicio: string; titulo: string; recursos?: string[]; grupo: string; que_es: string }[] = proveedor.servicios ?? []
+export const palabras: Record<string, string> = proveedor.palabras ?? {}
+export const grupos: string[] = proveedor.grupos ?? []
 const servicios = new Map<string, string>()
-for (const { servicio, titulo } of proveedor.servicios) servicios.set(servicio, titulo)
+for (const { servicio, titulo } of serviciosNube) servicios.set(servicio, titulo)
 
 export function soloCalcula(r: Receta) {
   return r.pasos.length > 0 && r.pasos.every(p => p.calcula != null)
@@ -117,7 +121,59 @@ const tipos = Object.values(import.meta.glob<Recurso>('../catalogo/aws/recursos/
   eager: true, import: 'default',
 }))
 
-export const erroresCatalogo: { ruta: string; razon: string }[] = []
+function definicion(nombre: 'proveedor' | 'emulador', serie: Record<string, unknown>) {
+  const archivo = join(deSerie.proveedor, `${nombre}.yaml`)
+  const ruta = join(configuracion, archivo)
+  if (!existsSync(ruta)) return { dato: serie, ruta: join('catalogo', archivo) }
+  try {
+    const { dato, revisar, linea } = documentoYaml(readFileSync(ruta, 'utf8'))
+    type Ruta = (string | number)[]
+    function invalido(camino: Ruta, valor: unknown, tipo: string): never {
+      const razon = typeof valor === 'object' ? `cannot unmarshal ${Array.isArray(valor) ? '!!seq' : '!!map'} into ${tipo}` : `«${valor}» no vale aquí`
+      throw new Error(`línea ${linea(...camino)}: ${razon}`)
+    }
+    function lista(camino: Ruta, valor: unknown, tipo = 'string') {
+      if (valor != null && !Array.isArray(valor)) invalido(camino, valor, '[]' + tipo)
+    }
+    if (dato != null && (Array.isArray(dato) || typeof dato !== 'object')) invalido([], dato, nombre)
+    revisar([], new Set(Object.keys(serie)))
+    if (nombre === 'emulador') {
+      for (const [camino, valor] of [[['puerto'], dato?.puerto], [['contenedor', 'reposo'], dato?.contenedor?.reposo]] as const) {
+        if (valor != null && !Number.isSafeInteger(valor)) invalido([...camino], valor, 'int')
+      }
+      lista(['programas'], dato?.programas)
+      lista(['perfil', 'escribe'], dato?.perfil?.escribe)
+      lista(['remoto', 'trae'], dato?.remoto?.trae)
+      lista(['contenedor', 'prepara'], dato?.contenedor?.prepara)
+    } else {
+      lista(['regiones'], dato?.regiones)
+      lista(['grupos'], dato?.grupos)
+    }
+    const campos = nombre === 'proveedor' ? ['servicios', 'version', 'quien_soy', 'anade', 'contextos']
+      : ['imagen', 'imagen.version', 'contenedor', 'salud', 'perfil', 'perfil.claves', 'siembra', 'remoto', 'remoto.tunel']
+    for (const campo of campos) {
+      const camino = campo.split('.')
+      const modelo = camino.reduce<unknown>((obj, k) => (obj as Record<string, unknown>)[k], serie)
+      const valor = camino.reduce((obj, k) => obj?.[k], dato)
+      if (valor == null) continue
+      if (Array.isArray(modelo)) {
+        const tipo = campo === 'servicios' ? 'Servicio' : campo === 'siembra' ? 'ComprobacionClase' : 'ClaveCredencial'
+        lista(camino, valor, 'archivo.' + tipo)
+        const claves = new Set(modelo.flatMap(fila => Object.keys(fila)))
+        for (const [i, fila] of valor.entries()) {
+          if (!fila || typeof fila !== 'object' || Array.isArray(fila)) invalido([...camino, i], fila, 'archivo.' + tipo)
+          revisar([...camino, i], claves)
+          if (campo === 'servicios') lista([...camino, i, 'recursos'], fila.recursos)
+        }
+      } else {
+        if (typeof valor !== 'object' || Array.isArray(valor)) invalido(camino, valor, campo)
+        revisar(camino, new Set(Object.keys(modelo as object)))
+      }
+    }
+    return { dato: dato ?? {}, ruta }
+  } catch (e) { erroresCatalogo.push({ ruta, razon: (e as Error).message }) }
+}
+
 const cabecera = new Set('titulo grupo proveedor origen programas describe resumen esquema servicios orden patrones etiquetas valores variantes pasos comprobaciones'.split(' '))
 const camposPaso = new Set('id titulo explica cuando region repite existe guarda_si_existe orden manual sugiere opciones entrada etiquetas guarda guarda_en_fichero espera deshace consola usa con calcula si_falla'.split(' '))
 
@@ -217,7 +273,7 @@ function decodificar(texto: string, clase: string, ruta: string) {
 
 function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) => string) {
   const mapa = new Map(base.map(v => [nombre(v), v]))
-  const dir = join(configuracion, nombreProveedor, carpeta)
+  const dir = join(configuracion, deSerie.proveedor, carpeta)
   const borrador = carpeta === 'borradores'
   if (existsSync(dir)) for (const entrada of readdirSync(dir, { withFileTypes: true }).sort((a, b) => comparar(a.name, b.name))) {
     const receta = clase === 'receta'
@@ -248,7 +304,7 @@ export const piezas = propios('piezas', 'pieza', piezasSerie, p => p.pieza)
 export const recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
 export const origenVariante = new WeakMap<object, { ruta: string; linea: number }>()
 function conVariantes(r: Receta): Receta {
-  const ruta = join(configuracion, nombreProveedor, 'variantes', r.receta + '.yaml')
+  const ruta = join(configuracion, deSerie.proveedor, 'variantes', r.receta + '.yaml')
   if (!existsSync(ruta)) return r
   try {
     const { dato: variantes, linea } = documentoYaml(readFileSync(ruta, 'utf8'))
@@ -276,6 +332,7 @@ interface Tarifa {
 export const listas = propios('listas', 'lista', Object.values(import.meta.glob<Lista>('../catalogo/aws/listas/*.yaml', { eager: true, import: 'default' })), l => l.lista)
 export const tarifas = propios('tarifas', 'tarifa', Object.values(import.meta.glob<Tarifa>('../catalogo/aws/tarifas/*.yaml', { eager: true, import: 'default' })), t => t.tarifa)
 export const simulacros = propios('simulacros', 'simulacro', Object.values(import.meta.glob<Simulacro>('../catalogo/aws/simulacros/*.yaml', { eager: true, import: 'default' })), s => s.simulacro)
+export const emuladorCatalogo = definicion('emulador', emuladorSerie)
 export const todas = conBorradores.map(conVariantes)
 export const calculos = todas.filter(soloCalcula)
 
