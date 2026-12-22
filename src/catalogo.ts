@@ -3,6 +3,7 @@ import proveedor from '../catalogo/aws/proveedor.yaml'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configuracion } from './hogar'
+import { parse } from 'yaml'
 
 type Espera = string | { orden: string; extrae: string; hasta: string }
 export interface Paso {
@@ -98,6 +99,32 @@ const tipos = Object.values(import.meta.glob<Recurso>('../catalogo/aws/recursos/
   eager: true, import: 'default',
 }))
 
+export const erroresCatalogo: { ruta: string; razon: string }[] = []
+const cabecera = new Set('titulo grupo proveedor origen programas describe resumen esquema servicios orden patrones etiquetas valores variantes pasos comprobaciones'.split(' '))
+const camposPaso = new Set('id titulo explica cuando region repite existe guarda_si_existe orden manual sugiere opciones entrada etiquetas guarda espera deshace consola usa con calcula si_falla'.split(' '))
+
+function decodificar(texto: string, clase: string) {
+  const dato = parse(texto, { maxAliasCount: 50 })
+  if (!dato || typeof dato !== 'object' || Array.isArray(dato)) throw new Error('se esperaba un mapa')
+  if (clase === 'recurso') return dato
+  for (const campo of Object.keys(dato)) {
+    if (!cabecera.has(campo) && campo !== clase && !(clase === 'pieza' && campo === 'sobre')) throw new Error(`clave desconocida «${campo}»`)
+  }
+  for (const clave of ['pasos', 'servicios', 'comprobaciones']) {
+    dato[clave] ??= []
+    if (!Array.isArray(dato[clave])) throw new Error(`«${clave}» tiene que ser una lista`)
+  }
+  for (const paso of dato.pasos) {
+    if (!paso || typeof paso !== 'object' || Array.isArray(paso)) throw new Error('se esperaba un paso')
+    for (const clave of Object.keys(paso)) if (!camposPaso.has(clave)) throw new Error(`clave desconocida «${clave}»`)
+  }
+  for (const campo of ['titulo', 'origen', 'grupo', 'describe', 'resumen', 'esquema']) {
+    if (typeof dato[campo] === 'object' && dato[campo] !== null) throw new Error(`«${campo}» tiene que ser un texto`)
+    dato[campo] = String(dato[campo] ?? '')
+  }
+  return dato
+}
+
 function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) => string) {
   const mapa = new Map(base.map(v => [nombre(v), v]))
   const dir = join(configuracion, nombreProveedor, carpeta)
@@ -106,12 +133,19 @@ function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) =>
     const receta = clase === 'receta'
     if (receta ? !entrada.isDirectory() : !entrada.isFile() || !entrada.name.endsWith('.yaml')) continue
     const clave = receta ? entrada.name : entrada.name.slice(0, -5)
-    if (borrador && mapa.has(clave)) continue
     const ruta = join(dir, entrada.name, receta ? 'receta.yaml' : '')
     if (!existsSync(ruta)) continue
-    const dato = Bun.YAML.parse(readFileSync(ruta, 'utf8'))
-    if (!dato || typeof dato !== 'object' || !('titulo' in dato) || typeof dato.titulo !== 'string') continue
-    mapa.set(clave, { ...dato, [clase]: clave, fuente: 'propia', borrador } as T)
+    if (borrador && mapa.has(clave)) {
+      erroresCatalogo.push({ ruta, razon: `ya hay una receta «${clave}»: este borrador no se usa` })
+      continue
+    }
+    try {
+      const dato = decodificar(readFileSync(ruta, 'utf8'), clase)
+      mapa.set(clave, { ...dato, [clase]: clave, fuente: 'propia', borrador } as T)
+    } catch (e) {
+      mapa.delete(clave)
+      erroresCatalogo.push({ ruta, razon: (e as Error).message })
+    }
   }
   return [...mapa.values()].sort((a, b) => comparar(nombre(a), nombre(b)))
 }
@@ -119,7 +153,21 @@ function propios<T>(carpeta: string, clase: string, base: T[], nombre: (x: T) =>
 export const piezas = propios('piezas', 'pieza', piezasSerie, p => p.pieza)
 export const recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
 const propias = propios('recetas', 'receta', Object.values(serie), r => r.receta)
-export const todas = propios('borradores', 'receta', propias, r => r.receta)
+function conVariantes(r: Receta): Receta {
+  const ruta = join(configuracion, nombreProveedor, 'variantes', r.receta + '.yaml')
+  if (!existsSync(ruta)) return r
+  try {
+    const variantes = parse(readFileSync(ruta, 'utf8'), { maxAliasCount: 50 })
+    const mapa = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
+    if (!mapa(variantes) || !Object.values(variantes).every(mapa)) throw new Error('una variante son pares «valor: dato»')
+    return { ...r, variantes: { ...r.variantes, ...variantes } }
+  } catch (e) {
+    erroresCatalogo.push({ ruta, razon: (e as Error).message })
+    return r
+  }
+}
+
+export const todas = propios('borradores', 'receta', propias, r => r.receta).map(conVariantes)
 export const calculos = todas.filter(soloCalcula)
 
 export function buscarPieza(ref: string) {

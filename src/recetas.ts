@@ -1,23 +1,34 @@
-import { grupo, listaDeSerie, nombreProveedor, programa, resumen, serviciosNube, type Receta } from './catalogo'
+import { comparar, grupo, listaDeSerie, nombreProveedor, programa, resumen, serviciosNube, type Receta } from './catalogo'
 import { coincide } from './buscar'
+import { leer } from './configuracion'
 
 export const contexto = Bun.which(programa)
   ? 'sin conectar'
   : `${nombreProveedor}: no se pueden listar los perfiles: ${programa}: programa no encontrado`
 
+function agrupacionInicial() {
+  try {
+    const por = leer<{ recetas_por?: string }>('preferencias').recetas_por
+    return { por: por || 'tema', aviso: '' }
+  } catch (e) { return { por: 'tema', aviso: (e as Error).message } }
+}
+
 export class Seleccion {
-  por = 'tema'
+  private inicial = agrupacionInicial()
+  por = this.inicial.por
+  aviso = this.inicial.aviso
   filtro = ''
   buscando = false
 
   filas() {
-    const lista = listaDeSerie(this.por).filter(r => {
+    const lista = listaDeSerie().filter(r => {
       const f = resumen(r)
       return coincide([r.receta, r.titulo, r.resumen, r.origen, ...f.servicios].join(' '), this.filtro)
     })
     const borradores = lista.filter(r => r.borrador).map(r => ({ r, grupo: 'borradores' }))
     const resto = lista.filter(r => !r.borrador)
-    if (this.por !== 'servicio') return [...borradores, ...resto.map(r => ({ r, grupo: grupo(r, this.por) }))]
+    if (this.por === 'módulo') resto.sort((a, b) => Number(!a.origen) - Number(!b.origen) || comparar(grupo(a, this.por), grupo(b, this.por)))
+    if (this.por !== 'servicio') return [...borradores, ...resto.map(r => ({ r, grupo: this.por === 'tema' ? r.grupo : grupo(r, this.por) }))]
     return [...borradores, ...[...serviciosNube, { servicio: '', titulo: 'sin servicio' }].flatMap(s => resto
       .filter(r => r.servicios?.length ? r.servicios.includes(s.servicio) : !s.servicio)
       .map(r => ({ r, grupo: s.titulo })))]
@@ -68,13 +79,16 @@ function ficha(receta: Receta | undefined, n: number) {
   const filas = ancho(titulo) + 3 + ancho(servicios) <= n
     ? [rellenar(titulo, n - ancho(servicios)) + servicios]
     : [...partir(titulo, n), cortar(servicios, n)]
-  filas.push(...partir(datos.origen, n))
+  if (receta.borrador) filas.push(cortar('borrador · F lo fija con las demás · d lo quita', n))
+  if (datos.origen) filas.push(...partir(datos.origen, n))
   if (receta.esquema) {
     filas.push('', ...receta.esquema.trimEnd().split('\n').map(l => cortar(l.trimEnd(), n)))
   }
   if (datos.describe) filas.push('', ...partir(datos.describe.toLowerCase(), n))
+  else if (receta.resumen) filas.push('', cortar(receta.resumen, n))
   const variantes = datos.variantes.map(v => v.nombre).join(', ') || 'ninguna'
-  filas.push('', `pasos      ${receta.pasos.length}`)
+  filas.push('')
+  if (receta.pasos.length) filas.push(`pasos      ${receta.pasos.length}`)
   partir(variantes, n - 11).forEach((linea, i) => filas.push((i ? '           ' : 'variantes  ') + linea))
   return [...filas, '', 'sin pantalla', `nubeiro receta ${datos.nombre}`]
 }
@@ -103,13 +117,14 @@ export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprob
     lista.push(fila(i + 1, r.r.titulo))
   })
   const cabecera = [
-    `  nubeiro   ${comprobar ? 'comprobar       ' : 'recetas         '}${contexto}`,
+    `  nubeiro   ${comprobar ? 'comprobar       ' : 'recetas         '}${seleccion.aviso || contexto}`,
     '  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema',
     '', (comprobar ? '  // 009  COMPROBAR · elige la receta' : '  // 002  RECETAS') + ' · por ' + seleccion.por,
     seleccion.buscando || seleccion.filtro ? '  buscar: ' + seleccion.filtro : '',
   ]
   if (!lista.length) return [...cabecera, '  ninguna', '', '  esc volver · q salir'].join('\n')
-  const pie = alto ? '  ↑↓ mover · m agrupar · f buscar · esc inicio · q salir' : comprobar ? '  enter elegir · l leer · m agrupar · f buscar · esc inicio · q salir' : '  enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio · q salir'
+  const propias = actual?.borrador ? ' · d quitar · F fijar' : actual?.fuente === 'propia' ? ' · d quitar' : ''
+  const pie = alto ? '  ↑↓ mover · m agrupar · f buscar · esc inicio · q salir' : comprobar ? '  enter elegir · l leer · m agrupar · f buscar · esc inicio · q salir' : `  enter abrir · l leer · e editar · n nueva${propias} · m agrupar · f buscar · esc inicio · q salir`
   const espacio = alto ? Math.max(1, alto - cabecera.length - 2) : Infinity
   const cuerpo = conFicha(lista, foco, columnas, espacio, n => ficha(actual, n))
   const lineas = [...cabecera, ...cuerpo, '', pie]

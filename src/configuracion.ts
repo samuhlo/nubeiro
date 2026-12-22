@@ -22,7 +22,12 @@ function claveYaml(clave: string) {
 
 function documento(datos: string) {
   const doc = parseDocument(datos)
-  if (doc.errors.length || !isMap(doc.contents)) throw new Error('El archivo de configuración no es un mapa YAML válido')
+  const error = doc.errors[0]
+  if (error?.code === 'BAD_INDENT' && /[[{]$/.test(datos.trimEnd())) {
+    const linea = datos.trimEnd().split('\n').length
+    throw new Error(`línea ${linea}: el yaml no se entiende (did not find expected node content)`)
+  }
+  if (error || !isMap(doc.contents)) throw new Error('El archivo de configuración no es un mapa YAML válido')
   return doc
 }
 
@@ -92,7 +97,15 @@ export function prepararHogar() {
 
 export function leer<T>(archivo: Archivo): T {
   const ruta = join(configuracion, archivo + '.yaml')
-  const doc = documento(existsSync(ruta) ? readFileSync(ruta, 'utf8') : plantillas[archivo])
+  const texto = existsSync(ruta) ? readFileSync(ruta, 'utf8') : plantillas[archivo]
+  let doc
+  try { doc = documento(texto) } catch (e) { throw new Error(`${ruta}: ${(e as Error).message}`) }
+  if (archivo === 'preferencias') {
+    const ver = doc.get('ver_ordenes'), por = doc.get('recetas_por')
+    if (ver && ver !== 'a petición' && ver !== 'siempre') throw new Error(`${ruta}: ver_ordenes «${ver}» no vale; es «a petición» o «siempre»`)
+    if (por && !['tema', 'módulo', 'modulo', 'servicio'].includes(String(por))) throw new Error(`${ruta}: recetas_por «${por}» no vale; es «tema», «módulo» o «servicio»`)
+    if (por === 'modulo') doc.set('recetas_por', 'módulo')
+  }
   if (archivo === 'perfil' && !String(doc.get('alumno') ?? '').trim()) {
     throw new Error(`${ruta}: falta «alumno», que es la base de los nombres`)
   }

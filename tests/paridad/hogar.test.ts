@@ -10,6 +10,45 @@ function ejecutar(programa: string, hogar: string, args: string[], xdg?: string)
   return [p.exitCode, p.stdout.toString(), p.stderr.toString()]
 }
 
+test('la carpeta decide el nombre, el borrador no tapa y una copia rota no vuelve a la de serie', () => {
+  const hogar = mkdtempSync(join(tmpdir(), 'prioridad '))
+  const dir = join(hogar, '.config/nubeiro/aws')
+  function copiar(nombre: string, texto: string) {
+    const ruta = join(dir, nombre)
+    mkdirSync(ruta, { recursive: true })
+    writeFileSync(join(ruta, 'receta.yaml'), texto)
+  }
+  function comparar(...args: string[]) {
+    const referencia = ejecutar('go9', hogar, args)
+    expect(ejecutar('nubeiro-ts', hogar, args), args.join(' ')).toEqual(referencia)
+    return referencia
+  }
+  try {
+    copiar('borradores/bucket', 'receta: bucket\ntitulo: no debe aparecer\n')
+    copiar('borradores/nueva', 'titulo: borrador visible\ngrupo: redes\n')
+    expect(comparar('receta', 'leer', 'bucket')[1]).toContain('bucket con ficheros')
+    copiar('recetas/bucket', 'receta: otro\ntitulo: copia propia\n')
+    expect(comparar('receta', 'leer', 'bucket')[1]).toContain('copia propia')
+    comparar('recetas', '--json')
+    comparar('buscar', 'borrador', '--json')
+    const variantes = join(dir, 'variantes')
+    mkdirSync(variantes)
+    writeFileSync(join(variantes, 'red-publica-privada.yaml'), 'lab-9-pasos: { describe: cambia sin moverse }\nprueba: { describe: añadida }\n')
+    writeFileSync(join(variantes, 'nueva.yaml'), 'otra: { describe: del borrador }\n')
+    comparar('recetas', '--json')
+    comparar('-vista', 'recetas')
+    for (const por of ['módulo', 'servicio', 'inexistente', '[']) {
+      writeFileSync(join(hogar, '.config/nubeiro/preferencias.yaml'), `recetas_por: ${por}\n`)
+      comparar('-vista', 'recetas')
+    }
+    for (const datos of ['titulo: [', 'titulo: mala\nerrata: sí', 'titulo: mal\npasos: texto']) {
+      copiar('recetas/peering', datos)
+      expect(comparar('receta', 'leer', 'peering')[0]).toBe(1)
+      comparar('recetas', '--json')
+    }
+  } finally { rmSync(hogar, { recursive: true, force: true }) }
+})
+
 test('cambiar de motor descarta solo elecciones incompatibles y valida modelos con el programa declarado', () => {
   function probar(programa: string) {
     const hogar = mkdtempSync(join(tmpdir(), 'motor local '))
