@@ -41,7 +41,14 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     process.exitCode = 2
   } else if (unaVez || !interactiva) {
     const { pintar, primero } = await import('./vistas')
-    console.log(pintar(nombre, primero(nombre), 80, 0) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
+    let contenido: string
+    if (nombre === 'contexto') {
+      const { VistaContextos } = await import('./vista-contextos')
+      const vista = new VistaContextos()
+      await vista.cargar()
+      contenido = vista.pintar()
+    } else contenido = pintar(nombre, primero(nombre), 80, 0)
+    console.log(contenido + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
   } else {
     const { navegar } = await import('./terminal')
     await navegar(nombre)

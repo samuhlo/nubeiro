@@ -36,6 +36,8 @@ Repetir con `--trim` en cada plataforma. La consulta ejecuta el doble por ruta a
 
 `conectar.test.ts` usa datos ficticios y un programa local para comparar el pegado, el inicio de sesión simulado, las comprobaciones y los fallos sin revelar lo pegado. Solo se normaliza la fecha de conexión. En tmux se comprueba que la entrada no hace eco de los valores y que la terminal se restaura. El doble registra los argumentos en su hogar desechable: nunca le des credenciales reales.
 
+La vista 001 se contrasta con `-vista contexto` en los dos grupos y con el emulador sin arrancar. La prueba de terminal comprueba también la orden de identidad, el aviso al intentar quitar un fijo y la selección con `enter`.
+
 `contexto.test.ts` usa exclusivamente perfiles de prueba en hogares desechables y `tests/aws-falso`. Compara las órdenes de consulta, sesiones, selección en ambas direcciones, enlaces, permisos y retirada de perfiles compartidos. No uses `contexto quitar` con perfiles reales. **Diferencia de seguridad:** si falla `configure list-profiles`, Go alpha.9 puede considerar desaparecido un perfil fijo y borrar su sección. TypeScript rechaza la operación; tampoco borra la sección de un perfil fijo si el listado tiene éxito pero sale vacío. La referencia publicada no se ha modificado.
 
 ## Inventario de contratos

@@ -3,6 +3,7 @@ import { contexto, Seleccion } from './recetas'
 import { documento } from './documento'
 import { programa } from './catalogo'
 import { VistaOpciones } from './vista-opciones'
+import { VistaContextos } from './vista-contextos'
 import { entradas } from './inicio'
 import { limite, pintar, pintarLectura, primero } from './vistas'
 
@@ -16,6 +17,7 @@ export async function navegar(vista: string) {
     const cursores = new Map<string, number>()
     let anterior = 'inicio'
     let ajustes: VistaOpciones | undefined
+    let contextos: VistaContextos | undefined
     let lectura: { titulo: string; lineas: string[]; volver: string } | undefined
     let aviso = ''
     const texto = new TextRenderable(terminal, { wrapMode: 'none' })
@@ -23,6 +25,15 @@ export async function navegar(vista: string) {
     const repintar = () => {
       const fase = animar ? Math.min(1, (Date.now() - inicio) / 2400) : 1
       if (fase === 1) clearInterval(reloj)
+      if (terminal.isDestroyed) return
+      if (vista === 'contexto') {
+        if (!contextos) {
+          contextos = new VistaContextos()
+          void contextos.cargar().then(repintar)
+        }
+        texto.content = contextos.pintar()
+        return
+      }
       if (vista === 'opciones') ajustes ??= new VistaOpciones()
       if (vista === 'receta' && lectura) {
         texto.content = pintarLectura(lectura.titulo, lectura.lineas, cursor(), terminal.height)
@@ -36,8 +47,9 @@ export async function navegar(vista: string) {
     terminal.keyInput.on('keypress', tecla => {
       animar = false
       aviso = ''
-      if (vista === 'opciones' && ajustes) {
-        const accion = ajustes.tecla(tecla)
+      const panel = vista === 'opciones' ? ajustes : vista === 'contexto' ? contextos : undefined
+      if (panel) {
+        const accion = panel.tecla(tecla)
         if (accion instanceof Promise) return void accion.then(repintar)
         if (accion) return repintar()
       }

@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-function ensayar(programa: string, archivo: string, falla = '', endpoint?: string) {
+function ensayar(programa: string, archivo: string, falla = '', endpoint?: string, vista = false) {
   const hogar = mkdtempSync(join(tmpdir(), 'contextos '))
   const dir = join(hogar, '.config/nubeiro')
   try {
@@ -26,7 +26,8 @@ if [ "$3" = endpoint_url ]; then
 fi
 exec "$FALSO" "$@"
 `, { mode: 0o700 })
-    const p = Bun.spawnSync([`${process.env.PARIDAD}/${programa}`, 'contexto'], {
+    if (vista && archivo) writeFileSync(join(dir, 'preferencias.yaml'), 'ver_ordenes: siempre\n')
+    const p = Bun.spawnSync([`${process.env.PARIDAD}/${programa}`, ...(vista ? ['-vista'] : []), 'contexto'], {
       cwd: hogar, stdin: 'ignore', timeout: 5000,
       env: { HOME: hogar, PATH: hogar, AWS_FALSO_DIR: hogar, AWS_FALSO_FALLA: falla, FALSO: falso, DESTINO: endpoint },
     })
@@ -126,6 +127,18 @@ for (const codigo of [0, 1]) test(`un listado vacío con salida ${codigo} nunca 
 })
 
 const lab = 'actual: curso\ncontextos:\n  curso: { proveedor: aws, perfil: academy, clase: learner lab, region: us-west-2, real: sí }\n'
+test('vista 001: contexto actual, temporales, cuenta corta, emulador disponible y órdenes', () => {
+  for (const datos of ['', lab]) {
+    const referencia = ensayar('go9', datos, '', undefined, true)
+    expect(referencia.salida).toContain('4712…8830')
+    const nueva = ensayar('nubeiro-ts', datos, '', undefined, true)
+    expect(nueva.salida).toBe(referencia.salida)
+    expect(nueva.codigo).toBe(referencia.codigo)
+    expect(nueva.error).toBe(referencia.error)
+    expect(nueva.ordenes).toBe(referencia.ordenes)
+  }
+})
+
 const emulador = 'contextos:\n  local: { proveedor: aws, perfil: academy, clase: emulador, region: us-east-1 }\n'
 for (const [titulo, archivo, falla, endpoint] of [
   ['perfil sin guardar', ''], ['región guardada y temporal', lab], ['caducada', lab, 'ExpiredToken', ''],

@@ -14,8 +14,8 @@ const pies: Record<string, string> = {
   ejecuciones: 'enter ver · s seguir · b comprobar · o órdenes · L limpiar',
 }
 
-export function cabecera(vista: string, titulo = titulos[vista]) {
-  return `  nubeiro   ${vista.padEnd(16)}${contexto}\n  ${vistas.slice(1, -1).join(' ')}\n\n  // ${titulo}\n\n`
+export function cabecera(vista: string, titulo = titulos[vista], linea = contexto) {
+  return `  nubeiro   ${vista.padEnd(16)}${linea}\n  ${vistas.slice(1, -1).join(' ')}\n\n  // ${titulo}\n\n`
 }
 
 export function pintarLectura(titulo: string, lineas: string[], desde: number, alto: number) {

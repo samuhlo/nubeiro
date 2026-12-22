@@ -141,11 +141,12 @@ export function ordenPerfil(orden: string, c: Contexto) {
   return [...orden.split(/\s+/), ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
 }
 
-async function sesion(c: Contexto, guardia: Guardia) {
+export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: string; orden: string }) {
   const clase = clases[c.clase]
   if (!await guardia.permite(c.perfil)) return 'sin endpoint'
   const { errores, quien_soy } = proveedor
   const args = ordenPerfil(quien_soy.orden, c)
+  if (detalle) detalle.orden = args.join(' ')
   const r = await lanzar({ args })
   if (c.sinPerfil) return `el perfil «${c.perfil}» ya no existe`
   if (r.codigo) {
@@ -155,6 +156,10 @@ async function sesion(c: Contexto, guardia: Guardia) {
     if (errores.caducada.includes(codigo)) return 'sesión caducada'
     if (errores.sin_conectar.includes(codigo)) return 'sin conectar'
     return 'desconocido'
+  }
+  if (detalle) {
+    try { detalle.cuenta = String(JSON.parse(r.salida)[quien_soy.cuenta] ?? '') }
+    catch { return 'desconocido' }
   }
   if (si(clase?.emulador)) return 'en marcha'
   if (c.conectado && clase?.dura?.endsWith('h')) {
@@ -181,17 +186,15 @@ function resumen(c: Contexto) {
   return `${c.nombre} · ${c.region}` + (si(c.real) ? ' · real' : '') + (c.esTemporal ? ' · temporal' : '')
 }
 
-function retirar(a: Archivo, c: Contexto, cs: Contexto[], actual?: Contexto) {
+export function retirar(a: Archivo, c: Contexto, cs: Contexto[], actual?: Contexto) {
   const otro = Object.entries(a.contextos ?? {}).find(([nombre, g]) => nombre !== c.nombre && g.proveedor === c.proveedor && g.perfil === c.perfil)
   const pendientes = sinLimpiar(c.nombre)
   const filas: [string, string, string, string?][] = []
   if (otro) filas.push(['[--]', 'perfil', `${c.perfil} · se queda: lo usa «${otro[0]}»`])
   else {
-    try {
-      const tocados = quitarPerfil(datos.quitar, c.perfil, c.esTemporal)
-      if (tocados.length) filas.push(['[ok]', 'perfil', `${c.perfil} · borrado`, tocados.join(', ')])
-      else filas.push(['[--]', 'perfil', `${c.perfil} · no estaba en ${datos.donde}`])
-    } catch (e) { return fallo('PERFIL_NO_SE_BORRA', (e as Error).message, `perfil: ${c.perfil}`, 1) }
+    const tocados = quitarPerfil(datos.quitar, c.perfil, c.esTemporal)
+    if (tocados.length) filas.push(['[ok]', 'perfil', `${c.perfil} · borrado`, tocados.join(', ')])
+    else filas.push(['[--]', 'perfil', `${c.perfil} · no estaba en ${datos.donde}`])
   }
   if (a.actual === c.nombre) delete a.actual
   delete a.contextos?.[c.nombre]
@@ -202,8 +205,7 @@ function retirar(a: Archivo, c: Contexto, cs: Contexto[], actual?: Contexto) {
     const siguiente = cs.find(v => v.nombre !== c.nombre)
     filas.push(['[--]', 'ahora', siguiente ? `${resumen(siguiente)}: elige otro con nubeiro contexto <nombre>` : 'ninguno: conecta uno con nubeiro conectar <nombre>'])
   }
-  console.log('nubeiro · contexto · quitar')
-  escribir(filas)
+  return filas
 }
 
 export async function contexto(args: string[]) {
@@ -240,7 +242,11 @@ export async function contexto(args: string[]) {
       if (quitar) {
         if (si(clases[c.clase]?.emulador)) return fallo('CONTEXTO_FIJO', 'es el emulador y no se quita: se para con nubeiro emulador parar', `contexto: ${nombre}`, 1)
         if (!c.esTemporal && !c.sinPerfil) return fallo('CONTEXTO_FIJO', `es fijo (${c.clase}) y no se quita; si es de usar y tirar, dilo antes: nubeiro contexto ${nombre} --temporal sí`, `contexto: ${nombre}`, 1)
-        return retirar(a, c, cs, actual)
+        try {
+          const filas = retirar(a, c, cs, actual)
+          console.log('nubeiro · contexto · quitar')
+          return escribir(filas)
+        } catch { return fallo('PERFIL_NO_SE_BORRA', 'no se pudo retirar el perfil', `perfil: ${c.perfil}`, 1) }
       }
       a.actual = nombre
       if (cambios.size) {
