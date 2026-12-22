@@ -20,6 +20,10 @@ for (const programa of ['go9', 'nubeiro-ts']) {
     test(`${programa}: navegar, redimensionar y recuperar la terminal con ${salida}`, async () => {
       const hogar = mkdtempSync(join(tmpdir(), 'terminal-'))
       symlinkSync(join(dir, programa), join(hogar, 'nubeiro'))
+      if (salida === 'q') {
+        symlinkSync(join(process.cwd(), 'tests/aws-falso/aws'), join(hogar, 'aws'))
+        symlinkSync(Bun.which('python3')!, join(hogar, 'python3'))
+      }
       function tmux(...args: string[]) {
         const proceso = Bun.spawnSync(['tmux', '-S', join(hogar, 'socket'), '-f', '/dev/null', ...args], {
           cwd: hogar,
@@ -44,7 +48,7 @@ for (const programa of ['go9', 'nubeiro-ts']) {
         : 'stty -g'
       try {
         tmux('new-session', '-d', '-x', '110', '-y', '32',
-          `antes=$(${ajustes}); PATH=. ./nubeiro -vista recetas; test -n "$antes" && test "$antes" = "$(${ajustes})" && echo restaurada; exec /bin/sh`)
+          `antes=$(${ajustes}); AWS_FALSO_DIR="$PWD" PATH="$PWD" ./nubeiro -vista recetas; test -n "$antes" && test "$antes" = "$(${ajustes})" && echo restaurada; exec /bin/sh`)
         expect(await ver('RED PÚBLICA Y PRIVADA')).toContain('▸ red pública y privada')
         tmux('send-keys', 'g')
         await ver('▸ + receta nueva')
@@ -103,6 +107,21 @@ for (const programa of ['go9', 'nubeiro-ts']) {
         await ver('▸ r  Recetas')
         tmux('send-keys', 'r')
         await ver('RED PÚBLICA Y PRIVADA')
+        if (salida === 'q') {
+          tmux('send-keys', 'l')
+          expect(await ver('008  RECETA')).toContain('una vpc con una subred')
+          tmux('send-keys', 'Space')
+          await ver('$ aws ec2')
+          tmux('send-keys', 'G')
+          await ver('comprobaciones')
+          tmux('send-keys', 'g')
+          await ver('una vpc con una subred')
+          tmux('send-keys', 'Left')
+          await ver('▸ red pública y privada')
+        } else {
+          tmux('send-keys', 'l')
+          await ver('\n  aws: no se pueden listar los perfiles')
+        }
         tmux('send-keys', 'm')
         await ver('por módulo')
         tmux('send-keys', 'f', 'p', 'e', 'e', 'r', 'i', 'n', 'g')

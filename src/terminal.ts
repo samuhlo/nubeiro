@@ -1,8 +1,10 @@
 import { createCliRenderer, TextRenderable } from '@opentui/core'
-import { Seleccion } from './recetas'
+import { contexto, Seleccion } from './recetas'
+import { documento } from './documento'
+import { programa } from './catalogo'
 import { VistaOpciones } from './vista-opciones'
 import { entradas } from './inicio'
-import { limite, pintar, primero } from './vistas'
+import { limite, pintar, pintarLectura, primero } from './vistas'
 
 export async function navegar(vista: string) {
   const terminal = await createCliRenderer({ exitOnCtrlC: true, useMouse: false })
@@ -14,25 +16,34 @@ export async function navegar(vista: string) {
     const cursores = new Map<string, number>()
     let anterior = 'inicio'
     let ajustes: VistaOpciones | undefined
+    let lectura: { titulo: string; lineas: string[]; volver: string } | undefined
+    let aviso = ''
     const texto = new TextRenderable(terminal, { wrapMode: 'none' })
     const cursor = () => cursores.get(vista) ?? primero(vista)
     const repintar = () => {
       const fase = animar ? Math.min(1, (Date.now() - inicio) / 2400) : 1
       if (fase === 1) clearInterval(reloj)
       if (vista === 'opciones') ajustes ??= new VistaOpciones()
-      texto.content = pintar(vista, cursor(), terminal.width, terminal.height, fase, listas.get(vista), ajustes)
+      if (vista === 'receta' && lectura) {
+        texto.content = pintarLectura(lectura.titulo, lectura.lineas, cursor(), terminal.height)
+        return
+      }
+      const contenido = pintar(vista, cursor(), terminal.width, terminal.height, fase, listas.get(vista), ajustes)
+      texto.content = aviso ? contenido.replace(/\n\n([^\n]+)$/, `\n  ${aviso}\n$1`) : contenido
     }
     terminal.root.add(texto)
     terminal.on('resize', repintar)
     terminal.keyInput.on('keypress', tecla => {
       animar = false
+      aviso = ''
       if (vista === 'opciones' && ajustes) {
         const accion = ajustes.tecla(tecla)
         if (accion instanceof Promise) return void accion.then(repintar)
         if (accion) return repintar()
       }
       const lista = listas.get(vista)
-      const maximo = lista?.filas().length ?? limite(vista)
+      const pagina = Math.max(terminal.height - 8, 5)
+      const maximo = vista === 'receta' && lectura ? Math.max(0, lectura.lineas.length - pagina) : lista?.filas().length ?? limite(vista)
       const mover = (n: number) => cursores.set(vista, Math.max(vista === 'comprobar' || lista?.filtro ? 1 : 0, Math.min(maximo, n)))
       if (lista?.buscando) {
         if (tecla.name === 'return') lista.buscando = false
@@ -40,6 +51,18 @@ export async function navegar(vista: string) {
         else if (tecla.name === 'backspace') lista.filtro = lista.filtro.slice(0, -1)
         else if (tecla.sequence.length === 1 && !tecla.ctrl) lista.filtro += tecla.sequence
         cursores.set(vista, 1)
+        return repintar()
+      }
+      if (lista && tecla.name === 'l') {
+        const fila = lista.filas()[cursor() - 1]
+        if (!fila) return
+        if (!Bun.which(programa)) aviso = contexto
+        else {
+          const r = fila.r
+          lectura = { titulo: r.titulo + (r.origen ? ' · ' + r.origen : ''), lineas: documento(r), volver: vista }
+          vista = 'receta'
+          mover(0)
+        }
         return repintar()
       }
       if (lista && tecla.name === 'f') { lista.buscando = true; return repintar() }
@@ -54,7 +77,7 @@ export async function navegar(vista: string) {
         case 'q': return terminal.destroy()
         case 'escape': case 'left':
           if (vista === 'inicio' && tecla.name === 'escape') return terminal.destroy()
-          vista = vista === 'ayuda' ? anterior : 'inicio'
+          vista = vista === 'ayuda' ? anterior : vista === 'receta' && lectura ? lectura.volver : 'inicio'
           break
         case 'tab': {
           const i = entradas.findIndex(e => e.vista === vista)
@@ -67,7 +90,11 @@ export async function navegar(vista: string) {
         case 'up': case 'k': mover(cursor() - 1); break
         case 'home': mover(0); break
         case 'end': mover(maximo); break
-        case 'space': if (vista === 'ayuda') mover(cursor() + terminal.height - 6); break
+        case 'space': case 'pagedown':
+          if (vista === 'ayuda') mover(cursor() + terminal.height - 6)
+          else if (vista === 'receta') mover(cursor() + pagina)
+          break
+        case 'pageup': if (vista === 'receta') mover(cursor() - pagina); break
         case 'g': mover(tecla.shift ? maximo : 0); break
         default: return
       }

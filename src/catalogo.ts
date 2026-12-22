@@ -4,7 +4,36 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configuracion } from './hogar'
 
-export interface Receta {
+type Espera = string | { orden: string; extrae: string; hasta: string }
+export interface Paso {
+  id: string
+  titulo?: string
+  explica?: string
+  cuando?: string | string[]
+  repite?: string
+  region?: string
+  usa?: string
+  con?: Record<string, string>
+  existe?: string
+  entrada?: string
+  orden?: string
+  opciones?: Record<string, string>
+  espera?: Espera
+  deshace?: Espera | Espera[]
+  manual?: string
+  sugiere?: string
+  calcula?: { tarifa: string; escenarios: string }
+}
+
+interface Cabecera {
+  origen?: string
+  esquema?: string
+  valores?: Record<string, { titulo?: string }>
+  pasos: Paso[]
+  comprobaciones?: { titulo: string; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
+}
+
+export interface Receta extends Cabecera {
   fuente?: string
   borrador?: boolean
   resumen?: string
@@ -17,8 +46,6 @@ export interface Receta {
   esquema?: string
   servicios: string[]
   variantes?: Record<string, { describe?: string }>
-  pasos: { calcula?: unknown; usa?: string; titulo?: string }[]
-  comprobaciones?: { orden?: string; usa?: string }[]
 }
 
 const serie = import.meta.glob<Receta>('../catalogo/aws/recetas/*/receta.yaml', {
@@ -28,7 +55,7 @@ const serie = import.meta.glob<Receta>('../catalogo/aws/recetas/*/receta.yaml', 
 
 export const programa: string = proveedor.programa
 export const nombreProveedor: string = proveedor.proveedor
-export interface Pieza {
+export interface Pieza extends Cabecera {
   fuente?: string
   pieza: string
   titulo: string
@@ -94,6 +121,15 @@ export const recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
 const propias = propios('recetas', 'receta', Object.values(serie), r => r.receta)
 export const todas = propios('borradores', 'receta', propias, r => r.receta)
 export const calculos = todas.filter(soloCalcula)
+
+export function buscarPieza(ref: string) {
+  const local = ref.startsWith(nombreProveedor + '/') ? ref.slice(nombreProveedor.length + 1) : ref
+  return piezas.find(p => p.pieza === local.replace(/^piezas\//, ''))
+}
+
+export function ejecutable(nombre: string) {
+  return todas.find(r => r.receta === nombre) ?? buscarPieza(nombre)
+}
 
 export function grupo(r: Receta, por: string) {
   if (por === 'módulo') return r.origen?.split(' · ')[0] || 'sin módulo'

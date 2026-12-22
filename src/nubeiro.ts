@@ -68,6 +68,14 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     }
     break
   }
+  case 'receta': {
+    if (!args.length) fallo('FALTA_RECETA', 'di qué receta: nubeiro receta <nombre>, o nubeiro receta comprobar')
+    else if (args[0] === 'leer') {
+      const { leerReceta } = await import('./documento')
+      leerReceta(args[1])
+    } else fallo('OPCION_NO_VALE', 'di qué receta: nubeiro receta <nombre> [opciones]')
+    break
+  }
   case 'recetas': case 'piezas': case 'buscar': {
     const { listarCatalogo } = await import('./buscar')
     listarCatalogo(orden, args)

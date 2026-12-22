@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { ejecutar } from './comparar'
+import { readdirSync } from 'node:fs'
 
 const dir = process.env.PARIDAD
 if (!dir) throw new Error('Prepara la referencia según tests/paridad/README.md')
@@ -15,6 +16,11 @@ function comparar(...casos: string[]) {
     })
   }
 }
+
+const catalogo = new URL('../../catalogo/aws/', import.meta.url)
+const recetas = readdirSync(new URL('recetas/', catalogo))
+const piezas = readdirSync(new URL('piezas/', catalogo)).filter(n => n.endsWith('.yaml')).map(n => 'aws/piezas/' + n.slice(0, -5))
+comparar('receta', 'receta leer', 'receta leer desconocida', 'receta leer bucket-crear', ...[...recetas, ...piezas].map(n => `receta leer ${n}`))
 
 comparar('opciones', 'opciones --json', 'opciones region', 'opciones nada', 'opciones recetas_por modulo', 'opciones recetas_por otro', 'opciones mirar_versiones no', 'opciones ver_ordenes siempre', 'identidad', 'identidad --json', 'identidad guardar curso', 'identidad nadie')
 comparar('opciones -json region', 'opciones --json=false region', 'opciones --quitar etiquetas.Owner', 'opciones -renombrar=Alumno etiquetas.Owner', 'opciones --quitar --renombrar Nuevo etiquetas.Owner', 'opciones region --quitar=false', 'opciones --json=no', 'identidad --alumno=ana guardar curso', 'identidad guardar -etiqueta Equipo=web curso --alumno ana', 'identidad -json=true', 'identidad --etiqueta mal', 'identidad --identidad nadie', 'recetas --identidad', 'piezas --identidad=nadie', '--identidad nadie opciones', 'buscar --identidad= peering')
