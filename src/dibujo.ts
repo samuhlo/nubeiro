@@ -86,6 +86,14 @@ export function cabecera(vista: string, titulo: string, { linea = lineaActual(),
   return `${izquierda}${corta}\n${dentro ? '' : pestanas(vista, columnas, alto > 0) + '\n'}\n  // ${titulo}\n\n`
 }
 
+// El principio de una ficha: el título en mayúsculas y, a la derecha si cabe, de qué
+// servicios es.
+export function encabezar(titulo: string, derecha: string, n: number) {
+  const t = titulo.toUpperCase()
+  if (derecha && ancho(t) + 3 + ancho(derecha) <= n) return [rellenar(t, n - ancho(derecha)) + derecha]
+  return [...partir(t, n), ...derecha ? [cortar(derecha, n)] : []]
+}
+
 export type Pares = [clave: string, valor: string][]
 // Líneas «clave   valor», con el valor alineado si sigue debajo.
 export function enPares(pares: Pares, n: number) {

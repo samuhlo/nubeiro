@@ -37,7 +37,7 @@ export function leerOpciones(args: string[], uso: string, mas: string[] = []) {
   const { sueltos, activas, datos, varios } = leidas, dato = (k: string) => datos.get(k) ?? ''
   return {
     sueltos, variante: dato('variante'), contexto: dato('contexto'), region: dato('region'), confirmar: dato('confirmar'), hoja: dato('hoja'),
-    hasta: dato('hasta'), salida: dato('o'), valores: varios.get('valor') ?? [], si: activas.has('si'), ordenes: activas.has('ordenes'),
+    hasta: dato('hasta'), salida: dato('o'), valores: varios.get('valor') ?? [], deshace: varios.get('deshace') ?? [], si: activas.has('si'), ordenes: activas.has('ordenes'),
     explica: activas.has('explica'), enSeco: activas.has('en-seco'), json: activas.has('json'), informe: activas.has('informe'),
   }
 }
@@ -203,8 +203,14 @@ export function avisarDeCoste(nombre: string) {
 const nombreCorto = (nombre: string) => nombre.replace(/^coste-/, '')
 
 export async function ordenReceta(args: string[], temporal: string) {
-  const o = leerOpciones(args, ''), nombre = o.sueltos[0]
-  const h = abrirHogar(temporal), receta = buscarReceta(nombre), solo = esCalculo(receta)
+  const o = leerOpciones(args, '')
+  await lanzarReceta(o.sueltos[0], o, temporal)
+}
+
+// Pregunta, enseña lo que va a pasar, confirma y ejecuta. «suelta» es una que no
+// está en el catálogo.
+export async function lanzarReceta(nombre: string, o: Opciones, temporal: string, suelta?: Pieza) {
+  const h = abrirHogar(temporal), receta = suelta ?? buscarReceta(nombre), solo = esCalculo(receta)
   o.ordenes ||= h.prefs.ver_ordenes === 'siempre'
   // Un cálculo no toca la nube: vale sin conectar y hasta sin ningún perfil.
   const t = await buscarTrabajo(h.perfil, { ...o, exigirSesion: !o.enSeco && !solo }).catch(e => {

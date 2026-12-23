@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T19, el explorador (`ver` y vista 007). En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
+Siguiente: T22, los encargos. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
 
 ## Pedidos
 
@@ -87,9 +87,9 @@ Siguiente: T19, el explorador (`ver` y vista 007). En T08 faltan los colores de 
 - [x] T16 · Seguir — `seguir.test.ts`: las recetas de serie y los casos de corte, empezando y siguiendo en cualquiera de las dos versiones, con salida, órdenes y estado iguales
 - [x] T17 · Limpiar — `limpiar.test.ts` y `ejecutar-vistas.test.ts`: recetas y piezas de serie, fallos, cortes y deshacer en la vista 005, iguales que Go creando y limpiando con cualquiera de las dos versiones
 - [x] T18 · Historial y comprobaciones — `comprobar.test.ts` e `historial-vistas.test.ts`: recetas, variantes y piezas contra nada y contra lo que dejó una ejecución, y las vistas 009 y 010
-- [ ] T19 · Explorador — listar, filtrar, consultar detalle y origen de recursos, distinguir los propios y comprobar navegación y recuperación de errores. Pedidos: P2. Blocked by: T18.
-- [ ] T20 · Acciones — ejecutar piezas, etiquetar, borrar y registrar órdenes libres con confirmaciones y rechazos equivalentes. Pedidos: P2. Blocked by: T19.
-- [ ] T21 · Acceso y copia — probar entrar y copiar con procesos simulados, argumentos exactos, fallos y bloqueo en el emulador. Pedidos: P2. Blocked by: T19.
+- [x] T19 · Explorador — `explorar.test.ts` y `explorar-vistas.test.ts`: los 38 tipos de serie, uno propio, lo mío y la vista 007
+- [x] T20 · Acciones — `explorar.test.ts` y `explorar-vistas.test.ts`: piezas, orden libre, etiquetar y borrar, con la misma salida y las mismas órdenes que Go
+- [x] T21 · Acceso y copia — `entrar.test.ts`: ssh y scp de mentira con los mismos argumentos, claves, permisos, guiones y rechazos que Go; en el emulador, nada
 - [ ] T22 · Encargos — agrupar ejecuciones, dar al hogar la identidad y las etiquetas del encargo abierto (la preparación aún no las lee), resolver valores anteriores, etiquetas e identidad, comprobar, exportar y limpiar también por lotes. Pedidos: P2. Blocked by: T20.
 - [ ] T23 · Prácticas — comparar enunciados, alcance, simulacros y corrección contra respuestas preparadas. Pedidos: P2. Blocked by: T18.
 - [ ] T24 · Motores de IA — completar selectores y estado de sesión de la vista 015, validación de motores propios y reproducir selección, sesiones, modelos, esfuerzo, preguntas y arreglo con dobles, sin herramientas en las preguntas ni claves guardadas. Pedidos: P2. Blocked by: T12.
@@ -115,6 +115,8 @@ Siguiente: T19, el explorador (`ver` y vista 007). En T08 faltan los colores de 
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T19–T21: diferencias para T32: un id con espacios es un solo argumento (Go lo parte y borraría dos recursos), `ver <tipo> ""` se rechaza, y una acción lanzada desde el explorador cae en la región que se mira (Go, en la del contexto).
 
 2026-12-23 · T18: ensayado que Go, tras un borrado a medias, sigue y da por hecho lo borrado; TypeScript responde `A_MEDIO_LIMPIAR`. Diferencia de seguridad para T32 y T37.
 

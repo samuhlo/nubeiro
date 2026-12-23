@@ -14,7 +14,8 @@ import { leerFallo, leerJSON, mostrar, ocultar } from './orden'
 export class Fallo extends Error {
   // «respuesta»: el programa llegó a correr y contestó con error.
   constructor(readonly datos: DatosFallo, readonly respuesta = false) { super(datos.claro) }
-  get conCodigo() { return this.message + (this.datos.codigo && ` · ${this.datos.codigo}`) }
+  // El código es de la nube: lo que no llegó a salir no tiene.
+  get conCodigo() { return this.message + (this.respuesta && this.datos.codigo ? ` · ${this.datos.codigo}` : '') }
 }
 
 export interface Orden {

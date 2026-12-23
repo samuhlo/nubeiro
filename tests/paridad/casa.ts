@@ -84,8 +84,8 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
   }
 }
 
-export async function iguales(args: string[], escenario?: Escenario) {
-  const [base, nueva] = await Promise.all(['go9', 'nubeiro-ts'].map(bin => correr(bin, args, escenario)))
+export async function iguales(args: string[], escenario?: Escenario, igualar = (r: Awaited<ReturnType<typeof correr>>) => r) {
+  const [base, nueva] = (await Promise.all(['go9', 'nubeiro-ts'].map(bin => correr(bin, args, escenario)))).map(igualar)
   expect(nueva, args.join(' ')).toEqual(base)
   return base
 }

@@ -21,7 +21,7 @@ export interface Pantalla {
   repintar(): void
   cambiar(de: Vista, a: Vista): void                // si «de» sigue arriba
   copiar(texto: string): void                       // al portapapeles, por la terminal
-  soltar(args: string[]): Promise<void>             // deja la terminal a un programa y vuelve
+  soltar(args: string[]): Promise<number>           // deja la terminal a un programa y vuelve con su salida
 }
 
 export interface Vista {
@@ -35,7 +35,7 @@ export interface Vista {
   // Lo que hay que mirar al entrar; se pinta antes y después.
   cargar?(pantalla?: Pantalla): Promise<unknown> | void
   // Se vuelve a ella desde una vista que tenía encima.
-  alVolver?(): void
+  alVolver?(): Promise<unknown> | void
   // La terminal se cierra con ella delante.
   cerrar?(): void
   tecla(t: Tecla): Respuesta | void | Promise<Respuesta | void>

@@ -55,7 +55,7 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
       .replace(/^  [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /gm, '  ⠋ ').replace(/-?\d+ s$/gm, 'N s'),
     leer: (carpeta: string) => existsSync(join(dir, carpeta)) ? readdirSync(join(dir, carpeta)).map(f => [f, readFileSync(join(dir, carpeta, f), 'utf8')]) : [],
     guiones: () => { const d = join(casa, '.local/state/nubeiro/guiones'); return existsSync(d) ? readdirSync(d) : [] },
-    ordenes: () => readFileSync(join(casa, 'ordenes.log'), 'utf8').replaceAll(casa, 'CASA'),
+    ordenes: () => existsSync(join(casa, 'ordenes.log')) ? readFileSync(join(casa, 'ordenes.log'), 'utf8').replaceAll(casa, 'CASA') : '',
     ejecuciones: () => JSON.parse(JSON.stringify(guardado(casa, '.local/state/nubeiro/ejecuciones')).replaceAll(casa, 'CASA')) as Record<string, string>,
     copiado: () => tmux('show-buffer'),
     casa,

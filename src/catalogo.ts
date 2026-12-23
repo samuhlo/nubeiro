@@ -168,12 +168,20 @@ function orden(r: Receta) {
   return r.orden && r.orden > 0 ? r.orden : 1 << 30
 }
 
-interface Recurso {
-  recurso: string; titulo: string; plural?: string; que_es?: string
+export interface Recurso {
+  recurso: string; titulo: string; plural?: string; que_es?: string; grupo?: string; servicio?: string; orden?: number
   detalle?: { titulo: string; recurso?: string; filtro?: string }[]
-  lista?: { desde?: string; orden?: string }
-  ver?: { orden?: string; campos?: { titulo: string; recurso?: string }[] }
-  consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string
+  lista?: { desde?: string; orden?: string; region?: string; elementos?: string; id?: string; nombre?: string; columnas?: Record<string, string> }
+  ver?: {
+    orden?: string; elemento?: string; campos?: { titulo: string; valor?: string; recurso?: string }[]
+    listas?: { titulo?: string; elementos?: string; texto?: string }[]
+  }
+  consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string; llega?: string
+  // Cómo se entra por ssh. Sin él, a los de este tipo no se entra.
+  entrar?: {
+    usuario?: string; direccion?: string; privada?: string; clave?: string; estado?: string; encendida?: string; ficheros?: string[]; alias?: Record<string, string>
+    huella?: { orden?: string; extrae?: string }; si_parada?: string; si_no_conecta?: string; si_otra_clave?: string
+  }
 }
 const tipos = Object.values(import.meta.glob<Recurso>('../catalogo/aws/recursos/*.yaml', {
   eager: true, import: 'default',

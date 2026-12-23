@@ -34,7 +34,7 @@ export async function navegar(nombre: string) {
     copiar(texto) { process.stdout.write(`\x1b]52;c;${Buffer.from(texto).toString('base64')}\x07`) },
     async soltar(args) {
       await terminal.suspend()
-      try { await Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' }).exited }
+      try { return await Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' }).exited }
       finally { await terminal.resume() }
     },
   }
@@ -65,7 +65,7 @@ export async function navegar(nombre: string) {
     if (volver && pila.length === 1) return ir('inicio')
     if (volver) {
       pila.pop()
-      pila.at(-1)!.alVolver?.()
+      void Promise.resolve(pila.at(-1)!.alVolver?.()).then(repintar)
     }
     if (cambiar) pila[pila.length - 1] = cambiar
     if (abrir) pila.push(abrir)

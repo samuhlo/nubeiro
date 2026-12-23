@@ -227,6 +227,14 @@ export function pintarPasos(plan: PasoPlan[], pasos: Map<string, PasoPintado>, c
   })
 }
 
+// Abre una página de la consola de la nube en el navegador.
+export function abrirEnlace(enlace: string): Respuesta | undefined {
+  if (!enlace) return { aviso: 'no hay página de la consola para esto' }
+  const programa = process.platform === 'darwin' ? 'open' : 'xdg-open'
+  if (!Bun.which(programa)) return { aviso: `exec: "${programa}": executable file not found in $PATH` }
+  Bun.spawn([programa, enlace], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref()
+}
+
 // Abre en el visor las órdenes lanzadas por una ejecución.
 export async function verOrdenes(ej: Ejecucion, pantalla?: Pantalla): Promise<Respuesta | undefined> {
   const visor = process.env.PAGER || 'less', ruta = join(carpetaDe(ej), 'ordenes.sh')
@@ -334,22 +342,13 @@ export class VistaHecho implements Vista {
         if (t.shift) this.todas = !this.todas
         else if (!this.vistas.delete(this.cursor)) this.vistas.add(this.cursor)
         return
-      case 'return': return this.abrirEnlace()
+      case 'return': return this.creados.length ? abrirEnlace(this.creados[this.cursor].enlace) : undefined
       case 'c':
         this.pantalla?.copiar(this.creados.map(c => `${c.titulo}: ${c.ids}`).join('\n'))
         return { aviso: 'ids copiados' }
       case 'o': return verOrdenes(this.ej, this.pantalla)
       case 'x': case 'm': return { aviso: 'todavía no está' }
     }
-  }
-
-  private abrirEnlace(): Respuesta | undefined {
-    const elegido = this.creados[this.cursor]
-    if (!elegido) return
-    if (!elegido.enlace) return { aviso: 'no hay página de la consola para esto' }
-    const programa = process.platform === 'darwin' ? 'open' : 'xdg-open'
-    if (!Bun.which(programa)) return { aviso: `exec: "${programa}": executable file not found in $PATH` }
-    Bun.spawn([programa, elegido.enlace], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref()
   }
 
   pintar(columnas: number, alto: number) {

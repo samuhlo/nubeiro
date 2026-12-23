@@ -103,6 +103,30 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     }
     break
   }
+  case 'pieza': {
+    const { conFallos, ordenReceta } = await import('./receta')
+    if (!args.length) fallo('FALTA_PIEZA', 'di qué pieza: nubeiro pieza <nombre>; mira «nubeiro piezas»')
+    else await conFallos(() => ordenReceta(args, temporal))
+    break
+  }
+  case 'orden': {
+    const { conFallos } = await import('./receta')
+    const { ordenLibre } = await import('./orden-libre')
+    await conFallos(() => ordenLibre(args, temporal))
+    break
+  }
+  case 'entrar': case 'copiar': {
+    const { conFallos } = await import('./receta')
+    const acceso = await import('./entrar')
+    await conFallos(() => acceso[orden](args, temporal))
+    break
+  }
+  case 'ver': case 'etiquetar': case 'borrar': {
+    const { conFallos } = await import('./receta')
+    const explorar = await import('./ver')
+    await conFallos(() => explorar[orden](args, temporal))
+    break
+  }
   case 'coste': {
     const { conFallos, ordenCoste } = await import('./receta')
     await conFallos(() => ordenCoste(args, temporal))

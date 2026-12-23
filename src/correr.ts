@@ -157,7 +157,7 @@ function acabar(ej: Ejecucion, error: unknown, im: Impresora) {
   console.log(`[ERR] :: PASO_FALLO :: paso: ${im.tituloDe(error.paso)} · reason: ${claro}` + (detalle && ` (${detalle})`))
   im.vaciarPaso(error.paso)
   if (arreglo?.cambia) console.log(`arreglo: ${arreglo.dice || 'prueba otro valor'} · cambia «${arreglo.cambia}»: nubeiro seguir ${numero} --valor ${arreglo.cambia}=…`)
-  else if (!caducada) console.log(`la receta no trae arreglo para esto · pregunta: nubeiro arreglo ${numero}`)
+  else if (!caducada && ej.receta !== 'orden-libre') console.log(`la receta no trae arreglo para esto · pregunta: nubeiro arreglo ${numero}`)
   console.log(`lo creado se queda como está · sigue con: nubeiro seguir ${numero}`)
 }
 

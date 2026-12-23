@@ -7,7 +7,7 @@
 
 import { coincide, serviciosPieza } from './buscar'
 import { comparar, piezas, recursos, serviciosNube, type Pieza } from './catalogo'
-import { cabecera, conFicha, cortar, partir, pie, rellenar } from './dibujo'
+import { cabecera, conFicha, cortar, encabezar, partir, pie, rellenar } from './dibujo'
 import { leerSiNo } from './decodificar'
 import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { abrirLectura, abrirValores } from './vista-receta'
@@ -30,11 +30,6 @@ function leer() {
 const si = (v: unknown) => leerSiNo(String(v ?? '')) === true
 const de = (servicio: string) => acciones.filter(a => a.servicios.length ? a.servicios.includes(servicio) : servicio === sinServicio.titulo)
 
-function encabezar(titulo: string, derecha: string, n: number) {
-  const t = titulo.toUpperCase(), ancho = Bun.stringWidth(derecha)
-  if (derecha && Bun.stringWidth(t) + 3 + ancho <= n) return [rellenar(t, n - ancho) + derecha]
-  return [...partir(t, n), ...derecha ? [cortar(derecha, n)] : []]
-}
 
 function fichaServicio(s: Servicio, n: number) {
   const filas = [...encabezar(s.titulo, '', n), ...partir(s.que_es.toLowerCase(), n)]

@@ -27,11 +27,12 @@ export function escribir(filas: [string, string, string, string?][]) {
 
 // Filas con lo que llevan debajo. Una con error sale en su forma y no cuenta para
 // alinear las demás.
-export interface Fila { marca?: string; clave: string; valor?: string; error?: string; ordenes?: string[] }
+export interface Fila { marca?: string; clave: string; valor?: string; origen?: string; error?: string; ordenes?: string[] }
 export function escribirFilas(filas: Fila[]) {
-  const largo = (s: string) => [...s].length, ancho = Math.max(0, ...filas.filter(f => !f.error).map(f => largo(f.clave))) + 3
-  for (const { marca = '', clave, valor = '', error, ordenes = [] } of filas) {
-    console.log(error ?? `${marca.padEnd(7)}${clave}${' '.repeat(ancho - largo(clave))}${valor}`.trimEnd())
+  const largo = (s: string) => [...s].length, hueco = (s: string, n: number) => s + ' '.repeat(Math.max(0, n - largo(s)))
+  const ancho = Math.max(0, ...filas.filter(f => !f.error).map(f => largo(f.clave))) + 3, valores = Math.max(0, ...filas.filter(f => f.origen).map(f => largo(f.valor ?? ''))) + 3
+  for (const { marca = '', clave, valor = '', origen, error, ordenes = [] } of filas) {
+    console.log(error ?? `${marca.padEnd(7)}${hueco(clave, ancho)}${origen ? `${hueco(valor, valores)}[${origen}]` : valor}`.trimEnd())
     for (const o of ordenes) console.log(`       $ ${o}`)
   }
 }
@@ -44,7 +45,8 @@ export function tabla(filas: string[][], ignorarTitulos = false) {
 
 // Una lista con la marca de la elegida («▸») pegada a la primera columna.
 export function lista(filas: string[][], elegida = -1) {
-  const anchos = filas.reduce((a, f) => f.map((c, i) => Math.max(a[i] ?? 0, [...c].length)), [] as number[])
+  const anchos: number[] = []
+  for (const f of filas) f.forEach((c, i) => { anchos[i] = Math.max(anchos[i] ?? 0, [...c].length) })
   filas.forEach((f, i) => console.log(((i === elegida ? '▸ ' : '  ') + f.map((c, j) => c + ' '.repeat(anchos[j] - [...c].length)).join('   ')).trimEnd()))
 }
 

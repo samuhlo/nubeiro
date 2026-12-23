@@ -37,10 +37,10 @@ import { VistaEjecutando } from './vista-ejecucion'
 export class Abierta {
   private constructor(readonly receta: Receta | Pieza, readonly form: Formulario, readonly trabajo: Trabajo, private identidad: string) {}
 
-  static async abrir(receta: Receta | Pieza) {
+  static async abrir(receta: Receta | Pieza, region = '') {
     prepararHogar()
     const { perfil, nombre } = hogar()
-    const t = await buscarTrabajo(perfil, {}).catch(e => { if (esCalculo(receta)) return sinContexto(perfil.region); throw e })
+    const t = await buscarTrabajo(perfil, { region }).catch(e => { if (esCalculo(receta)) return sinContexto(perfil.region); throw e })
     const form = new Formulario(receta, perfil)
     ponerContexto(form, t.s.cuenta, t.c.region)
     return new Abierta(receta, form, t, nombre)
@@ -105,11 +105,18 @@ export class Abierta {
   }
 }
 
-async function abrir(receta: Receta | Pieza, vista: (r: Abierta) => Vista): Promise<Respuesta> {
-  try { return { abrir: vista(await Abierta.abrir(receta)) } }
+// «preparar» deja puestos los valores que ya se saben; lo que no valga se queda como
+// estaba, y se ve en el formulario.
+interface Desde { region?: string; preparar?: (f: Formulario) => void }
+async function abrir(receta: Receta | Pieza, vista: (r: Abierta) => Vista, { region, preparar }: Desde = {}): Promise<Respuesta> {
+  try {
+    const r = await Abierta.abrir(receta, region)
+    try { preparar?.(r.form) } catch { /* se ve en el formulario */ }
+    return { abrir: vista(r) }
+  }
   catch (e) { return { aviso: (e as Error).message } }
 }
-export const abrirValores = (receta: Receta | Pieza, comprobar = false) => abrir(receta, r => new VistaValores(r, comprobar))
+export const abrirValores = (receta: Receta | Pieza, comprobar = false, desde?: Desde) => abrir(receta, r => new VistaValores(r, comprobar), desde)
 export const abrirLectura = (receta: Receta | Pieza) => abrir(receta, r => new VistaLectura(r))
 
 // -----------------------------------------------------------------------------

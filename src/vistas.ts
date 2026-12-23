@@ -11,6 +11,7 @@ import type { TerminalSesion } from './conectar'
 import { VistaAcciones } from './vista-acciones'
 import { VistaContextos } from './vista-contextos'
 import { VistaEjecuciones } from './vista-ejecuciones'
+import { VistaExplorar } from './vista-explorar'
 import { VistaOpciones } from './vista-opciones'
 import { VistaRecetas } from './vista-recetas'
 
@@ -22,6 +23,7 @@ export function abrirVista(nombre: string, terminal?: TerminalSesion, repintar?:
     case 'recetas': case 'comprobar': case 'calculadora': return new VistaRecetas(nombre)
     case 'acciones': return new VistaAcciones()
     case 'ejecuciones': return new VistaEjecuciones()
+    case 'explorar': return new VistaExplorar()
     case 'opciones': return conSalida('opciones', new VistaOpciones(), repintar)
     case 'contexto': {
       const contextos = new VistaContextos(terminal, repintar)
@@ -63,9 +65,6 @@ class VistaPendiente implements Vista {
   tecla = alSalir
 
   pintar(columnas: number, alto: number) {
-    const [titulo, teclas, nota = ''] = {
-      explorar: ['007  EXPLORAR', 'enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · ', '  mías = creadas en una ejecución de nubeiro\n'],
-    }[this.nombre] ?? ['012  SISTEMA', '']
-    return cabecera(this.nombre, titulo, { columnas, alto }) + `  ✗ ${lineaActual()}\n\n${nota}` + pie(teclas + 'esc inicio · q salir', alto ? columnas : Infinity)
+    return cabecera(this.nombre, '012  SISTEMA', { columnas, alto }) + `  ✗ ${lineaActual()}\n\n` + pie('esc inicio · q salir', alto ? columnas : Infinity)
   }
 }
