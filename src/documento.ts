@@ -55,7 +55,7 @@ export function documento(r: Receta | Pieza) {
     if (p.region) notas.push('en ' + p.region)
     const pieza = p.usa ? buscarPieza(p.usa) : undefined
     if (p.usa) {
-      const con = Object.entries(p.con ?? {}).map(([k, v]) => `${k} = ${v}`)
+      const con = Object.entries(p.con ?? {}).map(([k, v]) => `${k} = ${v ?? ''}`)
       notas.push(`usa la pieza «${pieza?.titulo || p.usa}»` + (con.length ? ' con ' + con.join(', ') : ''))
     }
     if (notas.length) lineas.push('    ' + notas.join(' · '))

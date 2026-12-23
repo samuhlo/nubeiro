@@ -7,6 +7,11 @@ export function escaparJSON(texto: string) {
   return texto.replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
 }
 
+export function escribirJSON(dato: unknown) {
+  return escaparJSON(JSON.stringify(dato, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v))
+}
+
 export function json(dato: unknown) {
   console.log(escaparJSON(JSON.stringify(dato)))
 }

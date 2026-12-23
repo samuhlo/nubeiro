@@ -5,10 +5,10 @@
 // nube sale de su proveedor.yaml.
 // =============================================================================
 
-import { search, type JSONValue } from '@jmespath-community/jmespath'
+import { consultar } from './jmespath'
 import { entornoNube, erroresNube, programa } from './catalogo'
 import { lanzar as lanzarPrograma } from './lanzar'
-import { escaparJSON } from './plano'
+import { escribirJSON } from './plano'
 
 type Peticion = Parameters<typeof lanzarPrograma>[0]
 type Respuesta = Awaited<ReturnType<typeof lanzarPrograma>>
@@ -67,15 +67,15 @@ export function casar(patron: string, texto: string) {
   catch { return }
 }
 
-export function leerJSON(salida: string): JSONValue {
+export function leerJSON(salida: string): unknown {
   const texto = salida.trim()
   if (!/^[{[]/.test(texto)) return null
   try { return JSON.parse(texto) }
   catch { return null }
 }
 
-export function extraer(datos: JSONValue, consulta: string) {
-  try { return comoTexto(search(datos, consulta)) }
+export function extraer(datos: unknown, consulta: string) {
+  try { return comoTexto(consultar(datos, consulta)) }
   catch { return '' }
 }
 
@@ -83,11 +83,6 @@ function comoTexto(valor: unknown) {
   if (valor == null) return ''
   if (typeof valor === 'object') return escribirJSON(valor)
   return Number.isInteger(valor) ? BigInt(valor as number).toString() : String(valor)
-}
-
-function escribirJSON(dato: unknown) {
-  return escaparJSON(JSON.stringify(dato, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
-    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v))
 }
 
 export function leerFallo({ codigo: salida, error }: Pick<Respuesta, 'codigo' | 'error'>, secretos: string[] = []) {

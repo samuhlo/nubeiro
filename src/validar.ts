@@ -1,7 +1,10 @@
-import { compile } from '@jmespath-community/jmespath'
+import { compilar } from './jmespath'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
-import { buscarPieza, documentoYaml, fuentes, listas, nombreProveedor, origenVariante, programa, recursos, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
+import { buscarPieza, fuentes, listas, nombreProveedor, origenVariante, programa, recursos, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
+
+import { decodificar, lineaDe } from './decodificar'
+import { formatos } from './formato'
 
 export interface Aviso { ruta: string; linea: number; razon: string; leve?: boolean }
 const tipos = ['texto', 'cidr', 'numero', 'si_no', 'eleccion', 'recurso', 'lista', 'region', 'tamaño', 'carpeta']
@@ -25,7 +28,7 @@ function fichero(ruta: string, nombre: string) {
 const recurso = (ref: string) => recursos.some(r => r.recurso === local(ref, 'recursos'))
 
 export function expresionValida(x: string) {
-  try { compile(x); return true } catch { return false }
+  try { compilar(x); return true } catch { return false }
 }
 
 export function marcas(valor: unknown, mal: (razon: string) => void): string[] {
@@ -58,7 +61,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   const avisos: Aviso[] = [], fuente = fuentes.get(r)
   const receta = 'receta' in r, nombre = receta ? r.receta : r.pieza
   const ruta = fuente?.ruta ?? `catalogo/${nombreProveedor}/` + (receta ? `recetas/${nombre}/receta.yaml` : `piezas/${nombre}.yaml`)
-  const lineaDe = fuente?.linea ?? documentoYaml(adjuntos['../' + ruta]).linea
+  const leido = fuente ? r : decodificar(adjuntos['../' + ruta], formatos[receta ? 'receta' : 'pieza'])
   const vistos = new Set<string>()
   const anotar = (razon: string, leve = false) => avisos.push({ ruta, linea: 1, razon, leve })
   if (fuente && fuente.declarado !== nombre) anotar(`${receta ? 'la receta' : 'la pieza'} se llama «${fuente.declarado}» y su ${receta ? 'carpeta' : 'archivo'} «${nombre}»`)
@@ -82,7 +85,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   function sitio(donde: string, linea: number, repite = false) {
     const mal = (razon: string, leve = false) => avisos.push({ ruta, linea, razon: `${donde}: ${razon}`, leve })
     function comprobar(m: string, escenario = false) {
-      const [clase, clave, papel] = m.split(':'), [k, campo] = m.split('.')
+      const [, clase, clave, papel] = /^([^:]*):([^:]*):?(.*)$/s.exec(m) ?? [], [k, campo] = m.split('.')
       if (clave !== undefined) {
         if (clase === 'patron') {
           if (!patrones.includes(clave) && !Object.hasOwn(r.patrones ?? {}, clave)) mal(`no hay ningún patrón «${clave}» en el perfil ni en la receta`)
@@ -144,7 +147,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
     return { mal, texto, expresion, orden, cuando, region, usa, comprobar }
   }
   for (const [k, v] of Object.entries(valores)) {
-    const s = sitio(`valor «${k}»`, lineaDe('valores', k))
+    const s = sitio(`valor «${k}»`, lineaDe(leido, 'valores', k))
     if (v.tipo && !tipos.includes(v.tipo)) s.mal(`el tipo «${v.tipo}» no existe; los tipos son ${tipos.join(', ')}`)
     if (['sí', 'si', 'true'].includes(String(v.crea)) && v.tipo !== 'carpeta') s.mal('«crea» solo vale en un valor de tipo carpeta')
     if (v.dentro_de && tipo(v.dentro_de) !== 'cidr') s.mal(`«dentro_de: ${v.dentro_de}» tiene que ser un valor de tipo cidr`)
@@ -157,13 +160,13 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
     }
   }
   for (const [k, v] of Object.entries(variantes)) {
-    const externo = origenVariante.get(v)
-    const s = sitio(`variante «${k}»`, externo?.linea ?? lineaDe('variantes', k))
+    const externo = origenVariante.get(v), linea = externo ? lineaDe(v) : lineaDe(leido, 'variantes', k)
+    const s = sitio(`variante «${k}»`, linea)
     for (const [clave, dato] of Object.entries(v)) {
       if (clave === 'describe') continue
       if (!Object.hasOwn(valores, clave)) {
         const razon = `«${clave}» no es un valor de la receta`
-        if (externo) avisos.push({ ...externo, razon: `variante «${k}»: ${razon}` })
+        if (externo) avisos.push({ ruta: externo, linea, razon: `variante «${k}»: ${razon}` })
         else s.mal(razon)
       }
       for (const t of lista(dato)) s.texto(t)
@@ -172,7 +175,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   for (const [k, v] of Object.entries(r.etiquetas ?? {})) sitio(`etiqueta «${k}»`, 0).texto(v)
   const guardadosAntes = new Set<string>()
   for (const [i, p] of r.pasos.entries()) {
-    const linea = lineaDe('pasos', i), donde = `paso «${p.id ?? ''}»`
+    const linea = lineaDe(leido, 'pasos', i), donde = `paso «${p.id ?? ''}»`
     const s = sitio(donde, linea, !!p.repite)
     if (!p.id) avisos.push({ ruta, linea, razon: 'hay un paso sin id' })
     else if (ids.has(p.id)) s.mal('hay otro paso con ese id')
@@ -203,7 +206,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
     const antes = new Set(disponibles)
     for (const k of [...claves(p.guarda_si_existe), ...claves(p.guarda)]) disponibles.add(k)
     if (p.espera) {
-      const e = sitio(donde, lineaDe('pasos', i, 'espera'), !!p.repite)
+      const e = sitio(donde, lineaDe(leido, 'pasos', i, 'espera'), !!p.repite)
       if (typeof p.espera === 'string') e.orden(p.espera)
       else {
         e.orden(p.espera.orden)
@@ -215,10 +218,15 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
         for (const k of claves(p.espera.guarda)) disponibles.add(k)
       }
     }
-    if (!lista(p.deshace).length && p.orden) s.mal('no dice cómo se deshace; si no hay nada que deshacer, pon «deshace: "no"»', true)
+    if ((p.deshace == null || Array.isArray(p.deshace) && !p.deshace.length) && p.orden) s.mal('no dice cómo se deshace; si no hay nada que deshacer, pon «deshace: "no"»', true)
     for (const d of lista(p.deshace)) {
       if (typeof d === 'string') { if (d !== 'no') s.orden(d) }
-      else { s.orden(d.orden); if (d.extrae) s.expresion(d.extrae); s.texto(d.hasta) }
+      else {
+        s.orden(d.orden)
+        const pregunta = sitio(donde, lineaDe(d) || linea, !!p.repite)
+        if (d.extrae) pregunta.expresion(d.extrae)
+        pregunta.texto(d.hasta)
+      }
     }
     const propios = guardados(p)
     for (const k of propios) if (!antes.has(k)) disponibles.delete(k)
@@ -252,7 +260,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
     for (const k of propios) { disponibles.add(k); guardadosAntes.add(k) }
   }
   for (const [i, c] of (r.comprobaciones ?? []).entries()) {
-    const s = sitio(`comprobación «${c.titulo ?? ''}»`, lineaDe('comprobaciones', i))
+    const s = sitio(`comprobación «${c.titulo ?? ''}»`, lineaDe(leido, 'comprobaciones', i))
     const n = [c.orden, c.manual, c.usa, c.total].filter(Boolean).length
     if (!n) s.mal('no tiene orden, ni manual, ni usa, ni total')
     if (n > 1) s.mal('tiene más de una de orden, manual, usa y total; es una sola')

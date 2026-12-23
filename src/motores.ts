@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { search } from '@jmespath-community/jmespath'
+import { consultar as buscarDato } from './jmespath'
 import serie from '../catalogo/ia.yaml' with { type: 'text' }
 import { configuracion } from './hogar'
 import { lanzar } from './lanzar'
@@ -72,7 +72,7 @@ async function haySesion(nombre: string, sesion: Motor['sesion']) {
   if (!sesion?.orden) return true
   try {
     const r = await consultar(nombre, sesion.orden)
-    if (sesion.vale) return search(JSON.parse(r.salida), sesion.vale) === true
+    if (sesion.vale) return buscarDato(JSON.parse(r.salida), sesion.vale) === true
     return !r.codigo && (!sesion.contiene || expresion(sesion.contiene).test(r.salida))
   } catch { return false }
 }

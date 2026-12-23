@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de archivo y el resto de la definición propia del emulador, sin cambiar de equipo ni dejar que sustituya los límites de seguridad. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: T10e. Después cerrar T09 contrastando el resto de la definición propia del emulador, sin cambiar de equipo ni dejar que sustituya los límites de seguridad, y seguir con T13. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -53,6 +53,8 @@ Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de ar
 - [x] T09h · Contextos del proveedor propio — 4 casos y 22 aserciones de origen, clasificación de temporales en modo plano y vista 001 y guardia inalterable ante cambios de clase o de destino. Pedidos: P2.
 - [x] T09i · Identidad, errores y entorno del proveedor propio — 489 pruebas de paridad y tipos correctos; 60 contrastes sueltos de respuestas y errores sin diferencias
 - [x] T09j · Órdenes del proveedor propio — 20 proveedores propios contrastados con Go en cuatro entradas; 15 protecciones anuladas una a una y todas detectadas; suite de paridad, tipos y scripts/check.sh correctos
+- [x] T09k · Leer YAML y JMESPath con las reglas de Go — 8.791 archivos rotos y 48.386 expresiones al azar contrastados con Go; los 169 archivos de serie dan los mismos datos con los dos lectores; suite de paridad y tipos correctos
+- [ ] T10e · Configuración con erratas — perfil, preferencias, contextos e ia.yaml pasan por el mismo lector: una clave desconocida se dice en vez de ignorarse y un archivo vacío vale. Pedidos: P2. Blocked by: T09k.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
@@ -106,6 +108,8 @@ Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de ar
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T09k: con las librerías `yaml` y `@jmespath-community/jmespath`, 184 de 453 archivos rotos daban otra línea u otra razón, y se aceptaban expresiones que Go rechaza (`a.mi-clave` como resta). Se portan los analizadores que usa Go. `yaml` queda solo para escribir y editar sin perder comentarios. Diferencia aceptada para T32: Go puede cortar una letra con tilde al citar un texto largo.
 
 2026-12-23 · T09j: diferencia de seguridad para T32 y T37. En Go, un contexto de emulador sigue al proveedor propio; con otro programa, otro nombre u otra forma de `--profile`, la guardia deja de reconocerlo (leído en `internal/contexto/emulador.go`, sin ensayar). TypeScript usa siempre lo de serie en esos contextos y evita el proxy del entorno.
 
