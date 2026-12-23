@@ -9,12 +9,13 @@ import { comparar, esCalculo, grupo, listaDeSerie, resumen, serviciosNube, type 
 import { prepararHogar } from './configuracion'
 import { ancho, cabecera, conFicha, cortar, partir, pie, rellenar } from './dibujo'
 import { hogar } from './opciones'
-import { escribir, mover, type Tecla, type Vista } from './pantalla'
-import { abrirLectura, abrirValores } from './vista-receta'
+import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
+import { fijarReceta, quitarReceta } from './propias'
+import { VistaNueva } from './vista-nueva'
+import { abrirLectura, abrirValores, editar } from './vista-receta'
 
 const agrupaciones = ['tema', 'módulo', 'servicio']
 let elegida = ''                // cómo se agrupan, mientras dure la sesión
-const todaviaNo = (que: string) => ({ aviso: `${que} aún no está en esta versión en TypeScript` })
 
 // Una fila sin receta es la entrada para crear una.
 interface Fila { r?: Receta; grupo: string }
@@ -24,6 +25,8 @@ export class VistaRecetas implements Vista {
   private cursor: number
   private filtro = ''
   private buscando = false
+  private quitando?: Receta     // se pide confirmar
+  private pantalla?: Pantalla
 
   constructor(readonly nombre: 'recetas' | 'comprobar' | 'calculadora') {
     try {
@@ -33,7 +36,8 @@ export class VistaRecetas implements Vista {
     this.cursor = this.primera()
   }
 
-  get escribiendo() { return this.buscando }
+  cargar(pantalla?: Pantalla) { this.pantalla = pantalla }
+  get escribiendo() { return this.buscando || !!this.quitando }
 
   private filas(): Fila[] {
     const calculos = this.nombre === 'calculadora', por = calculos ? 'tema' : this.por, todas = listaDeSerie('tema', calculos)
@@ -56,7 +60,27 @@ export class VistaRecetas implements Vista {
     return filas.length > 1 && !filas[0].r ? 1 : 0
   }
 
+  private señalar(nombre: string) {
+    const i = this.filas().findIndex(f => f.r?.receta === nombre)
+    this.cursor = i >= 0 ? i : Math.min(this.cursor, Math.max(0, this.filas().length - 1))
+  }
+
+  // Quita o fija una, y deja el cursor donde estaba.
+  private cambiar(hacer: () => string): Respuesta {
+    try { return { aviso: hacer() } } catch (e) { return { aviso: (e as Error).message } }
+    finally { this.señalar('') }
+  }
+
+  private crear(): Respuesta { return { abrir: new VistaNueva(nombre => this.señalar(nombre)) } }
+
   tecla(t: Tecla): ReturnType<Vista['tecla']> {
+    if (this.quitando) {
+      const { receta } = this.quitando
+      this.quitando = undefined
+      // GUARD -> Solo enter quita: cualquier otra tecla lo deja.
+      if (t.name !== 'return') return
+      return this.cambiar(() => [`«${receta}» quitada`, quitarReceta(receta).nota].filter(Boolean).join(' · '))
+    }
     if (this.buscando) {
       if (t.name === 'return' || t.name === 'escape') this.buscando = false
       this.filtro = t.name === 'escape' ? '' : escribir(this.filtro, t)
@@ -74,13 +98,17 @@ export class VistaRecetas implements Vista {
         elegida = this.por = agrupaciones[(agrupaciones.indexOf(this.por) + 1) % agrupaciones.length]
         this.cursor = Math.max(0, this.filas().findIndex(f => f.r?.receta === r?.receta))
         return
-      case 'return': case 'right': return r ? abrirValores(r, this.nombre === 'comprobar') : fila && todaviaNo('crear una receta')
+      case 'return': case 'right': return r ? abrirValores(r, this.nombre === 'comprobar') : fila && this.crear()
       case 'l': return r && abrirLectura(r)
-      case 'e': return r && todaviaNo('editar desde aquí')
-      case 'n': return this.nombre === 'recetas' ? todaviaNo('crear una receta') : undefined
+      case 'e': return r && this.pantalla && editar(r.receta, this.pantalla).finally(() => this.señalar(''))
+      case 'n': return this.nombre === 'recetas' ? this.crear() : undefined
       case 'd': case 'f':
         if (!r || this.nombre === 'comprobar') return
-        if (r.fuente === 'propia') return todaviaNo('quitar o fijar una receta')
+        if (r.fuente === 'propia') {
+          if (t.name === 'd') { this.quitando = r; return }
+          if (!r.borrador) return { aviso: `«${r.titulo}» ya está fijada` }
+          return this.cambiar(() => (fijarReceta(r.receta), `«${r.receta}» fijada: ya está con las demás`))
+        }
         return { aviso: `«${r.titulo}» es de serie` + (t.name === 'd' ? ' y no se quita' : ': ya está en el catálogo') }
     }
   }
@@ -94,7 +122,7 @@ export class VistaRecetas implements Vista {
       lineas.push((i === this.cursor ? '  ▸ ' : '    ') + (r?.titulo ?? '+ receta nueva'))
     })
     const actual = filas[this.cursor], r = actual?.r, busca = this.buscando || !!this.filtro
-    const cuerpo = conFicha(lineas, foco, columnas, alto ? alto - 8 - (calculos ? 1 : 0) - (busca ? 2 : 0) : Infinity,
+    const cuerpo = conFicha(lineas, foco, columnas, alto ? alto - 8 - (calculos ? 1 : 0) - (busca ? 2 : 0) - (this.quitando ? 2 : 0) : Infinity,
       n => !actual ? [] : r ? ficha(r, n) : fichaNueva(n), aviso ? 2 : 0)
     if (!filas.length) cuerpo.unshift('  ninguna')
     const propia = r?.fuente !== 'propia' ? '' : r.borrador ? ' · d quitar · F fijar' : ' · d quitar'
@@ -102,7 +130,8 @@ export class VistaRecetas implements Vista {
     const teclas = {
       recetas: `enter abrir · l leer · e editar · n nueva${propia} · m agrupar`, comprobar: 'enter elegir · l leer · m agrupar', calculadora: `enter calcular · l leer · e editar${propia}`,
     }[this.nombre] + ' · f buscar · esc inicio · q salir'
-    return cabecera(this.nombre, titulo[this.nombre], { columnas, alto }) + cuerpo.join('\n') + (busca ? `\n\n  f ${this.filtro}${this.buscando ? '▏' : ''}` : '')
+    return cabecera(this.nombre, titulo[this.nombre], { columnas, alto }) + cuerpo.join('\n')
+      + (this.quitando ? `\n\n  quitar «${this.quitando.receta}»: se borra de este equipo, y nada de la cuenta · enter quitarla · esc dejarla` : '') + (busca ? `\n\n  f ${this.filtro}${this.buscando ? '▏' : ''}` : '')
       + (calculos ? '\n\n  no crea nada ni llama a la nube: multiplica cantidades por una tarifa\n' : '\n\n') + pie(teclas, alto ? columnas : Infinity)
   }
 }

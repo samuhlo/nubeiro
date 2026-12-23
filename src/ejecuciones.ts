@@ -56,7 +56,7 @@ export async function ordenComprobar(args: string[], temporal: string) {
   if (!deUna && !q.f.variante && variantes.length) console.log(`sin variante: con los valores por defecto · hay ${variantes.join(', ')}: --variante <nombre>`)
   escribirFilas(lineas.map(({ estado, titulo, detalle, ordenes }): Fila => ({
     clave: titulo, ordenes: o.ordenes ? ordenes : [],
-    ...estado === 'mal' ? { error: `[ERR] :: NO_CUMPLE :: comprobación: ${titulo} · reason: ${detalle}` }
+    ...estado === 'mal' ? { suelta: `[ERR] :: NO_CUMPLE :: comprobación: ${titulo} · reason: ${detalle}` }
       : estado === 'bien' ? { marca: '[ok]', valor: detalle } : { marca: '[--]', valor: `${estado}: ${detalle}` },
   })))
   console.log(resumir(lineas))

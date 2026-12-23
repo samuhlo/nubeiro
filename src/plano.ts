@@ -25,14 +25,14 @@ export function escribir(filas: [string, string, string, string?][]) {
   tabla(filas.map(([marca, clave, valor, origen]) => [marca, clave, origen ? valor + ' '.repeat(ancho + 3 - Bun.stringWidth(valor)) + `[${origen}]` : valor]))
 }
 
-// Filas con lo que llevan debajo. Una con error sale en su forma y no cuenta para
+// Filas con lo que llevan debajo. Una «suelta» sale tal cual y no cuenta para
 // alinear las demás.
-export interface Fila { marca?: string; clave: string; valor?: string; origen?: string; error?: string; ordenes?: string[] }
+export interface Fila { marca?: string; clave: string; valor?: string; origen?: string; suelta?: string; ordenes?: string[] }
 export function escribirFilas(filas: Fila[]) {
   const largo = (s: string) => [...s].length, hueco = (s: string, n: number) => s + ' '.repeat(Math.max(0, n - largo(s)))
-  const ancho = Math.max(0, ...filas.filter(f => !f.error).map(f => largo(f.clave))) + 3, valores = Math.max(0, ...filas.filter(f => f.origen).map(f => largo(f.valor ?? ''))) + 3
-  for (const { marca = '', clave, valor = '', origen, error, ordenes = [] } of filas) {
-    console.log(error ?? `${marca.padEnd(7)}${hueco(clave, ancho)}${origen ? `${hueco(valor, valores)}[${origen}]` : valor}`.trimEnd())
+  const ancho = Math.max(0, ...filas.filter(f => !f.suelta).map(f => largo(f.clave))) + 3, valores = Math.max(0, ...filas.filter(f => f.origen).map(f => largo(f.valor ?? ''))) + 3
+  for (const { marca = '', clave, valor = '', origen, suelta, ordenes = [] } of filas) {
+    console.log(suelta ?? `${marca.padEnd(7)}${hueco(clave, ancho)}${origen ? `${hueco(valor, valores)}[${origen}]` : valor}`.trimEnd())
     for (const o of ordenes) console.log(`       $ ${o}`)
   }
 }

@@ -10,7 +10,7 @@ import { buscarPieza, fuentes, simulacros } from './catalogo'
 import { clavesDe } from './decodificar'
 import { ordenComprobar } from './ejecuciones'
 import { Explorador } from './explorar'
-import { mostrar } from './orden'
+import { copiable } from './orden'
 import { lista } from './plano'
 import { abrirHogar, falla, ordenReceta } from './receta'
 import { buscarTrabajo } from './trabajo'
@@ -43,9 +43,6 @@ export async function simulacro(args: string[], temporal: string) {
     'móntalo como quieras: en la consola, con aws o con nubeiro', `corrígelo:   nubeiro simulacro ${nombre} --corregir`, `la solución: nubeiro simulacro ${nombre} --solucion`,
   ].join('\n'))
 }
-
-// Para pegarlo en la terminal.
-const copiable = (arg: string) => /[ \t'"$`\\*?[\]{}()<>|&;]/.test(arg) ? mostrar([arg]) : arg
 
 // Busca el recurso y pasa las comprobaciones de la pieza que su tipo señala («llega» en
 // su archivo). Solo lee.

@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T24, los motores de ia. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
+Siguiente: T26, la skill y una práctica entera desde fuera; después T27–T31, sistema, instalación y actualización. En T08 faltan los colores de todas las vistas, contrastar contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
 
 ## Pedidos
 
@@ -92,8 +92,8 @@ Siguiente: T24, los motores de ia. En T08 faltan los colores de todas las vistas
 - [x] T21 · Acceso y copia — `entrar.test.ts`: ssh y scp de mentira con los mismos argumentos, claves, permisos, guiones y rechazos que Go; en el emulador, nada
 - [x] T22 · Encargos — `encargo.test.ts`: abrir, ver, comprobar, exportar y limpiar cruzando las dos versiones, con su identidad, sus etiquetas y los valores que propone
 - [x] T23 · Prácticas — `practicas.test.ts`: simulacros, corrección, solución y `llega`; el enunciado usa la ia y va en T24
-- [ ] T24 · Motores de IA — completar selectores y estado de sesión de la vista 015, validación de motores propios y reproducir selección, sesiones, modelos, esfuerzo, preguntas y arreglo con dobles, sin herramientas en las preguntas ni claves guardadas. Pedidos: P2. Blocked by: T12.
-- [ ] T25 · Recetas propias — crear a mano o por IA, editar, ensayar, fijar y quitar borradores, respetar ejecuciones sin limpiar y probar el editor externo. Pedidos: P2. Blocked by: T17, T24.
+- [x] T24 · Motores de IA — `ia.test.ts` y `opciones-vistas.test.ts` con programas de mentira: motores, sesión, modelos, preguntas, arreglo, enunciado y la 015 tecla a tecla; sin herramientas ni credenciales en lo que se pregunta
+- [x] T25 · Recetas propias — `propias.test.ts` y `propias-vistas.test.ts`: crear a mano y con ia, editar, fijar, quitar, ejecuciones sin limpiar y editor dentro y fuera de herdr
 - [ ] T26 · Agentes externos — entregar la skill embebida y conducir una práctica completa desde fuera, con errores, recuperación y contratos planos y JSON. Pedidos: P2. Blocked by: T14, T21, T22, T23, T25.
 
 ### D · Instalar y poder volver
@@ -115,6 +115,8 @@ Siguiente: T24, los motores de ia. En T08 faltan los colores de todas las vistas
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T25: diferencias para T32: crear una receta con el nombre de otra que no se lee se rechaza (Go pisa lo escrito), y editar una pieza la copia a `piezas/` (Go la copia mal, como receta, y no la abre).
 
 2026-12-23 · T19–T21: diferencias para T32: un id con espacios es un solo argumento (Go lo parte y borraría dos recursos), `ver <tipo> ""` se rechaza, y una acción lanzada desde el explorador cae en la región que se mira (Go, en la del contexto).
 

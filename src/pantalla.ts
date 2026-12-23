@@ -19,7 +19,8 @@ export interface Respuesta {
 // Lo que una vista puede pedir sin que haya una tecla de por medio.
 export interface Pantalla {
   repintar(): void
-  cambiar(de: Vista, a: Vista): void                // si «de» sigue arriba
+  avisar(texto: string): void                       // cambia el aviso y repinta
+  responder(de: Vista, r: Respuesta): void          // como a una tecla, si «de» sigue arriba
   copiar(texto: string): void                       // al portapapeles, por la terminal
   soltar(args: string[]): Promise<number>           // deja la terminal a un programa y vuelve con su salida
 }
@@ -42,6 +43,10 @@ export interface Vista {
   pintar(columnas: number, alto: number, aviso?: string): string
   pegar?(texto: string): void
 }
+
+// El giro de lo que está en marcha, según la hora.
+const giro = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+export const girando = (ahora = Date.now()) => giro[Math.floor(ahora / 100) % giro.length]
 
 // Dónde queda el cursor de una lista tras una tecla de mover; nada si no lo es.
 export function mover(cursor: number, total: number, { name, shift }: Tecla) {

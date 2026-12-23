@@ -11,7 +11,7 @@ export interface Escena {
   vista: string
   tamaño: [ancho: number, alto: number]
   teclas: string                          // separadas por espacios, como las nombra tmux; «@x» crea el archivo x
-                                          // y «~x» no compara la pantalla tras esa tecla
+                                          // «%a_b|c» pega «a b», salto y «c», y «~x» no compara tras esa tecla
   archivos?: Record<string, string>       // de ~/.config/nubeiro
   conAws?: boolean
   entorno?: string                        // «CLAVE=valor », delante de la orden
@@ -49,11 +49,17 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
     return salida.trimEnd()
   }
   return {
-    pulsar: (tecla: string) => { if (tecla.startsWith('@')) writeFileSync(join(casa, tecla.slice(1)), ''); else tmux('send-keys', tecla) },
+    pulsar(tecla: string) {
+      if (tecla.startsWith('@')) writeFileSync(join(casa, tecla.slice(1)), '')
+      else if (tecla.startsWith('%')) {
+        tmux('set-buffer', '--', tecla.slice(1).replaceAll('_', ' ').replaceAll('|', '\n'))
+        tmux('paste-buffer', '-p')
+      } else tmux('send-keys', tecla)
+    },
     ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 AHORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/2026-12-01-000000-').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
       // El giro y los segundos de una ejecución dependen de cuándo se mira.
       .replace(/^  [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /gm, '  ⠋ ').replace(/-?\d+ s$/gm, 'N s'),
-    leer: (carpeta: string) => existsSync(join(dir, carpeta)) ? readdirSync(join(dir, carpeta)).map(f => [f, readFileSync(join(dir, carpeta, f), 'utf8')]) : [],
+    leer: (carpeta: string) => existsSync(join(dir, carpeta)) ? readdirSync(join(dir, carpeta), { withFileTypes: true }).filter(e => e.isFile()).map(({ name: f }) => [f, readFileSync(join(dir, carpeta, f), 'utf8')]) : [],
     guiones: () => { const d = join(casa, '.local/state/nubeiro/guiones'); return existsSync(d) ? readdirSync(d) : [] },
     ordenes: () => existsSync(join(casa, 'ordenes.log')) ? readFileSync(join(casa, 'ordenes.log'), 'utf8').replaceAll(casa, 'CASA') : '',
     ejecuciones: () => JSON.parse(JSON.stringify(guardado(casa, '.local/state/nubeiro/ejecuciones')).replaceAll(casa, 'CASA')) as Record<string, string>,

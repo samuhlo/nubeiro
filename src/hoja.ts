@@ -20,10 +20,12 @@ export function escribirHoja(f: Formulario) {
     `# hoja de valores · ${receta.titulo}` + (f.variante && ` · variante ${f.variante}`),
     `# cambia lo que pida el enunciado y lánzala: nubeiro ${esReceta(receta) ? 'receta' : 'pieza'} ${nombre} --hoja <este fichero>`,
     '# lo que dejes como está se sigue calculando; una línea borrada también',
-    ...f.valores.map(v => `${v.nombre}: ${escribirDato(v.dato)} # ${v.titulo} [${v.origen}]`
+    ...f.valores.map(v => escribirLinea(v.nombre, v.dato, `${v.titulo} [${v.origen}]`)
       + (v.def.cuando ? ` · solo si ${v.def.cuando}` : '') + (v.avanzado ? ' · avanzado' : '')),
   ].join('\n') + '\n'
 }
+
+export const escribirLinea = (clave: string, dato: Dato, comentario: string) => `${clave}: ${escribirDato(dato)} # ${comentario}`
 
 // Pone en el formulario lo que dice una hoja.
 export function ponerHoja(f: Formulario, texto: string) {
@@ -40,7 +42,7 @@ export function ponerHoja(f: Formulario, texto: string) {
   }
 }
 
-function leerHoja(texto: string) {
+export function leerHoja(texto: string) {
   const raiz = analizar(texto)
   if (!raiz) return []
   if (raiz.clase !== 'mapa') throw new ErrorHoja(`línea ${raiz.linea}: una hoja son pares «clave: valor»`)

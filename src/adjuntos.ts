@@ -6,8 +6,9 @@
 // =============================================================================
 
 import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
+import { basename, dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fuentes, nombreProveedor, origenVariante, type Pieza, type Receta, type Tarifa } from './catalogo'
+import { laxa } from './marcas'
 import { clavesDe, decodificar, ordenar, unir } from './decodificar'
 import { formatos } from './formato'
 
@@ -39,6 +40,22 @@ export function completa<T extends Receta | Pieza>(r: T): T {
 export function textoDeTarifa(t: Tarifa) {
   const propia = fuentes.get(t)?.ruta, ruta = propia ?? `catalogo/${nombreProveedor}/tarifas/${t.tarifa}.yaml`
   return { ruta, texto: propia ? readFileSync(propia, 'utf8') : deSerie['../' + ruta] }
+}
+
+// El archivo de una receta o pieza de serie y todos los ficheros que se llevan con él,
+// él incluido: los de la carpeta de la receta, o los que nombra la pieza, que comparte
+// la suya con las demás. De una propia, solo el archivo.
+export function ficherosDe(r: Receta | Pieza) {
+  const archivo = rutaDe(r), propia = fuentes.has(r), dir = '../' + dirname(archivo) + '/'
+  const junto = new Map([[basename(archivo), propia ? readFileSync(archivo, 'utf8') : deSerie['../' + archivo]]])
+  if (propia) return { archivo, junto }
+  if (esReceta(r)) for (const [ruta, texto] of Object.entries(deSerie)) if (ruta.startsWith(dir)) junto.set(ruta.slice(dir.length), texto)
+  // Un Map se recorre también por lo que se le añade: un fichero puede nombrar otro.
+  if (!esReceta(r)) for (const [, texto] of junto) for (const [, marca] of texto.matchAll(laxa)) {
+    const nombre = /^fichero(?:64)?:(.+)$/.exec(marca)?.[1], suyo = nombre && fichero(archivo, nombre)
+    if (nombre && suyo !== undefined && !junto.has(nombre)) junto.set(nombre, suyo)
+  }
+  return { archivo, junto }
 }
 
 // Un fichero de junto a una receta, sin salir de su carpeta.

@@ -1,10 +1,11 @@
 import ayuda from './ayuda.txt' with { type: 'text' }
 import version from '../VERSION' with { type: 'text' }
 
-import { separarIdentidad } from './argumentos'
+import { sacarOpcion } from './argumentos'
 import { fallo } from './plano'
 
-const { args: opciones, identidad: temporal } = separarIdentidad(Bun.argv.slice(2))
+const escritas = Bun.argv.slice(2)
+const { args: opciones, dato: temporal } = ['identidad', 'encargo'].includes(escritas[0]) ? { args: escritas, dato: '' } : sacarOpcion(escritas, 'identidad')
 if (temporal === undefined) {
   fallo('OPCION_NO_VALE', 'di cuál: --identidad <nombre>')
   process.exit(2)
@@ -24,7 +25,21 @@ if (temporal) {
     process.exit(1)
   }
 }
-const [orden, ...args] = opciones
+let [orden, ...args] = opciones
+// Las que preguntan a la ia admiten otro modelo u otro esfuerzo solo para esa vez.
+// MOTIVO -> Se sacan antes de repartir: «pregunta» toma todos sus argumentos como texto.
+const eleccion: Record<'modelo' | 'esfuerzo', string> = { modelo: '', esfuerzo: '' }
+if (['pregunta', 'arreglo', 'enunciado'].includes(orden) || orden === 'receta' && args[0] === 'nueva') {
+  for (const [nombre, dato] of [['modelo', 'modelo'], ['esfuerzo', 'nivel']] as const) {
+    const sacada = sacarOpcion(args, nombre)
+    if (sacada.dato === undefined) {
+      fallo('OPCION_NO_VALE', `di cuál: --${nombre} <${dato}>`)
+      process.exit(2)
+    }
+    args = sacada.args
+    eleccion[nombre] = sacada.dato
+  }
+}
 const cabecera = `nubeiro ${version.trim()}`
 
 const unaVez = opciones.some(arg => arg === '-once' || arg === '--once')
@@ -88,8 +103,13 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     break
   }
   case 'receta': {
+    const propia = args[0]
     if (!args.length) fallo('FALTA_RECETA', 'di qué receta: nubeiro receta <nombre>, o nubeiro receta comprobar')
-    else if (args[0] === 'comprobar') {
+    else if (propia === 'nueva' || propia === 'editar' || propia === 'fijar' || propia === 'quitar') {
+      const { conFallos } = await import('./receta')
+      const ordenes = await import('./receta-propia')
+      await conFallos(async () => ordenes[propia](args.slice(1), temporal, eleccion))
+    } else if (args[0] === 'comprobar') {
       const { comprobarCatalogo } = await import('./comprobar-catalogo')
       comprobarCatalogo(args[1], temporal)
     } else if (args[0] === 'leer') {
@@ -107,6 +127,17 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     const { conFallos, ordenReceta } = await import('./receta')
     if (!args.length) fallo('FALTA_PIEZA', 'di qué pieza: nubeiro pieza <nombre>; mira «nubeiro piezas»')
     else await conFallos(() => ordenReceta(args, temporal))
+    break
+  }
+  // De dentro: la pantalla se lanza a sí misma para editar en otra pestaña de herdr y
+  // esperar. No sale en la ayuda.
+  case '_editar': {
+    const { conFallos, falla } = await import('./receta')
+    const { abrirEditor } = await import('./editor')
+    await conFallos(async () => {
+      if (args.length !== 1) falla('OPCION_NO_VALE', 'nubeiro _editar <fichero>', '', 2)
+      await abrirEditor(args[0]).catch(e => falla(e.codigo ?? 'ERROR', e.message, e.detalle))
+    })
     break
   }
   case 'orden': {
@@ -137,6 +168,24 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     const { conFallos } = await import('./receta')
     const { listarSimulacros, simulacro, llega } = await import('./practicas')
     await conFallos(async () => orden === 'simulacros' ? listarSimulacros(args) : orden === 'llega' ? llega(args, temporal) : simulacro(args, temporal))
+    break
+  }
+  case 'ia': {
+    const { conFallos } = await import('./receta')
+    const { ia } = await import('./ia')
+    await conFallos(() => ia(args, temporal))
+    break
+  }
+  case 'pregunta': case 'arreglo': {
+    const { conFallos } = await import('./receta')
+    const preguntas = await import('./preguntar')
+    await conFallos(() => preguntas[orden as 'pregunta' | 'arreglo'](args, temporal, eleccion))
+    break
+  }
+  case 'enunciado': {
+    const { conFallos } = await import('./receta')
+    const { enunciado } = await import('./enunciado')
+    await conFallos(() => enunciado(args, temporal, eleccion))
     break
   }
   case 'coste': {

@@ -9,8 +9,8 @@ import { coincide, serviciosPieza } from './buscar'
 import { comparar, piezas, recursos, serviciosNube, type Pieza } from './catalogo'
 import { cabecera, conFicha, cortar, encabezar, partir, pie, rellenar } from './dibujo'
 import { leerSiNo } from './decodificar'
-import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
-import { abrirLectura, abrirValores } from './vista-receta'
+import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
+import { abrirLectura, abrirValores, editar } from './vista-receta'
 
 const sinServicio = {
   servicio: '', titulo: 'sin servicio', grupo: 'otros',
@@ -58,10 +58,12 @@ export class VistaAcciones implements Vista {
   private cursor = 0
   private filtro = ''
   private buscando = false
+  private pantalla?: Pantalla
 
   // «servicio» es el título del servicio abierto; vacío, el primer nivel.
   constructor(private servicio = '') { leer() }
 
+  cargar(pantalla?: Pantalla) { this.pantalla = pantalla }
   get escribiendo() { return this.buscando }
   private get enServicios() { return !this.servicio && !this.filtro }
 
@@ -90,7 +92,7 @@ export class VistaAcciones implements Vista {
         if (servicio) return { abrir: new VistaAcciones(servicio.titulo) }
         return accion && abrirValores(accion)
       case 'l': return accion && abrirLectura(accion)
-      case 'e': return accion && { aviso: 'editar desde aquí aún no está en esta versión en TypeScript' }
+      case 'e': return accion && this.pantalla && editar(accion.pieza, this.pantalla).finally(leer)
     }
   }
 

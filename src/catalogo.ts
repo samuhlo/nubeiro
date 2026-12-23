@@ -203,9 +203,13 @@ function leer(texto: string, clase: Clase, ruta: string) {
   return dato
 }
 
+// Donde está lo tuyo de esta nube.
+export const carpetaPropia = join(configuracion, deSerie.proveedor)
+export const recetaDeSerie = (nombre: string) => Object.values(serie).find(r => r.receta === nombre)
+
 function propios<T>(carpeta: string, clase: Clase, base: T[], nombre: (x: T) => string) {
   const mapa = new Map(base.map(v => [nombre(v), v]))
-  const dir = join(configuracion, deSerie.proveedor, carpeta)
+  const dir = join(carpetaPropia, carpeta)
   const borrador = carpeta === 'borradores'
   if (existsSync(dir)) for (const entrada of readdirSync(dir, { withFileTypes: true }).sort((a, b) => comparar(a.name, b.name))) {
     const receta = clase === 'receta'
@@ -232,7 +236,7 @@ function propios<T>(carpeta: string, clase: Clase, base: T[], nombre: (x: T) => 
 
 export const origenVariante = new WeakMap<object, string>()
 function conVariantes(r: Receta): Receta {
-  const ruta = join(configuracion, deSerie.proveedor, 'variantes', r.receta + '.yaml')
+  const ruta = join(carpetaPropia, 'variantes', r.receta + '.yaml')
   if (!existsSync(ruta)) return r
   try {
     const variantes = decodificar(readFileSync(ruta, 'utf8'), formatos.variantes)

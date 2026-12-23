@@ -8,7 +8,7 @@ export function conTilde(ruta: string) { return ruta.startsWith(homedir() + '/')
 
 // Lo que dice el sistema de un fichero que no se deja leer, escribir, crear o borrar.
 export function razonFichero(e: unknown, ruta: string) {
-  const { code, syscall = '', message } = e as NodeJS.ErrnoException, hace = { read: 'read', mkdir: 'mkdir', unlink: 'remove' }[syscall] ?? 'open'
+  const { code, syscall = '', message } = e as NodeJS.ErrnoException, hace = { read: 'read', mkdir: 'mkdir', unlink: 'remove', stat: 'stat' }[syscall] ?? 'open'
   const dice = { ENOENT: 'no such file or directory', EACCES: 'permission denied', EISDIR: 'is a directory', ENOTDIR: 'not a directory' }[code ?? '']
   return dice ? `${hace} ${ruta}: ${dice}` : message
 }

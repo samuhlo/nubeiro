@@ -100,6 +100,8 @@ export function opciones(h = hogar()) {
 const apartados = ['identidad', 'etiquetas', 'nombres', 'por defecto', 'comportamiento', 'ia']
 const rellenar = (texto: string, ancho: number) => texto + ' '.repeat(Math.max(0, ancho - Bun.stringWidth(texto)))
 
+export const mostrarOpcion = (o: Opcion, enJSON: boolean) => mostrar([o], enJSON, false)
+
 function mostrar(lista: Opcion[], enJSON: boolean, todas: boolean) {
   if (enJSON) return lista.forEach(json)
   const dato = (o: Opcion) => o.dato || '""'
@@ -206,9 +208,7 @@ export async function aplicarOpcion(clave: string, pedido?: string, quitar = fal
   try {
     if (grupo === 'ia') {
       const { elegir } = await import('./motores')
-      const cambios = await elegir(partes[0], dato, h.prefs.ia)
-      if (!cambios) return
-      cambiar(archivo, cambios)
+      cambiar(archivo, await elegir(partes[0], dato, h.prefs.ia))
     } else cambiar(archivo, [{ ruta, dato: clave === 'identidad' && dato === h.base.alumno ? undefined : dato }])
   } catch (e) { throw noSeCambia(e, clave, dato) }
   const resultado = opciones(hogarSinEncargo()).find(o => o.clave === clave)

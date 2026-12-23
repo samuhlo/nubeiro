@@ -1,17 +1,15 @@
-export function separarIdentidad(args: string[]) {
-  if (args[0] === 'identidad' || args[0] === 'encargo') return { args, identidad: '' }
+// Quita «--nombre dato» de los argumentos de una orden; lo de detrás de «--» no se mira.
+// Sin dato detrás, «dato» no está.
+export function sacarOpcion(args: string[], nombre: string): { args: string[]; dato?: string } {
   const resto: string[] = []
-  let identidad = ''
+  let dato: string | undefined = ''
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--') {
-      resto.push(...args.slice(i))
-      break
-    }
-    const opcion = args[i].match(/^--?identidad(?:=([\s\S]*))?$/)
-    if (!opcion) resto.push(args[i])
-    else identidad = opcion[1] ?? args[++i]
+    if (args[i] === '--') return { args: [...resto, ...args.slice(i)], dato }
+    const [, suya, pegado] = /^--?([^=]*)(?:=([\s\S]*))?$/.exec(args[i]) ?? []
+    if (suya !== nombre) resto.push(args[i])
+    else if ((dato = pegado ?? args[++i]) === undefined) return { args: resto }
   }
-  return { args: resto, identidad }
+  return { args: resto, dato }
 }
 
 // «clave=valor», o nada si no se escribe así.

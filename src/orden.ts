@@ -47,6 +47,9 @@ export function mostrar(args: string[]) {
   return args.map(a => /^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : "'" + a.replaceAll("'", "'\\''") + "'").join(' ')
 }
 
+// Un argumento para pegarlo en la terminal.
+export const copiable = (arg: string) => /[ \t'"$`\\*?[\]{}()<>|&;]/.test(arg) ? mostrar([arg]) : arg
+
 export function entornoDe(args: string[], entorno?: Record<string, string>) {
   return args[0] === programa ? { ...entorno, ...entornoNube } : entorno
 }

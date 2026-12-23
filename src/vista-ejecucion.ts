@@ -11,11 +11,10 @@ import { carpetaDe, hechos, resumenDe, saltarPaso, terminado, type Ejecucion } f
 import { ErrorPaso, Parada, Pausa, type Evento } from './motor'
 import { hogar } from './opciones'
 import { duracion } from './orden'
-import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
+import { escribir, girando, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import type { PasoPlan } from './plan'
 import type { Abierta } from './vista-receta'
 
-const giro = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
 export const verSiempre = () => hogar().prefs.ver_ordenes === 'siempre'
 const tiempo = (ms: number) => ms < 60_000 ? `${Math.floor(ms / 1000)} s` : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min` : duracion(ms)
 
@@ -73,7 +72,7 @@ export class VistaEjecutando implements Vista {
     this.error = undefined
     this.termino = this.parar = false
     void this.r.ejecutar(this.ej, { avisar: e => this.evento(e), pausa: () => this.parar }).then(
-      () => this.pantalla?.cambiar(this, new VistaHecho(this.r, this.ej, this.plan, Date.now() - this.inicio)),
+      () => this.pantalla?.responder(this, { cambiar: new VistaHecho(this.r, this.ej, this.plan, Date.now() - this.inicio) }),
       e => { this.error = e },
     ).finally(() => {
       this.termino = true
@@ -187,7 +186,7 @@ export class VistaEjecutando implements Vista {
     const ahora = Date.now()
     return pintarPasos(this.plan, new Map(this.plan.map(({ id }) => {
       const { inicio, fin, ...m } = this.marcha(id), estado = this.estado(id)
-      const marca = this.corre === id && !fin ? giro[Math.floor(ahora / 100) % giro.length] : { hecho: '✓', reutilizado: '✓', fallado: '✗' }[estado as string] ?? '·'
+      const marca = this.corre === id && !fin ? girando(ahora) : { hecho: '✓', reutilizado: '✓', fallado: '✗' }[estado as string] ?? '·'
       return [id, { ...m, marca, tiempo: inicio ? tiempo((fin ?? ahora) - inicio) : '' }]
     })), this.todas, this.explica)
   }

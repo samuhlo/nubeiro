@@ -24,7 +24,7 @@ export function abrirVista(nombre: string, terminal?: TerminalSesion, repintar?:
     case 'acciones': return new VistaAcciones()
     case 'ejecuciones': return new VistaEjecuciones()
     case 'explorar': return new VistaExplorar()
-    case 'opciones': return conSalida('opciones', new VistaOpciones(), repintar)
+    case 'opciones': return new VistaOpciones()
     case 'contexto': {
       const contextos = new VistaContextos(terminal, repintar)
       const vista = conSalida('contexto', contextos, repintar)

@@ -24,11 +24,8 @@ export async function navegar(nombre: string) {
 
   const pantalla: Pantalla = {
     repintar,
-    cambiar(de, a) {
-      if (pila.at(-1) !== de) return
-      pila[pila.length - 1] = a
-      cargar(a)
-    },
+    avisar(texto) { aviso = texto; repintar() },
+    responder(de, r) { if (pila.at(-1) === de) atender({ aviso, ...r }) },
     // MOTIVO -> El copiar de OpenTUI no sirve dentro de tmux: envuelve la petición
     // para la terminal de fuera, y tmux descarta esas envolturas si no se le dice.
     copiar(texto) { process.stdout.write(`\x1b]52;c;${Buffer.from(texto).toString('base64')}\x07`) },
@@ -75,7 +72,8 @@ export async function navegar(nombre: string) {
 
   async function pulsar(t: Tecla) {
     const vista = pila.at(-1)!
-    if (terminal.isDestroyed || t.ctrl && !vista.pausable) return
+    // Con ctrl, solo la pausa y vaciar lo que se escribe.
+    if (terminal.isDestroyed || t.ctrl && !vista.pausable && !(t.name === 'u' && vista.escribiendo)) return
     aviso = ''
     if (pila.length === 1 && !vista.escribiendo) {
       if (t.name === 'tab') return ir(siguiente(vista.nombre, t.shift))
@@ -96,7 +94,7 @@ export async function navegar(nombre: string) {
     // GUARD -> No espera su turno: cierra aunque una tecla anterior tarde.
     const pausa = t.ctrl && t.name === 'c'
     if (pausa && !pila.at(-1)!.pausable) return terminal.destroy()
-    if (!t.ctrl || pausa) cola = cola.then(() => pulsar(t))
+    if (!t.ctrl || pausa || t.name === 'u') cola = cola.then(() => pulsar(t))
   })
   // La apertura del logo y el giro de una ejecución, a 10 pintados por segundo.
   const reloj = setInterval(() => { if (pila.some(v => v.animando)) repintar() }, 100)

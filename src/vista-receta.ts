@@ -15,14 +15,16 @@ import { clavesDe } from './decodificar'
 import { deshacer } from './deshacer'
 import { cabecera, partir, pie, pintarFilas, rellenar, ancho } from './dibujo'
 import { documento } from './documento'
+import { ordenDeEditar } from './editor'
 import type { Ejecucion } from './ejecucion'
 import { escribirGuion } from './guion'
 import { conTilde, estado, razonFichero } from './hogar'
 import { ejecutar, nuevaEjecucion, type Mando } from './motor'
 import { hogar } from './opciones'
-import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
+import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { planear, type PasoPlan } from './plan'
 import { contar } from './plano'
+import { decirComoQueda, prepararEdicion } from './propias'
 import { hoy, ponerContexto } from './receta'
 import { perfilDe, restaurar } from './seguir'
 import { buscarTrabajo, comprobarCuenta, lineaDe, sinContexto, type Trabajo } from './trabajo'
@@ -116,6 +118,16 @@ async function abrir(receta: Receta | Pieza, vista: (r: Abierta) => Vista, { reg
 }
 export const abrirValores = (receta: Receta | Pieza, comprobar = false, desde?: Desde) => abrir(receta, r => new VistaValores(r, comprobar), desde)
 export const abrirLectura = (receta: Receta | Pieza) => abrir(receta, r => new VistaLectura(r))
+
+// Abre una receta o pieza en el editor, con la terminal suelta, y al volver dice cómo
+// ha quedado.
+export async function editar(nombre: string, pantalla: Pantalla): Promise<Respuesta> {
+  try {
+    const { ruta, copia } = prepararEdicion(nombre)
+    await pantalla.soltar(ordenDeEditar(ruta))
+    return { aviso: (copia ? `copia propia en ${copia}; gana a la de serie · ` : '') + decirComoQueda(nombre) }
+  } catch (e) { return { aviso: (e as Error).message } }
+}
 
 // -----------------------------------------------------------------------------
 // 003 · VALORES
@@ -337,8 +349,11 @@ class VistaLectura implements Vista {
   constructor(private r: Abierta) { this.lineas = documento(r.receta) }
 
   private pagina = 5
+  private pantalla?: Pantalla
 
-  tecla(t: Tecla): Respuesta | undefined {
+  cargar(pantalla?: Pantalla) { this.pantalla = pantalla }
+
+  tecla(t: Tecla): Respuesta | undefined | Promise<Respuesta> {
     const ir = (n: number) => { this.desde = Math.max(0, Math.min(n, this.lineas.length - this.pagina)) }
     switch (t.name) {
       case 'j': case 'down': ir(this.desde + 1); break
@@ -348,7 +363,7 @@ class VistaLectura implements Vista {
       case 'g': ir(t.shift ? Infinity : 0); break
       case 'x': return { cambiar: new VistaValores(this.r, false) }
       case 's': return { aviso: this.r.guion() }
-      case 'e': return { aviso: 'editar desde aquí aún no está en esta versión en TypeScript' }
+      case 'e': return this.pantalla && editar(this.r.nombre, this.pantalla)
       case 'q': return { salir: true }
       case 'escape': case 'left': return { volver: true }
     }
