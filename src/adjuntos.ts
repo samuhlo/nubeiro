@@ -8,7 +8,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fuentes, nombreProveedor, origenVariante, type Pieza, type Receta } from './catalogo'
-import { decodificar } from './decodificar'
+import { clavesDe, decodificar, ordenar, unir } from './decodificar'
 import { formatos } from './formato'
 
 const deSerie = import.meta.glob<string>(['../catalogo/aws/recetas/*/*', '../catalogo/aws/piezas/*'], { eager: true, import: 'default', query: '?raw' })
@@ -28,8 +28,8 @@ export function completa<T extends Receta | Pieza>(r: T): T {
   if (!leida) {
     leida = decodificar(deSerie['../' + rutaDe(r)], formatos[esReceta(r) ? 'receta' : 'pieza']) as T
     // Las variantes guardadas aparte ya vienen leídas así.
-    const guardadas = Object.entries(r.variantes ?? {}).filter(([, v]) => origenVariante.has(v))
-    if (guardadas.length) leida.variantes = { ...leida.variantes, ...Object.fromEntries(guardadas) }
+    const guardadas = clavesDe(r.variantes).map(k => [k, r.variantes![k]] as const).filter(([, v]) => origenVariante.has(v))
+    if (guardadas.length) leida.variantes = unir(leida.variantes, ordenar(Object.fromEntries(guardadas), guardadas.map(([k]) => k)))
     leidas.set(r, leida)
   }
   return leida

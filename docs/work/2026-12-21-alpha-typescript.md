@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T13c, las vistas 003 y 004, y con ellas `enter` en la 002 y la 011. En T08, contrastar pantalla a pantalla con Go inicio, recetas, opciones y contexto en terminal estrecha, como hace `acciones.test.ts`: el inicio a 56 columnas ya se sabe que difiere. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: T15, ejecutar una receta con el proveedor falso, y la vista 005; T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
 
 ## Pedidos
 
@@ -75,8 +75,8 @@ Siguiente: T13c, las vistas 003 y 004, y con ellas `enter` en la 002 y la 011. E
 - [x] T12 · Guardia y emulador — 84 pruebas dirigidas y 512 aserciones de contexto, lanzador, conexión y emulador. La sesión y la siembra pasan por la guardia; T15, T20 y T21 deben usarla al añadir cada consumidor (incluido el paso a mano). Pedidos: P2.
 - [x] T13a · Preparar en modo plano — en seco, JSON y hoja idénticos en 138 recetas, variantes y piezas, y en 2.500 combinaciones al azar de una receta que lo usa todo
 - [x] T13b · Guion — 138 guiones idénticos a los de Go y 430 más con valores al azar
-- [ ] T13c · Vistas 003 y 004 — formulario, listas de la cuenta, guardar variante y lo que va a pasar. Pedidos: P2. Blocked by: T13b.
-- [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
+- [x] T13c · Vistas 003 y 004 — la misma pantalla que Go tras cada tecla en varios tamaños, con cuenta real, sin sesión y sin aws; más de 3.000 teclas al azar
+- [x] T13 · Preparar una receta — cerrada con T13a–T13c; en Go el dato de un recurso también se escribe a mano: la lista de la cuenta que dice terminal.md no existe
 - [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.
 
 ### C · Ejecutar, seguir y limpiar sin perder trabajo
@@ -113,6 +113,8 @@ Siguiente: T13c, las vistas 003 y 004, y con ellas `enter` en la 002 y la 011. E
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T13c: la pantalla pasa a una pila de vistas (`src/terminal.ts`), con la línea de contexto común (`src/linea.ts`), que antes decía siempre «sin conectar». La sonda destapó tres fallos de Go que no se copian: ver tests/paridad/README.md.
 
 2026-12-23 · T09l: la guardia dejaba pasar `aws configure set endpoint_url` sobre el perfil del emulador; se veta en `no_lanza`. Siguen rechazados en una definición propia el equipo, la imagen, el contenedor, el túnel, el perfil y los nombres. El ADR 0008 prevé cambiar el nombre del equipo en una copia propia y Go lo admite; Samu acepta mantener el rechazo (2026-12-23, «Lo que recomiendes»).
 

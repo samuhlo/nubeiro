@@ -113,6 +113,22 @@ export const cuando = propio('Cuando', n => {
   catch { malo(n, razon) }
 })
 
+// MOTIVO -> JavaScript pone delante las claves que son un número («2», «10»). Las
+// que tienen alguna se guardan aparte, en el orden en que se escribieron.
+const escritas = new WeakMap<object, string[]>()
+
+export function ordenar<T extends object>(dato: T, claves: string[]) {
+  if (claves.some(k => /^\d+$/.test(k))) escritas.set(dato, claves)
+  return dato
+}
+
+export const clavesDe = (dato?: object) => dato ? escritas.get(dato) ?? Object.keys(dato) : []
+
+// Los pares de dos mapas: los del segundo ganan y, si son nuevos, van detrás.
+export function unir<T extends object>(a: T | undefined, b: T) {
+  return ordenar({ ...a, ...b } as T, [...new Set([...clavesDe(a), ...clavesDe(b)])])
+}
+
 export function ordenado(de: Tipo): Tipo {
   return propio('Ordenado', n => {
     if (n.clase !== 'mapa') malo(n, 'aquí van pares «clave: valor»')
@@ -123,7 +139,7 @@ export function ordenado(de: Tipo): Tipo {
       if (Object.hasOwn(leido, clave)) throw new Error(`línea ${linea}: «${clave}» está dos veces`)
       leido[clave] = valor
     }
-    return leido
+    return ordenar(leido, pares(n).map(([k]) => k.valor))
   })
 }
 

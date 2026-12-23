@@ -18,7 +18,7 @@ import { ErrorHoja, escribirHoja, ponerHoja } from './hoja'
 import { hogar } from './opciones'
 import { planear, type PasoPlan } from './plan'
 import { contar, escribirJSON, fallo } from './plano'
-import { partir } from './recetas'
+import { partir } from './dibujo'
 import { buscarTrabajo, lineaDe, type Trabajo } from './trabajo'
 import { Formulario } from './valores'
 
@@ -178,7 +178,7 @@ export async function ordenGuion(args: string[], temporal: string) {
 }
 
 // La fecha de aquí, no la de Greenwich.
-function hoy() {
+export function hoy() {
   const d = new Date()
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
 }

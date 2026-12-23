@@ -40,18 +40,12 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     console.error(`[ERR] :: VISTA_NO_EXISTE :: vista: ${nombre} · reason: no hay ninguna vista «${nombre}»; hay ${vistas.join(', ')}`)
     process.exitCode = 2
   } else if (unaVez || !interactiva) {
-    const { pintar, primero } = await import('./vistas')
-    let contenido: string
-    if (nombre === 'contexto') {
-      const { VistaContextos } = await import('./vista-contextos')
-      const vista = new VistaContextos()
-      await vista.cargar()
-      contenido = vista.pintar()
-    } else if (nombre === 'acciones') {
-      const { VistaAcciones } = await import('./vista-acciones')
-      contenido = new VistaAcciones().pintar(80, 0)
-    } else contenido = pintar(nombre, primero(nombre), 80, 0)
-    console.log(contenido + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
+    const { abrirVista } = await import('./vistas')
+    const { mirarLinea } = await import('./linea')
+    const abierta = abrirVista(nombre)
+    if (!['ayuda', 'contexto'].includes(nombre)) await mirarLinea()
+    await abierta.cargar?.()
+    console.log(abierta.pintar(80, 0) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
   } else {
     const { navegar } = await import('./terminal')
     await navegar(nombre)

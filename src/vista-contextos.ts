@@ -1,9 +1,9 @@
 import { archivo, clases, ErrorContextos, esDelEmulador, guardar, listar, retirar, sesion, si, sinPerfil } from './contextos'
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
-import { contexto, rellenar } from './recetas'
+import { cabecera, rellenar } from './dibujo'
+import { mirarLinea, ponerLinea, sinContextos } from './linea'
 import { lineaDe } from './trabajo'
-import { cabecera } from './vistas'
 import { emuladorDisponible as emulador, manejarEmulador } from './emulador'
 import { enmascarar, prepararConexion, type PasoConexion, type TerminalSesion } from './conectar'
 
@@ -18,14 +18,11 @@ interface Fila {
   actual: boolean
 }
 
-const sinContextos = 'no hay contextos; di uno: nubeiro conectar <nombre>'
-
 export class VistaContextos {
   filas: Fila[] = []
   cursor = 0
   todas = false
   ver = new Set<number>()
-  linea = contexto
   aviso = ''
   error = ''
   confirmar = ''
@@ -44,6 +41,8 @@ export class VistaContextos {
   private ahora?: PasoConexion
 
   constructor(private terminal?: TerminalSesion, private repintar?: () => void) {}
+
+  get escribiendo() { return !!this.modo }
 
   private async operar(nombre: string, accion: 'arrancar' | 'parar') {
     this.nombre = nombre
@@ -68,23 +67,14 @@ export class VistaContextos {
     } catch (e) { this.aviso = (e as Error).message }
     finally {
       this.ahora = undefined
-      await this.refrescarLinea()
+      await mirarLinea(true)
       this.mostrarOrdenes = this.siempre
       this.ocupado = false
     }
   }
 
   private actualizarLinea(nombre: string, region: string, estado: string, id: string) {
-    this.linea = lineaDe(nombre, region, { estado, cuenta: id, activa: estado.startsWith('conectado') || estado === 'en marcha' })
-  }
-
-  private async refrescarLinea() {
-    try {
-      const { actual, guardia } = await listar(archivo(), hogar().perfil.region ?? '')
-      if (!actual) { this.linea = sinContextos; return }
-      const { estado, cuenta } = await sesion(actual, guardia)
-      this.actualizarLinea(actual.nombre, actual.region, estado, cuenta)
-    } catch { this.linea = 'no se pudieron leer los contextos' }
+    ponerLinea(lineaDe(nombre, region, { estado, cuenta: id, activa: estado.startsWith('conectado') || estado === 'en marcha' }))
   }
 
   pegar(texto: string) {
@@ -139,7 +129,7 @@ export class VistaContextos {
       this.todas = this.siempre = h.prefs.ver_ordenes === 'siempre'
       const { actual } = await listar(a, region)
       const { cs, guardia } = await listar(a, region)
-      if (!actual) this.linea = sinContextos
+      if (!actual) ponerLinea(sinContextos)
       const filas = await Promise.all(cs.map(async c => {
         const falta = sinPerfil(c), esActual = c.nombre === actual?.nombre
         const s = falta && !esActual ? undefined : await sesion(c, guardia)
@@ -157,7 +147,7 @@ export class VistaContextos {
       this.cursor = Math.max(0, this.filas.findIndex(f => seleccion ? f.nombre === seleccion : f.actual))
     } catch (e) {
       this.error = e instanceof ErrorContextos ? e.message : 'no se pudieron leer los contextos'
-      this.linea = this.error
+      ponerLinea(this.error)
     } finally { this.ocupado = false }
   }
 
@@ -257,7 +247,7 @@ export class VistaContextos {
   }
 
   pintar(columnas = 80, alto = 0) {
-    if (this.modo === 'nuevo') return cabecera('contexto', '001  CONTEXTO · nuevo', this.linea, { dentro: true }) + `  nombre del contexto (será también el del perfil de aws cli)\n\n  ▸ ${this.nombre}▏\n\n  enter seguir · esc volver`
+    if (this.modo === 'nuevo') return cabecera('contexto', '001  CONTEXTO · nuevo', { dentro: true }) + `  nombre del contexto (será también el del perfil de aws cli)\n\n  ▸ ${this.nombre}▏\n\n  enter seguir · esc volver`
     const lineas: string[] = []
     if (this.modo) {
       const accion = this.accion ?? (this.sso ? 'iniciar sesión' : 'pegar credenciales')
@@ -280,7 +270,7 @@ export class VistaContextos {
         }
         lineas.push('', `  enter seguir · ${this.sso || this.accion ? '' : 'r pegar otra vez · '}v ver órdenes · q salir`)
       }
-      return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, this.linea, { dentro: true }) + lineas.join('\n')
+      return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, { dentro: true }) + lineas.join('\n')
     }
     if (this.ocupado) lineas.push('  mirando los contextos…')
     else if (this.error) lineas.push('  ✗ ' + this.error)
@@ -295,6 +285,6 @@ export class VistaContextos {
     const f = this.filas[this.cursor]
     const acciones = f?.emulador ? 'a arrancar · x parar' : 'p pegar credenciales · ' + (f?.temporal ? 'd quitar' : 's iniciar sso')
     lineas.push(this.aviso ? '  ' + this.aviso : '', `  enter usar · ${acciones} · n nuevo · v ver órdenes · esc inicio · q salir`)
-    return cabecera('contexto', undefined, this.linea, { columnas, alto }) + lineas.join('\n')
+    return cabecera('contexto', '001  CONTEXTO', { columnas, alto }) + lineas.join('\n')
   }
 }

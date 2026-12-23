@@ -1,6 +1,6 @@
 import { aplicarOpcion, opciones, type Opcion } from './opciones'
 import { prepararHogar } from './configuracion'
-import { conFicha, cortar, partir, rellenar } from './recetas'
+import { cabecera, conFicha, cortar, partir, rellenar } from './dibujo'
 
 const explicacion: Record<string, string> = {
   identidad: 'la identidad en uso: un juego con nombre de sufijo, nombre completo y etiquetas. guarda varias (nubeiro identidad guardar) y cambia de una a otra; lo demás del perfil es común a todas.',
@@ -53,6 +53,8 @@ export class VistaOpciones {
       this.lista = opciones()
     } catch (e) { this.aviso = (e as Error).message }
   }
+
+  get escribiendo() { return !!this.modo }
 
   private async guardar(quitar = false) {
     const o = this.lista[this.cursor]
@@ -125,7 +127,8 @@ export class VistaOpciones {
 
   pintar(columnas: number, alto: number) {
     const actual = this.lista[this.cursor]
-    if (!actual) return `  ${this.aviso}\n\n  esc inicio · q salir`
+    const arriba = cabecera('opciones', '015  OPCIONES', { columnas, alto })
+    if (!actual) return arriba + `  ${this.aviso}\n\n  esc inicio · q salir`
     const ancho = Math.max(...this.lista.map(o => Bun.stringWidth(etiqueta(o)))) + 3
     const anchoDato = Math.min(20, Math.max(...this.lista.map(o => Bun.stringWidth(o.dato))))
     const lineas: string[] = []
@@ -154,6 +157,6 @@ export class VistaOpciones {
     if (this.aviso) extra.push('  ' + this.aviso)
     const espacio = alto ? Math.max(1, alto - 7 - extra.length) : Infinity
     const cuerpo = conFicha(lineas, foco, columnas, espacio, n => ficha(actual, n))
-    return [...cuerpo, ...extra, '', '  ' + pie].join('\n')
+    return arriba + [...cuerpo, ...extra, '', '  ' + pie].join('\n')
   }
 }

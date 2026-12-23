@@ -1,47 +1,71 @@
-import { ayuda, inicio, vistas } from './inicio'
-import { pestanas } from './pestanas'
+// =============================================================================
+// [UI] VISTAS DE ARRIBA
+// Las que se abren por su nombre, con tab o con su atajo desde el inicio.
+// =============================================================================
+
+import { cabecera, pie } from './dibujo'
+import { VistaAyuda, VistaInicio } from './inicio'
+import { lineaActual } from './linea'
+import type { Tecla, Vista } from './pantalla'
+import type { TerminalSesion } from './conectar'
+import { VistaAcciones } from './vista-acciones'
+import { VistaContextos } from './vista-contextos'
 import { VistaOpciones } from './vista-opciones'
-import { contexto, pantallaRecetas, Seleccion } from './recetas'
+import { VistaRecetas } from './vista-recetas'
 
-export const titulos: Record<string, string> = {
-  contexto: '001  CONTEXTO', calculadora: '014  CALCULADORA · cuánto cuesta, con precios de lista',
-  explorar: '007  EXPLORAR', comprobar: '009  COMPROBAR · elige la receta · por tema', ejecuciones: '010  EJECUCIONES',
-  opciones: '015  OPCIONES', sistema: '012  SISTEMA',
+export function abrirVista(nombre: string, terminal?: TerminalSesion, repintar?: () => void): Vista {
+  // Con terminal, el logo del inicio hace su apertura.
+  switch (nombre) {
+    case 'inicio': return new VistaInicio(!!terminal)
+    case 'ayuda': return new VistaAyuda()
+    case 'recetas': case 'comprobar': case 'calculadora': return new VistaRecetas(nombre)
+    case 'acciones': return new VistaAcciones()
+    case 'opciones': return conSalida('opciones', new VistaOpciones(), repintar)
+    case 'contexto': {
+      const contextos = new VistaContextos(terminal, repintar)
+      const vista = conSalida('contexto', contextos, repintar)
+      vista.cargar = () => contextos.cargar()
+      vista.pegar = texto => contextos.pegar(texto)
+      return vista
+    }
+  }
+  return new VistaPendiente(nombre)
 }
 
-const pies: Record<string, string> = {
-  contexto: 'enter usar · p pegar credenciales · s iniciar sso · n nuevo · v ver órdenes',
-  explorar: 'mías = creadas en una ejecución de nubeiro\n  enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes',
-  ejecuciones: 'enter ver · s seguir · b comprobar · o órdenes · L limpiar',
+// Un panel que contesta si la tecla era suya: con las que no, se sale o se vuelve
+// al inicio.
+interface Panel { escribiendo: boolean; tecla(t: Tecla): boolean | Promise<unknown>; pintar(columnas: number, alto: number): string }
+
+function conSalida(nombre: string, panel: Panel, repintar = () => {}): Vista {
+  return {
+    nombre,
+    get escribiendo() { return panel.escribiendo },
+    pintar: (columnas, alto) => panel.pintar(columnas, alto),
+    tecla(t) {
+      const suya = panel.tecla(t)
+      // Lo que tarda no para las teclas: el panel sabe cuáles valen mientras.
+      if (suya instanceof Promise) void suya.then(repintar)
+      else if (!suya) return alSalir(t)
+    },
+  }
 }
 
-// Dentro de otra vista («dentro») no hay pestañas: se vuelve con esc.
-export function cabecera(vista: string, titulo = titulos[vista], linea = contexto, { columnas = 80, alto = 0, dentro = false } = {}) {
-  return `  nubeiro   ${vista.padEnd(16)}${linea}\n${dentro ? '' : pestanas(vista, columnas, alto > 0) + '\n'}\n  // ${titulo}\n\n`
+function alSalir({ name }: Tecla) {
+  if (name === 'q') return { salir: true as const }
+  if (name === 'escape' || name === 'left') return { ir: 'inicio' }
 }
 
-export function pintarLectura(titulo: string, lineas: string[], desde: number, alto: number) {
-  const fin = desde + Math.max(5, alto - 8)
-  const visibles = lineas.slice(desde, fin).map(l => l ? '  ' + l : '')
-  if (fin < lineas.length) visibles.push('  …')
-  return cabecera('receta', '008  RECETA · ' + titulo, undefined, { dentro: true }) + visibles.join('\n') + '\n\n  j/k mover · e editar · s exportar guion · x ejecutar · esc volver'
-}
+// Lo que todavía no se ha trasladado: su sitio y sus teclas.
+class VistaPendiente implements Vista {
+  constructor(readonly nombre: string) {}
+  tecla = alSalir
 
-export function pintar(vista: string, cursor: number, columnas: number, alto: number, fase = 1, seleccion?: Seleccion, ajustes?: VistaOpciones) {
-  if (vista === 'opciones') return cabecera(vista, undefined, undefined, { columnas, alto }) + (ajustes ?? new VistaOpciones()).pintar(columnas, alto)
-  if (vista === 'inicio') return inicio(cursor, columnas, alto, fase)
-  if (vista === 'ayuda') return ayuda(cursor, alto)
-  if (primero(vista)) return pantallaRecetas(cursor, columnas, alto, vista === 'comprobar', seleccion)
-  const cuerpo = vista === 'ejecuciones' ? 'ninguna' : `✗ ${contexto}`
-  return cabecera(vista, undefined, undefined, { columnas, alto }) + `  ${cuerpo}\n\n  ${pies[vista] ? pies[vista] + ' · ' : ''}esc inicio · q salir`
-}
-
-export function primero(vista: string) {
-  return vista === 'recetas' || vista === 'comprobar' ? 1 : 0
-}
-
-export function limite(vista: string) {
-  if (vista === 'inicio') return vistas.length - 3
-  if (vista === 'ayuda') return 30
-  return 0
+  pintar(columnas: number, alto: number) {
+    const [titulo, teclas, nota = ''] = {
+      explorar: ['007  EXPLORAR', 'enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · ', '  mías = creadas en una ejecución de nubeiro\n'],
+      ejecuciones: ['010  EJECUCIONES', 'enter ver · s seguir · b comprobar · o órdenes · L limpiar · '],
+    }[this.nombre] ?? ['012  SISTEMA', '']
+    const cuerpo = this.nombre === 'ejecuciones' ? 'ninguna' : `✗ ${lineaActual()}`
+    return cabecera(this.nombre, titulo, { columnas, alto }) + `  ${cuerpo}\n\n${nota}` + pie(teclas + 'esc inicio · q salir', alto ? columnas : Infinity)
+  }
 }

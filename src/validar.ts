@@ -3,7 +3,7 @@ import { normalize } from 'node:path'
 import { completa, esReceta, fichero, nombreDe, rutaDe } from './adjuntos'
 import { buscarPieza, fuentes, listas, nombreProveedor, origenVariante, programa, recursos, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
 
-import { lineaDe } from './decodificar'
+import { clavesDe, lineaDe } from './decodificar'
 import { laxa, leerMarca, leerMarcas } from './marcas'
 
 export interface Aviso { ruta: string; linea: number; razon: string; leve?: boolean }
@@ -127,7 +127,8 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
       if (String(t).includes('{mi_ip}')) s.mal('«{mi_ip}» no vale en un valor por defecto; ponlo en la orden')
     }
   }
-  for (const [k, v] of Object.entries(variantes)) {
+  for (const k of clavesDe(variantes)) {
+    const v = variantes[k]
     const externo = origenVariante.get(v), linea = externo ? lineaDe(v) : lineaDe(leido, 'variantes', k)
     const s = sitio(`variante «${k}»`, linea)
     for (const [clave, dato] of Object.entries(v)) {

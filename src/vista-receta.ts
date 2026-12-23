@@ -1,0 +1,310 @@
+// =============================================================================
+// [UI] 003, 004 Y 008 · RECETA
+// Una receta abierta en el contexto actual: sus valores, lo que va a pasar y su
+// documento para leer.
+// =============================================================================
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import version from '../VERSION' with { type: 'text' }
+import { nombreDe } from './adjuntos'
+import { esCalculo, type Pieza, type Receta } from './catalogo'
+import { prepararHogar } from './configuracion'
+import { cuentaCorta, si } from './contextos'
+import { clavesDe } from './decodificar'
+import { cabecera, partir, pie, pintarFilas, rellenar, ancho } from './dibujo'
+import { documento } from './documento'
+import { escribirGuion } from './guion'
+import { estado } from './hogar'
+import { hogar } from './opciones'
+import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
+import { planear, type PasoPlan } from './plan'
+import { contar } from './plano'
+import { conTilde, hoy, ponerContexto, razonFichero } from './receta'
+import { buscarTrabajo, lineaDe, type Trabajo } from './trabajo'
+import { Formulario, type Valor } from './valores'
+import { guardarVariante } from './variantes'
+
+const todaviaNo = 'esta versión en TypeScript prepara la receta y aún no la ejecuta'
+
+// La receta con su formulario y el contexto en el que caería. Un cálculo no toca
+// la nube: vale sin contexto.
+class Abierta {
+  private constructor(readonly receta: Receta | Pieza, readonly form: Formulario, readonly trabajo: Trabajo | undefined, readonly region: string) {}
+
+  static async abrir(receta: Receta | Pieza) {
+    prepararHogar()
+    const { perfil } = hogar()
+    const t = await buscarTrabajo(perfil, {}).catch(e => { if (esCalculo(receta)) return undefined; throw e })
+    const form = new Formulario(receta, perfil), region = t ? t.c.region : perfil.region ?? ''
+    ponerContexto(form, t?.s.cuenta ?? '', region)
+    return new Abierta(receta, form, t, region)
+  }
+
+  get nombre() { return nombreDe(this.receta) }
+  get contexto() { return this.trabajo?.c.nombre ?? 'sin contexto' }
+  get cuenta() { return this.trabajo?.s.cuenta ?? '' }
+  get linea() { return esCalculo(this.receta) ? 'cálculo' : lineaDe(this.contexto, this.region, this.trabajo?.s ?? { estado: 'desconocido', activa: false, cuenta: '' }) }
+
+  plan() {
+    return planear(this.form, { perfil: this.trabajo?.c.perfil ?? '', region: this.region, esEmulador: this.trabajo?.c.esEmulador ?? false, cuenta: this.cuenta })
+  }
+
+  // Escribe el guion y dice dónde, o por qué no.
+  guion() {
+    let ruta = ''
+    try {
+      const texto = escribirGuion(this.form, { perfil: this.trabajo?.c.perfil ?? '', region: this.region, version: version.trim(), fecha: hoy() })
+      const carpeta = join(estado, 'guiones')
+      mkdirSync(carpeta, { recursive: true, mode: 0o700 })
+      ruta = join(carpeta, this.nombre + '.sh')
+      writeFileSync(ruta, texto, { mode: 0o755 })
+    } catch (e) { return ruta ? razonFichero(e, ruta) : (e as Error).message }
+    return `guion en ${conTilde(ruta)} · corre con bash y aws cli, sin nubeiro`
+  }
+}
+
+async function abrir(receta: Receta | Pieza, vista: (r: Abierta) => Vista): Promise<Respuesta> {
+  try { return { abrir: vista(await Abierta.abrir(receta)) } }
+  catch (e) { return { aviso: (e as Error).message } }
+}
+export const abrirValores = (receta: Receta | Pieza, comprobar = false) => abrir(receta, r => new VistaValores(r, comprobar))
+export const abrirLectura = (receta: Receta | Pieza) => abrir(receta, r => new VistaLectura(r))
+
+// -----------------------------------------------------------------------------
+// 003 · VALORES
+// -----------------------------------------------------------------------------
+
+class VistaValores implements Vista {
+  readonly nombre = 'receta'
+  private cursor = 0
+  private avanzado = false
+  private modo: 'editar' | 'guardar' | '' = ''
+  private entrada = ''
+  private opciones?: string[]           // si se está eligiendo de una lista
+  private opcion = 0
+  private explicadas = new Set<number>()
+
+  constructor(private r: Abierta, private comprobar: boolean) {}
+
+  get escribiendo() { return !!this.modo }
+
+  // La primera fila es la variante; las demás, los valores que se preguntan.
+  private filas(): (Valor | undefined)[] {
+    const { form } = this.r
+    return [undefined, ...form.valores.filter(v => form.visible(v.nombre) && (this.avanzado || !v.avanzado))]
+  }
+
+  // Cambia algo del formulario; si no vale, dice por qué y nada cambia.
+  private intentar(cambio: () => void): Respuesta | undefined {
+    try { cambio() } catch (e) { return { aviso: (e as Error).message } }
+  }
+
+  tecla(t: Tecla): Respuesta | undefined {
+    const { form } = this.r, filas = this.filas(), actual = filas[Math.min(this.cursor, filas.length - 1)]
+    if (this.opciones) return this.elegir(t, actual)
+    if (this.modo) return this.escribir(t, actual)
+    // MOTIVO -> En el formulario «g» guarda la variante; no lleva al principio
+    // como en las listas.
+    const movido = t.name === 'g' && !t.shift ? undefined : mover(this.cursor, filas.length, t)
+    if (movido !== undefined) { this.cursor = movido; return }
+    if (t.sequence === '?') {
+      if (!this.explicadas.delete(this.cursor)) this.explicadas.add(this.cursor)
+      return
+    }
+    switch (t.name) {
+      case 'q': return { salir: true }
+      case 'escape': case 'left': return { volver: true }
+      case 'a':
+        this.avanzado = !this.avanzado
+        this.cursor = Math.min(this.cursor, this.filas().length - 1)
+        return
+      case 'g':
+        this.modo = 'guardar'
+        this.entrada = ''
+        return
+      case 'x': case 'right': {
+        const [aviso] = form.validar()
+        if (aviso) return { aviso }
+        return this.comprobar || esCalculo(this.r.receta) ? { aviso: todaviaNo } : { abrir: new VistaPlan(this.r) }
+      }
+      case 'return': return this.cambiar(actual)
+    }
+  }
+
+  private cambiar(actual?: Valor): Respuesta | undefined {
+    const { form } = this.r, { tipo, de } = actual?.def ?? {}
+    this.opcion = 0
+    if (!actual) {
+      const nombres = clavesDe(form.receta.variantes)
+      if (!nombres.length) return { aviso: 'esta receta no tiene variantes' }
+      this.opciones = nombres
+    } else if (tipo === 'si_no') return this.intentar(() => form.cambiar(actual.nombre, form.si(actual.nombre) ? 'no' : 'sí'))
+    else if (tipo === 'eleccion' && Array.isArray(de)) this.opciones = de
+    else {
+      this.modo = 'editar'
+      this.entrada = actual.texto
+    }
+  }
+
+  private elegir(t: Tecla, actual?: Valor) {
+    const opciones = this.opciones!, movido = mover(this.opcion, opciones.length, t), { form } = this.r
+    if (movido !== undefined) this.opcion = movido
+    else if (t.name === 'escape') this.opciones = undefined
+    else if (t.name === 'return') {
+      const elegida = opciones[this.opcion]
+      this.opciones = undefined
+      return this.intentar(() => actual ? form.cambiar(actual.nombre, elegida) : form.elegirVariante(elegida))
+    }
+  }
+
+  private escribir(t: Tecla, actual?: Valor): Respuesta | undefined {
+    if (t.name === 'escape') this.modo = ''
+    else if (t.name !== 'return') this.entrada = escribir(this.entrada, t)
+    else if (this.modo === 'guardar') {
+      const nombre = this.entrada.trim()
+      this.modo = ''
+      return this.intentar(() => guardarVariante(this.r.receta, nombre, this.r.form.paraVariante())) ?? { aviso: `variante «${nombre}» guardada` }
+    } else {
+      const fallo = this.intentar(() => this.r.form.cambiar(actual!.nombre, this.entrada))
+      if (!fallo) this.modo = ''
+      return fallo
+    }
+  }
+
+  pintar(columnas: number, alto: number) {
+    const { form, linea } = this.r, describe = form.receta.variantes?.[form.variante]?.describe
+    const filas = this.filas().map((v, i) => v ? {
+      clave: v.titulo, origen: v.origen, valor: i === this.cursor && this.modo === 'editar' ? this.entrada + '▏' : v.texto,
+      debajo: this.explicadas.has(i) ? partir((v.def.explica?.trim() || 'sin explicación').toLowerCase(), 70).map(l => ' ' + l) : [],
+    } : { clave: 'variante', origen: 'receta', valor: (form.variante || 'ninguna') + (describe ? ` · ${describe}` : '') })
+    const lineas = pintarFilas(filas, this.cursor)
+    if (this.opciones) lineas.push('', ...this.opciones.map((o, i) => (i === this.opcion ? '    ▸ ' : '      ') + o))
+    if (this.modo === 'guardar') lineas.push('', `  nombre de la variante: ${this.entrada}▏`)
+    const cambiados = form.valores.filter(v => v.origen === 'tú').length
+    lineas.push('', `  ${contar(form.valores.length, 'valor', 'valores')} · ${cambiados} cambiados`)
+    return cabecera('receta', '003  RECETA · ' + form.receta.titulo, { linea, columnas, alto, dentro: true }) + lineas.join('\n') + '\n'
+      + pie('enter cambiar · a avanzado · g guardar variante · ? explica · x seguir · esc volver', alto ? columnas : Infinity)
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 004 · LO QUE VA A PASAR
+// -----------------------------------------------------------------------------
+
+class VistaPlan implements Vista {
+  readonly nombre = 'receta'
+  private pasos: PasoPlan[] = []
+  private error = ''
+  private cursor = 0
+  private todas = false
+  private vistas = new Set<number>()
+  private explicadas = new Set<number>()
+  private confirmando = false           // cuenta real: escribiendo su nombre
+  private entrada = ''
+
+  constructor(private r: Abierta) {}
+
+  get escribiendo() { return this.confirmando }
+
+  async cargar() {
+    try {
+      this.todas ||= hogar().prefs.ver_ordenes === 'siempre'
+      this.pasos = await this.r.plan()
+    } catch (e) { this.error = (e as Error).message }
+  }
+
+  tecla(t: Tecla): Respuesta | undefined {
+    if (this.confirmando) {
+      if (t.name === 'escape') this.confirmando = false
+      else if (t.name !== 'return') this.entrada = escribir(this.entrada, t)
+      else {
+        this.confirmando = false
+        const { contexto } = this.r
+        return this.entrada.trim() === contexto ? this.crear() : { aviso: `no se ha escrito «${contexto}»; no se crea nada` }
+      }
+      return
+    }
+    const movido = mover(this.cursor, this.pasos.length, t)
+    if (movido !== undefined) { this.cursor = movido; return }
+    const alternar = (filas: Set<number>) => { if (!filas.delete(this.cursor)) filas.add(this.cursor) }
+    if (t.sequence === '?') return alternar(this.explicadas) as undefined
+    switch (t.name) {
+      case 'q': return { salir: true }
+      case 'escape': case 'left': return { volver: true }
+      case 'v':
+        if (t.shift) this.todas = !this.todas
+        else alternar(this.vistas)
+        return
+      case 's': return { aviso: this.r.guion() }
+      case 'x':
+        if (this.error) return
+        if (!si(this.r.trabajo?.c.real)) return this.crear()
+        this.confirmando = true
+        this.entrada = ''
+    }
+  }
+
+  private crear(): Respuesta {
+    const { trabajo, contexto } = this.r
+    return { aviso: trabajo?.s.activa ? todaviaNo : `${contexto}: ${trabajo?.s.estado}; conéctate en la vista de contexto` }
+  }
+
+  pintar(columnas: number, alto: number) {
+    const { contexto, cuenta, linea } = this.r, regiones = [...new Set(this.pasos.filter(p => p.hace).map(p => p.region))], varias = regiones.length > 1
+    const donde = varias ? ` · ${regiones.slice(0, -1).join(', ')} y ${regiones.at(-1)}` : cuenta && ` · cuenta ${cuentaCorta(cuenta)}`
+    const titulos = Math.max(0, ...this.pasos.map(p => ancho(p.titulo))), sangria = ' '.repeat(7), lineas = this.error ? ['  ✗ ' + this.error] : []
+    this.pasos.forEach((p, i) => {
+      const fila = `  ${i === this.cursor ? '▸ ' : '  '}${String(p.numero).padStart(2)}  ${rellenar(p.titulo, titulos + 3)}${p.hace ? '' : 'no se hace'}`
+      lineas.push((varias ? rellenar(fila, titulos + 25) + p.region : fila).trimEnd())
+      if (this.explicadas.has(i) && p.explica) lineas.push('', ...partir(p.explica.trim().toLowerCase(), 70).map(l => sangria + l), '')
+      if (!p.hace) return
+      // Un paso a mano se ve siempre: conviene saberlo antes de crear.
+      if (p.manual) lineas.push(...partir('a mano: ' + p.manual, 70).map(l => sangria + l), ...p.sugiere ? [`${sangria}$ ${p.sugiere}`] : [])
+      if (this.todas || this.vistas.has(i)) lineas.push(...p.ordenes.map(o => `${sangria}$ ${o}`))
+    })
+    lineas.push('', '  ' + contar(this.pasos.filter(p => p.hace).length, 'paso', 'pasos'))
+    if (this.confirmando) lineas.push('', `  ${contexto} es una cuenta real · escribe ${contexto} para crear: ${this.entrada}▏`)
+    return cabecera('receta', `004  VA A CREAR · en ${contexto}${donde}`, { linea, columnas, alto, dentro: true }) + lineas.join('\n') + '\n'
+      + pie('x crear · v ver órdenes · ? explica · s exportar guion · esc cambiar valores', alto ? columnas : Infinity)
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 008 · LEER
+// -----------------------------------------------------------------------------
+
+class VistaLectura implements Vista {
+  readonly nombre = 'receta'
+  private desde = 0
+  private lineas: string[]
+
+  constructor(private r: Abierta) { this.lineas = documento(r.receta) }
+
+  private pagina = 5
+
+  tecla(t: Tecla): Respuesta | undefined {
+    const ir = (n: number) => { this.desde = Math.max(0, Math.min(n, this.lineas.length - this.pagina)) }
+    switch (t.name) {
+      case 'j': case 'down': ir(this.desde + 1); break
+      case 'k': case 'up': ir(this.desde - 1); break
+      case 'space': case 'pagedown': ir(this.desde + this.pagina); break
+      case 'pageup': ir(this.desde - this.pagina); break
+      case 'g': ir(t.shift ? Infinity : 0); break
+      case 'x': return { cambiar: new VistaValores(this.r, false) }
+      case 's': return { aviso: this.r.guion() }
+      case 'e': return { aviso: 'editar desde aquí aún no está en esta versión en TypeScript' }
+      case 'q': return { salir: true }
+      case 'escape': case 'left': return { volver: true }
+    }
+  }
+
+  pintar(columnas: number, alto: number) {
+    this.pagina = Math.max(5, alto - 8)
+    const { receta, linea } = this.r, hasta = this.desde + this.pagina
+    const visibles = this.lineas.slice(this.desde, hasta).map(l => l ? '  ' + l : '')
+    if (hasta < this.lineas.length) visibles.push('  …')
+    return cabecera('receta', `008  RECETA · ${receta.titulo}` + (receta.origen ? ` · ${receta.origen}` : ''), { linea, columnas, alto, dentro: true })
+      + visibles.join('\n') + '\n\n' + pie('j/k mover · e editar · s exportar guion · x ejecutar · esc volver', alto ? columnas : Infinity)
+  }
+}

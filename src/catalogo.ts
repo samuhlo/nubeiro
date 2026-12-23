@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { configuracion } from './hogar'
-import { decodificar } from './decodificar'
+import { clavesDe, decodificar, unir } from './decodificar'
 import { formatos } from './formato'
 
 export const erroresCatalogo: { ruta: string; razon: string }[] = []
@@ -98,7 +98,7 @@ interface Cabecera {
   programas?: string[]
   patrones?: Record<string, string>
   etiquetas?: Record<string, string>
-  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
+  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; explica?: string; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
   pasos: Paso[]
   comprobaciones?: { titulo: string; cuando?: string | string[]; pista?: string; variante?: string; region?: string; contiene?: string; extrae?: string; con?: Record<string, string>; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
 }
@@ -227,7 +227,7 @@ function conVariantes(r: Receta): Receta {
   try {
     const variantes = decodificar(readFileSync(ruta, 'utf8'), formatos.variantes)
     for (const v of Object.values<object>(variantes)) origenVariante.set(v, ruta)
-    const combinada = { ...r, variantes: { ...r.variantes, ...variantes } }
+    const combinada = { ...r, variantes: unir(r.variantes, variantes) }
     const fuente = fuentes.get(r)
     if (fuente) fuentes.set(combinada, fuente)
     return combinada
@@ -268,12 +268,12 @@ export function grupo(r: Receta, por: string) {
   return r.grupo || 'sin grupo'
 }
 
-export function listaDeSerie(por = 'tema') {
+export function listaDeSerie(por = 'tema', deCalculos = false) {
   const indice = (r: Receta) => por === 'módulo' ? Number(!r.origen) : por === 'servicio'
     ? (r.servicios?.length ? serviciosNube.findIndex(s => s.servicio === r.servicios[0]) : servicios.size)
     : posicion(r.grupo)
   return todas
-    .filter(r => !soloCalcula(r))
+    .filter(r => soloCalcula(r) === deCalculos)
     .sort((a, b) => indice(a) - indice(b)
       || comparar(grupo(a, por), grupo(b, por)) || orden(a) - orden(b) || comparar(a.receta, b.receta))
 }
@@ -290,9 +290,7 @@ export function resumen(r: Receta) {
     servicios: (r.servicios ?? []).map(id => servicios.get(id) || id),
     tipo: 'receta',
     titulo: r.titulo,
-    variantes: Object.entries(r.variantes ?? {}).map(([nombre, v]) => ({
-      describe: v.describe ?? '', nombre,
-    })),
+    variantes: clavesDe(r.variantes).map(nombre => ({ describe: r.variantes![nombre].describe ?? '', nombre })),
   }
 }
 

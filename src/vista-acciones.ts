@@ -7,9 +7,10 @@
 
 import { coincide, serviciosPieza } from './buscar'
 import { comparar, piezas, recursos, serviciosNube, type Pieza } from './catalogo'
-import { conFicha, contexto, cortar, partir, pie, rellenar } from './recetas'
+import { cabecera, conFicha, cortar, partir, pie, rellenar } from './dibujo'
 import { leerSiNo } from './decodificar'
-import { cabecera } from './vistas'
+import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
+import { abrirLectura, abrirValores } from './vista-receta'
 
 const sinServicio = {
   servicio: '', titulo: 'sin servicio', grupo: 'otros',
@@ -54,60 +55,49 @@ function fichaAccion({ pieza: p, servicios, grupo }: Accion, n: number) {
   return filas
 }
 
-export class VistaAcciones {
-  private servicio = ''
+export class VistaAcciones implements Vista {
+  readonly nombre = 'acciones'
   private cursor = 0
-  private anterior = 0
   private filtro = ''
   private buscando = false
 
-  private enServicios() { return !this.servicio && !this.filtro }
+  // «servicio» es el título del servicio abierto; vacío, el primer nivel.
+  constructor(private servicio = '') {}
+
+  get escribiendo() { return this.buscando }
+  private get enServicios() { return !this.servicio && !this.filtro }
 
   private lista() {
     return (this.servicio ? de(this.servicio) : acciones).filter(({ pieza: p, servicios }) =>
       !this.filtro || coincide([p.pieza, p.titulo, p.resumen, p.describe, servicios.join(' ')].join(' '), this.filtro))
   }
 
-  // La acción señalada, si se están viendo acciones.
-  elegida() { return this.enServicios() ? undefined : this.lista()[this.cursor]?.pieza }
-
-  // Devuelve si la tecla era para esta vista.
-  tecla({ name, sequence, shift, ctrl }: { name: string; sequence: string; shift?: boolean; ctrl?: boolean }) {
+  tecla(t: Tecla): ReturnType<Vista['tecla']> {
     if (this.buscando) {
-      if (name === 'return' || name === 'escape') this.buscando = false
-      if (name === 'escape') this.filtro = ''
-      else if (name === 'backspace') this.filtro = [...this.filtro].slice(0, -1).join('')
-      else if (!ctrl && [...sequence].length === 1 && sequence >= ' ' && sequence !== '\x7f') this.filtro += sequence
+      if (t.name === 'return' || t.name === 'escape') this.buscando = false
+      this.filtro = t.name === 'escape' ? '' : escribir(this.filtro, t)
       this.cursor = 0
-      return true
+      return
     }
-    const total = this.enServicios() ? servicios.length : this.lista().length
-    const mover = (n: number) => { this.cursor = Math.max(0, Math.min(total - 1, n)); return true }
-    switch (name) {
-      case 'j': case 'down': return mover(this.cursor + 1)
-      case 'k': case 'up': return mover(this.cursor - 1)
-      case 'g': return mover(shift ? total : 0)
-      case 'home': return mover(0)
-      case 'end': return mover(total)
-      case 'f': return this.buscando = true
+    const servicio = this.enServicios ? servicios[this.cursor] : undefined, accion = this.enServicios ? undefined : this.lista()[this.cursor]?.pieza
+    const movido = mover(this.cursor, this.enServicios ? servicios.length : this.lista().length, t)
+    if (movido !== undefined) { this.cursor = movido; return }
+    if (t.sequence === '/' || t.name === 'f') { this.buscando = true; return }
+    switch (t.name) {
+      case 'q': return { salir: true }
       case 'escape': case 'left':
-        if (this.filtro) { this.filtro = ''; return mover(0) }
-        if (!this.servicio) return false
-        this.servicio = ''
-        this.cursor = this.anterior
-        return true
+        if (this.filtro) { this.filtro = ''; this.cursor = 0; return }
+        return this.servicio ? { volver: true } : { ir: 'inicio' }
       case 'return': case 'right':
-        if (!this.enServicios() || !servicios[this.cursor]) return !this.elegida()
-        this.servicio = servicios[this.cursor].titulo
-        this.anterior = this.cursor
-        this.cursor = 0
-        return true
+        if (servicio) return { abrir: new VistaAcciones(servicio.titulo) }
+        return accion && abrirValores(accion)
+      case 'l': return accion && abrirLectura(accion)
+      case 'e': return accion && { aviso: 'editar desde aquí aún no está en esta versión en TypeScript' }
     }
-    return sequence === '/' ? this.buscando = true : false
   }
 
   pintar(columnas: number, alto: number, aviso = '') {
-    const lineas: string[] = [], enServicios = this.enServicios(), lista = this.lista()
+    const lineas: string[] = [], { enServicios } = this, lista = this.lista()
     let foco = 0, grupo: string | undefined
     const fila = (i: number, suGrupo: string | undefined, texto: string) => {
       if (suGrupo !== undefined && suGrupo !== grupo) lineas.push('    ' + suGrupo)
@@ -127,8 +117,7 @@ export class VistaAcciones {
     const cuerpo = conFicha(lineas, foco, columnas, alto ? alto - (busca ? 10 : 8) : Infinity, ficha, aviso ? 2 : 0)
     const teclas = enServicios ? 'enter abrir · f buscar en todas · esc inicio · q salir'
       : `enter abrir · l leer · e editar · ${this.servicio ? 'f buscar · esc volver' : 'esc quitar el filtro · q salir'}`
-    const texto = cabecera('acciones', '011  ACCIONES · ' + (this.servicio || 'por servicio'), contexto, { columnas, alto, dentro: !!this.servicio }) + cuerpo.join('\n')
-      + (busca ? `\n\n  f ${this.filtro}${this.buscando ? '▏' : ''}` : '') + '\n\n' + pie(teclas, alto ? columnas : Infinity) + (aviso && `\n\n  ${aviso}`)
-    return alto ? texto.split('\n').map(l => cortar(l, columnas)).join('\n') : texto
+    return cabecera('acciones', '011  ACCIONES · ' + (this.servicio || 'por servicio'), { columnas, alto, dentro: !!this.servicio }) + cuerpo.join('\n')
+      + (busca ? `\n\n  f ${this.filtro}${this.buscando ? '▏' : ''}` : '') + '\n\n' + pie(teclas, alto ? columnas : Infinity)
   }
 }
