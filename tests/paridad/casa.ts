@@ -39,7 +39,7 @@ export function guardado(casa: string, carpeta: string) {
   // El bloqueo de TypeScript queda si a nubeiro lo matan: tiene su propia prueba.
   for (const ruta of readdirSync(dir, { recursive: true }).map(String).filter(r => !r.includes('.en-marcha-') && !/^calculos(\/\.trabajo.*)?$/.test(r)).sort()) {
     const { mode } = statSync(join(dir, ruta)), carpeta = statSync(join(dir, ruta)).isDirectory()
-    archivos[`${ruta} ${(mode & 0o777).toString(8)}`] = carpeta ? '' : readFileSync(join(dir, ruta), 'utf8').replace(hora, 'HORA').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA')
+    archivos[`${ruta.replace(/\d{4}-\d\d-\d\d-\d{6}-/, 'CUANDO-')} ${(mode & 0o777).toString(8)}`] = carpeta ? '' : readFileSync(join(dir, ruta), 'utf8').replace(hora, 'HORA').replace(/· \d{4}-\d\d-\d\d \d\d:\d\d ·/, '· CUANDO ·').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA')
   }
   return archivos
 }
@@ -61,7 +61,9 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
       if (guion) { rmSync(join(dir, nombre), { force: true }); writeFileSync(join(dir, nombre), guion, { mode: 0o755 }) }
       else rmSync(join(dir, nombre), { force: true })
     }
-    const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replaceAll(process.env.PARIDAD!, 'PARIDAD')
+    const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/CUANDO-').replace(/("inicio":")[-\dT:]+Z/g, '$1HORA')
+      // Por qué no vale una expresión lo dice cada versión con sus palabras.
+      .replace(/(la expresión «[^»]*» no vale): .*/g, '$1').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 HORA').replaceAll(process.env.PARIDAD!, 'PARIDAD')
     const pasadas = []
     for (const o of [{ args, entorno, bin, archivos: {} }, ...luego]) {
       escribir(o.archivos ?? {})

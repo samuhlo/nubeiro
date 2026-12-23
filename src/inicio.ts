@@ -11,7 +11,7 @@ import menu from './menu.json'
 import { serviciosPieza } from './buscar'
 import { buscarPieza, calculos, piezas, programa, recetasDeSerie, serviciosNube, tarifas, todas, esCalculo } from './catalogo'
 import { cuentaCorta, si } from './contextos'
-import { ancho, cabecera, conFicha, cortar, partir, pie, rellenar } from './dibujo'
+import { ancho, cabecera, conFicha, cortar, enPares, partir, pie, rellenar, type Pares } from './dibujo'
 import { cuando, hechos, leerEjecuciones, type Ejecucion } from './ejecucion'
 import { contextoActual, lineaActual } from './linea'
 import { hogar } from './opciones'
@@ -24,7 +24,6 @@ const fotogramas = marca.trimEnd().split(/^t=[\d.]+\n/m).slice(1).map(s => s.spl
 const lema = 'el que lleva las nubes', numero = `nubeiro ${version.trim()}`
 const segundosDelLogo = 2.4
 const centrar = (s: string, n: number) => ' '.repeat(Math.max(0, Math.floor((n - ancho(s)) / 2))) + s
-type Pares = [clave: string, valor: string][]
 
 // «VPC 4 · EC2 6»: cuántos hay de cada cosa, en el orden dado.
 function cuentas(orden: string[], cosas: string[]) {
@@ -142,12 +141,6 @@ export class VistaInicio implements Vista {
     const guia = 'j/k mover · enter abrir · tab vistas · ? ayuda · q salir'
     return [...arriba, '', ...cuerpo, '', ...grande ? [centrar(guia, columnas), centrar(numero, columnas)] : ['  ' + guia, `  ${numero} · ${lema}`]].join('\n')
   }
-}
-
-// Líneas «clave   valor», con el valor alineado si sigue debajo.
-function enPares(pares: Pares, n: number) {
-  const clave = Math.max(...pares.map(([k]) => ancho(k))) + 2
-  return pares.flatMap(([k, v]) => v.trim() ? partir(v, Math.max(n - clave, 10)).map((l, i) => rellenar(i ? '' : k, clave) + l) : [])
 }
 
 export class VistaAyuda implements Vista {

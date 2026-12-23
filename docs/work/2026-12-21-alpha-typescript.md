@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T18, `ejecuciones`, `comprobar`, informes y las vistas 009 y 010; T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
+Siguiente: T19, el explorador (`ver` y vista 007). En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
 
 ## Pedidos
 
@@ -86,7 +86,7 @@ Siguiente: T18, `ejecuciones`, `comprobar`, informes y las vistas 009 y 010; T14
 - [x] T15 · Primera ejecución completa — T15a y T15b
 - [x] T16 · Seguir — `seguir.test.ts`: las recetas de serie y los casos de corte, empezando y siguiendo en cualquiera de las dos versiones, con salida, órdenes y estado iguales
 - [x] T17 · Limpiar — `limpiar.test.ts` y `ejecutar-vistas.test.ts`: recetas y piezas de serie, fallos, cortes y deshacer en la vista 005, iguales que Go creando y limpiando con cualquiera de las dos versiones
-- [ ] T18 · Historial y comprobaciones — listar ejecuciones, contrastar resultados automáticos y a mano, informes y exportaciones en modo plano y pantalla. Pedidos: P2. Blocked by: T17.
+- [x] T18 · Historial y comprobaciones — `comprobar.test.ts` e `historial-vistas.test.ts`: recetas, variantes y piezas contra nada y contra lo que dejó una ejecución, y las vistas 009 y 010
 - [ ] T19 · Explorador — listar, filtrar, consultar detalle y origen de recursos, distinguir los propios y comprobar navegación y recuperación de errores. Pedidos: P2. Blocked by: T18.
 - [ ] T20 · Acciones — ejecutar piezas, etiquetar, borrar y registrar órdenes libres con confirmaciones y rechazos equivalentes. Pedidos: P2. Blocked by: T19.
 - [ ] T21 · Acceso y copia — probar entrar y copiar con procesos simulados, argumentos exactos, fallos y bloqueo en el emulador. Pedidos: P2. Blocked by: T19.
@@ -116,7 +116,9 @@ Siguiente: T18, `ejecuciones`, `comprobar`, informes y las vistas 009 y 010; T14
 
 ## Registro
 
-2026-12-23 · T17: Samu decide que `seguir` y `limpiar` rechacen una cuenta distinta de la de la ejecución y que un bloqueo impida dos nubeiro sobre la misma. Go no hace ninguna de las dos: diferencias de seguridad para T32 y T37. Leído en las dos versiones, sin ensayar: si limpiar una ejecución a medias falla, `seguir` da por hecho lo que ya se borró.
+2026-12-23 · T18: ensayado que Go, tras un borrado a medias, sigue y da por hecho lo borrado; TypeScript responde `A_MEDIO_LIMPIAR`. Diferencia de seguridad para T32 y T37.
+
+2026-12-23 · T17: Samu decide que `seguir` y `limpiar` rechacen una cuenta distinta de la de la ejecución y que un bloqueo impida dos nubeiro sobre la misma. Go no hace ninguna de las dos: diferencias de seguridad para T32 y T37.
 
 2026-12-23 · T16: diferencias para T32: `seguir --en-seco` se rechaza (Go crea) y una lista de piezas con `guarda` se puede seguir (Go se cae).
 

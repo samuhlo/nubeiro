@@ -25,6 +25,17 @@ export function escribir(filas: [string, string, string, string?][]) {
   tabla(filas.map(([marca, clave, valor, origen]) => [marca, clave, origen ? valor + ' '.repeat(ancho + 3 - Bun.stringWidth(valor)) + `[${origen}]` : valor]))
 }
 
+// Filas con lo que llevan debajo. Una con error sale en su forma y no cuenta para
+// alinear las demás.
+export interface Fila { marca?: string; clave: string; valor?: string; error?: string; ordenes?: string[] }
+export function escribirFilas(filas: Fila[]) {
+  const largo = (s: string) => [...s].length, ancho = Math.max(0, ...filas.filter(f => !f.error).map(f => largo(f.clave))) + 3
+  for (const { marca = '', clave, valor = '', error, ordenes = [] } of filas) {
+    console.log(error ?? `${marca.padEnd(7)}${clave}${' '.repeat(ancho - largo(clave))}${valor}`.trimEnd())
+    for (const o of ordenes) console.log(`       $ ${o}`)
+  }
+}
+
 export function tabla(filas: string[][], ignorarTitulos = false) {
   const anchos: number[] = []
   for (const fila of filas) if (!ignorarTitulos || fila.length > 1) fila.forEach((s, i) => { anchos[i] = Math.max(anchos[i] ?? 0, Bun.stringWidth(s)) })

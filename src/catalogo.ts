@@ -63,6 +63,10 @@ export const erroresNube: {
 export const etiquetasNube: { opcion: string; forma: string; una: string } = { opcion: '', forma: '', una: '', ...proveedor.etiquetas }
 export const guionNube: { extrae?: string[]; quita?: string[]; nulo?: string; si?: string; no?: string } = proveedor.guion ?? {}
 export const ordenMiIP: string = proveedor.mi_ip ?? ''
+// Si una orden solo pregunta. Sin «solo_lee», ninguna: ante la duda no se repite.
+export function ordenSoloLee(orden: string) {
+  try { return !!proveedor.solo_lee && new RegExp(proveedor.solo_lee).test(orden.trim().split(/\s+/).join(' ')) } catch { return false }
+}
 export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string }>()
 

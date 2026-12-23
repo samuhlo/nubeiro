@@ -32,8 +32,10 @@ export interface Vista {
   readonly animando?: boolean
   // Trabaja aparte: ctrl+c es una tecla suya y no cierra.
   readonly pausable?: boolean
-  // Lo que hay que mirar al entrar o al volver a ella; se pinta antes y después.
+  // Lo que hay que mirar al entrar; se pinta antes y después.
   cargar?(pantalla?: Pantalla): Promise<unknown> | void
+  // Se vuelve a ella desde una vista que tenía encima.
+  alVolver?(): void
   // La terminal se cierra con ella delante.
   cerrar?(): void
   tecla(t: Tecla): Respuesta | void | Promise<Respuesta | void>

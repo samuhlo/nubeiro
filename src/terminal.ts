@@ -63,7 +63,10 @@ export async function navegar(nombre: string) {
     if (salir) return terminal.destroy()
     if (destino) return ir(destino)
     if (volver && pila.length === 1) return ir('inicio')
-    if (volver) pila.pop()
+    if (volver) {
+      pila.pop()
+      pila.at(-1)!.alVolver?.()
+    }
     if (cambiar) pila[pila.length - 1] = cambiar
     if (abrir) pila.push(abrir)
     if (abrir || cambiar) return cargar(pila.at(-1)!)

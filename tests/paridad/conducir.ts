@@ -50,7 +50,7 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
   }
   return {
     pulsar: (tecla: string) => { if (tecla.startsWith('@')) writeFileSync(join(casa, tecla.slice(1)), ''); else tmux('send-keys', tecla) },
-    ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
+    ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 AHORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/2026-12-01-000000-').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
       // El giro y los segundos de una ejecución dependen de cuándo se mira.
       .replace(/^  [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /gm, '  ⠋ ').replace(/-?\d+ s$/gm, 'N s'),
     leer: (carpeta: string) => existsSync(join(dir, carpeta)) ? readdirSync(join(dir, carpeta)).map(f => [f, readFileSync(join(dir, carpeta, f), 'utf8')]) : [],

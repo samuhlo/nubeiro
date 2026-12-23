@@ -94,6 +94,9 @@ export const carpetaDe = (e: Ejecucion) => enMemoria.get(e) ?? join(carpeta, e.n
 export const calculosDe = (e: Ejecucion) => e.pasos.flatMap(p => p.tramos.flatMap(t => t.calculo ? [{ paso: p, calculo: t.calculo }] : []))
 export const hechos = (e: Ejecucion) => e.pasos.filter(p => terminado(p.estado)).length
 
+// Lo que creó un paso, en una línea.
+export const resumenDe = (p: PasoHecho) => p.tramos.flatMap(t => t.resumen || []).join(' · ')
+
 // Lee una por su carpeta. Lo que se omite al escribir por estar vacío vuelve vacío.
 export function leerEjecucion(numero: string): Ejecucion {
   const e = JSON.parse(readFileSync(join(carpeta, numero, 'ejecucion.json'), 'utf8')) as Ejecucion

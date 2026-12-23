@@ -6,13 +6,13 @@
 // seguir: lo terminado no se repite.
 // =============================================================================
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { soltar } from './bloqueo'
 import { completa, fichero, nombreDe, rutaDe } from './adjuntos'
 import { calcular, type Linea } from './calculo'
-import { buscarPieza, buscarTarifa, erroresNube, esCalculo, nombreProveedor, nubePropia, nubeSerie, type Paso, type Pieza } from './catalogo'
+import { buscarPieza, buscarTarifa, erroresNube, esCalculo, nombreProveedor, nubePropia, nubeSerie, type Paso, type Pieza, type Receta } from './catalogo'
 import { clavesDe, leerSiNo } from './decodificar'
 import { carpetaDe, guardar, NoSeGuarda, numerar, sinGuardar, terminado, type Deshacer, type DatosFallo, type Ejecucion, type Guardados, type PasoHecho, type Tramo } from './ejecucion'
 import { Ejecutor, Fallo, type Orden, type Reconectar } from './ejecutor'
@@ -74,10 +74,16 @@ export function nuevaEjecucion(f: Formulario, { c, s }: Trabajo, identidad: stri
   return esCalculo(f.receta) ? sinGuardar({ ...nueva, numero: '0001' }) : numerar(nueva)
 }
 
+// Los que puede lanzar: los que declara o el de la nube.
+function programasDe(r: Receta | Pieza, { c }: Trabajo) {
+  if (r.programas?.length) return r.programas
+  return esCalculo(r) ? [] : [(c.esEmulador ? nubeSerie : nubePropia).programa]
+}
+
 // La ejecución llega bloqueada y así sigue si queda a medias: solo este proceso
 // tiene en memoria por dónde va.
 export async function ejecutar(ej: Ejecucion, f: Formulario, trabajo: Trabajo, mando: Mando) {
-  const { pasos, programas: declarados } = f.receta, programas = declarados?.length ? declarados : esCalculo(f.receta) ? [] : [(trabajo.c.esEmulador ? nubeSerie : nubePropia).programa]
+  const { pasos } = f.receta, programas = programasDe(f.receta, trabajo)
   for (const p of programas) if (!Bun.which(p)) throw new Error(`la receta usa «${p}» y no está instalado`)
   const corrida = new Corrida(ej, f, trabajo, mando, programas)
   ej.estado = 'en marcha'
@@ -220,7 +226,7 @@ class Corrida {
     hecho.tramos ??= []
     for (const [i, elemento] of elementos.entries()) {
       const local: Guardados = {}
-      const form = pieza ? await sustituido(() => this.formPieza(pieza, p, this.deLaReceta(region, elemento))) : this.f
+      const form = pieza ? await sustituido(() => formDePieza(pieza, p.con, this.f.perfil, this.t.s.cuenta, this.deLaReceta(region, elemento))) : this.f
       const ruta = rutaDe(pieza ? completa(pieza) : this.f.receta)
       let ultimo: Tramo | undefined
       for (const sp of pieza ? form.receta.pasos : [p]) {
@@ -273,20 +279,15 @@ class Corrida {
     return (Array.isArray(lista) ? lista : [lista]).map(dato => ({ dato }))
   }
 
-  private async formPieza(pieza: Pieza, p: Paso, s: Sustitucion) {
-    const form = new Formulario(pieza, this.f.perfil), pendientes = new Map<string, unknown>()
-    // MOTIVO -> Sin esto, un defecto con «{cuenta}» se queda en «<cuenta>».
-    form.ponerContexto(this.t.s.cuenta, s.e.region)
-    for (const k of clavesDe(p.con)) {
-      let texto: string
-      try { texto = await s.texto([p.con![k]].flat().join(',')) }
-      catch (e) { pendientes.set(k, e); continue }
-      form.poner(k, texto, 'receta')
+  // Los pasos de una pieza suelta. Da lo que guardan.
+  async pieza(pieza: Pieza, con: Paso['con'], region: string) {
+    const form = await formDePieza(pieza, con, this.f.perfil, this.t.s.cuenta, this.deLaReceta(region)), local: Guardados = {}
+    for (const sp of form.receta.pasos) {
+      const t: Tramo = { clave: '', titulo: tituloDe(sp), estado: 'pendiente', guardados: {}, ordenes: [], deshacer: [] }
+      await this.tramo({ id: pieza.pieza }, sp, t, this.entorno(form, rutaDe(completa(pieza)), local, region))
+      Object.assign(local, t.guardados)
     }
-    // Lo que no se sabe solo hace falta si la pieza lo pregunta con lo que ya se
-    // le ha dado.
-    for (const [k, e] of pendientes) if (form.visible(k)) throw e
-    return form
+    return local
   }
 
   private deLaReceta(region: string, elemento?: Entorno['elemento']) { return this.entorno(this.f, rutaDe(this.f.receta), this.ej.guardados, region, { elemento }) }
@@ -309,7 +310,7 @@ class Corrida {
   // UN TRAMO
   // ---------------------------------------------------------------------------
 
-  private async tramo(p: Paso, sp: Paso, t: Tramo, s: Sustitucion) {
+  private async tramo(p: Pick<Paso, 'id' | 'con'>, sp: Paso, t: Tramo, s: Sustitucion) {
     if (this.mando.pausa?.()) throw new Pausa()
     delete t.error
     t.guardados ??= {}
@@ -467,20 +468,52 @@ class Corrida {
   }
 }
 
+// Los valores de una pieza con lo que le da el «con» de quien la usa.
+export async function formDePieza(pieza: Pieza, con: Paso['con'], perfil: Formulario['perfil'], cuenta: string, s: Sustitucion) {
+  const form = new Formulario(pieza, perfil), pendientes = new Map<string, unknown>()
+  // MOTIVO -> Sin esto, un defecto con «{cuenta}» se queda en «<cuenta>».
+  form.ponerContexto(cuenta, s.e.region)
+  for (const k of clavesDe(con)) {
+    let texto: string
+    try { texto = await s.texto([con![k]].flat().join(',')) }
+    catch (e) { pendientes.set(k, e); continue }
+    form.poner(k, texto, 'receta')
+  }
+  // Lo que no se sabe solo hace falta si la pieza lo pregunta con lo que ya se le
+  // ha dado.
+  for (const [k, e] of pendientes) if (form.visible(k)) throw e
+  return form
+}
+
+// Hace una pieza que solo mira, sin dejar ejecución, y da lo que guarda. Sus
+// ficheros van a una carpeta temporal.
+export async function ejecutarPieza(ref: string, con: Paso['con'], f: Formulario, guardados: Guardados, region: string, t: Trabajo, reconectar?: Reconectar) {
+  const pieza = buscarPieza(ref)
+  if (!pieza) throw new Error(`no hay ninguna pieza «${ref}»`)
+  const dir = mkdtempSync(join(tmpdir(), 'nubeiro-pieza-'))
+  try {
+    const ej = sinGuardar({
+      numero: '', receta: ref, titulo: pieza.titulo, proveedor: nombreProveedor, contexto: t.c.nombre, perfil: t.c.perfil, region, valores: [],
+      estado: 'en marcha', inicio: ahora(), pasos: [], guardados: { ...guardados },
+    }, dir)
+    return await new Corrida(ej, f, t, { avisar: () => {}, reconectar }, programasDe(pieza, t)).pieza(pieza, con, region)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+}
+
 export function noExiste(codigo: string) {
   return !!erroresNube.no_existe?.some(c => c.startsWith('*') ? codigo.endsWith(c.slice(1)) : c === codigo)
 }
 
 // Cómo llama la receta al valor que una pieza propone cambiar, si el paso se lo
 // pasa tal cual: quien sigue la ejecución cambia valores de la receta.
-function deLaReceta(p: Paso, cambia = '') {
+function deLaReceta(p: Pick<Paso, 'con'>, cambia = '') {
   const dato = p.con?.[cambia]
   return typeof dato === 'string' && /^\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(dato.trim())?.[1] || cambia
 }
 
 // Una expresión de «guarda» con sus valores puestos, cada uno como texto de un
 // literal de JMESPath. Las llaves que no son marcas son de la expresión.
-async function expresion(texto: string, s?: Sustitucion) {
+export async function expresion(texto: string, s?: Sustitucion) {
   if (!s) return texto
   const trozos = trocearLaxo(texto).map(async m => typeof m === 'string' ? m : (await s.texto(`{${m.texto}}`)).replace(/[\\']/g, '\\$&'))
   return (await Promise.all(trozos)).join('')

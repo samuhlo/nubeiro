@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import version from '../VERSION' with { type: 'text' }
 import { nombreDe } from './adjuntos'
-import { esCalculo, type Pieza, type Receta } from './catalogo'
+import { esCalculo, nombreProveedor, type Pieza, type Receta } from './catalogo'
 import { prepararHogar } from './configuracion'
 import { cuentaCorta, si } from './contextos'
 import { clavesDe } from './decodificar'
@@ -24,10 +24,12 @@ import { escribir, mover, type Respuesta, type Tecla, type Vista } from './panta
 import { planear, type PasoPlan } from './plan'
 import { contar } from './plano'
 import { hoy, ponerContexto, todaviaNo } from './receta'
+import { perfilDe, restaurar } from './seguir'
 import { buscarTrabajo, comprobarCuenta, lineaDe, sinContexto, type Trabajo } from './trabajo'
 import { Formulario, type Valor } from './valores'
 import { guardarVariante } from './variantes'
 import { VistaCalculado } from './vista-calculado'
+import { VistaComprobando } from './vista-comprobar'
 import { VistaEjecutando } from './vista-ejecucion'
 
 // La receta con su formulario y el contexto en el que caería. Un cálculo no toca
@@ -42,6 +44,16 @@ export class Abierta {
     const form = new Formulario(receta, perfil)
     ponerContexto(form, t.s.cuenta, t.c.region)
     return new Abierta(receta, form, t, nombre)
+  }
+
+  // Una ejecución ya hecha, con los valores, la identidad y el contexto que tenía.
+  static async deEjecucion(ej: Ejecucion) {
+    prepararHogar()
+    const h = hogar()
+    if (ej.proveedor !== nombreProveedor) throw new Error(`no hay proveedor «${ej.proveedor}»`)
+    const form = restaurar(ej, perfilDe(h, ej)), t = await buscarTrabajo(h.perfil, { contexto: ej.contexto, region: ej.region })
+    ponerContexto(form, t.s.cuenta, t.c.region)
+    return new Abierta(form.receta, form, t, ej.identidad ?? '')
   }
 
   get nombre() { return nombreDe(this.receta) }
@@ -155,7 +167,7 @@ class VistaValores implements Vista {
       case 'x': case 'right': {
         const [aviso] = form.validar()
         if (aviso) return { aviso }
-        if (this.comprobar) return { aviso: 'comprobar aún no está en esta versión en TypeScript' }
+        if (this.comprobar) return { abrir: new VistaComprobando(this.r) }
         return { abrir: esCalculo(this.r.receta) ? new VistaCalculado(this.r) : new VistaPlan(this.r) }
       }
       case 'return': return this.cambiar(actual)

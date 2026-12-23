@@ -4,6 +4,7 @@
 // con su ficha al lado, filas alineadas y el pie de teclas.
 // =============================================================================
 
+import { encargoAbierto } from './encargo'
 import { lineaActual } from './linea'
 import { pestanas } from './pestanas'
 
@@ -77,20 +78,30 @@ export function pie(teclas: string, columnas = Infinity) {
 // Dentro de otra vista («dentro») no hay pestañas: se vuelve con esc. Si la línea
 // de contexto no cabe, se acorta el nombre, que es lo que puede ser largo.
 export function cabecera(vista: string, titulo: string, { linea = lineaActual(), columnas = 80, alto = 0, dentro = false } = {}) {
+  const encargo = linea && encargoAbierto()
+  if (encargo) linea += ` · encargo ${encargo}`
   const izquierda = `  nubeiro   ${vista.padEnd(16)}`, sobra = ancho(izquierda) + ancho(linea) - columnas
   const [, nombre, resto] = /^(.*?)( · .*)$/s.exec(linea) ?? []
   const corta = alto && sobra > 0 && nombre && ancho(nombre) - sobra >= 6 ? cortar(nombre, ancho(nombre) - sobra) + resto : linea
   return `${izquierda}${corta}\n${dentro ? '' : pestanas(vista, columnas, alto > 0) + '\n'}\n  // ${titulo}\n\n`
 }
 
-export interface Fila { clave: string; valor: string; estado?: string; origen?: string; debajo?: string[] }
+export type Pares = [clave: string, valor: string][]
+// Líneas «clave   valor», con el valor alineado si sigue debajo.
+export function enPares(pares: Pares, n: number) {
+  const clave = Math.max(...pares.map(([k]) => ancho(k))) + 2
+  return pares.flatMap(([k, v]) => v.trim() ? partir(v, Math.max(n - clave, 10)).map((l, i) => rellenar(i ? '' : k, clave) + l) : [])
+}
+
+// Con «marca» (✓, ✗, ·), va siempre a la vista y el cursor en el sangrado.
+export interface Fila { marca?: string; clave: string; valor: string; estado?: string; origen?: string; debajo?: string[] }
 
 export function pintarFilas(filas: Fila[], cursor: number) {
   const mayor = (textos: string[]) => Math.max(0, ...textos.map(ancho)) + 3
   const claves = mayor(filas.map(f => f.clave)), valores = mayor(filas.map(f => f.valor))
   const estados = filas.some(f => f.estado) ? mayor(filas.map(f => f.estado ?? '')) : 0
   return filas.flatMap((f, i) => {
-    const linea = (i === cursor ? '  ▸ ' : '    ') + rellenar(f.clave, claves) + rellenar(f.valor, valores) + rellenar(f.estado ?? '', estados) + (f.origen ? `[${f.origen}]` : '')
+    const linea = (f.marca ? `${i === cursor ? '▸ ' : '  '}${f.marca} ` : i === cursor ? '  ▸ ' : '    ') + rellenar(f.clave, claves) + rellenar(f.valor, valores) + rellenar(f.estado ?? '', estados) + (f.origen ? `[${f.origen}]` : '')
     return [estados ? linea : linea.trimEnd(), ...(f.debajo ?? []).map(d => '      ' + d)]
   })
 }

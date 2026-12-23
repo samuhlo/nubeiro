@@ -7,7 +7,7 @@
 import { join } from 'node:path'
 import { buscarRecurso, nubePropia, type Paso } from './catalogo'
 import { ancho, cabecera, partir, pie, pintarFilas, rellenar } from './dibujo'
-import { carpetaDe, hechos, saltarPaso, terminado, type Ejecucion } from './ejecucion'
+import { carpetaDe, hechos, resumenDe, saltarPaso, terminado, type Ejecucion } from './ejecucion'
 import { ErrorPaso, Parada, Pausa, type Evento } from './motor'
 import { hogar } from './opciones'
 import { duracion } from './orden'
@@ -16,7 +16,7 @@ import type { PasoPlan } from './plan'
 import type { Abierta } from './vista-receta'
 
 const giro = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-const verSiempre = () => hogar().prefs.ver_ordenes === 'siempre'
+export const verSiempre = () => hogar().prefs.ver_ordenes === 'siempre'
 const tiempo = (ms: number) => ms < 60_000 ? `${Math.floor(ms / 1000)} s` : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min` : duracion(ms)
 
 // -----------------------------------------------------------------------------
@@ -184,18 +184,12 @@ export class VistaEjecutando implements Vista {
   private estado(id: string) { return this.fallo?.paso === id ? 'fallado' : this.ej.pasos.find(p => p.id === id)?.estado ?? 'pendiente' }
 
   private pasos() {
-    const { plan } = this, marchas = plan.map(p => this.marcha(p.id)), ahora = Date.now()
-    const titulos = Math.max(0, ...plan.map(p => ancho(p.titulo))) + 3, textos = Math.max(0, ...marchas.map(m => ancho(m.texto))) + 3
-    return plan.flatMap((p, i) => {
-      const { texto, dicho, ordenes, inicio, fin } = marchas[i], estado = this.estado(p.id)
-      const marca = this.corre === p.id && !fin ? giro[Math.floor(ahora / 100) % giro.length] : { hecho: '✓', reutilizado: '✓', fallado: '✗' }[estado as string] ?? '·'
-      return [
-        `  ${marca} ${rellenar(p.titulo, titulos)}${rellenar(texto, textos)}${inicio ? tiempo((fin ?? ahora) - inicio) : ''}`,
-        ...this.explica && p.explica ? partir(p.explica.trim().toLowerCase(), 70).map(l => '      ' + l) : [],
-        ...dicho.map(l => ('      ' + l).trimEnd()),
-        ...this.todas ? ordenes.map(o => '      $ ' + o) : [],
-      ]
-    })
+    const ahora = Date.now()
+    return pintarPasos(this.plan, new Map(this.plan.map(({ id }) => {
+      const { inicio, fin, ...m } = this.marcha(id), estado = this.estado(id)
+      const marca = this.corre === id && !fin ? giro[Math.floor(ahora / 100) % giro.length] : { hecho: '✓', reutilizado: '✓', fallado: '✗' }[estado as string] ?? '·'
+      return [id, { ...m, marca, tiempo: inicio ? tiempo((fin ?? ahora) - inicio) : '' }]
+    })), this.todas, this.explica)
   }
 
   private pintarFallo({ paso, fallo: { codigo, claro, orden = '', mensaje } }: ErrorPaso) {
@@ -216,6 +210,28 @@ export class VistaEjecutando implements Vista {
       '', `  ejecución ${this.ej.numero} guardada · x hecho, sigue · d deshacer · q salir`,
     ].join('\n')
   }
+}
+
+export interface PasoPintado { marca: string; texto: string; dicho?: string[]; ordenes: string[]; tiempo?: string }
+
+export function pintarPasos(plan: PasoPlan[], pasos: Map<string, PasoPintado>, conOrdenes: boolean, conExplica: boolean) {
+  const suyos = plan.map((p): PasoPintado => pasos.get(p.id) ?? { marca: '·', texto: '', ordenes: [] })
+  const titulos = Math.max(0, ...plan.map(p => ancho(p.titulo))) + 3, textos = Math.max(0, ...suyos.map(p => ancho(p.texto))) + 3
+  return plan.flatMap((p, i) => {
+    const { marca, texto, dicho = [], ordenes, tiempo = '' } = suyos[i]
+    return [
+      `  ${marca} ${rellenar(p.titulo, titulos)}${rellenar(texto, textos)}${tiempo}`,
+      ...conExplica && p.explica ? partir(p.explica.trim().toLowerCase(), 70).map(l => '      ' + l) : [],
+      ...dicho.map(l => ('      ' + l).trimEnd()), ...conOrdenes ? ordenes.map(o => '      $ ' + o) : [],
+    ]
+  })
+}
+
+// Abre en el visor las órdenes lanzadas por una ejecución.
+export async function verOrdenes(ej: Ejecucion, pantalla?: Pantalla): Promise<Respuesta | undefined> {
+  const visor = process.env.PAGER || 'less', ruta = join(carpetaDe(ej), 'ordenes.sh')
+  if (!Bun.which(visor)) return { aviso: `no se puede abrir «${visor}»; las órdenes están en ${ruta}` }
+  await pantalla?.soltar([visor, ruta])
 }
 
 // Cambia el valor que propone el arreglo y sigue la ejecución.
@@ -249,7 +265,7 @@ class VistaCorregir implements Vista {
 // 010 · LIMPIAR
 // -----------------------------------------------------------------------------
 
-class VistaLimpiando implements Vista {
+export class VistaLimpiando implements Vista {
   readonly nombre = 'receta'
   private lineas: string[] = []
   private listo = false
@@ -301,7 +317,7 @@ export class VistaHecho implements Vista {
   constructor(private r: Abierta, private ej: Ejecucion, plan: PasoPlan[], private dura: number) {
     this.creados = plan.flatMap(({ id, titulo }) => {
       const paso = ej.pasos.find(p => p.id === id)
-      const ids = paso && ['hecho', 'reutilizado'].includes(paso.estado) ? paso.tramos.flatMap(t => t.resumen || []).join(' · ') : ''
+      const ids = paso && ['hecho', 'reutilizado'].includes(paso.estado) ? resumenDe(paso) : ''
       return ids ? [{ id, titulo, ids, enlace: enlaceConsola(r.form.receta.pasos, ej, id), ordenes: paso!.tramos.flatMap(t => t.ordenes) }] : []
     })
   }
@@ -322,7 +338,7 @@ export class VistaHecho implements Vista {
       case 'c':
         this.pantalla?.copiar(this.creados.map(c => `${c.titulo}: ${c.ids}`).join('\n'))
         return { aviso: 'ids copiados' }
-      case 'o': return this.verOrdenes()
+      case 'o': return verOrdenes(this.ej, this.pantalla)
       case 'x': case 'm': return { aviso: 'todavía no está' }
     }
   }
@@ -334,12 +350,6 @@ export class VistaHecho implements Vista {
     const programa = process.platform === 'darwin' ? 'open' : 'xdg-open'
     if (!Bun.which(programa)) return { aviso: `exec: "${programa}": executable file not found in $PATH` }
     Bun.spawn([programa, elegido.enlace], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref()
-  }
-
-  private async verOrdenes(): Promise<Respuesta | undefined> {
-    const visor = process.env.PAGER || 'less'
-    if (!Bun.which(visor)) return { aviso: `no se puede abrir «${visor}»; las órdenes están en ${join(carpetaDe(this.ej), 'ordenes.sh')}` }
-    await this.pantalla?.soltar([visor, join(carpetaDe(this.ej), 'ordenes.sh')])
   }
 
   pintar(columnas: number, alto: number) {
