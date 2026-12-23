@@ -11,7 +11,7 @@ import { reconectar } from './conectar'
 import { partir } from './dibujo'
 import { carpetaDe, hechos, type Ejecucion } from './ejecucion'
 import { conTilde, razonFichero } from './hogar'
-import { ejecutar, ErrorPaso, nuevaEjecucion, Parada, type Evento } from './motor'
+import { ejecutar, ErrorPaso, Parada, type Evento } from './motor'
 import { tituloDe } from './plan'
 import { escribirJSON, fallo } from './plano'
 import type { Opciones } from './receta'
@@ -84,10 +84,8 @@ class Impresora {
   }
 }
 
-export async function correr(f: Formulario, t: Trabajo, identidad: string, o: Opciones) {
-  let ej: Ejecucion
-  try { ej = nuevaEjecucion(f, t, identidad) }
-  catch (e) { return fallo('EJECUCION_ROTA', (e as Error).message, '', 1) }
+// Hace los pasos que falten de una ejecución, recién numerada o a medias.
+export async function correr(ej: Ejecucion, f: Formulario, t: Trabajo, o: Opciones) {
   const im = new Impresora(f, o), { c } = t
   if (o.json) json({ tipo: 'inicio', ejecucion: ej.numero, receta: ej.receta, contexto: c.nombre, region: c.region })
   else console.log(`nubeiro · ${lineaDe(c.nombre, c.region, t.s)} · ejecución ${ej.numero}`)

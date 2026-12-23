@@ -177,6 +177,7 @@ class Corrida {
       const local: Guardados = {}
       const form = pieza ? await sustituido(() => this.formPieza(pieza, p, this.deLaReceta(region, elemento))) : this.f
       const ruta = rutaDe(pieza ? completa(pieza) : this.f.receta)
+      let ultimo: Tramo | undefined
       for (const sp of pieza ? form.receta.pasos : [p]) {
         // GUARD -> El «cuando» de un paso de la pieza se mira con sus valores.
         if (pieza && !form.cumple(sp.cuando)) continue
@@ -196,10 +197,10 @@ class Corrida {
           }
         }
         Object.assign(local, t.guardados)
+        ultimo = t
       }
       // Con «usa», «guarda» renombra lo que guardó la pieza: va en el último
-      // tramo del elemento.
-      const ultimo = hecho.tramos.at(-1)
+      // tramo de este elemento, que al seguir puede no ser el último de todos.
       if (pieza && ultimo) ultimo.guardados = { ...ultimo.guardados, ...(await extraerTodo(local, p.guarda)).guardados }
     }
     this.fundir(p, hecho)

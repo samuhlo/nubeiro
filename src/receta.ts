@@ -12,11 +12,13 @@ import { correr } from './correr'
 import { cuentaCorta, si } from './contextos'
 import { encargoAbierto } from './encargo'
 import { leerSiNo } from './decodificar'
+import type { Ejecucion } from './ejecucion'
 import { ErrorOpcion } from './error-opcion'
 import version from '../VERSION' with { type: 'text' }
 import { escribirGuion } from './guion'
 import { ErrorHoja, escribirHoja, ponerHoja } from './hoja'
 import { conTilde, razonFichero } from './hogar'
+import { nuevaEjecucion } from './motor'
 import { hogar } from './opciones'
 import { planear, type PasoPlan } from './plan'
 import { contar, escribirJSON, fallo } from './plano'
@@ -44,7 +46,7 @@ export function buscarReceta(nombre: string) {
   return ejecutable(nombre) ?? falla('NO_EXISTE', `no hay ninguna receta «${nombre}»; mira «nubeiro recetas»`, `receta: ${nombre}`)
 }
 
-function falla(codigo: string, razon: string, detalle = '', salida = 1): never { throw new ErrorOpcion(codigo, razon, detalle, salida) }
+export function falla(codigo: string, razon: string, detalle = '', salida = 1): never { throw new ErrorOpcion(codigo, razon, detalle, salida) }
 
 export function abrirHogar(temporal: string) {
   try { prepararHogar(); return hogar(temporal) }
@@ -214,7 +216,10 @@ export async function ordenReceta(args: string[], temporal: string) {
     process.exitCode = 1
     return
   }
-  await correr(f, t, h.nombre, o)
+  let ej: Ejecucion
+  try { ej = nuevaEjecucion(f, t, h.nombre) }
+  catch (e) { return falla('EJECUCION_ROTA', (e as Error).message) }
+  await correr(ej, f, t, o)
 }
 
 // Por qué esta versión no puede ejecutar todavía una receta, si no puede.
@@ -240,9 +245,14 @@ function revisar(f: Formulario, { enSeco, hasta }: Opciones) {
       + (typeof de === 'string' && de ? ` (nubeiro ver ${de})` : ''), `valor: ${nombre}`)
   }
   if (faltan.length) return false
+  mirarHasta(f, hasta)
+  return true
+}
+
+// El paso de --hasta tiene que ser de la receta.
+export function mirarHasta(f: Formulario, hasta: string) {
   const ids = f.receta.pasos.map(p => p.id ?? '')
   if (hasta && !ids.includes(hasta)) falla('PASO_NO_EXISTE', `la receta no tiene ningún paso «${hasta}»; tiene: ${ids.join(', ')}`, `paso: ${hasta}`, 2)
-  return true
 }
 
 function confirmar({ c, s }: Trabajo, plan: PasoPlan[], o: Opciones) {

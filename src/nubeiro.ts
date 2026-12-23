@@ -103,6 +103,12 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     }
     break
   }
+  case 'seguir': {
+    const { conFallos } = await import('./receta')
+    const { seguir } = await import('./seguir')
+    await conFallos(() => seguir(args, temporal))
+    break
+  }
   case 'recetas': case 'piezas': case 'buscar': {
     const { listarCatalogo } = await import('./buscar')
     listarCatalogo(orden, args)

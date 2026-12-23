@@ -16,8 +16,9 @@ export interface Escenario {
   programas?: Record<string, string>        // guiones de sh que se ponen en el PATH
   entorno?: Record<string, string>
   entrada?: string
-  // Otra orden en la misma casa después de la primera, con su propio entorno.
-  luego?: { args: string[]; entorno?: Record<string, string>; bin?: string }[]
+  // Otra orden en la misma casa después de la primera, con su propio entorno y
+  // los archivos que cambien antes de lanzarla.
+  luego?: { args: string[]; entorno?: Record<string, string>; bin?: string; archivos?: Record<string, string> }[]
 }
 
 // Apuntan sus argumentos y lo que reciben, como el doble de aws.
@@ -45,10 +46,13 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
   const casa = mkdtempSync(join(tmpdir(), 'corre ')), dir = join(casa, 'bin')
   try {
     for (const c of ['initial-images', 'Descargas/static-website', 'bin']) mkdirSync(join(casa, c), { recursive: true })
-    for (const [ruta, texto] of Object.entries({ '.config/nubeiro/perfil.yaml': perfil, ...archivos })) {
-      mkdirSync(dirname(join(casa, ruta)), { recursive: true })
-      writeFileSync(join(casa, ruta), texto)
+    const escribir = (textos: Record<string, string>) => {
+      for (const [ruta, texto] of Object.entries(textos)) {
+        mkdirSync(dirname(join(casa, ruta)), { recursive: true })
+        writeFileSync(join(casa, ruta), texto)
+      }
     }
+    escribir({ '.config/nubeiro/perfil.yaml': perfil, ...archivos })
     cpSync(join(raiz, 'tests/aws-falso/aws'), join(dir, 'aws'))
     for (const p of ['python3', 'sh']) symlinkSync(Bun.which(p)!, join(dir, p))
     for (const [nombre, guion] of Object.entries({ ...dobles, ...programas })) {
@@ -57,7 +61,8 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
     }
     const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replaceAll(process.env.PARIDAD!, 'PARIDAD')
     const pasadas = []
-    for (const o of [{ args, entorno, bin }, ...luego]) {
+    for (const o of [{ args, entorno, bin, archivos: {} }, ...luego]) {
+      escribir(o.archivos ?? {})
       const p = Bun.spawn([join(process.env.PARIDAD!, o.bin ?? bin), ...o.args], {
         cwd: casa, env: { HOME: casa, PATH: dir, TMPDIR: casa, AWS_FALSO_DIR: casa, ...o.entorno }, stdin: Buffer.from(entrada), stdout: 'pipe', stderr: 'pipe',
       })
@@ -80,3 +85,16 @@ export async function iguales(args: string[], escenario?: Escenario) {
   expect(nueva, args.join(' ')).toEqual(base)
   return base
 }
+
+// Un aws que contesta lo que diga cada guion y deja lo demás al doble de siempre.
+export const aws = (casos: string) => ({
+  aws: `#!/bin/sh\ncase "$1 $2" in\n${casos}\nesac\nexec ${JSON.stringify(join(raiz, 'tests/aws-falso/aws'))} "$@"\n`,
+})
+export const apuntaAws = 'echo "aws $*" >> "$HOME/ordenes.log"; '
+
+export function receta(nombre: string, texto: string, mas: Record<string, string> = {}): Record<string, string> {
+  const dir = `.config/nubeiro/aws/recetas/${nombre}`
+  return { [`${dir}/receta.yaml`]: `receta: ${nombre}\ntitulo: receta ${nombre}\n${texto}`, ...Object.fromEntries(Object.entries(mas).map(([k, v]) => [`${dir}/${k}`, v])) }
+}
+
+export const estadoDe = (r: Awaited<ReturnType<typeof correr>>, n = '0001') => JSON.parse(r.estado[`ejecuciones/${n}/ejecucion.json 600`])

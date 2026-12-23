@@ -6,10 +6,8 @@
 // nubeiro se corta, la ejecución sigue donde estaba. Go lee el mismo archivo.
 // =============================================================================
 
-import { randomUUID } from 'node:crypto'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { applyEdits, modify, parseTree, type Node, type ParseError } from 'jsonc-parser'
 import { guardarPrivado } from './configuracion'
 import { estado, razonFichero } from './hogar'
 import { escaparJSON } from './plano'
@@ -88,13 +86,19 @@ const carpeta = join(estado, 'ejecuciones')
 export const carpetaDe = (e: Ejecucion) => join(carpeta, e.numero)
 export const hechos = (e: Ejecucion) => e.pasos.filter(p => terminado(p.estado)).length
 
+// Lee una por su carpeta. Lo que se omite al escribir por estar vacío vuelve vacío.
+export function leerEjecucion(numero: string): Ejecucion {
+  const e = JSON.parse(readFileSync(join(carpeta, numero, 'ejecucion.json'), 'utf8')) as Ejecucion
+  const pasos = (e.pasos ?? []).map(p => ({
+    ...p, tramos: (p.tramos ?? []).map(t => ({ ...t, guardados: t.guardados ?? {}, ordenes: t.ordenes ?? [], deshacer: t.deshacer ?? [] })),
+  }))
+  return { ...e, pasos, valores: e.valores ?? [], guardados: e.guardados ?? {} }
+}
+
 // Todas, de la más nueva a la más vieja. Una que no se lee no estorba a las demás.
 export function leerEjecuciones() {
   const leidas = (existsSync(carpeta) ? readdirSync(carpeta) : []).filter(n => /^\d+$/.test(n)).flatMap(n => {
-    try {
-      const e = JSON.parse(readFileSync(join(carpeta, n, 'ejecucion.json'), 'utf8')) as Ejecucion
-      return [{ ...e, pasos: e.pasos ?? [], guardados: e.guardados ?? {} }]
-    } catch { return [] }
+    try { return [leerEjecucion(n)] } catch { return [] }
   })
   return leidas.sort((a, b) => a.numero < b.numero ? 1 : -1)
 }
@@ -197,52 +201,4 @@ export function apuntar(e: Ejecucion, titulo: string, linea: string, nota = '') 
   const texto = `${cabecera}\n# ${hora}${titulo && ' · ' + titulo}\n${linea}\n${nota && `# ${nota}\n`}`
   try { appendFileSync(ruta, texto, { mode: 0o600 }) }
   catch { /* no para la ejecución: ejecucion.json sigue llevando la cuenta */ }
-}
-
-// -----------------------------------------------------------------------------
-// AVANCE MANUAL
-// -----------------------------------------------------------------------------
-
-function campo(objeto: Node, clave: string) {
-  const campos = objeto.children?.filter(p => p.children?.[0].value === clave) ?? []
-  if (objeto.type !== 'object' || campos.length > 1) throw new Error('Estado de ejecución ambiguo')
-  return campos[0]?.children?.[1]
-}
-
-function pasoManual(datos: string, id: string) {
-  const errores: ParseError[] = []
-  const ejecucion = parseTree(datos, errores, { disallowComments: true })
-  if (!ejecucion || errores.length) throw new Error('Estado de ejecución inválido')
-  const pasos = campo(ejecucion, 'pasos')
-  if (campo(ejecucion, 'estado')?.value !== 'a medias' || pasos?.type !== 'array') {
-    throw new Error('La ejecución no está a medias')
-  }
-  const lista = pasos.children ?? []
-  const candidatos = lista.filter(p => campo(p, 'id')?.value === id)
-  const paso = candidatos[0]
-  if (candidatos.length !== 1 || campo(paso, 'estado')?.value !== 'a mano' || campo(paso, 'fin')) {
-    throw new Error('No hay un único paso a mano pendiente con ese id')
-  }
-  return lista.indexOf(paso)
-}
-
-export function completarPasoManual(directorio: string, id: string, fin: Date) {
-  const archivo = join(directorio, 'ejecucion.json')
-  const datos = readFileSync(archivo, 'utf8')
-  const indice = pasoManual(datos, id)
-  const hecho = applyEdits(datos, modify(datos, ['pasos', indice, 'estado'], 'hecho', {}))
-  const avance = applyEdits(hecho, modify(hecho, ['pasos', indice, 'fin'], fin.toISOString(), {}))
-  const temporal = join(directorio, `.ejecucion-${randomUUID()}`)
-  const fd = openSync(temporal, 'wx', 0o600)
-  try {
-    try {
-      writeFileSync(fd, avance)
-    } finally {
-      closeSync(fd)
-    }
-    renameSync(temporal, archivo)
-  } catch (error) {
-    rmSync(temporal, { force: true })
-    throw error
-  }
 }

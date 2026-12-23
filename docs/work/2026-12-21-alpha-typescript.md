@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T16, la orden `seguir` y continuar entre versiones; T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
+Siguiente: T17, `limpiar` y deshacer desde la vista 005; T14 (calculadora) puede ir antes o después. Seguir desde la vista 010 va en T18. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
 
 ## Pedidos
 
@@ -84,7 +84,7 @@ Siguiente: T16, la orden `seguir` y continuar entre versiones; T14 (calculadora)
 - [x] T15a · Ejecutar en modo plano — `correr.test.ts`: 136 recetas, variantes y piezas iguales que Go; Go sigue y limpia lo que deja TypeScript
 - [x] T15b · Vistas 005 y 006 — `ejecutar-vistas.test.ts`: 12 recorridos en tmux, con lo guardado y lo lanzado iguales que Go
 - [x] T15 · Primera ejecución completa — T15a y T15b
-- [ ] T16 · Seguir — detener por tramo, paso a mano, cancelación o error y reanudar en cualquiera de las versiones con la identidad original, sin repetir efectos. Pedidos: P2. Blocked by: T15.
+- [x] T16 · Seguir — `seguir.test.ts`: las recetas de serie y los casos de corte, empezando y siguiendo en cualquiera de las dos versiones, con salida, órdenes y estado iguales
 - [ ] T17 · Limpiar — comprobar orden inverso, región, confirmaciones, fallo parcial y continuación entre versiones sin tocar recursos ajenos. Pedidos: P2. Blocked by: T16.
 - [ ] T18 · Historial y comprobaciones — listar ejecuciones, contrastar resultados automáticos y a mano, informes y exportaciones en modo plano y pantalla. Pedidos: P2. Blocked by: T17.
 - [ ] T19 · Explorador — listar, filtrar, consultar detalle y origen de recursos, distinguir los propios y comprobar navegación y recuperación de errores. Pedidos: P2. Blocked by: T18.
@@ -115,6 +115,8 @@ Siguiente: T16, la orden `seguir` y continuar entre versiones; T14 (calculadora)
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T16: diferencias para T32: `seguir --en-seco` se rechaza (Go crea) y una lista de piezas con `guarda` se puede seguir (Go se cae). Riesgos heredados, por decidir: ni Go ni TypeScript comprueban la cuenta al seguir, ni impiden dos `seguir` a la vez.
 
 2026-12-23 · T15b: `d` deshacer avisa de que falta (T17). El inicio ya cuenta las ejecuciones, adelantado de T18. Dos fallos propios corregidos al revisar: crear tras cerrar la pantalla y contar como fallo del paso no poder apuntarlo.
 
