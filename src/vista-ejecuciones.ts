@@ -13,7 +13,6 @@ import { encargoAbierto } from './encargo'
 import { conTilde } from './hogar'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import type { PasoPlan } from './plan'
-import { todaviaNo } from './receta'
 import { abrirEjecucion, medioLimpia, seBorro } from './seguir'
 import { VistaComprobando } from './vista-comprobar'
 import { pintarPasos, verOrdenes, VistaEjecutando, VistaHecho, VistaLimpiando, type PasoPintado } from './vista-ejecucion'
@@ -28,8 +27,7 @@ async function retomar({ numero }: Ejecucion): Promise<Vista> {
   const ej = abrirEjecucion(numero)
   try {
     if (medioLimpia(ej)) throw new Error(seBorro)
-    const r = await Abierta.deEjecucion(ej), falta = todaviaNo(r.form)
-    if (falta) throw new Error(falta)
+    const r = await Abierta.deEjecucion(ej)
     await r.comprobarCuenta(ej)
     return new VistaEjecutando(r, ej, await planDe(r))
   } catch (e) {

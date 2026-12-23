@@ -215,13 +215,15 @@ test('si la terminal se cierra a mitad, acaba la orden, la apunta y no lanza má
   })
 })
 
-test('con un encargo abierto dice que aún no y no toca nada', async () => {
-  await conTS({ archivos: { ...dosPasos, '../../.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1"}', '../../.local/state/nubeiro/encargos/.abierto': 'a1\n' } }, async (c, hasta) => {
-    pulsarTodo(c, crear)
-    await hasta('el encargo «a1» está abierto')
-    expect(c.ejecuciones()).toEqual({})
+test('con un encargo abierto, lo creado en pantalla queda dentro y lleva sus etiquetas', async () => {
+  const encargo = { '../../.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1","creado":"2026-12-01T10:00:00Z","etiquetas":[{"clave":"Practica","valor":"a 1"}],"identidad":"bea"}', '../../.local/state/nubeiro/encargos/.abierto': 'a1\n' }
+  const una = receta('valores: { nom: { titulo: nombre, defecto: "v-{perfil.alumno}" } }\npasos: [{ id: uno, titulo: la vpc, orden: "aws ec2 create-vpc {etiquetas:vpc:nom}", guarda: { v: Vpc.VpcId }, deshace: "aws ec2 delete-vpc --vpc-id {v}" }]\n')
+  await recorrer({ archivos: { ...una, ...encargo, 'perfil.yaml': 'alumno: ana\nregion: us-east-1\nidentidades: { bea: { alumno: bea } }\n' }, teclas: `${crear} V Left` }, (go, ts) => {
+    mismoResultado(go, ts)
+    expect(ts.ordenes()).toContain('Tags=[{Key=Name,Value=v-bea},{Key=Practica,Value=a 1}]')
+    expect(JSON.parse(ts.ejecuciones()['0001/ejecucion.json 600'])).toMatchObject({ encargo: 'a1', identidad: 'bea' })
   })
-})
+}, 60_000)
 
 test('si el perfil entra ahora en otra cuenta, ni reintenta ni deshace', async () => {
   const otra = `"sts get-caller-identity") if [ -e "$AWS_FALSO_DIR/otra" ]; then echo '{"Account":"999900001111","Arn":"a","UserId":"x"}'; exit 0; fi;;`

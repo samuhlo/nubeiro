@@ -10,7 +10,7 @@ import { ejecutable, nombreProveedor } from './catalogo'
 import { correr } from './correr'
 import { carpetaDe, leerEjecucion, type Ejecucion } from './ejecucion'
 import { razonFichero } from './hogar'
-import { abrirHogar, falla, leerOpciones, mirarHasta, ponerContexto, ponerValores, todaviaNo } from './receta'
+import { abrirHogar, falla, leerOpciones, mirarHasta, ponerContexto, ponerValores } from './receta'
 import { buscarTrabajo, mismaCuenta } from './trabajo'
 import { Formulario, type Origen, type Perfil } from './valores'
 
@@ -81,8 +81,6 @@ export async function seguir(args: string[], temporal: string) {
   ponerContexto(f, t.s.cuenta, t.c.region)
   ponerValores(f, o)
   mirarHasta(f, o.hasta)
-  const falta = todaviaNo(f)
-  if (falta) falla('TODAVIA_NO', falta, `ejecución: ${numero}`)
   ej.valores = f.apuntados()
   await correr(ej, f, t, o)
 }

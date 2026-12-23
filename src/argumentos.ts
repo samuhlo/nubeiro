@@ -14,11 +14,16 @@ export function separarIdentidad(args: string[]) {
   return { args: resto, identidad }
 }
 
+// «clave=valor», o nada si no se escribe así.
+export function partirEtiqueta(texto: string): [clave: string, valor: string] | undefined {
+  const pos = texto.indexOf('=')
+  return pos < 1 ? undefined : [texto.slice(0, pos), texto.slice(pos + 1)]
+}
+
 export function argumentos(args: string[], marcas: string[], valores: string[], rechazar?: (razon: string) => void) {
   const sueltos: string[] = []
   const activas = new Set<string>()
   const datos = new Map<string, string>()
-  const etiquetas: [string, string][] = []
   const varios = new Map<string, string[]>()        // una opción que se puede repetir
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
@@ -40,15 +45,9 @@ export function argumentos(args: string[], marcas: string[], valores: string[], 
     } else if (valores.includes(nombre)) {
       const dato = pegado ?? args[++i]
       if (dato === undefined) { rechazar?.(`flag needs an argument: -${nombre}`); return }
-      if (nombre === 'etiqueta') {
-        const pos = dato.indexOf('=')
-        if (pos < 1) return
-        etiquetas.push([dato.slice(0, pos), dato.slice(pos + 1)])
-      } else {
-        datos.set(nombre, dato)
-        varios.set(nombre, [...varios.get(nombre) ?? [], dato])
-      }
+      datos.set(nombre, dato)
+      varios.set(nombre, [...varios.get(nombre) ?? [], dato])
     } else if (nombre === 'h' || nombre === 'help') { rechazar?.('flag: help requested'); return } else { rechazar?.(`flag provided but not defined: -${nombre}`); return }
   }
-  return { sueltos, activas, datos, varios, etiquetas, enJSON: activas.has('json') }
+  return { sueltos, activas, datos, varios, enJSON: activas.has('json') }
 }

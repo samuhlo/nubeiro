@@ -63,7 +63,7 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
     }
     const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/CUANDO-').replace(/("inicio":")[-\dT:]+Z/g, '$1HORA')
       // Por qué no vale una expresión lo dice cada versión con sus palabras.
-      .replace(/(la expresión «[^»]*» no vale): .*/g, '$1').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 HORA').replaceAll(process.env.PARIDAD!, 'PARIDAD')
+      .replace(/(la expresión «[^»]*» no vale): .*/g, '$1').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 HORA').replaceAll(process.env.PARIDAD!, 'PARIDAD').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
     const pasadas = []
     for (const o of [{ args, entorno, bin, archivos: {} }, ...luego]) {
       escribir(o.archivos ?? {})

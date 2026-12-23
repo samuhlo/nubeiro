@@ -1,10 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { llano } from './buscar'
 import { cambiar, leer, NoSeCambia, prepararHogar, type Cambio } from './configuracion'
 import { leerSiNo } from './decodificar'
-import { configuracion, estado } from './hogar'
-import { argumentos } from './argumentos'
+import { encargoAbierto, leerEncargo } from './encargo'
+import { configuracion } from './hogar'
+import { argumentos, partirEtiqueta } from './argumentos'
 import { ErrorOpcion } from './error-opcion'
 import { fallo, json } from './plano'
 import { esNumero } from './valores'
@@ -28,7 +28,22 @@ interface Preferencias {
   agente?: string
   ia?: Record<string, string>
 }
+
+// El perfil y las preferencias con lo que manda ahora: la identidad pedida para esta
+// orden, la del encargo abierto o la que está en uso, y las etiquetas del encargo.
 export function hogar(temporal = '') {
+  const h = hogarSinEncargo(temporal), nombre = encargoAbierto(), encargo = nombre ? leerEncargo(nombre) : undefined
+  const suyas = Object.fromEntries((encargo?.etiquetas ?? []).map(e => [e.clave, e.valor]))
+  const con = (id: string) => { const p = h.perfilDe(id); return { ...p, etiquetas: { ...p.etiquetas, ...suyas } } }
+  const suya = !temporal && encargo?.identidad || ''
+  if (!suya) return { ...h, perfilDe: con, perfil: con(h.nombre) }
+  try { return { ...h, nombre: suya, origen: 'encargo', perfilDe: con, perfil: con(suya) } }
+  catch (e) { throw new Error(`el encargo abierto «${nombre}» usa una identidad que ya no está: ${(e as Error).message}; guárdala o cierra el encargo (nubeiro encargo cerrar)`) }
+}
+
+// Lo escrito en los archivos, sin nada del encargo: es lo que se enseña y se cambia al
+// editar opciones e identidades.
+export function hogarSinEncargo(temporal = '') {
   const base = leer<Perfil>('perfil')
   const prefs = leer<Preferencias>('preferencias')
   const nombres = [base.alumno, ...Object.keys(base.identidades ?? {}).filter(n => n !== base.alumno).sort()]
@@ -44,7 +59,7 @@ export function hogar(temporal = '') {
   let perfil
   try { perfil = perfilDe(nombre) }
   catch (e) { throw new Error(`${join(configuracion, 'perfil.yaml')}: ${(e as Error).message}`) }
-  return { base, prefs, nombres, nombre, temporal, perfilDe, perfil }
+  return { base, prefs, nombres, nombre, temporal, origen: temporal ? 'orden' : 'perfil', perfilDe, perfil }
 }
 
 const valores: Record<string, string[]> = {
@@ -59,7 +74,7 @@ export function opciones(h = hogar()) {
   function agregar(clave: string, dato: unknown, apartado: string, origen = 'perfil', vale?: string[]) {
     lista.push({ clave, dato: String(dato ?? ''), origen, apartado, vale })
   }
-  agregar('identidad', nombre, 'identidad', h.temporal ? 'orden' : 'perfil', nombres)
+  agregar('identidad', nombre, 'identidad', h.origen, nombres)
   for (const k of ['alumno', 'nombre_completo'] as const) agregar(k, perfil[k], 'identidad', activa?.[k] ? `identidad ${nombre}` : 'perfil')
   for (const k of Object.keys(perfil.etiquetas)) agregar('etiquetas.' + k, perfil.etiquetas[k], 'etiquetas', Object.hasOwn(activa?.etiquetas ?? {}, k) ? `identidad ${nombre}` : 'perfil')
   for (const k of Object.keys(perfil.patrones ?? {}).sort()) agregar('patrones.' + k, perfil.patrones![k], 'nombres')
@@ -117,7 +132,8 @@ export async function ordenOpciones(args: string[], temporal = '') {
   if ((quitar || renombrar) && (sueltos.length !== 1 || (quitar && renombrar))) return uso()
   prepararHogar()
   const consulta = !quitar && !renombrar && sueltos.length < 2
-  const h = hogar(consulta ? temporal : ''), lista = opciones(h)
+  // Lo que se pregunta es lo que manda; lo que se cambia, lo escrito.
+  const h = consulta ? hogar(temporal) : hogarSinEncargo(), lista = opciones(h)
   if (!sueltos.length) return mostrar(lista, enJSON, true)
   try {
     const resultado = await aplicarOpcion(clave, pedido, quitar, nuevo, h)
@@ -134,7 +150,7 @@ function noSeCambia(e: unknown, clave: string, dato = '') {
   return e instanceof NoSeCambia ? new ErrorOpcion('OPCION_NO_VALE', e.message, `opción: ${clave} · dato: ${dato}`) : e
 }
 
-export async function aplicarOpcion(clave: string, pedido?: string, quitar = false, nuevo = '', h = hogar()) {
+export async function aplicarOpcion(clave: string, pedido?: string, quitar = false, nuevo = '', h = hogarSinEncargo()) {
   const lista = opciones(h)
   const renombrar = !!nuevo, consulta = !quitar && !renombrar && pedido === undefined
   const actual = lista.find(o => o.clave === clave)
@@ -195,7 +211,7 @@ export async function aplicarOpcion(clave: string, pedido?: string, quitar = fal
       cambiar(archivo, cambios)
     } else cambiar(archivo, [{ ruta, dato: clave === 'identidad' && dato === h.base.alumno ? undefined : dato }])
   } catch (e) { throw noSeCambia(e, clave, dato) }
-  const resultado = opciones().find(o => o.clave === clave)
+  const resultado = opciones(hogarSinEncargo()).find(o => o.clave === clave)
   if (!resultado) return error('no se pudo leer el cambio')
   return resultado
 }
@@ -204,13 +220,14 @@ export function identidad(entrada: string[]) {
   const uso = () => fallo('OPCION_NO_VALE', 'nubeiro identidad [<nombre>|guardar <nombre> --alumno a --nombre-completo n --etiqueta k=v|quitar <nombre>] [--json]')
   const lectura = argumentos(entrada, ['json'], ['alumno', 'nombre-completo', 'etiqueta'])
   if (!lectura || lectura.sueltos.length > 2) return uso()
-  const { sueltos: args, datos, etiquetas, enJSON } = lectura
+  const { sueltos: args, datos, varios, enJSON } = lectura, etiquetas = (varios.get('etiqueta') ?? []).flatMap(e => { const p = partirEtiqueta(e); return p ? [p] : [] })
+  if (etiquetas.length !== (varios.get('etiqueta') ?? []).length) return uso()
   const alumno = datos.get('alumno'), completo = datos.get('nombre-completo')
   prepararHogar()
   if ((alumno || completo || etiquetas.length) && !(args.length === 2 && args[0] === 'guardar')) return uso()
-  const h = hogar()
+  const h = hogarSinEncargo(), abierto = encargoAbierto(), delEncargo = abierto ? leerEncargo(abierto)?.identidad : undefined, enUso = delEncargo || h.nombre
   function detalle(nombre: string) {
-    const p = hogar().perfilDe(nombre)
+    const p = hogarSinEncargo().perfilDe(nombre)
     return [`alumno ${p.alumno}`, p.nombre_completo, ...Object.entries(p.etiquetas).map(([k, v]) => `${k}=${v}`)].filter(Boolean).join(' · ')
   }
   if (!args.length) {
@@ -220,9 +237,9 @@ export function identidad(entrada: string[]) {
       const p = h.perfilDe(nombre)
       if (enJSON) {
         const etiquetas = Object.entries(p.etiquetas).sort()
-        json({ nombre, en_uso: nombre === h.nombre || undefined, alumno: p.alumno, nombre_completo: p.nombre_completo || undefined, etiquetas: etiquetas.length ? Object.fromEntries(etiquetas) : undefined })
+        json({ nombre, en_uso: nombre === enUso || undefined, alumno: p.alumno, nombre_completo: p.nombre_completo || undefined, etiquetas: etiquetas.length ? Object.fromEntries(etiquetas) : undefined })
       }
-      else console.log(`${nombre === h.nombre ? '▸' : ' '} ${rellenar(nombre, ancho)}   ${detalle(nombre)}`)
+      else console.log(`${nombre === enUso ? '▸' : ' '} ${rellenar(nombre, ancho)}   ${detalle(nombre)}`)
     }
     if (!enJSON && h.nombres.length === 1) console.log('guarda otra: nubeiro identidad guardar <nombre> --alumno <sufijo>')
     return
@@ -252,13 +269,7 @@ export function identidad(entrada: string[]) {
   } else if (args[0] === 'quitar' && args.length === 2) {
     if (nombre === h.base.alumno) return invalida('es la de base, la escrita arriba en perfil.yaml: no se quita')
     if (!h.nombres.includes(nombre)) return desconocida()
-    const abierto = join(estado, 'encargos', '.abierto')
-    if (existsSync(abierto)) {
-      const id = readFileSync(abierto, 'utf8').trim()
-      if (!/^[\p{L}\p{N}_.-]+$/u.test(id)) throw new Error('Encargo abierto inválido')
-      const encargo = JSON.parse(readFileSync(join(estado, 'encargos', id + '.json'), 'utf8'))
-      if (encargo.identidad === nombre) return fallo('IDENTIDAD_EN_USO', `la usa el encargo abierto «${id}»; ciérralo antes: nubeiro encargo cerrar`, dato, 1)
-    }
+    if (delEncargo === nombre) return fallo('IDENTIDAD_EN_USO', `la usa el encargo abierto «${abierto}»; ciérralo antes: nubeiro encargo cerrar`, dato, 1)
     if (h.nombre === nombre) return fallo('IDENTIDAD_EN_USO', `está en uso; cambia antes a otra: nubeiro identidad ${h.base.alumno}`, dato, 1)
     try { cambiar('perfil', [{ ruta: Object.keys(h.base.identidades ?? {}).length === 1 ? ['identidades'] : ['identidades', nombre] }]) }
     catch (e) {
@@ -271,5 +282,5 @@ export function identidad(entrada: string[]) {
     cambiar('perfil', [{ ruta: ['identidad'], dato: nombre === h.base.alumno ? undefined : nombre }])
   } else return uso()
   console.log(`[ok]   identidad   ${nombre} · ${detalle(nombre)}`)
-  if (args[0] === 'guardar' && h.nombre !== nombre) console.log(`ponla en uso: nubeiro identidad ${nombre}`)
+  if (args[0] === 'guardar' && enUso !== nombre) console.log(`ponla en uso: nubeiro identidad ${nombre}`)
 }

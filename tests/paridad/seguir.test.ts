@@ -156,11 +156,10 @@ test('lo que no se puede seguir se dice y no toca la ejecución', async () => {
   expect(codigos(r)).toEqual([0, 0])
 }, 90_000)
 
-test('solo TypeScript: en seco no crea, y con un encargo abierto se niega', async () => {
+test('solo TypeScript: en seco no crea', async () => {
   const parar = ['receta', 'cadena', '--si', '--hasta', 'vpc'], antes = estadoDe(await correr('nubeiro-ts', parar, { archivos: cadena }))
   for (const [pasada, codigo, dice] of [
     [seguir('--en-seco'), 2, 'OPCION_NO_VALE'],
-    [{ ...seguir(), archivos: { '.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1"}', '.local/state/nubeiro/encargos/.abierto': 'a1\n' } }, 1, 'TODAVIA_NO'],
   ] as [Pasada, number, string][]) {
     const r = await correr('nubeiro-ts', parar, { archivos: cadena, luego: [pasada] })
     expect(r.pasadas[1].codigo).toBe(codigo)

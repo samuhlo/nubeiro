@@ -127,6 +127,12 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     await conFallos(() => explorar[orden](args, temporal))
     break
   }
+  case 'encargo': {
+    const { conFallos } = await import('./receta')
+    const { encargo } = await import('./encargos')
+    await conFallos(() => encargo(args))
+    break
+  }
   case 'coste': {
     const { conFallos, ordenCoste } = await import('./receta')
     await conFallos(() => ordenCoste(args, temporal))

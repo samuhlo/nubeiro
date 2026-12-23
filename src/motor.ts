@@ -16,6 +16,7 @@ import { buscarPieza, buscarTarifa, erroresNube, esCalculo, nombreProveedor, nub
 import { clavesDe, leerSiNo } from './decodificar'
 import { carpetaDe, guardar, NoSeGuarda, numerar, sinGuardar, terminado, type Deshacer, type DatosFallo, type Ejecucion, type Guardados, type PasoHecho, type Tramo } from './ejecucion'
 import { Ejecutor, Fallo, type Orden, type Reconectar } from './ejecutor'
+import { encargoAbierto } from './encargo'
 import { conTilde, razonFichero } from './hogar'
 import { consultar } from './jmespath'
 import { trocearLaxo } from './marcas'
@@ -67,7 +68,7 @@ const sustituido = <T>(hacer: () => T | Promise<T>, antes?: string) => conCodigo
 export function nuevaEjecucion(f: Formulario, { c, s }: Trabajo, identidad: string): Ejecucion {
   const nueva: Omit<Ejecucion, 'numero'> = {
     receta: nombreDe(f.receta), titulo: f.receta.titulo, proveedor: nombreProveedor, contexto: c.nombre, perfil: c.perfil, region: c.region,
-    cuenta: s.cuenta, variante: f.variante, identidad, valores: f.apuntados(), estado: 'sin empezar', inicio: ahora(),
+    cuenta: s.cuenta, variante: f.variante, encargo: encargoAbierto(), identidad, valores: f.apuntados(), estado: 'sin empezar', inicio: ahora(),
     pasos: f.receta.pasos.map(p => ({ id: p.id, titulo: tituloDe(p), estado: 'pendiente', tramos: [] })), guardados: {},
   }
   // Un cálculo no crea nada: no se sigue, ni se limpia, ni sale en el historial.

@@ -99,7 +99,7 @@ export async function correr(ej: Ejecucion, f: Formulario, t: Trabajo, o: Opcion
   const im = new Impresora(f.receta.pasos, o), { c } = t, calcula = esCalculo(f.receta)
   if (o.json) json({ tipo: 'inicio', ejecucion: ej.numero, receta: ej.receta, contexto: c.nombre, region: c.region })
   else if (calcula) console.log(`nubeiro · calculadora · ${ej.titulo}`)
-  else console.log(`nubeiro · ${lineaDe(c.nombre, c.region, t.s)} · ejecución ${ej.numero}`)
+  else console.log(`nubeiro · ${lineaDe(c.nombre, c.region, t.s)} · ejecución ${ej.numero}` + (ej.encargo ? ` · encargo ${ej.encargo}` : ''))
   let error: unknown
   try { await ejecutar(ej, f, t, { avisar: e => im.evento(e), reconectar: claro => reconectar(c.nombre, claro, ej.cuenta), hasta: o.hasta }) }
   catch (e) { error = e }

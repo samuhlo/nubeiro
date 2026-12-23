@@ -9,9 +9,11 @@ import { buscarRecurso, comparar, grupos, nubePropia, recursos, serviciosNube, t
 import { clavesDe } from './decodificar'
 import { leerEjecuciones, type Ejecucion } from './ejecucion'
 import { Ejecutor, Fallo } from './ejecutor'
+import { encargoAbierto } from './encargo'
 import { consultar } from './jmespath'
 import { completar, extraer, mostrar } from './orden'
 import type { Trabajo } from './trabajo'
+import type { Formulario } from './valores'
 
 export interface Elemento { id: string; nombre: string; columnas: string[]; mia: string; datos: unknown }
 export interface Lista { tipo: string; columnas: string[]; elementos: Elemento[]; orden: string; error?: string }
@@ -230,4 +232,24 @@ export function creadas(ejs: Ejecucion[]) {
     if (t.deshacer.length) anotar([t.resumen, ...Object.values(t.guardados)], e.numero)
   }
   return ids
+}
+
+// Pone, en cada valor que pide un recurso y está vacío, lo último de ese tipo que creó el
+// encargo abierto: la acción siguiente parte de lo recién hecho sin copiar ids.
+export async function proponerDelEncargo(f: Formulario, t: Trabajo) {
+  const encargo = encargoAbierto(), piden = f.valores.filter(v => v.def.tipo === 'recurso' && typeof v.def.de === 'string' && v.def.de && !v.texto)
+  if (!encargo || !piden.length || !t.s.activa) return
+  const suyos = creadas(leerEjecuciones().filter(e => e.encargo === encargo).reverse())
+  if (!suyos.size) return
+  // Hace falta mirar la cuenta para saber de qué tipo es cada id.
+  const x = new Explorador(t)
+  for (const { nombre, def } of piden) {
+    const { elementos } = await x.lista(def.de as string)
+    let ultimo = '', numero = ''
+    for (const { id } of elementos) {
+      const n = suyos.get(id)
+      if (n && n >= numero) [ultimo, numero] = [id, n]
+    }
+    if (ultimo) f.poner(nombre, ultimo, 'encargo')
+  }
 }

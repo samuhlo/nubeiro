@@ -10,13 +10,13 @@ import { calculos, ejecutable, esCalculo, resumen, type Pieza, type Receta } fro
 import { prepararHogar } from './configuracion'
 import { correr } from './correr'
 import { cuentaCorta, si } from './contextos'
-import { encargoAbierto } from './encargo'
 import { leerSiNo } from './decodificar'
 import type { Ejecucion } from './ejecucion'
 import { ErrorOpcion } from './error-opcion'
 import version from '../VERSION' with { type: 'text' }
 import { escribirGuion } from './guion'
 import { ErrorHoja, escribirHoja, ponerHoja } from './hoja'
+import { proponerDelEncargo } from './explorar'
 import { conTilde, razonFichero } from './hogar'
 import { nuevaEjecucion } from './motor'
 import { hogar } from './opciones'
@@ -144,6 +144,7 @@ export async function ordenHoja(args: string[], temporal: string) {
   const t = await buscarTrabajo(h.perfil, o).catch(() => undefined)
   ponerContexto(f, t?.s.cuenta ?? '', t ? t.c.region : h.perfil.region ?? '')
   elegirVariante(f, o.variante)
+  if (t) await proponerDelEncargo(f, t)
   ponerValores(f, o)
   const texto = escribirHoja(f)
   if (!o.salida) return void process.stdout.write(texto)
@@ -221,6 +222,7 @@ export async function lanzarReceta(nombre: string, o: Opciones, temporal: string
   const f = abrirFormulario(receta, h, `receta: ${nombre}`)
   ponerContexto(f, t.s.cuenta, region)
   elegirVariante(f, o.variante)
+  await proponerDelEncargo(f, t)
   ponerValores(f, o)
   if (!o.si && !o.enSeco && !o.json) preguntar(f)
   if (!revisar(f, o)) return
@@ -235,8 +237,6 @@ export async function lanzarReceta(nombre: string, o: Opciones, temporal: string
     console.log(`nubeiro · ${lineaDe(contexto, region, t.s)} · ${nombre}\nen seco · no se lanza nada`)
     return pintarPlan(plan, true, o.explica)
   }
-  const falta = todaviaNo(f)
-  if (falta) falla('TODAVIA_NO', falta, `receta: ${nombre}`)
   if (!solo && !confirmar(t, plan, o)) {
     console.log('no se crea nada')
     process.exitCode = 1
@@ -246,14 +246,6 @@ export async function lanzarReceta(nombre: string, o: Opciones, temporal: string
   try { ej = nuevaEjecucion(f, t, h.nombre) }
   catch (e) { return falla('EJECUCION_ROTA', (e as Error).message) }
   await correr(ej, f, t, o)
-}
-
-// Por qué esta versión no puede ejecutar todavía una receta, si no puede.
-export function todaviaNo({ receta }: Formulario) {
-  if (esCalculo(receta)) return ''
-  const encargo = encargoAbierto()
-  // GUARD -> Lo creado iría sin las etiquetas ni la identidad del encargo.
-  return encargo ? `el encargo «${encargo}» está abierto y esta versión en TypeScript aún no trabaja con encargos; ciérralo o usa la versión en Go` : ''
 }
 
 // Revisa los valores y dice todos los que faltan o no valen.

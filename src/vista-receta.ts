@@ -23,7 +23,7 @@ import { hogar } from './opciones'
 import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { planear, type PasoPlan } from './plan'
 import { contar } from './plano'
-import { hoy, ponerContexto, todaviaNo } from './receta'
+import { hoy, ponerContexto } from './receta'
 import { perfilDe, restaurar } from './seguir'
 import { buscarTrabajo, comprobarCuenta, lineaDe, sinContexto, type Trabajo } from './trabajo'
 import { Formulario, type Valor } from './valores'
@@ -71,8 +71,6 @@ export class Abierta {
   nueva() {
     const { trabajo, contexto } = this
     if (!trabajo.s.activa) throw new Error(`${contexto}: ${trabajo.s.estado}; conéctate en la vista de contexto`)
-    const falta = todaviaNo(this.form)
-    if (falta) throw new Error(falta)
     return nuevaEjecucion(this.form, trabajo, this.identidad)
   }
 
