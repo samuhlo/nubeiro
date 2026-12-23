@@ -5,6 +5,7 @@
 // escritos: «010» no se convierte en 8.
 // =============================================================================
 
+import { readFileSync } from 'node:fs'
 import { analizar, errorYaml, resolver, type Nodo } from './yaml'
 
 // «go» es el nombre del tipo en los mensajes, el mismo en las dos versiones.
@@ -36,10 +37,10 @@ export const texto: Tipo = { go: 'string', clase: 'texto' }
 export const entero: Tipo = { go: 'int', clase: 'entero' }
 export const decimal: Tipo = { go: 'float64', clase: 'decimal' }
 export const duracion: Tipo = { go: 'time.Duration', clase: 'duracion' }
-const libre: Tipo = { go: 'interface {}', clase: 'libre' }
+export const libre: Tipo = { go: 'interface {}', clase: 'libre' }
 export const lista = (de: Tipo): Tipo => ({ go: '[]' + de.go, clase: 'lista', de })
 export const mapa = (de: Tipo): Tipo => ({ go: 'map[string]' + de.go, clase: 'mapa', de })
-export const forma = (nombre: string, campos: Record<string, Tipo>): Tipo => ({ go: 'archivo.' + nombre, clase: 'forma', campos })
+export const forma = (nombre: string, campos: Record<string, Tipo>): Tipo => ({ go: nombre.includes('.') ? nombre : 'archivo.' + nombre, clase: 'forma', campos })
 const propio = (nombre: string, leer: (n: Nodo) => unknown): Tipo => ({ go: 'archivo.' + nombre, clase: 'propio', leer })
 
 // Los campos de un texto como «titulo orden region».
@@ -55,12 +56,41 @@ function textosDe(n: Nodo, razon: string) {
   return n.hijos.map(h => h.clase === 'texto' ? h.valor : malo(h, razon))
 }
 
-export const siNo = propio('SiNo', n => {
-  const valor = n.valor.trim().toLowerCase()
+export function leerSiNo(texto: string) {
+  const valor = texto.trim().toLowerCase()
   if (['sí', 'si', 's', 'true', 'yes'].includes(valor)) return true
   if (['no', 'n', 'false'].includes(valor)) return false
-  malo(n, `«${n.valor}» no es sí ni no`)
+}
+
+export const siNo = propio('SiNo', n => leerSiNo(n.valor) ?? malo(n, `«${n.valor}» no es sí ni no`))
+
+// Pares «clave: texto», como las etiquetas del perfil.
+export const etiquetas = propio('Pares', n => {
+  if (n.clase !== 'mapa') malo(n, 'aquí van pares «clave: valor»')
+  return Object.fromEntries(pares(n).map(([k, v]) => [k.valor, v.clase === 'texto' ? v.valor : malo(v, `el valor de «${k.valor}» tiene que ser un texto`)]))
 })
+
+// Una fecha con hora, siempre escrita entera.
+export const fecha = propio('Time', n => {
+  if (n.clase !== 'texto') malo(n, `cannot unmarshal ${n.etiqueta} into time.Time`)
+  const [, año, mes, dia, hora] = (n.etiqueta === '!!timestamp' && /^(\d+)-(\d+)-(\d+)(?:[Tt ](.+))?$/.exec(n.valor)) || []
+  if (!año) return exigirFecha(n.valor)
+  const [, h = '0', m = '0', s = '0', resto = ''] = /^(\d+):(\d+):(\d+)(.*)$/.exec(hora ?? '') ?? []
+  const dos = (x: string) => x.padStart(2, '0')
+  return exigirFecha(`${año}-${dos(mes)}-${dos(dia)}T${dos(h)}:${dos(m)}:${dos(s)}${resto.replace(/^(\.\d*?)0+(?=\D|$)/, '$1').replace(/^\.(?!\d)/, '').replace(/^(\.\d+)?$/, '$1Z')}`)
+})
+
+function exigirFecha(texto: string) {
+  let resto = texto
+  for (const [patron, forma] of [[/^\d{4}/, '2006'], [/^-/, '-'], [/^\d\d/, '01'], [/^-/, '-'], [/^\d\d/, '02'], [/^T/, 'T'], [/^\d\d/, '15'], [/^:/, ':'], [/^\d\d/, '04'], [/^:/, ':'], [/^\d\d(\.\d+)?/, '05'], [/^(Z|[-+]\d\d:\d\d)/, 'Z07:00']] as const) {
+    const leido = patron.exec(resto)?.[0]
+    if (leido === undefined) throw new Error(`parsing time ${JSON.stringify(texto)} as "2006-01-02T15:04:05Z07:00": cannot parse ${JSON.stringify(resto)} as "${forma}"`)
+    resto = resto.slice(leido.length)
+  }
+  if (resto) throw new Error(`parsing time ${JSON.stringify(texto)}: extra text: ${JSON.stringify(resto)}`)
+  if (Number.isNaN(Date.parse(texto))) throw new Error(`parsing time ${JSON.stringify(texto)}: day out of range`)
+  return texto
+}
 
 // Un texto o una lista de textos.
 export const dato = propio('Dato', n => {
@@ -159,9 +189,16 @@ export function recordarLinea(padre: object, clave: string, linea: number) {
 // LECTURA
 // -----------------------------------------------------------------------------
 
-export function decodificar(contenido: string, tipo: Tipo): any {
+// Lee un archivo como texto; lo que no es UTF-8 no se convierte a la fuerza.
+export function leerTexto(ruta: string) {
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(ruta)) }
+  catch (e) { throw e instanceof TypeError ? errorYaml('invalid leading UTF-8 octet') : e }
+}
+
+// «crudo» deja los errores como los da la librería de YAML.
+export function decodificar(contenido: string, tipo: Tipo, crudo = false): any {
   const n = analizar(contenido)
-  return (n && decodificarNodo(n, tipo)) ?? vacio(tipo)
+  return (n && decodificarNodo(n, tipo, crudo)) ?? vacio(tipo)
 }
 
 function vacio(tipo: Tipo): unknown {
@@ -175,12 +212,12 @@ function completar(leido: Record<string, unknown>, { campos }: Tipo) {
   return leido
 }
 
-function decodificarNodo(n: Nodo, tipo: Tipo) {
+function decodificarNodo(n: Nodo, tipo: Tipo, crudo = false) {
   const desconocidas = revisar(n, tipo)
   if (desconocidas.length) throw new Error(desconocidas.join('; '))
   const errores: string[] = []
-  const leido = leer(n, tipo, errores, new Set())
-  if (errores.length) throw new Error(errores.map(traducir).join('; '))
+  const leido = leer(n, tipo, errores, { abiertos: new Set(), nodos: 0, repetidos: 0 })
+  if (errores.length) throw new Error(crudo ? ['yaml: unmarshal errors:', ...errores].join('\n  ') : errores.map(traducir).join('; '))
   return leido
 }
 
@@ -203,13 +240,19 @@ function traducir(error: string) {
   return error.replace(/^line (\d+): (.+)$/, 'línea $1: $2')
 }
 
+interface Paseo { abiertos: Set<Nodo>; nodos: number; repetidos: number }
+
 // undefined: no hay dato que guardar. null: el dato es «nada».
-function leer(n: Nodo, tipo: Tipo, errores: string[], alias: Set<Nodo>): unknown {
+function leer(n: Nodo, tipo: Tipo, errores: string[], paseo: Paseo): unknown {
+  paseo.nodos++
+  if (paseo.abiertos.size) paseo.repetidos++
+  // BLINDAJE -> Anclas dentro de anclas: pocas líneas pueden valer por millones.
+  if (paseo.repetidos > 100 && paseo.nodos > 1000 && paseo.repetidos / paseo.nodos > 0.99) throw errorYaml('document contains excessive aliasing')
   if (n.alias) {
-    if (alias.has(n)) throw errorYaml(`anchor '${n.valor}' value contains itself`)
-    alias.add(n)
-    const leido = leer(n.alias, tipo, errores, alias)
-    alias.delete(n)
+    if (paseo.abiertos.has(n)) throw errorYaml(`anchor '${n.valor}' value contains itself`)
+    paseo.abiertos.add(n)
+    const leido = leer(n.alias, tipo, errores, paseo)
+    paseo.abiertos.delete(n)
     return leido
   }
   if (n.etiqueta === '!!null') return ['texto', 'entero', 'decimal', 'duracion', 'forma', 'propio'].includes(tipo.clase) ? undefined : null
@@ -220,11 +263,11 @@ function leer(n: Nodo, tipo: Tipo, errores: string[], alias: Set<Nodo>): unknown
     errores.push(`line ${n.linea}: cannot unmarshal ${n.etiqueta}${valor} into ${tipo.go}`)
     return undefined
   }
-  if (n.clase === 'texto') return leerTexto(n, tipo, mal)
+  if (n.clase === 'texto') return leerDato(n, tipo, mal)
   const libre = tipo.clase === 'libre'
   if (n.clase === 'lista') {
     if (tipo.clase !== 'lista' && !libre) return mal()
-    return n.hijos.map(h => leer(h, tipo.de ?? tipo, errores, alias)).filter(v => v !== undefined)
+    return n.hijos.map(h => leer(h, tipo.de ?? tipo, errores, paseo)).filter(v => v !== undefined)
   }
   const hijos = pares(n), repetidas = errores.length
   hijos.forEach(([a], i) => {
@@ -236,10 +279,10 @@ function leer(n: Nodo, tipo: Tipo, errores: string[], alias: Set<Nodo>): unknown
   let mezcla: Nodo | undefined
   for (const [k, v] of hijos) {
     if (k.etiqueta === '!!merge') { mezcla = v; continue }
-    const clave = leer(k, texto, errores, alias) as string | undefined
+    const clave = leer(k, texto, errores, paseo) as string | undefined
     if (clave === undefined) continue
     const de = tipo.campos ? tipo.campos[clave] : tipo.de ?? tipo
-    const valor = leer(v, de, errores, alias)
+    const valor = leer(v, de, errores, paseo)
     if (!tipo.campos) {
       if (valor !== undefined || v.etiqueta === '!!null') leido[clave] = valor ?? vacio(de)
     } else if (valor != null) {
@@ -249,13 +292,13 @@ function leer(n: Nodo, tipo: Tipo, errores: string[], alias: Set<Nodo>): unknown
   }
   if (mezcla) for (const m of mezcla.clase === 'lista' ? mezcla.hijos : [mezcla]) {
     if ((m.alias ?? m).clase !== 'mapa') throw errorYaml('map merge requires map or sequence of maps as the value')
-    const otro = leer(m, tipo, errores, alias) as object
+    const otro = leer(m, tipo, errores, paseo) as object
     for (const [k, v] of Object.entries(otro ?? {})) if (!Object.hasOwn(leido, k)) leido[k] = v
   }
   return completar(leido, tipo)
 }
 
-function leerTexto(n: Nodo, { clase }: Tipo, mal: () => undefined) {
+function leerDato(n: Nodo, { clase }: Tipo, mal: () => undefined) {
   const { etiqueta, dato } = interpretar(n)
   if (dato === null) return undefined
   if (clase === 'libre') return dato
@@ -268,7 +311,7 @@ function leerTexto(n: Nodo, { clase }: Tipo, mal: () => undefined) {
   return mal()
 }
 
-function interpretar(n: Nodo): { etiqueta: string; dato: unknown } {
+export function interpretar(n: Nodo): { etiqueta: string; dato: unknown } {
   const { etiqueta, valor } = n
   if (etiqueta === '!!str') return { etiqueta, dato: valor }
   if (etiqueta === '!!binary') {

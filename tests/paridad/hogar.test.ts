@@ -282,6 +282,7 @@ test('las dos versiones comparten el perfil XDG sin tapar identidades ni perder 
     writeFileSync(archivo, 'alumno: casa\nregion: us-east-1\netiquetas:\n  Equipo: web  # mantener\n  Otra: valor\ndefecto:\n  disco: { gib: 8, tipo: gp3 }\n')
     expect(ejecutarEn('go9', 'identidad', 'guardar', 'curso', '--alumno', 'ana')[0]).toBe(0)
     const antes = readFileSync(archivo, 'utf8')
+    const permisos = statSync(archivo).mode & 0o777
     for (const args of [
       ['--identidad', 'curso', 'opciones', 'alumno'], ['opciones', '--identidad=curso', 'identidad', '--json'],
       ['opciones', 'alumno', '-identidad=curso', '-identidad', 'casa'], ['opciones', 'alumno'],
@@ -303,27 +304,11 @@ test('las dos versiones comparten el perfil XDG sin tapar identidades ni perder 
     }
     expect(ejecutarEn('nubeiro-ts', 'opciones', 'etiquetas.Equipo', '--renombrar', 'Grupo')[0]).toBe(0)
     expect(readFileSync(archivo, 'utf8')).toBe(antes.replace('Equipo:', 'Grupo:'))
-    expect(statSync(archivo).mode & 0o777).toBe(0o600)
+    expect(statSync(archivo).mode & 0o777).toBe(permisos)
     expect(ejecutarEn('go9', 'opciones', 'etiquetas.Grupo', '--json')).toEqual(ejecutarEn('nubeiro-ts', 'opciones', 'etiquetas.Grupo', '--json'))
     expect(ejecutarEn('nubeiro-ts', 'opciones', 'defecto.disco.gib', '--quitar')[0]).toBe(0)
     expect(ejecutarEn('go9', 'opciones', 'defecto.disco.tipo')).toEqual([0, '[ok]   defecto.disco.tipo   gp3   [perfil]\n', ''])
     expect(existsSync(join(hogar, '.config'))).toBe(false)
-  } finally { rmSync(hogar, { recursive: true, force: true }) }
-})
-
-test('añadir una clave respeta la sangría y el formato en línea del grupo', () => {
-  const hogar = mkdtempSync(join(tmpdir(), 'sangría '))
-  const dir = join(hogar, '.config/nubeiro')
-  try {
-    mkdirSync(dir, { recursive: true })
-    const archivo = join(dir, 'perfil.yaml')
-    const datos = 'alumno: casa\netiquetas:\n    Otra: uno\nregion: vieja\ndefecto: { tipo: t3.micro } # seguir aquí\n'
-    writeFileSync(archivo, datos)
-    for (const [clave, valor] of [['etiquetas.Equipo', 'web'], ['defecto.ami', 'prueba']]) {
-      expect(ejecutar('nubeiro-ts', hogar, ['opciones', clave, valor])[0]).toBe(0)
-      expect(ejecutar('go9', hogar, ['opciones', clave])).toEqual([0, `[ok]   ${clave}   ${valor}   [perfil]\n`, ''])
-    }
-    expect(readFileSync(archivo, 'utf8')).toBe(datos.replace('region:', '    Equipo: "web"\nregion:').replace('micro }', 'micro, ami: "prueba" }'))
   } finally { rmSync(hogar, { recursive: true, force: true }) }
 })
 

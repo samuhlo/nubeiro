@@ -1,7 +1,9 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { isIP } from 'node:net'
-import { parse, stringify } from 'yaml'
+import { stringify } from 'yaml'
+import { decodificar, leerTexto } from './decodificar'
+import { formatos } from './formato'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { configuracion, estado } from './hogar'
 import { clasesCatalogo, consultaIdentidad, errorProveedor, nombreProveedor, nubePropia, nubeSerie, origenPerfiles } from './catalogo'
@@ -68,13 +70,13 @@ function clasesDeContexto(): Record<string, Clase> {
 export function archivo(): Archivo {
   if (!existsSync(ruta)) return {}
   if (!lstatSync(ruta).isFile()) throw new Error('archivo de contextos no válido')
-  const a = parse(readFileSync(ruta, 'utf8'), { maxAliasCount: 0 }) ?? {}
-  if (typeof a !== 'object' || Object.keys(a).some(k => k !== 'contextos' && k !== 'actual')) throw new Error(`${ruta}: archivo de contextos no válido`)
-  if (Array.isArray(a) || (a.contextos && (typeof a.contextos !== 'object' || Array.isArray(a.contextos)))) throw new Error('mapa de contextos no válido')
-  for (const c of Object.values(a.contextos ?? {}) as Guardado[]) {
-    if (Object.keys(c).some(k => !['perfil', 'proveedor', 'clase', 'region', 'real', 'temporal', 'endpoint', 'conectado', 'cuenta'].includes(k))) throw new Error('clave de contexto no válida')
-    for (const marca of [c.real, c.temporal]) if (marca != null && !si(marca) && !['no', 'n', 'false'].includes(String(marca).toLowerCase())) throw new Error('marca de contexto no válida')
-    if (!c || typeof c.perfil !== 'string' || !c.perfil || typeof c.proveedor !== 'string' || c.perfil.startsWith('-')) throw new Error(`${ruta}: perfil no válido`)
+  let a: Archivo
+  try { a = decodificar(leerTexto(ruta), formatos.contextos) }
+  catch (e) { throw new ErrorContextos(`${ruta}: ${(e as Error).message}`) }
+  // GUARD -> Un perfil vacío usaría las credenciales por defecto del programa, y
+  // uno que empieza por guion pasaría por una opción suya.
+  for (const [nombre, c] of Object.entries(a.contextos ?? {})) {
+    if (c.perfil.startsWith('-') || (c.proveedor && !c.perfil)) throw new ErrorContextos(`${ruta}: el contexto «${nombre}» no tiene un perfil válido`)
   }
   return a
 }

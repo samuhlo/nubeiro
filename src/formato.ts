@@ -1,10 +1,10 @@
 // =============================================================================
-// [DATA] FORMATO DEL CATÁLOGO
-// Qué claves lleva cada archivo y de qué tipo es cada una. Lo explican
-// docs/design/recetas.md y docs/design/emulador.md.
+// [DATA] FORMATO DE LOS ARCHIVOS
+// Qué claves lleva cada archivo, del catálogo o de configuración, y de qué tipo
+// es cada una. Lo explican docs/design/recetas.md, motores.md y emulador.md.
 // =============================================================================
 
-import { apartarEs, conLinea, cuando, dato, decimal, duracion, entero, espera, forma, leerPreguntas, lista, mapa, ordenado, ordenes, siempre, siNo, texto, textos, textosSiempre, variante } from './decodificar'
+import { apartarEs, conLinea, cuando, dato, decimal, duracion, entero, espera, forma, leerPreguntas, etiquetas, fecha, libre, lista, mapa, ordenado, ordenes, siempre, siNo, texto, textos, textosSiempre, variante } from './decodificar'
 
 const listaTextos = lista(texto)
 
@@ -40,7 +40,28 @@ const version = forma('VersionOrden', textos('orden patron'))
 const comprobaciones = campos('ComprobacionClase', 'titulo orden origen')
 const clavesPerfil = lista(forma('ClaveCredencial', { nombre: texto, muestra: entero }))
 
+const identidad = { ...textos('alumno nombre_completo'), etiquetas }
+
 export const formatos = {
+  perfil: forma('hogar.Perfil', {
+    ...identidad, ...textos('region identidad'), patrones: mapa(texto), defecto: mapa(libre), identidades: mapa(forma('hogar.Identidad', identidad)),
+  }),
+  preferencias: forma('hogar.Preferencias', {
+    ver_ordenes: { ...texto, go: 'hogar.Cuando' }, ...textos('recetas_por agente'), ia: forma('hogar.IA', textos('motor modelo esfuerzo')), mirar_versiones: siNo,
+  }),
+  contextos: forma('contexto.Archivo', {
+    actual: texto, contextos: mapa(forma('contexto.Guardado', {
+      ...textosSiempre('proveedor perfil'), ...textos('region clase endpoint cuenta'), real: siNo, temporal: siNo, conectado: fecha,
+    })),
+  }),
+  ia: forma('ia.archivoMotores', {
+    motores: ordenado(forma('ia.Motor', {
+      ...textosSiempre('programa pregunta'), ...textos('titulo por entrar salir como_entrar con_modelo con_esfuerzo'), esfuerzos: listaTextos,
+      sesion: forma('ia.Sesion', textos('orden vale contiene dice')),
+      modelos: forma('ia.Modelos', { ...textos('orden solo'), lista: listaTextos, columna: entero }),
+      de_serie: forma('ia.Eleccion', textos('modelo esfuerzo')),
+    })),
+  }),
   receta: forma('Receta', { receta: texto, ...cabecera }),
   pieza: forma('Pieza', { pieza: texto, sobre: texto, ...cabecera }),
   variantes: ordenado(variante),

@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T10e. Después cerrar T09 contrastando el resto de la definición propia del emulador, sin cambiar de equipo ni dejar que sustituya los límites de seguridad, y seguir con T13. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: cerrar T09 contrastando el resto de la definición propia del emulador, sin cambiar de equipo ni dejar que sustituya los límites de seguridad, y seguir con T13. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -54,7 +54,7 @@ Siguiente: T10e. Después cerrar T09 contrastando el resto de la definición pro
 - [x] T09i · Identidad, errores y entorno del proveedor propio — 489 pruebas de paridad y tipos correctos; 60 contrastes sueltos de respuestas y errores sin diferencias
 - [x] T09j · Órdenes del proveedor propio — 20 proveedores propios contrastados con Go en cuatro entradas; 15 protecciones anuladas una a una y todas detectadas; suite de paridad, tipos y scripts/check.sh correctos
 - [x] T09k · Leer YAML y JMESPath con las reglas de Go — 8.791 archivos rotos y 48.386 expresiones al azar contrastados con Go; los 169 archivos de serie dan los mismos datos con los dos lectores; suite de paridad y tipos correctos
-- [ ] T10e · Configuración con erratas — perfil, preferencias, contextos e ia.yaml pasan por el mismo lector: una clave desconocida se dice en vez de ignorarse y un archivo vacío vale. Pedidos: P2. Blocked by: T09k.
+- [x] T10e · Configuración con erratas — 583 pruebas de paridad, tipos y scripts/check.sh correctos; 459 lecturas de archivos con erratas y 15.000 cambios de opciones al azar sin diferencias con Go
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
@@ -100,7 +100,7 @@ Siguiente: T10e. Después cerrar T09 contrastando el resto de la definición pro
 ### E · Cerrar paridad y lanzar solo con autorización
 
 - [ ] T32 · Auditoría de paridad — cerrar el inventario contra ambos ejecutables, revisar visualmente todas las vistas y repetir todas las recetas y variantes con AWS falso, incluidos fallos y limpieza. Pedidos: P2. Blocked by: T26, T31.
-- [ ] T33 · Sustituir Go en la entrega — dejar solo TypeScript como implementación activa, mantener comparación con el tag, adaptar controles, ADR, instrucciones, documentación y skill y repetir la suite completa. Pedidos: P1, P2. Blocked by: T32.
+- [ ] T33 · Sustituir Go en la entrega — dejar solo TypeScript como implementación activa, mantener comparación con el tag, incluir en la entrega los avisos de licencia de las librerías portadas y usadas, adaptar controles, ADR, instrucciones, documentación y skill y repetir la suite completa. Pedidos: P1, P2. Blocked by: T32.
 - [ ] T34 · Preparar la candidata — comprobar número libre, alinear versión e instalador, escribir notas y verificar binarios instalados en ambos destinos y reversibilidad desde la última Go. Pedidos: P1, P2. Blocked by: T33.
 - [ ] T35 · Ensayo del emulador — con permiso, comparar cada pasada con la referencia en el Mac mini y justificar cada limitación sin admitir regresiones. Pedidos: P2. Blocked by: T34.
 - [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35.
@@ -108,6 +108,8 @@ Siguiente: T10e. Después cerrar T09 contrastando el resto de la definición pro
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T10e: TypeScript ignoraba las claves desconocidas de perfil y preferencias, rechazaba archivos vacíos y editaba con una aproximación de `editar.go` sin comprobar que solo cambiara lo pedido. Se porta. Diferencia de seguridad para T32 y T37: un contexto con el perfil vacío o que empieza por guion se rechaza; Go lo usa.
 
 2026-12-23 · T09k: con las librerías `yaml` y `@jmespath-community/jmespath`, 184 de 453 archivos rotos daban otra línea u otra razón, y se aceptaban expresiones que Go rechaza (`a.mi-clave` como resta). Se portan los analizadores que usa Go. `yaml` queda solo para escribir y editar sin perder comentarios. Diferencia aceptada para T32: Go puede cortar una letra con tilde al citar un texto largo.
 

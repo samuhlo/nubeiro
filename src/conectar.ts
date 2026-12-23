@@ -158,12 +158,18 @@ async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof a
   return pasos
 }
 
+async function leerContextos(region: string) {
+  try {
+    const a = archivo()
+    return { a, ...await listar(a, region) }
+  } catch (e) { throw e instanceof ErrorContextos ? new ErrorConexion(e.codigo, e.message) : e }
+}
+
 export async function prepararConexion(pedido?: string, region?: string) {
   prepararHogar()
-  const h = hogar(), a = archivo()
-  const { cs, actual, guardia } = await listar(a, h.perfil.region ?? '').catch(e => {
-    throw e instanceof ErrorContextos ? new ErrorConexion(e.codigo, e.message) : e
-  })
+  let h: ReturnType<typeof hogar>
+  try { h = hogar() } catch (e) { throw new ErrorConexion('HOGAR_ROTO', (e as Error).message) }
+  const { a, cs, actual, guardia } = await leerContextos(h.perfil.region ?? '')
   const nombre = pedido || actual?.nombre
   if (!nombre) throw new ErrorConexion('SIN_CONTEXTO', 'no hay contextos; di uno: nubeiro conectar <nombre>')
   const conocido = cs.find(c => c.nombre === nombre)

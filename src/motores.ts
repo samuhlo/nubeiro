@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { parse } from 'yaml'
+import { decodificar, leerTexto } from './decodificar'
+import { formatos } from './formato'
 import { consultar as buscarDato } from './jmespath'
 import serie from '../catalogo/ia.yaml' with { type: 'text' }
 import { configuracion } from './hogar'
@@ -15,10 +16,12 @@ interface Motor {
   pregunta: string
   modelos?: { lista?: string[]; orden?: string; solo?: string; columna?: number }
   esfuerzos?: string[]
+  con_modelo?: string
   con_esfuerzo?: string
   de_serie?: { esfuerzo?: string }
   como_entrar?: string
   entrar?: string
+  salir?: string
   sesion?: { orden?: string; contiene?: string; vale?: string }
 }
 
@@ -31,14 +34,14 @@ function cargar() {
   const motores = new Map<string, Motor>()
   try {
     const fuentes = [String(serie)]
-    if (existsSync(ruta)) fuentes.push(readFileSync(ruta, 'utf8'))
+    if (existsSync(ruta)) fuentes.push(leerTexto(ruta))
     for (const texto of fuentes) {
-      const datos: Record<string, Motor> = parse(texto, { maxAliasCount: 50 })?.motores ?? {}
+      const datos: Record<string, Motor> = decodificar(texto, formatos.ia).motores ?? {}
       for (const [nombre, m] of Object.entries(datos)) {
-        if (!m?.programa || !m.pregunta) throw new Error(`motor «${nombre}»: faltan «programa» y «pregunta», que es lo mínimo`)
+        if (!m.programa || !m.pregunta) throw new Error(`motor «${nombre}»: faltan «programa» y «pregunta», que es lo mínimo`)
         const esfuerzo = m.de_serie?.esfuerzo
         if (esfuerzo && m.esfuerzos?.length && !m.esfuerzos.includes(esfuerzo)) throw new Error(`motor «${nombre}»: de_serie.esfuerzo «${esfuerzo}» no está entre sus esfuerzos (${m.esfuerzos.join(', ')})`)
-        for (const linea of [m.pregunta, m.modelos?.orden, m.sesion?.orden, m.entrar]) {
+        for (const linea of [m.entrar, m.salir, m.sesion?.orden, m.modelos?.orden, m.pregunta, m.con_modelo, m.con_esfuerzo]) {
           if (!linea) continue
           try { partir(linea) } catch (e) { throw new Error(`motor «${nombre}»: «${linea}» no se entiende como una orden: ${(e as Error).message}`) }
         }

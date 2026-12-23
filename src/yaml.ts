@@ -3,7 +3,7 @@
 // Convierte un texto en nodos con su línea. Acepta, rechaza y numera igual que
 // go.yaml.in/yaml/v3, para que un archivo propio dé el mismo diagnóstico en las
 // dos versiones. scannerc.go y parserc.go de esa librería, portados sin los
-// comentarios: Copyright (c) 2006-2011 Kirill Simonov, licencia MIT (LICENSE).
+// comentarios: Copyright (c) 2006-2011 Kirill Simonov, licencia MIT.
 // =============================================================================
 
 export interface Nodo {
@@ -13,12 +13,19 @@ export interface Nodo {
   valor: string
   hijos: Nodo[]
   alias?: Nodo
+  // Dónde empieza, y si es un texto entre comillas («|» si va en bloque) o un
+  // grupo entre llaves: lo que hace falta para cambiarlo en su sitio.
+  inicio: number
+  columna: number
+  comilla: Comilla
+  llaves: boolean
 }
+type Comilla = '' | '"' | "'" | '|'
 
 interface Marca { indice: number; linea: number; columna: number }
 type Tipo = 'inicio' | 'fin' | 'version' | 'directiva' | 'documento' | 'fin documento' | 'mapa' | 'lista' | 'fin bloque'
   | '[' | ']' | '{' | '}' | ',' | '-' | 'clave' | 'valor' | 'alias' | 'ancla' | 'etiqueta' | 'texto'
-interface Ficha { tipo: Tipo; desde: Marca; hasta: Marca; valor: string; sufijo: string; plano: boolean }
+interface Ficha { tipo: Tipo; desde: Marca; hasta: Marca; valor: string; sufijo: string; comilla: Comilla }
 interface ClaveSimple { posible: boolean; obligada: boolean; numero: number; marca: Marca }
 
 const fin = '\0'
@@ -99,7 +106,7 @@ class Lector {
   }
 
   private poner(tipo: Tipo, desde = this.marca(), hasta = desde, extra: Partial<Ficha> = {}, lugar = this.fichas.length) {
-    this.fichas.splice(lugar, 0, { tipo, desde, hasta, valor: '', sufijo: '', plano: false, ...extra })
+    this.fichas.splice(lugar, 0, { tipo, desde, hasta, valor: '', sufijo: '', comilla: '', ...extra })
   }
 
   private ponerSigno(tipo: Tipo, largo = 1) {
@@ -406,10 +413,10 @@ class Lector {
     }
     if (recorte !== '-') valor += primero
     if (recorte === '+') valor += resto
-    this.poner('texto', desde, hasta, { valor })
+    this.poner('texto', desde, hasta, { valor, comilla: '|' })
   }
 
-  private entrecomillado(comilla: string) {
+  private entrecomillado(comilla: '"' | "'") {
     const desde = this.marca(), simple = comilla === "'"
     this.avanzar()
     let valor = ''
@@ -433,7 +440,7 @@ class Lector {
       valor += h.saltado ? unir(h.primero, h.resto) : h.blancos
     }
     this.avanzar()
-    this.poner('texto', desde, this.marca(), { valor })
+    this.poner('texto', desde, this.marca(), { valor, comilla })
   }
 
   private escape(desde: Marca) {
@@ -489,7 +496,7 @@ class Lector {
       if (!this.nivel && this.columna < sangria) break
     }
     if (saltado) this.admiteClave = true
-    this.poner('texto', desde, hasta, { valor, plano: true })
+    this.poner('texto', desde, hasta, { valor })
   }
 }
 
@@ -572,18 +579,18 @@ class Analizador {
       return n
     }
     const coleccion = (clase: 'lista' | 'mapa') => anclar(crear(clase, inicio.desde, etiqueta && etiqueta !== '!' ? etiqueta : clase === 'lista' ? '!!seq' : '!!map'))
-    const texto = (valor: string, plano: boolean) => anclar(crear('texto', inicio.desde,
-      etiqueta && etiqueta !== '!' ? etiqueta : !plano ? '!!str' : valor === '<<' ? '!!merge' : resolver(valor).etiqueta, valor))
+    const texto = (valor: string, comilla: Comilla) => anclar(crear('texto', inicio.desde,
+      etiqueta && etiqueta !== '!' ? etiqueta : comilla ? '!!str' : valor === '<<' ? '!!merge' : resolver(valor).etiqueta, valor, undefined, comilla))
     if (sinSangria && ficha.tipo === '-') return this.listaSinSangria(coleccion('lista'))
     if (ficha.tipo === 'texto') {
       fichas.saltar()
-      return texto(ficha.valor, ficha.plano)
+      return texto(ficha.valor, ficha.comilla)
     }
     if (ficha.tipo === '[') return this.listaEnLinea(coleccion('lista'))
     if (ficha.tipo === '{') return this.mapaEnLinea(coleccion('mapa'))
     if (bloque && ficha.tipo === 'lista') return this.lista(coleccion('lista'))
     if (bloque && ficha.tipo === 'mapa') return this.mapa(coleccion('mapa'))
-    if (ancla !== undefined || etiqueta) return texto('', true)
+    if (ancla !== undefined || etiqueta) return texto('', '')
     this.falla('did not find expected node content', ficha, inicio.desde)
   }
 
@@ -646,11 +653,13 @@ class Analizador {
   }
 
   private listaEnLinea(n: Nodo) {
+    n.llaves = true
     const { desde } = this.fichas.saltar()
     for (let primera = true; !this.es(']'); primera = false) {
       if (!primera) this.separador(']', desde)
       if (this.es('clave')) {
         const par = crear('mapa', this.fichas.saltar().desde, '!!map')
+        par.llaves = true
         par.hijos.push(this.es('valor', ',', ']') ? vacio(this.fichas.saltar().hasta) : this.nodo(false))
         par.hijos.push(this.valorEnLinea(']'))
         this.fichas.mirar()
@@ -662,6 +671,7 @@ class Analizador {
   }
 
   private mapaEnLinea(n: Nodo) {
+    n.llaves = true
     const { desde } = this.fichas.saltar()
     for (let primera = true; !this.es('}'); primera = false) {
       if (!primera) this.separador('}', desde)
@@ -676,8 +686,8 @@ class Analizador {
   }
 }
 
-function crear(clase: Nodo['clase'], desde: Marca, etiqueta: string, valor = '', alias?: Nodo): Nodo {
-  return { clase, linea: desde.linea + 1, etiqueta, valor, hijos: [], alias }
+function crear(clase: Nodo['clase'], desde: Marca, etiqueta: string, valor = '', alias?: Nodo, comilla: Comilla = ''): Nodo {
+  return { clase, linea: desde.linea + 1, etiqueta, valor, hijos: [], alias, inicio: desde.indice, columna: desde.columna, comilla, llaves: false }
 }
 
 function vacio(desde: Marca) { return crear('texto', desde, '!!null') }

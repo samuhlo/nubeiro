@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cambiar, leer, prepararHogar, TextoMultilinea, type Cambio } from './configuracion'
-import { estado } from './hogar'
+import { llano } from './buscar'
+import { cambiar, leer, NoSeCambia, prepararHogar, type Cambio } from './configuracion'
+import { leerSiNo } from './decodificar'
+import { configuracion, estado } from './hogar'
 import { argumentos } from './argumentos'
 import { ErrorOpcion } from './error-opcion'
 import { fallo, json } from './plano'
@@ -9,7 +11,7 @@ import { fallo, json } from './plano'
 interface Identidad {
   alumno: string
   nombre_completo?: string
-  etiquetas: Record<string, string>
+  etiquetas?: Record<string, string>
 }
 interface Perfil extends Identidad {
   identidad?: string
@@ -19,23 +21,29 @@ interface Perfil extends Identidad {
   defecto: Record<string, unknown>
 }
 interface Preferencias {
-  recetas_por?: string
-  ver_ordenes?: string
-  mirar_versiones?: string
+  recetas_por: string
+  ver_ordenes: string
+  mirar_versiones?: boolean
   agente?: string
   ia?: Record<string, string>
 }
 export function hogar(temporal = '') {
   const base = leer<Perfil>('perfil')
   const prefs = leer<Preferencias>('preferencias')
-  const nombres = [base.alumno, ...Object.keys(base.identidades ?? {}).sort()]
+  const nombres = [base.alumno, ...Object.keys(base.identidades ?? {}).filter(n => n !== base.alumno).sort()]
   const nombre = temporal || base.identidad || base.alumno
   function perfilDe(id: string) {
     if (!nombres.includes(id)) throw new Error(`no hay ninguna identidad «${id}»; están ${nombres.join(', ')}`)
     const cambios = base.identidades?.[id]
-    return { ...base, ...cambios, etiquetas: { ...base.etiquetas, ...cambios?.etiquetas } }
+    return {
+      ...base, alumno: cambios?.alumno || base.alumno, nombre_completo: cambios?.nombre_completo || base.nombre_completo,
+      etiquetas: { ...base.etiquetas, ...cambios?.etiquetas },
+    }
   }
-  return { base, prefs, nombres, nombre, temporal, perfilDe, perfil: perfilDe(nombre) }
+  let perfil
+  try { perfil = perfilDe(nombre) }
+  catch (e) { throw new Error(`${join(configuracion, 'perfil.yaml')}: ${(e as Error).message}`) }
+  return { base, prefs, nombres, nombre, temporal, perfilDe, perfil }
 }
 
 const valores: Record<string, string[]> = {
@@ -54,31 +62,37 @@ export function opciones(h = hogar()) {
   for (const k of ['alumno', 'nombre_completo'] as const) agregar(k, perfil[k], 'identidad', activa?.[k] ? `identidad ${nombre}` : 'perfil')
   for (const k of Object.keys(perfil.etiquetas)) agregar('etiquetas.' + k, perfil.etiquetas[k], 'etiquetas', Object.hasOwn(activa?.etiquetas ?? {}, k) ? `identidad ${nombre}` : 'perfil')
   for (const k of Object.keys(perfil.patrones ?? {}).sort()) agregar('patrones.' + k, perfil.patrones[k], 'nombres')
-  agregar('region', perfil.region, 'por defecto', base.region == null ? 'serie' : 'perfil')
+  agregar('region', perfil.region, 'por defecto', Object.hasOwn(base.datos, 'region') ? 'perfil' : 'serie')
   function hojas(grupo: Record<string, unknown>, prefijo: string) {
     for (const k of Object.keys(grupo).sort()) {
       const valor = grupo[k]
-      if (valor && typeof valor === 'object' && !Array.isArray(valor)) hojas(valor as Record<string, unknown>, prefijo + k + '.')
+      if (Array.isArray(valor)) continue
+      if (valor && typeof valor === 'object') hojas(valor as Record<string, unknown>, prefijo + k + '.')
       else agregar(prefijo + k, valor, 'por defecto')
     }
   }
   hojas(perfil.defecto ?? {}, 'defecto.')
-  for (const k of ['ver_ordenes', 'recetas_por', 'mirar_versiones'] as const) agregar(k, prefs[k] ?? valores[k][0], 'comportamiento', prefs[k] == null ? 'serie' : 'preferencias', valores[k])
-  for (const k of ['motor', 'modelo', 'esfuerzo']) agregar('ia.' + k, prefs.ia?.[k], 'ia', prefs.ia?.[k] == null ? 'serie' : 'preferencias')
-  agregar('agente', prefs.agente, 'ia', prefs.agente == null ? 'serie' : 'preferencias')
+  const origen = (datos: unknown, k: string) => datos && typeof datos === 'object' && Object.hasOwn(datos, k) ? 'preferencias' : 'serie'
+  for (const k of ['ver_ordenes', 'recetas_por', 'mirar_versiones'] as const) {
+    agregar(k, k === 'mirar_versiones' ? prefs[k] === false ? 'no' : 'sí' : prefs[k], 'comportamiento', origen(prefs.datos, k), valores[k])
+  }
+  for (const k of ['motor', 'modelo', 'esfuerzo']) agregar('ia.' + k, prefs.ia?.[k], 'ia', origen(prefs.datos.ia, k))
+  agregar('agente', prefs.agente, 'ia', origen(prefs.datos, 'agente'))
   return lista
 }
 
+const apartados = ['identidad', 'etiquetas', 'nombres', 'por defecto', 'comportamiento', 'ia']
+const rellenar = (texto: string, ancho: number) => texto + ' '.repeat(Math.max(0, ancho - Bun.stringWidth(texto)))
+
 function mostrar(lista: Opcion[], enJSON: boolean, todas: boolean) {
   if (enJSON) return lista.forEach(json)
-  const ancho = Math.max(...lista.map(o => o.clave.length))
-  const largo = Math.max(...lista.map(o => (o.dato || '""').length))
+  const dato = (o: Opcion) => o.dato || '""'
+  const ancho = (textos: string[]) => Math.max(...textos.map(t => Bun.stringWidth(t)))
+  const claves = ancho(lista.map(o => o.clave)), datos = ancho(lista.map(dato))
   if (todas) console.log('nubeiro · opciones')
-  let grupo = ''
-  for (const o of lista) {
-    if (todas && grupo !== o.apartado) console.log('// ' + o.apartado)
-    grupo = o.apartado
-    console.log(`[ok]   ${o.clave.padEnd(ancho)}   ${(o.dato || '""').padEnd(largo)}   [${o.origen}]`)
+  for (const apartado of todas ? apartados : [lista[0].apartado]) {
+    if (todas) console.log('// ' + apartado)
+    for (const o of lista) if (o.apartado === apartado) console.log(`[ok]   ${rellenar(o.clave, claves)}   ${rellenar(dato(o), datos)}   [${o.origen}]`)
   }
   if (todas) console.log('cambia una: nubeiro opciones <clave> <dato>')
 }
@@ -115,6 +129,10 @@ export async function ordenOpciones(args: string[], temporal = '') {
   }
 }
 
+function noSeCambia(e: unknown, clave: string, dato = '') {
+  return e instanceof NoSeCambia ? new ErrorOpcion('OPCION_NO_VALE', e.message, `opción: ${clave} · dato: ${dato}`) : e
+}
+
 export async function aplicarOpcion(clave: string, pedido?: string, quitar = false, nuevo = '', h = hogar()) {
   const lista = opciones(h)
   const renombrar = !!nuevo, consulta = !quitar && !renombrar && pedido === undefined
@@ -125,6 +143,7 @@ export async function aplicarOpcion(clave: string, pedido?: string, quitar = fal
   function desconocida(): never {
     throw new ErrorOpcion('OPCION_DESCONOCIDA', 'no hay ninguna opción con ese nombre; mira «nubeiro opciones»', `opción: ${clave}`)
   }
+  if (renombrar && !/^(etiquetas|patrones)\./.test(clave)) return error('solo cambian de nombre las etiquetas y los patrones')
   if (!actual && (clave.startsWith('defecto.') || ['defecto', 'etiquetas', 'patrones'].includes(clave))) {
     const hijas = lista.filter(o => o.clave.startsWith(clave + '.')).map(o => o.clave)
     if (hijas.length) return error(`es un grupo: di cuál de sus claves (${hijas.join(', ')})`)
@@ -139,21 +158,23 @@ export async function aplicarOpcion(clave: string, pedido?: string, quitar = fal
   const archivo = actual?.apartado === 'comportamiento' || actual?.apartado === 'ia' ? 'preferencias' : 'perfil'
   if (quitar) {
     if (clave === 'alumno' || clave === 'identidad') return error('no se puede quitar')
-    cambiar(archivo, [{ ruta }])
+    try { cambiar(archivo, [{ ruta }]) }
+    catch (e) { throw noSeCambia(e, clave) }
     return actual ?? { clave, dato: '', origen: '', apartado: '' }
   }
   if (renombrar) {
-    if (!dinamica) return error('solo cambian de nombre las etiquetas y los patrones')
     if (!actual) return desconocida()
     if (!nuevo.trim() || /[\n\r]/.test(nuevo)) return error('di el nombre nuevo')
     if (lista.some(o => o.clave === `${grupo}.${nuevo}`)) return error(`ya hay «${grupo}.${nuevo}»`)
-    cambiar(archivo, [{ ruta, nuevo }])
+    try { cambiar(archivo, [{ ruta, nuevo }]) }
+    catch (e) { throw noSeCambia(e, clave, nuevo) }
     return { ...actual, clave: `${grupo}.${nuevo}` }
   }
   let dato = pedido ?? ''
   if (clave === 'recetas_por' && pedido === 'modulo') dato = 'módulo'
-  if (clave === 'ver_ordenes' && pedido === 'a peticion') dato = 'a petición'
-  if (clave === 'mirar_versiones' && pedido === 'si') dato = 'sí'
+  if (clave === 'ver_ordenes') dato = { 'a peticion': 'a petición', siempre: 'siempre' }[llano(dato)] ?? dato
+  if (clave === 'mirar_versiones') dato = { true: 'sí', false: 'no' }[String(leerSiNo(dato))] ?? dato
+  if (clave === 'identidad') dato ||= h.base.alumno
   if (clave === 'identidad' && !h.nombres.includes(dato)) return error(`no hay ninguna identidad «${dato}»; están ${h.nombres.join(', ')}`)
   if (actual?.vale && !actual.vale.includes(dato)) return error('vale «' + actual.vale.slice(0, -1).join('», «') + '» o «' + actual.vale.at(-1) + '»')
   if (clave === 'alumno') {
@@ -163,19 +184,16 @@ export async function aplicarOpcion(clave: string, pedido?: string, quitar = fal
   if (clave === 'region' && !/^[a-z0-9-]+$/.test(dato)) return error('una región se escribe como us-east-1')
   if (grupo === 'patrones' && !dato.trim()) return error('un patrón no puede quedar vacío')
   if (grupo === 'patrones' && dato.split('{').length !== dato.split('}').length) return error('hay una llave sin cerrar')
-  const numero = grupo === 'defecto' && actual && /^\d+$/.test(actual.dato)
-  if (numero && !Number.isFinite(Number(dato))) return error('aquí va un número')
+  const antes = grupo === 'defecto' && partes.reduce<any>((d, k) => d?.[k], h.base.defecto)
+  if (typeof antes === 'number' && !/^[-+]?((\d+\.?\d*|\.\d+)(e[-+]?\d+)?|inf|infinity|nan)$/i.test(dato)) return error('aquí va un número')
   try {
     if (grupo === 'ia') {
       const { elegir } = await import('./motores')
       const cambios = await elegir(partes[0], dato, h.prefs.ia)
       if (!cambios) return
       cambiar(archivo, cambios)
-    } else cambiar(archivo, [{ ruta, dato: clave === 'identidad' && dato === h.base.alumno ? undefined : numero ? Number(dato) : dato }])
-  } catch (e) {
-    if (e instanceof TextoMultilinea) return error(e.message)
-    throw e
-  }
+    } else cambiar(archivo, [{ ruta, dato: clave === 'identidad' && dato === h.base.alumno ? undefined : dato }])
+  } catch (e) { throw noSeCambia(e, clave, dato) }
   const resultado = opciones().find(o => o.clave === clave)
   if (!resultado) return error('no se pudo leer el cambio')
   return resultado
@@ -196,14 +214,14 @@ export function identidad(entrada: string[]) {
   }
   if (!args.length) {
     if (!enJSON) console.log('nubeiro · identidades')
-    const ancho = Math.max(...h.nombres.map(n => n.length))
+    const ancho = Math.max(...h.nombres.map(n => Bun.stringWidth(n)))
     for (const nombre of h.nombres) {
       const p = h.perfilDe(nombre)
       if (enJSON) {
         const etiquetas = Object.entries(p.etiquetas).sort()
         json({ nombre, en_uso: nombre === h.nombre || undefined, alumno: p.alumno, nombre_completo: p.nombre_completo || undefined, etiquetas: etiquetas.length ? Object.fromEntries(etiquetas) : undefined })
       }
-      else console.log(`${nombre === h.nombre ? '▸' : ' '} ${nombre.padEnd(ancho)}   ${detalle(nombre)}`)
+      else console.log(`${nombre === h.nombre ? '▸' : ' '} ${rellenar(nombre, ancho)}   ${detalle(nombre)}`)
     }
     if (!enJSON && h.nombres.length === 1) console.log('guarda otra: nubeiro identidad guardar <nombre> --alumno <sufijo>')
     return
@@ -225,7 +243,11 @@ export function identidad(entrada: string[]) {
     if (completo) cambios.push({ ruta: [...ruta, 'nombre_completo'], dato: completo })
     for (const [clave, valor] of etiquetas) cambios.push({ ruta: [...ruta, 'etiquetas', clave], dato: valor })
     if (!cambios.length) return invalida('di qué cambia en ella: --alumno, --nombre-completo o --etiqueta clave=valor')
-    cambiar('perfil', cambios)
+    try { cambiar('perfil', cambios) }
+    catch (e) {
+      if (e instanceof NoSeCambia) return invalida(e.message)
+      throw e
+    }
   } else if (args[0] === 'quitar' && args.length === 2) {
     if (nombre === h.base.alumno) return invalida('es la de base, la escrita arriba en perfil.yaml: no se quita')
     if (!h.nombres.includes(nombre)) return desconocida()
@@ -237,7 +259,11 @@ export function identidad(entrada: string[]) {
       if (encargo.identidad === nombre) return fallo('IDENTIDAD_EN_USO', `la usa el encargo abierto «${id}»; ciérralo antes: nubeiro encargo cerrar`, dato, 1)
     }
     if (h.nombre === nombre) return fallo('IDENTIDAD_EN_USO', `está en uso; cambia antes a otra: nubeiro identidad ${h.base.alumno}`, dato, 1)
-    cambiar('perfil', [{ ruta: ['identidades', nombre] }])
+    try { cambiar('perfil', [{ ruta: Object.keys(h.base.identidades ?? {}).length === 1 ? ['identidades'] : ['identidades', nombre] }]) }
+    catch (e) {
+      if (e instanceof NoSeCambia) return invalida(e.message)
+      throw e
+    }
     return console.log(`[ok]   identidad   ${nombre} · quitada`)
   } else if (args.length === 1) {
     if (!h.nombres.includes(nombre)) return desconocida()
