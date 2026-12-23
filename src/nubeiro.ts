@@ -133,6 +133,12 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     await conFallos(() => encargo(args))
     break
   }
+  case 'simulacros': case 'simulacro': case 'llega': {
+    const { conFallos } = await import('./receta')
+    const { listarSimulacros, simulacro, llega } = await import('./practicas')
+    await conFallos(async () => orden === 'simulacros' ? listarSimulacros(args) : orden === 'llega' ? llega(args, temporal) : simulacro(args, temporal))
+    break
+  }
   case 'coste': {
     const { conFallos, ordenCoste } = await import('./receta')
     await conFallos(() => ordenCoste(args, temporal))

@@ -248,7 +248,7 @@ function conVariantes(r: Receta): Receta {
 }
 
 interface Lista { lista: string; orden: string }
-interface Simulacro { simulacro: string; titulo: string; enunciado: string; receta: string; variante?: string; valores?: Record<string, unknown> }
+interface Simulacro { simulacro: string; titulo: string; origen?: string; tiempo?: string; enunciado: string; receta: string; variante?: string; valores?: Record<string, unknown> }
 interface TramoTarifa { gb?: number; precio?: number }
 export interface Tarifa {
   tarifa: string
