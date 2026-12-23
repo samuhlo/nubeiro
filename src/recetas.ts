@@ -1,6 +1,7 @@
 import { comparar, grupo, listaDeSerie, nombreProveedor, programa, resumen, serviciosNube, type Receta } from './catalogo'
 import { coincide } from './buscar'
 import { leer } from './configuracion'
+import { pestanas } from './pestanas'
 
 export const contexto = Bun.which(programa)
   ? 'sin conectar'
@@ -118,7 +119,7 @@ export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprob
   })
   const cabecera = [
     `  nubeiro   ${comprobar ? 'comprobar       ' : 'recetas         '}${seleccion.aviso || contexto}`,
-    '  recetas acciones calculadora explorar comprobar ejecuciones contexto opciones sistema',
+    pestanas(comprobar ? 'comprobar' : 'recetas', columnas, alto > 0),
     '', (comprobar ? '  // 009  COMPROBAR · elige la receta' : '  // 002  RECETAS') + ' · por ' + seleccion.por,
     seleccion.buscando || seleccion.filtro ? '  buscar: ' + seleccion.filtro : '',
   ]
@@ -131,21 +132,31 @@ export function pantallaRecetas(cursor: number, columnas = 80, alto = 0, comprob
   return (alto ? lineas.map(l => cortar(l, columnas)) : lineas).join('\n')
 }
 
-export function conFicha(lista: string[], foco: number, columnas: number, espacio: number, contenido: (n: number) => string[]) {
+// La lista con la ficha de lo señalado al lado; debajo y corta si no hay ancho.
+// «reserva» son líneas que cede solo la lista (el aviso del final).
+export function conFicha(lista: string[], foco: number, columnas: number, espacio: number, contenido: (n: number) => string[], reserva = 0) {
   if (columnas < 70) {
-    const detalle = contenido(Math.max(20, columnas - 4))
-    const limite = Math.min(6, Math.floor(espacio / 2), detalle.length)
-    return [...ventana(lista, foco, Math.max(3, espacio - limite - 1)), '',
-      ...detalle.slice(0, limite).map(l => '  ' + l)]
-  } else {
-    const izquierda = Math.min(columnas - 37, Math.max(...lista.map(ancho)) + 2)
-    const visibles = ventana(lista, foco, Math.max(3, espacio))
-    const detalle = contenido(columnas - izquierda - 3)
-    const filas = Math.min(espacio, Math.max(visibles.length, detalle.length))
-    return Array.from({ length: filas }, (_, i) => {
-      const titulo = cortar(visibles[i] ?? '', izquierda - 1)
-      const linea = i === filas - 1 && detalle.length > filas ? '…' : detalle[i] ?? ''
-      return `${rellenar(titulo, izquierda)}│  ${linea}`.trimEnd()
-    })
+    let detalle = contenido(Math.max(20, columnas - 4))
+    if (Number.isFinite(espacio) && detalle.length > 6) detalle = [...detalle.slice(0, 5), '  …']
+    const visibles = ventana(lista, foco, Math.max(6, espacio - detalle.length - 1 - reserva))
+    return detalle.length ? [...visibles, '', ...detalle.map(l => '  ' + l)] : visibles
   }
+  const izquierda = Math.min(columnas - 37, Math.max(...lista.map(ancho)) + 2), alto = Math.max(6, espacio)
+  const visibles = ventana(lista, foco, Math.max(6, espacio - reserva))
+  let detalle = contenido(columnas - izquierda - 3)
+  if (detalle.length > alto) detalle = [...detalle.slice(0, alto - 1), '…']
+  return Array.from({ length: Math.max(visibles.length, detalle.length) }, (_, i) =>
+    `${rellenar(cortar(visibles[i] ?? '', izquierda - 1), izquierda)}│  ${detalle[i] ?? ''}`.trimEnd())
+}
+
+// Las teclas del pie, en más de una línea si no caben.
+export function pie(teclas: string, columnas = Infinity) {
+  const lineas = ['']
+  for (const t of teclas.split(' · ')) {
+    const actual = lineas.at(-1)!
+    if (!actual) lineas[lineas.length - 1] = t
+    else if (5 + ancho(actual) + ancho(t) > columnas) lineas.push(t)
+    else lineas[lineas.length - 1] = `${actual} · ${t}`
+  }
+  return lineas.map(l => '  ' + l).join('\n')
 }

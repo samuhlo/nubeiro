@@ -4,10 +4,11 @@ import version from '../VERSION' with { type: 'text' }
 import menu from './menu.json'
 import { userInfo } from 'node:os'
 import { calculos, piezas, programa, recetasDeSerie, serviciosNube } from './catalogo'
+import { nombres } from './pestanas'
 import { contexto, cortar, partir, rellenar, ventana } from './recetas'
 
 export const entradas = menu
-export const vistas = ['inicio', ...menu.map(e => e.vista), 'ayuda']
+export const vistas = ['inicio', ...nombres, 'ayuda']
 const fotogramas = marca.trimEnd().split(/^t=[\d.]+\n/m).slice(1).map(s => s.split('\n').slice(0, 6))
 const recetas = recetasDeSerie()
 const modulos = [...new Set(recetas.map(r => r.modulo))].sort()

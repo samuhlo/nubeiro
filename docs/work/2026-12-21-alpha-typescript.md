@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T09m, la vista 011 de solo lectura; con ella se cierra T09 y sigue T13. De `internal/archivo` quedan las escrituras: variantes en T13, tarifas en T14 y copiar recetas en T25. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: T13, preparar una receta: valores y orígenes, hojas, variantes, patrones y regiones, y con ello `enter` en las vistas 002 y 011. En T08, contrastar pantalla a pantalla con Go inicio, recetas, opciones y contexto en terminal estrecha, como hace `acciones.test.ts`: el inicio a 56 columnas ya se sabe que difiere. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -55,9 +55,9 @@ Siguiente: T09m, la vista 011 de solo lectura; con ella se cierra T09 y sigue T1
 - [x] T09j · Órdenes del proveedor propio — 20 proveedores propios contrastados con Go en cuatro entradas; 15 protecciones anuladas una a una y todas detectadas; suite de paridad, tipos y scripts/check.sh correctos
 - [x] T09k · Leer YAML y JMESPath con las reglas de Go — 8.791 archivos rotos y 48.386 expresiones al azar contrastados con Go; los 169 archivos de serie dan los mismos datos con los dos lectores; suite de paridad y tipos correctos
 - [x] T10e · Configuración con erratas — 583 pruebas de paridad, tipos y scripts/check.sh correctos; 459 lecturas de archivos con erratas y 15.000 cambios de opciones al azar sin diferencias con Go
-- [x] T09l · Siembra y espera propias del emulador — 594 pruebas de paridad, tipos y scripts/check.sh correctos; seis protecciones anuladas una a una y todas detectadas
-- [ ] T09m · Vista 011 — servicios, sus acciones y la ficha de cada pieza en pantalla, sin ejecutar; ahora sale vacía. Pedidos: P2. Blocked by: T09l.
-- [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
+- [x] T09l · Siembra y espera propias del emulador — 594 pruebas de paridad, tipos y scripts/check.sh correctos; cinco protecciones detectadas al anularlas; la sexta (programa de la siembra) es redundante con la revisión de «programas»
+- [x] T09m · Vista 011 — pantallas idénticas a Go tras cada tecla en cuatro tamaños; suite de paridad, tipos y scripts/check.sh correctos
+- [x] T09 · Catálogo completo — cerrada con T09a–T09m; las escrituras van con quien las usa: variantes en T13, tarifas en T14, copiar recetas en T25
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
 - [x] T10c · Selección por orden y sintaxis de opciones e identidad — 85 pruebas de paridad, incluidas 16 combinaciones adicionales y cuatro consultas sobre el mismo perfil sin persistir la selección. Pedidos: P2.

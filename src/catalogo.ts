@@ -95,7 +95,7 @@ interface Cabecera {
   programas?: string[]
   patrones?: Record<string, string>
   etiquetas?: Record<string, string>
-  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
+  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
   pasos: Paso[]
   comprobaciones?: { titulo: string; cuando?: string | string[]; pista?: string; variante?: string; region?: string; contiene?: string; extrae?: string; con?: Record<string, string>; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
 }

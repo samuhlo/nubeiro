@@ -47,6 +47,9 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
       const vista = new VistaContextos()
       await vista.cargar()
       contenido = vista.pintar()
+    } else if (nombre === 'acciones') {
+      const { VistaAcciones } = await import('./vista-acciones')
+      contenido = new VistaAcciones().pintar(80, 0)
     } else contenido = pintar(nombre, primero(nombre), 80, 0)
     console.log(contenido + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
   } else {

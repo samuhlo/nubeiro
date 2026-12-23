@@ -257,8 +257,8 @@ export class VistaContextos {
     return true
   }
 
-  pintar() {
-    if (this.modo === 'nuevo') return cabecera('contexto', '001  CONTEXTO · nuevo', this.linea) + `  nombre del contexto (será también el del perfil de aws cli)\n\n  ▸ ${this.nombre}▏\n\n  enter seguir · esc volver`
+  pintar(columnas = 80, alto = 0) {
+    if (this.modo === 'nuevo') return cabecera('contexto', '001  CONTEXTO · nuevo', this.linea, { dentro: true }) + `  nombre del contexto (será también el del perfil de aws cli)\n\n  ▸ ${this.nombre}▏\n\n  enter seguir · esc volver`
     const lineas: string[] = []
     if (this.modo) {
       const accion = this.accion ?? (this.sso ? 'iniciar sesión' : 'pegar credenciales')
@@ -281,7 +281,7 @@ export class VistaContextos {
         }
         lineas.push('', `  enter seguir · ${this.sso || this.accion ? '' : 'r pegar otra vez · '}v ver órdenes · q salir`)
       }
-      return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, this.linea) + lineas.join('\n')
+      return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, this.linea, { dentro: true }) + lineas.join('\n')
     }
     if (this.ocupado) lineas.push('  mirando los contextos…')
     else if (this.error) lineas.push('  ✗ ' + this.error)
@@ -296,6 +296,6 @@ export class VistaContextos {
     const f = this.filas[this.cursor]
     const acciones = f?.emulador ? 'a arrancar · x parar' : 'p pegar credenciales · ' + (f?.temporal ? 'd quitar' : 's iniciar sso')
     lineas.push(this.aviso ? '  ' + this.aviso : '', `  enter usar · ${acciones} · n nuevo · v ver órdenes · esc inicio · q salir`)
-    return cabecera('contexto', undefined, this.linea) + lineas.join('\n')
+    return cabecera('contexto', undefined, this.linea, { columnas, alto }) + lineas.join('\n')
   }
 }
