@@ -1,7 +1,7 @@
 import { compilar } from './jmespath'
 import { normalize } from 'node:path'
 import { completa, esReceta, fichero, nombreDe, rutaDe } from './adjuntos'
-import { buscarPieza, fuentes, listas, nombreProveedor, origenVariante, programa, recursos, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
+import { buscarPieza, buscarRecurso, fuentes, listas, local, nombreProveedor, origenVariante, programa, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
 
 import { clavesDe, lineaDe } from './decodificar'
 import { laxa, leerMarca, leerMarcas } from './marcas'
@@ -10,8 +10,7 @@ export interface Aviso { ruta: string; linea: number; razon: string; leve?: bool
 const tipos = ['texto', 'cidr', 'numero', 'si_no', 'eleccion', 'recurso', 'lista', 'region', 'tamaño', 'carpeta']
 const lista = <T>(dato: T | T[] | undefined): T[] => Array.isArray(dato) ? dato : dato == null || dato === '' ? [] : [dato]
 const claves = (mapa?: object) => Object.keys(mapa ?? {})
-const local = (ref: string, carpeta: string) => String(ref).replace(new RegExp(`^${nombreProveedor}/`), '').replace(new RegExp(`^${carpeta}/`), '')
-const recurso = (ref: string) => recursos.some(r => r.recurso === local(ref, 'recursos'))
+const recurso = (ref: string) => !!buscarRecurso(ref)
 
 export function expresionValida(x: string) {
   try { compilar(x); return true } catch { return false }

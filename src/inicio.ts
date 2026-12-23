@@ -9,9 +9,10 @@ import teclas from './teclas.txt' with { type: 'text' }
 import version from '../VERSION' with { type: 'text' }
 import menu from './menu.json'
 import { serviciosPieza } from './buscar'
-import { calculos, piezas, programa, recetasDeSerie, serviciosNube, tarifas, todas, esCalculo } from './catalogo'
+import { buscarPieza, calculos, piezas, programa, recetasDeSerie, serviciosNube, tarifas, todas, esCalculo } from './catalogo'
 import { cuentaCorta, si } from './contextos'
 import { ancho, cabecera, conFicha, cortar, partir, pie, rellenar } from './dibujo'
+import { cuando, hechos, leerEjecuciones, type Ejecucion } from './ejecucion'
 import { contextoActual, lineaActual } from './linea'
 import { hogar } from './opciones'
 import { mover, type Tecla, type Vista } from './pantalla'
@@ -34,9 +35,26 @@ const recetas = recetasDeSerie(), modulos = recetas.map(r => r.modulo || 'sin m�
 const deLasPiezas = piezas.flatMap(serviciosPieza)
 const comprobables = todas.filter(r => !esCalculo(r) && r.comprobaciones?.length).length
 
-// Cómo está ahora cada entrada, y su ficha. Lo hecho y la versión nueva aún no
-// salen: van con el historial y con la actualización.
-function estados() {
+const sigue = (e: Ejecucion) => ['a medias', 'en marcha'].includes(e.estado)
+
+// Lo último que se hizo, para acordarse: cada receta y cada acción una vez.
+function loHecho(ejs: Ejecucion[]) {
+  const pares = (clave: string, valores: string[]): Pares => valores.slice(0, 3).map((v, i) => [i ? '' : clave, v])
+  const distintas = ejs.filter((e, i) => ejs.findIndex(x => x.receta === e.receta) === i), medias = ejs.filter(sigue)
+  const ultimas = (accion: boolean) => pares('lo último', distintas.filter(e => !!buscarPieza(e.receta) === accion).map(e => `${e.titulo} · ${cuando(e.inicio)}`))
+  return {
+    estado: medias.length ? `${medias.length} a medias` : ejs.length ? contar(ejs.length, 'hecha', 'hechas') : 'ninguna',
+    recetas: ultimas(false), acciones: ultimas(true),
+    ejecuciones: [
+      ...pares('a medias', medias.map(e => `${e.numero} ${e.titulo} · ${hechos(e)} de ${e.pasos.length}`)),
+      ...pares('últimas', ejs.length ? ejs.map(e => `${e.numero} ${e.titulo} · ${cuando(e.inicio)} · ${e.estado}`) : ['todavía ninguna']),
+    ],
+  }
+}
+
+// Cómo está ahora cada entrada, y su ficha. La versión nueva aún no sale: va con
+// la actualización.
+function estados(hecho: ReturnType<typeof loHecho>) {
   const actual = contextoActual(), falta = !Bun.which(programa)
   let opciones = 'no se leen', deOpciones: Pares = []
   try { [opciones, deOpciones] = resumirOpciones() } catch { /* lo dice la línea de contexto */ }
@@ -44,15 +62,15 @@ function estados() {
     recetas: `${recetas.length} · ${contar(recetas.reduce((n, r) => n + r.variantes.length, 0), 'variante')}`,
     acciones: `${piezas.length} · ${contar(new Set(deLasPiezas).size, 'servicio')}`,
     calculadora: calculos.map(r => r.receta.replace(/^coste-/, '')).sort().join(' · '),
-    explorar: actual?.c.region || 'sin conectar', comprobar: contar(comprobables, 'receta'), ejecuciones: 'ninguna',
+    explorar: actual?.c.region || 'sin conectar', comprobar: contar(comprobables, 'receta'), ejecuciones: hecho.estado,
     contexto: actual ? `${actual.c.nombre} · ${actual.s.estado.split(' · ')[0]}` : 'sin contextos', opciones, sistema: falta ? `falta ${programa} cli` : 'listo',
   }
   const fichas: Record<string, Pares> = {
-    recetas: [['módulos', cuentas([...new Set(modulos)].sort(), modulos)], ['servicios', cuentas(titulos, recetas.flatMap(r => r.servicios))]],
-    acciones: [['servicios', cuentas(titulos, deLasPiezas)]],
+    recetas: [...hecho.recetas, ['módulos', cuentas([...new Set(modulos)].sort(), modulos)], ['servicios', cuentas(titulos, recetas.flatMap(r => r.servicios))]],
+    acciones: [...hecho.acciones, ['servicios', cuentas(titulos, deLasPiezas)]],
     calculadora: [['cálculos', calculos.map(r => r.titulo).join(' · ')], ['tarifas', tarifas.map(t => `${t.tarifa} · del ${t.fecha ?? ''}`).join(' · ')]],
     comprobar: [['se pueden', `${contar(comprobables, 'receta')}, y cualquier ejecución`]],
-    ejecuciones: [['últimas', 'todavía ninguna']], opciones: deOpciones,
+    ejecuciones: hecho.ejecuciones, opciones: deOpciones,
     sistema: [['aws cli', falta ? 'falta: entra y pulsa i para instalarlo' : 'instalado'], ['nubeiro', version.trim()]],
   }
   if (actual) {
@@ -80,6 +98,7 @@ export class VistaInicio implements Vista {
   private cursor = 0
   private desde = Date.now()
   private abre: boolean
+  private hecho = loHecho(leerEjecuciones())
 
   constructor(animar = false) {
     this.abre = animar && !VistaInicio.abierto && !process.env.NO_COLOR && process.env.TERM !== 'dumb'
@@ -98,7 +117,7 @@ export class VistaInicio implements Vista {
   }
 
   pintar(columnas: number, alto: number) {
-    const grande = !alto || alto >= 30, { estado, fichas, falta } = estados(), linea = lineaActual() || 'mirando el contexto…'
+    const grande = !alto || alto >= 30, { estado, fichas, falta } = estados(this.hecho), linea = lineaActual() || 'mirando el contexto…'
     const aviso = falta ? `falta ${programa} cli · s para instalarlo` : ''
     const fase = this.abre ? Math.min(1, (Date.now() - this.desde) / 1000 / segundosDelLogo) : 1
     this.abre &&= fase < 1

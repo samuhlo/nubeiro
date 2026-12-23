@@ -1,0 +1,295 @@
+// =============================================================================
+// [UI] 005 Y 006 · EJECUCIÓN
+// La ejecución corre aparte y la vista pinta por dónde va. Un fallo, una pausa o
+// un paso a mano la paran y ofrecen cómo seguir; al terminar, lo creado.
+// =============================================================================
+
+import { join } from 'node:path'
+import { buscarRecurso, nubePropia, type Paso } from './catalogo'
+import { ancho, cabecera, partir, pie, pintarFilas, rellenar } from './dibujo'
+import { carpetaDe, hechos, saltarPaso, terminado, type Ejecucion } from './ejecucion'
+import { ErrorPaso, Parada, Pausa, type Evento } from './motor'
+import { hogar } from './opciones'
+import { duracion } from './orden'
+import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
+import type { PasoPlan } from './plan'
+import type { Abierta } from './vista-receta'
+
+const giro = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+const verSiempre = () => hogar().prefs.ver_ordenes === 'siempre'
+const tiempo = (ms: number) => ms < 60_000 ? `${Math.floor(ms / 1000)} s` : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min` : duracion(ms)
+
+// -----------------------------------------------------------------------------
+// 005 · EJECUTANDO
+// -----------------------------------------------------------------------------
+
+// Lo que la vista apunta de un paso. Cómo ha quedado lo dice la ejecución.
+interface Marcha { texto: string; dicho: string[]; ordenes: string[]; inicio?: number; fin?: number }
+
+export class VistaEjecutando implements Vista {
+  readonly nombre = 'receta'
+  private pantalla?: Pantalla
+  private marchas: Map<string, Marcha>
+  private corre = ''                    // el paso que se está haciendo
+  private termino = false
+  private parar = false
+  private error?: Error
+  private todas = verSiempre()
+  private explica = false
+  private entero = false                // la orden y el error enteros del fallo
+  private cursor = 0
+  private inicio = Date.now()
+
+  constructor(private r: Abierta, private ej: Ejecucion, private plan: PasoPlan[]) {
+    this.marchas = new Map(ej.pasos.map(p => [p.id, { texto: p.estado === 'saltado' ? 'no se hace' : '', dicho: [], ordenes: p.tramos.flatMap(t => t.ordenes) }]))
+  }
+
+  get animando() { return !this.termino }
+  get pausable() { return !this.termino }
+
+  cargar(pantalla: Pantalla) {
+    this.pantalla = pantalla
+    this.arrancar()
+  }
+
+  // Si la terminal se cierra, la ejecución se para como con una pausa.
+  cerrar() { this.parar = true }
+
+  arrancar() {
+    this.error = undefined
+    this.termino = this.parar = false
+    void this.r.ejecutar(this.ej, { avisar: e => this.evento(e), pausa: () => this.parar }).then(
+      () => this.pantalla?.cambiar(this, new VistaHecho(this.r, this.ej, this.plan, Date.now() - this.inicio)),
+      e => { this.error = e },
+    ).finally(() => {
+      this.termino = true
+      this.pantalla?.repintar()
+    })
+  }
+
+  private marcha(paso: string) {
+    if (!this.marchas.has(paso)) this.marchas.set(paso, { texto: '', dicho: [], ordenes: [] })
+    return this.marchas.get(paso)!
+  }
+
+  private evento({ tipo, paso, texto = '', orden = '' }: Evento) {
+    const m = this.marcha(paso)
+    switch (tipo) {
+      case 'empieza':
+        this.corre = paso
+        m.inicio = Date.now()
+        m.fin = undefined
+        return
+      case 'orden': m.ordenes.push(orden); return
+      case 'esperando': m.texto = texto || 'esperando'; return
+      // Lo que dice una orden lanzada dentro de una máquina trae varias líneas.
+      case 'hecho': [m.texto, ...m.dicho] = texto.replace(/\n+$/, '').split('\n'); break
+      case 'reutilizado':
+        m.texto = (texto && texto + ' · ') + 'ya existe · se reutiliza'
+        m.dicho = []
+        break
+      case 'saltado': m.texto = 'no se hace'; break
+      case 'a mano': m.texto = 'a mano'; break
+      case 'fallado': m.texto = texto
+    }
+    m.fin = Date.now()
+  }
+
+  private get fallo() { return this.error instanceof ErrorPaso ? this.error : undefined }
+
+  private opciones() {
+    const cambia = this.fallo?.fallo.arreglo?.cambia
+    return [
+      ...cambia ? [{ texto: `cambiar ${this.r.form.valor(cambia)?.titulo ?? cambia} y reintentar`, tecla: 't' }] : [],
+      { texto: 'reintentar igual', tecla: 'r' }, { texto: 'saltar este paso', tecla: 's' }, { texto: 'ver la orden y el error entero', tecla: 'v' },
+      { texto: 'guardar y salir', tecla: 'q' }, { texto: 'deshacer lo creado', tecla: 'd' },
+    ]
+  }
+
+  tecla(t: Tecla): Respuesta | undefined {
+    if (!this.termino) return this.enMarcha(t)
+    const { fallo } = this
+    if (fallo) {
+      const movido = mover(this.cursor, this.opciones().length, t)
+      if (movido !== undefined) { this.cursor = movido; return }
+    }
+    const tecla = t.name === 'return' && fallo ? this.opciones()[this.cursor].tecla : t.shift ? '' : t.name
+    if (['q', 'escape'].includes(tecla)) return { salir: true }
+    // Un fallo que no es de ningún paso no se arregla desde aquí.
+    if (!fallo && !(this.error instanceof Pausa || this.error instanceof Parada)) return
+    const cambia = fallo?.fallo.arreglo?.cambia
+    switch (tecla) {
+      case 't': return cambia ? { abrir: new VistaCorregir(this.r, cambia, this) } : undefined
+      case 'r': case 'x': return this.arrancar() as undefined
+      case 's':
+        if (!fallo) return
+        try { saltarPaso(this.ej, fallo.paso) } catch (e) { return { aviso: (e as Error).message } }
+        this.marcha(fallo.paso).texto = 'saltado'
+        return this.arrancar() as undefined
+      case 'v': this.entero = !this.entero; return
+      case 'd': return { aviso: 'deshacer aún no está en esta versión en TypeScript; lo creado se queda como está' }
+    }
+  }
+
+  private enMarcha(t: Tecla): Respuesta | undefined {
+    if (t.ctrl) {
+      this.parar = true
+      return { aviso: 'se para al acabar lo que está haciendo; no se corta ninguna orden' }
+    }
+    if (t.name === 'v') this.todas = !this.todas
+    if (t.sequence === '?') this.explica = !this.explica
+  }
+
+  pintar(columnas: number, alto: number) {
+    const { ej, plan, error } = this, { numero } = ej, titulo = `005  EJECUTANDO · ${this.r.form.receta.titulo} · ejecución ${numero}`
+    return cabecera('receta', titulo, { linea: this.r.linea, columnas, alto, dentro: true }) + this.pasos().join('\n') + '\n\n' + (
+      error instanceof ErrorPaso ? this.pintarFallo(error)
+        : error instanceof Parada && error.manual ? this.pintarParada(error)
+          : error instanceof Pausa || error instanceof Parada ? `  pausada · ejecución ${numero} guardada · x sigue · d deshacer · q salir`
+            : error ? '  ✗ ' + error.message
+              : pie(`${this.hechos()} de ${plan.length} · si algo falla no se borra nada · v ver órdenes · ? explica · ctrl+c pausa`, alto ? columnas : Infinity))
+  }
+
+  private hechos() { return this.plan.filter(p => p.id !== this.corre && terminado(this.estado(p.id))).length }
+  // Si falla un tramo, en la ejecución su paso sigue pendiente.
+  private estado(id: string) { return this.fallo?.paso === id ? 'fallado' : this.ej.pasos.find(p => p.id === id)?.estado ?? 'pendiente' }
+
+  private pasos() {
+    const { plan } = this, marchas = plan.map(p => this.marcha(p.id)), ahora = Date.now()
+    const titulos = Math.max(0, ...plan.map(p => ancho(p.titulo))) + 3, textos = Math.max(0, ...marchas.map(m => ancho(m.texto))) + 3
+    return plan.flatMap((p, i) => {
+      const { texto, dicho, ordenes, inicio, fin } = marchas[i], estado = this.estado(p.id)
+      const marca = this.corre === p.id && !fin ? giro[Math.floor(ahora / 100) % giro.length] : { hecho: '✓', reutilizado: '✓', fallado: '✗' }[estado as string] ?? '·'
+      return [
+        `  ${marca} ${rellenar(p.titulo, titulos)}${rellenar(texto, textos)}${inicio ? tiempo((fin ?? ahora) - inicio) : ''}`,
+        ...this.explica && p.explica ? partir(p.explica.trim().toLowerCase(), 70).map(l => '      ' + l) : [],
+        ...dicho.map(l => ('      ' + l).trimEnd()),
+        ...this.todas ? ordenes.map(o => '      $ ' + o) : [],
+      ]
+    })
+  }
+
+  private pintarFallo({ paso, fallo: { codigo, claro, orden = '', mensaje } }: ErrorPaso) {
+    const opciones = this.opciones(), titulo = this.plan.find(p => p.id === paso)?.titulo ?? paso
+    return [
+      `  ✗ ${titulo}   ${claro}`, '    ' + [codigo, orden.trim().split(/\s+/).slice(0, 3).join(' ')].filter(Boolean).join(' · '),
+      ...this.entero ? [...orden ? ['    $ ' + orden] : [], ...mensaje ? ['    ' + mensaje] : []] : [],
+      '', `  lo creado se queda como está · ejecución ${this.ej.numero} guardada`, '',
+      ...opciones.map((o, i) => `  ${i === this.cursor ? '▸ ' : '  '}${rellenar(o.texto, 34)}${o.tecla}`),
+    ].join('\n')
+  }
+
+  private pintarParada({ titulo, manual, sugiere }: Parada) {
+    return [
+      '  a mano · ' + titulo, ...partir(manual, 70).map(l => '    ' + l),
+      // Entera en su línea, sin partir: es para copiarla.
+      ...sugiere ? ['', '    $ ' + sugiere] : [],
+      '', `  ejecución ${this.ej.numero} guardada · x hecho, sigue · d deshacer · q salir`,
+    ].join('\n')
+  }
+}
+
+// Cambia el valor que propone el arreglo y sigue la ejecución.
+class VistaCorregir implements Vista {
+  readonly nombre = 'receta'
+  readonly escribiendo = true
+  private titulo: string
+  private entrada: string
+
+  constructor(private r: Abierta, private valor: string, private sigue: VistaEjecutando) {
+    const v = r.form.valor(valor)
+    this.titulo = v?.titulo ?? valor
+    this.entrada = v?.texto ?? ''
+  }
+
+  tecla(t: Tecla): Respuesta | undefined {
+    if (t.name === 'escape') return { volver: true }
+    if (t.name !== 'return') { this.entrada = escribir(this.entrada, t); return }
+    try { this.r.form.cambiar(this.valor, this.entrada) }
+    catch (e) { return { aviso: (e as Error).message } }
+    this.sigue.arrancar()
+    return { volver: true }
+  }
+
+  pintar(columnas: number, alto: number) {
+    return cabecera('receta', '005  EJECUTANDO · cambiar ' + this.titulo, { linea: this.r.linea, columnas, alto, dentro: true })
+      + `  ▸ ${rellenar(this.titulo, 18)}${this.entrada}▏\n\n` + pie('enter cambiar y seguir · esc volver', alto ? columnas : Infinity)
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 006 · HECHO
+// -----------------------------------------------------------------------------
+
+export class VistaHecho implements Vista {
+  readonly nombre = 'receta'
+  private pantalla?: Pantalla
+  private creados: { id: string; titulo: string; ids: string; enlace: string; ordenes: string[] }[]
+  private cursor = 0
+  private todas = verSiempre()
+  private vistas = new Set<number>()
+
+  constructor(private r: Abierta, private ej: Ejecucion, plan: PasoPlan[], private dura: number) {
+    this.creados = plan.flatMap(({ id, titulo }) => {
+      const paso = ej.pasos.find(p => p.id === id)
+      const ids = paso && ['hecho', 'reutilizado'].includes(paso.estado) ? paso.tramos.flatMap(t => t.resumen || []).join(' · ') : ''
+      return ids ? [{ id, titulo, ids, enlace: enlaceConsola(r.form.receta.pasos, ej, id), ordenes: paso!.tramos.flatMap(t => t.ordenes) }] : []
+    })
+  }
+
+  cargar(pantalla: Pantalla) { this.pantalla = pantalla }
+
+  tecla(t: Tecla): Respuesta | undefined | Promise<Respuesta | undefined> {
+    const movido = mover(this.cursor, this.creados.length, t)
+    if (movido !== undefined) { this.cursor = movido; return }
+    switch (t.name) {
+      case 'q': return { salir: true }
+      case 'escape': case 'left': return { ir: 'inicio' }
+      case 'v':
+        if (t.shift) this.todas = !this.todas
+        else if (!this.vistas.delete(this.cursor)) this.vistas.add(this.cursor)
+        return
+      case 'return': return this.abrirEnlace()
+      case 'c':
+        this.pantalla?.copiar(this.creados.map(c => `${c.titulo}: ${c.ids}`).join('\n'))
+        return { aviso: 'ids copiados' }
+      case 'o': return this.verOrdenes()
+      case 'x': case 'm': return { aviso: 'todavía no está' }
+    }
+  }
+
+  private abrirEnlace(): Respuesta | undefined {
+    const elegido = this.creados[this.cursor]
+    if (!elegido) return
+    if (!elegido.enlace) return { aviso: 'no hay página de la consola para esto' }
+    const programa = process.platform === 'darwin' ? 'open' : 'xdg-open'
+    if (!Bun.which(programa)) return { aviso: `exec: "${programa}": executable file not found in $PATH` }
+    Bun.spawn([programa, elegido.enlace], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref()
+  }
+
+  private async verOrdenes(): Promise<Respuesta | undefined> {
+    const visor = process.env.PAGER || 'less'
+    if (!Bun.which(visor)) return { aviso: `no se puede abrir «${visor}»; las órdenes están en ${join(carpetaDe(this.ej), 'ordenes.sh')}` }
+    await this.pantalla?.soltar([visor, join(carpetaDe(this.ej), 'ordenes.sh')])
+  }
+
+  pintar(columnas: number, alto: number) {
+    const { ej, creados } = this
+    const filas = creados.map((c, i) => ({
+      clave: c.titulo, valor: c.ids, estado: c.enlace && '↗', debajo: this.todas || this.vistas.has(i) ? c.ordenes.map(o => '$ ' + o) : [],
+    }))
+    return cabecera('receta', `006  HECHO · ${hechos(ej)} de ${ej.pasos.length} · ${tiempo(this.dura)}`, { linea: this.r.linea, columnas, alto, dentro: true })
+      + ['  para las capturas', ...pintarFilas(filas, this.cursor), ''].join('\n') + '\n'
+      + pie('enter abrir en la consola · v ver órdenes · x explorar · c copiar ids · m informe · o órdenes · esc inicio', alto ? columnas : Infinity)
+  }
+}
+
+// La página de la consola de lo que creó un paso: la base del proveedor y la del
+// tipo de recurso que dice «consola», con su id.
+function enlaceConsola(pasos: Paso[], ej: Ejecucion, id: string) {
+  const { consola: tipo } = pasos.find(p => p.id === id) ?? {}, paso = ej.pasos.find(p => p.id === id), creado = paso?.tramos[0]?.resumen
+  const pagina = tipo && buscarRecurso(tipo)?.consola
+  if (!pagina || !creado) return ''
+  const datos: Record<string, string> = { region: paso.region || ej.region, id: creado, cuenta: ej.cuenta ?? '' }
+  return (nubePropia.consola + pagina).replace(/\{(region|id|cuenta)\}/g, (_, k) => datos[k])
+}

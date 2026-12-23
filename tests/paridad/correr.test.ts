@@ -205,6 +205,18 @@ test('un paso a mano para, y otros fallos dicen por qué', async () => {
   await iguales(['receta', 'uno', '--si'], { archivos: { ...paso('orden: aws x', 'valores: { c: { titulo: c, tipo: carpeta, crea: sí, defecto: "~/f/x" } }\n'), f: 'fichero' } })
 }, 60_000)
 
+test('si no se puede apuntar lo hecho, para y no lo cuenta como un fallo del paso', async () => {
+  const archivos = receta('una', 'pasos:\n  - { id: a, titulo: uno, orden: "aws x cierra", deshace: "no" }\n  - { id: b, titulo: dos, orden: "aws ec2 create-vpc", deshace: "no" }\n')
+  const programas = aws(`"x cierra") ${apunta}/bin/chmod 500 "$HOME/.local/state/nubeiro/ejecuciones/0001"; exit 0;;`)
+  const [base, nueva] = await Promise.all(['go9', 'nubeiro-ts'].map(async bin => {
+    const { pasadas: [{ codigo, salida }], ordenes } = await correr(bin, ['receta', 'una', '--si'], { archivos, programas })
+    return { codigo, salida: salida.replace(/\.ejecucion-\d+|ejecucion\.json(?=:)/, 'ARCHIVO'), ordenes }
+  }))
+  expect(nueva).toEqual(base)
+  expect(base.salida).toContain('EJECUCION_FALLA')
+  expect(base.ordenes.join()).not.toContain('create-vpc')
+}, 30_000)
+
 test('cada ejecución lleva su número, su contexto y quién la lanzó', async () => {
   const vacia = { '.local/state/nubeiro/ejecuciones/0041/x': '', '.local/state/nubeiro/ejecuciones/nota/x': '', '.local/state/nubeiro/ejecuciones/0099': 'no es una carpeta' }
   const archivos = { ...vacia, '.config/nubeiro/contextos.yaml': 'actual: aula\ncontextos:\n  aula: {proveedor: aws, perfil: academy, region: eu-west-1, real: sí}\n' }

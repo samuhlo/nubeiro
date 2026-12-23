@@ -8,7 +8,7 @@ import { createCliRenderer, TextRenderable } from '@opentui/core'
 import { cortar } from './dibujo'
 import { vistas } from './inicio'
 import { mirarLinea } from './linea'
-import type { Respuesta, Tecla, Vista } from './pantalla'
+import type { Pantalla, Respuesta, Tecla, Vista } from './pantalla'
 import { abrirVista } from './vistas'
 
 // La vista de arriba que toca con tab; desde la ayuda, el inicio.
@@ -18,9 +18,26 @@ function siguiente(nombre: string, atras: boolean) {
 }
 
 export async function navegar(nombre: string) {
-  const terminal = await createCliRenderer({ exitOnCtrlC: true, useMouse: false })
+  const terminal = await createCliRenderer({ exitOnCtrlC: false, useMouse: false })
   const texto = new TextRenderable(terminal, { wrapMode: 'none' })
   let pila: Vista[] = [], aviso = '', cola = Promise.resolve()
+
+  const pantalla: Pantalla = {
+    repintar,
+    cambiar(de, a) {
+      if (pila.at(-1) !== de) return
+      pila[pila.length - 1] = a
+      cargar(a)
+    },
+    // MOTIVO -> El copiar de OpenTUI no sirve dentro de tmux: envuelve la petición
+    // para la terminal de fuera, y tmux descarta esas envolturas si no se le dice.
+    copiar(texto) { process.stdout.write(`\x1b]52;c;${Buffer.from(texto).toString('base64')}\x07`) },
+    async soltar(args) {
+      await terminal.suspend()
+      try { await Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' }).exited }
+      finally { await terminal.resume() }
+    },
+  }
 
   function repintar() {
     if (terminal.isDestroyed) return
@@ -30,7 +47,7 @@ export async function navegar(nombre: string) {
 
   // Lo que mira al entrar no bloquea: se pinta ya y otra vez al llegar.
   function cargar(vista: Vista) {
-    void Promise.all([pila.length === 1 && vista.nombre !== 'contexto' && mirarLinea(vista.nombre === 'inicio'), vista.cargar?.()]).then(repintar)
+    void Promise.all([pila.length === 1 && vista.nombre !== 'contexto' && mirarLinea(vista.nombre === 'inicio'), vista.cargar?.(pantalla)]).then(repintar)
     repintar()
   }
 
@@ -40,6 +57,8 @@ export async function navegar(nombre: string) {
   }
 
   function atender({ aviso: nuevo = '', abrir, cambiar, ir: destino, volver, salir }: Respuesta) {
+    // GUARD -> La respuesta puede llegar con la pantalla ya cerrada: no abre nada.
+    if (terminal.isDestroyed) return
     aviso = nuevo
     if (salir) return terminal.destroy()
     if (destino) return ir(destino)
@@ -52,8 +71,8 @@ export async function navegar(nombre: string) {
   }
 
   async function pulsar(t: Tecla) {
-    if (terminal.isDestroyed || t.ctrl) return
     const vista = pila.at(-1)!
+    if (terminal.isDestroyed || t.ctrl && !vista.pausable) return
     aviso = ''
     if (pila.length === 1 && !vista.escribiendo) {
       if (t.name === 'tab') return ir(siguiente(vista.nombre, t.shift))
@@ -70,13 +89,19 @@ export async function navegar(nombre: string) {
     pila.at(-1)!.pegar?.(new TextDecoder().decode(evento.bytes))
     repintar()
   })
-  terminal.keyInput.on('keypress', t => { cola = cola.then(() => pulsar(t)) })
-  // La apertura del logo, a 10 pintados por segundo.
-  const reloj = setInterval(() => { if (pila[0].animando) repintar() }, 100)
+  terminal.keyInput.on('keypress', t => {
+    // GUARD -> No espera su turno: cierra aunque una tecla anterior tarde.
+    const pausa = t.ctrl && t.name === 'c'
+    if (pausa && !pila.at(-1)!.pausable) return terminal.destroy()
+    if (!t.ctrl || pausa) cola = cola.then(() => pulsar(t))
+  })
+  // La apertura del logo y el giro de una ejecución, a 10 pintados por segundo.
+  const reloj = setInterval(() => { if (pila.some(v => v.animando)) repintar() }, 100)
   try {
     ir(nombre)
     await terminal.closed
   } finally {
+    pila.at(-1)?.cerrar?.()
     clearInterval(reloj)
     terminal.destroy()
   }

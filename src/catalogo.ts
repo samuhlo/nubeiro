@@ -23,6 +23,7 @@ export const consultaIdentidad = {
 interface Sitio { archivo: string; variable?: string; seccion: string; solo?: string }
 export interface Nube {
   programa: string
+  consola: string
   identidad: string
   anade: { perfil: string[]; region: string[]; siempre: string[] }
   perfiles: string
@@ -37,7 +38,7 @@ const textos = (lista?: unknown[]) => (lista ?? []).map(v => String(v ?? ''))
 function leerNube(p: any): Nube {
   const { contextos: c, anade: a, quien_soy: q } = p
   return {
-    programa: p.programa ?? '', identidad: q?.orden ?? '',
+    programa: p.programa ?? '', consola: p.consola ?? '', identidad: q?.orden ?? '',
     anade: { perfil: textos(a?.perfil), region: textos(a?.region), siempre: textos(a?.siempre) },
     perfiles: c?.perfiles ?? '', region: c?.region ?? '', sso: textos(c?.sso),
     conectar: { donde: c?.conectar?.donde ?? '', claves: c?.conectar?.claves ?? [], escribe: textos(c?.conectar?.escribe) },
@@ -254,9 +255,12 @@ export const todas = conBorradores.map(conVariantes)
 export const calculos = todas.filter(soloCalcula)
 export const esCalculo = (r: Receta | Pieza) => soloCalcula(r as Receta)
 
+// Una referencia vale con su proveedor y su carpeta delante o sin ellos.
+export const local = (ref: string, carpeta: string) => String(ref).replace(new RegExp(`^${nombreProveedor}/`), '').replace(new RegExp(`^${carpeta}/`), '')
+export const buscarRecurso = (ref: string) => recursos.find(r => r.recurso === local(ref, 'recursos'))
+
 export function buscarPieza(ref: string) {
-  const local = ref.startsWith(nombreProveedor + '/') ? ref.slice(nombreProveedor.length + 1) : ref
-  return piezas.find(p => p.pieza === local.replace(/^piezas\//, ''))
+  return piezas.find(p => p.pieza === local(ref, 'piezas'))
 }
 
 export function ejecutable(nombre: string) {

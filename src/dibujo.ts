@@ -83,13 +83,14 @@ export function cabecera(vista: string, titulo: string, { linea = lineaActual(),
   return `${izquierda}${corta}\n${dentro ? '' : pestanas(vista, columnas, alto > 0) + '\n'}\n  // ${titulo}\n\n`
 }
 
-export interface Fila { clave: string; valor: string; origen?: string; debajo?: string[] }
+export interface Fila { clave: string; valor: string; estado?: string; origen?: string; debajo?: string[] }
 
 export function pintarFilas(filas: Fila[], cursor: number) {
   const mayor = (textos: string[]) => Math.max(0, ...textos.map(ancho)) + 3
   const claves = mayor(filas.map(f => f.clave)), valores = mayor(filas.map(f => f.valor))
-  return filas.flatMap((f, i) => [
-    ((i === cursor ? '  ▸ ' : '    ') + rellenar(f.clave, claves) + rellenar(f.valor, valores) + (f.origen ? `[${f.origen}]` : '')).trimEnd(),
-    ...(f.debajo ?? []).map(d => '      ' + d),
-  ])
+  const estados = filas.some(f => f.estado) ? mayor(filas.map(f => f.estado ?? '')) : 0
+  return filas.flatMap((f, i) => {
+    const linea = (i === cursor ? '  ▸ ' : '    ') + rellenar(f.clave, claves) + rellenar(f.valor, valores) + rellenar(f.estado ?? '', estados) + (f.origen ? `[${f.origen}]` : '')
+    return [estados ? linea : linea.trimEnd(), ...(f.debajo ?? []).map(d => '      ' + d)]
+  })
 }

@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T15b, las vistas 005 y 006 (el modo plano ya ejecuta); T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
+Siguiente: T16, la orden `seguir` y continuar entre versiones; T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
 
 ## Pedidos
 
@@ -82,7 +82,8 @@ Siguiente: T15b, las vistas 005 y 006 (el modo plano ya ejecuta); T14 (calculado
 ### C · Ejecutar, seguir y limpiar sin perder trabajo
 
 - [x] T15a · Ejecutar en modo plano — `correr.test.ts`: 136 recetas, variantes y piezas iguales que Go; Go sigue y limpia lo que deja TypeScript
-- [ ] T15 · Primera ejecución completa — comparar confirmación, órdenes, esperas, extracción JMESPath, eventos, IDs y resultado persistido de una receta con el proveedor falso. Pedidos: P2. Blocked by: T13.
+- [x] T15b · Vistas 005 y 006 — `ejecutar-vistas.test.ts`: 12 recorridos en tmux, con lo guardado y lo lanzado iguales que Go
+- [x] T15 · Primera ejecución completa — T15a y T15b
 - [ ] T16 · Seguir — detener por tramo, paso a mano, cancelación o error y reanudar en cualquiera de las versiones con la identidad original, sin repetir efectos. Pedidos: P2. Blocked by: T15.
 - [ ] T17 · Limpiar — comprobar orden inverso, región, confirmaciones, fallo parcial y continuación entre versiones sin tocar recursos ajenos. Pedidos: P2. Blocked by: T16.
 - [ ] T18 · Historial y comprobaciones — listar ejecuciones, contrastar resultados automáticos y a mano, informes y exportaciones en modo plano y pantalla. Pedidos: P2. Blocked by: T17.
@@ -115,6 +116,8 @@ Siguiente: T15b, las vistas 005 y 006 (el modo plano ya ejecuta); T14 (calculado
 
 ## Registro
 
+2026-12-23 · T15b: `d` deshacer avisa de que falta (T17). El inicio ya cuenta las ejecuciones, adelantado de T18. Dos fallos propios corregidos al revisar: crear tras cerrar la pantalla y contar como fallo del paso no poder apuntarlo.
+
 2026-12-23 · T15a: `receta <nombre>` ya crea. Con un encargo abierto o una receta que calcula, se niega antes de crear (T22, T14). Diferencia de seguridad para T32 y T37: en el emulador se rechaza una orden con otro `--endpoint-url` o que cambie el perfil; Go la lanza.
 
 2026-12-23 · T13c: la pantalla pasa a una pila de vistas (`src/terminal.ts`), con la línea de contexto común (`src/linea.ts`), que antes decía siempre «sin conectar». La sonda destapó tres fallos de Go que no se copian: ver tests/paridad/README.md.
@@ -135,8 +138,6 @@ Siguiente: T15b, las vistas 005 y 006 (el modo plano ya ejecuta); T14 (calculado
 
 2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
 
-2026-12-21 · T06 macOS 26.3 arm64 en macmini: misma metodología de vista única, AOT 87,52 MB, 7,62 ms y 19,03 MiB RSS; recorte 85,83 MB, 8,10 ms y 18,97 MiB. Se mantiene AOT normal. Solo la referencia Go deja PENDIN al salir: excepción documentada en las pruebas, sin relajar TypeScript. Sin cambios globales ni uso del emulador.
-
-2026-12-21 · T06 Linux: Linux amd64, OpenTUI 0.9.19, Bun 1.5.0. Tras retirar la copia de fuentes y dependencias, 24 pruebas verdes por variante. Vista única sin aws, medianas de 11 medidas tras 3 calentamientos: AOT 106,60 MB, 4,46 ms y 26,11 MiB RSS; con recorte 104,60 MB, 4,46 ms y 25,70 MiB. Avisos de Bun por importaciones dinámicas, Worker, node:ffi y musl; no se ejercitaron esas rutas. No confundir la prueba del lanzador con una consulta desde el ejecutable final. El contexto real y las acciones del pie siguen en T08–T13 y T25.
+2026-12-21 · T06: AOT normal en los dos destinos, sin recorte (ahorra 2 MB y no acelera). Linux amd64 106,60 MB, 4,46 ms y 26,11 MiB RSS; macOS 26.3 arm64 87,52 MB, 7,62 ms y 19,03 MiB. Avisos de Bun por importaciones dinámicas, Worker, node:ffi y musl, sin ejercitar. Solo Go deja PENDIN al salir en macOS.
 
 2026-12-21 · «Cambia la version, a 0.1.1 porque es un salgo gordo, y empieza a trabajar.» Elección: «0.1.1-alpha.1». Sustituye la propuesta 0.1.0-alpha.10; no cambia el canal ni la referencia.

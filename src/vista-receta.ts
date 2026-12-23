@@ -14,31 +14,32 @@ import { cuentaCorta, si } from './contextos'
 import { clavesDe } from './decodificar'
 import { cabecera, partir, pie, pintarFilas, rellenar, ancho } from './dibujo'
 import { documento } from './documento'
+import type { Ejecucion } from './ejecucion'
 import { escribirGuion } from './guion'
 import { conTilde, estado, razonFichero } from './hogar'
+import { ejecutar, nuevaEjecucion, type Mando } from './motor'
 import { hogar } from './opciones'
 import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { planear, type PasoPlan } from './plan'
 import { contar } from './plano'
-import { hoy, ponerContexto } from './receta'
+import { hoy, ponerContexto, todaviaNo } from './receta'
 import { buscarTrabajo, lineaDe, type Trabajo } from './trabajo'
 import { Formulario, type Valor } from './valores'
 import { guardarVariante } from './variantes'
-
-const todaviaNo = 'esta versión en TypeScript prepara la receta y aún no la ejecuta'
+import { VistaEjecutando } from './vista-ejecucion'
 
 // La receta con su formulario y el contexto en el que caería. Un cálculo no toca
 // la nube: vale sin contexto.
-class Abierta {
-  private constructor(readonly receta: Receta | Pieza, readonly form: Formulario, readonly trabajo: Trabajo | undefined, readonly region: string) {}
+export class Abierta {
+  private constructor(readonly receta: Receta | Pieza, readonly form: Formulario, readonly trabajo: Trabajo | undefined, readonly region: string, private identidad: string) {}
 
   static async abrir(receta: Receta | Pieza) {
     prepararHogar()
-    const { perfil } = hogar()
+    const { perfil, nombre } = hogar()
     const t = await buscarTrabajo(perfil, {}).catch(e => { if (esCalculo(receta)) return undefined; throw e })
     const form = new Formulario(receta, perfil), region = t ? t.c.region : perfil.region ?? ''
     ponerContexto(form, t?.s.cuenta ?? '', region)
-    return new Abierta(receta, form, t, region)
+    return new Abierta(receta, form, t, region, nombre)
   }
 
   get nombre() { return nombreDe(this.receta) }
@@ -48,6 +49,21 @@ class Abierta {
 
   plan() {
     return planear(this.form, { perfil: this.trabajo?.c.perfil ?? '', region: this.region, esEmulador: this.trabajo?.c.esEmulador ?? false, cuenta: this.cuenta })
+  }
+
+  // Numera una ejecución, o dice por qué no se puede crear nada.
+  nueva() {
+    const { trabajo, contexto } = this
+    if (!trabajo?.s.activa) throw new Error(`${contexto}: ${trabajo?.s.estado}; conéctate en la vista de contexto`)
+    const falta = todaviaNo(this.form)
+    if (falta) throw new Error(falta)
+    return nuevaEjecucion(this.form, trabajo, this.identidad)
+  }
+
+  // Los valores van como están ahora: al seguir puede haberse corregido uno.
+  async ejecutar(ej: Ejecucion, mando: Mando) {
+    ej.valores = this.form.apuntados()
+    await ejecutar(ej, this.form, this.trabajo!, mando)
   }
 
   // Escribe el guion y dice dónde, o por qué no.
@@ -126,7 +142,7 @@ class VistaValores implements Vista {
       case 'x': case 'right': {
         const [aviso] = form.validar()
         if (aviso) return { aviso }
-        return this.comprobar || esCalculo(this.r.receta) ? { aviso: todaviaNo } : { abrir: new VistaPlan(this.r) }
+        return this.comprobar || esCalculo(this.r.receta) ? { aviso: this.comprobar ? 'comprobar aún no está en esta versión en TypeScript' : todaviaNo(this.r.form) } : { abrir: new VistaPlan(this.r) }
       }
       case 'return': return this.cambiar(actual)
     }
@@ -202,19 +218,25 @@ class VistaPlan implements Vista {
   private explicadas = new Set<number>()
   private confirmando = false           // cuenta real: escribiendo su nombre
   private entrada = ''
+  private mirado?: Promise<void>
+  private cerrada = false
 
   constructor(private r: Abierta) {}
 
   get escribiendo() { return this.confirmando }
 
-  async cargar() {
+  cargar() { return this.mirado = this.mirar() }
+
+  cerrar() { this.cerrada = true }
+
+  private async mirar() {
     try {
       this.todas ||= hogar().prefs.ver_ordenes === 'siempre'
       this.pasos = await this.r.plan()
     } catch (e) { this.error = (e as Error).message }
   }
 
-  tecla(t: Tecla): Respuesta | undefined {
+  tecla(t: Tecla): Respuesta | undefined | Promise<Respuesta | undefined> {
     if (this.confirmando) {
       if (t.name === 'escape') this.confirmando = false
       else if (t.name !== 'return') this.entrada = escribir(this.entrada, t)
@@ -245,9 +267,11 @@ class VistaPlan implements Vista {
     }
   }
 
-  private crear(): Respuesta {
-    const { trabajo, contexto } = this.r
-    return { aviso: trabajo?.s.activa ? todaviaNo : `${contexto}: ${trabajo?.s.estado}; conéctate en la vista de contexto` }
+  private async crear(): Promise<Respuesta | undefined> {
+    await this.mirado
+    if (this.error || this.cerrada) return
+    try { return { abrir: new VistaEjecutando(this.r, this.r.nueva(), this.pasos) } }
+    catch (e) { return { aviso: (e as Error).message } }
   }
 
   pintar(columnas: number, alto: number) {

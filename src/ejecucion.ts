@@ -11,7 +11,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync
 import { join } from 'node:path'
 import { applyEdits, modify, parseTree, type Node, type ParseError } from 'jsonc-parser'
 import { guardarPrivado } from './configuracion'
-import { estado } from './hogar'
+import { estado, razonFichero } from './hogar'
 import { escaparJSON } from './plano'
 
 export type EstadoPaso = 'pendiente' | 'hecho' | 'reutilizado' | 'saltado' | 'fallado' | 'a mano'
@@ -88,6 +88,27 @@ const carpeta = join(estado, 'ejecuciones')
 export const carpetaDe = (e: Ejecucion) => join(carpeta, e.numero)
 export const hechos = (e: Ejecucion) => e.pasos.filter(p => terminado(p.estado)).length
 
+// Todas, de la más nueva a la más vieja. Una que no se lee no estorba a las demás.
+export function leerEjecuciones() {
+  const leidas = (existsSync(carpeta) ? readdirSync(carpeta) : []).filter(n => /^\d+$/.test(n)).flatMap(n => {
+    try {
+      const e = JSON.parse(readFileSync(join(carpeta, n, 'ejecucion.json'), 'utf8')) as Ejecucion
+      return [{ ...e, pasos: e.pasos ?? [], guardados: e.guardados ?? {} }]
+    } catch { return [] }
+  })
+  return leidas.sort((a, b) => a.numero < b.numero ? 1 : -1)
+}
+
+// «hoy 10:42», «ayer 18:03» o con su fecha.
+export function cuando(iso: string) {
+  const t = new Date(iso), dos = (n: number) => String(n).padStart(2, '0'), hora = `${dos(t.getHours())}:${dos(t.getMinutes())}`
+  const ayer = new Date()
+  ayer.setDate(ayer.getDate() - 1)
+  if (t.toDateString() === new Date().toDateString()) return 'hoy ' + hora
+  if (t.toDateString() === ayer.toDateString()) return 'ayer ' + hora
+  return `${t.getFullYear()}-${dos(t.getMonth() + 1)}-${dos(t.getDate())} ${hora}`
+}
+
 // -----------------------------------------------------------------------------
 // ESCRIBIR
 // -----------------------------------------------------------------------------
@@ -127,13 +148,18 @@ const deshacerComo = (d: Deshacer) => formar('deshacer', {
 })
 const tramoComo = (t: Tramo) => formar('tramo', { ...t, guardados: ordenado(t.guardados), deshacer: t.deshacer?.map(deshacerComo), error: conFallo(t.error) })
 
+// No es el fallo de ningún paso: lo último que se hizo no ha quedado apuntado.
+export class NoSeGuarda extends Error {}
+
 export function guardar(e: Ejecucion) {
   const datos = formar('ejecucion', {
     ...e, guardados: ordenado(e.guardados),
     valores: e.valores.length ? e.valores.map(v => formar('valor', { ...v, dato: formar('dato', v.dato) })) : null,
     pasos: e.pasos.length ? e.pasos.map(p => formar('paso', { ...p, tramos: p.tramos?.map(tramoComo), error: conFallo(p.error) })) : null,
   })
-  guardarPrivado(join(carpetaDe(e), 'ejecucion.json'), escaparJSON(JSON.stringify(datos, null, 2)) + '\n')
+  const ruta = join(carpetaDe(e), 'ejecucion.json')
+  try { guardarPrivado(ruta, escaparJSON(JSON.stringify(datos, null, 2)) + '\n') }
+  catch (error) { throw new NoSeGuarda(razonFichero(error, ruta)) }
 }
 
 // Numera la ejecución con el siguiente y la deja en disco.
@@ -149,6 +175,18 @@ export function numerar(e: Omit<Ejecucion, 'numero'>): Ejecucion {
     return nueva
   }
   throw new Error('no se pudo numerar la ejecución')
+}
+
+// Da por saltado un paso que falló, para seguir sin él. Lo que ya hubiera creado
+// se sigue borrando al limpiar.
+export function saltarPaso(e: Ejecucion, id: string) {
+  const paso = e.pasos.find(p => p.id === id)
+  if (!paso) throw new Error(`no hay ningún paso «${id}»`)
+  if (terminado(paso.estado)) throw new Error(`el paso «${id}» ya está ${paso.estado}`)
+  paso.estado = 'saltado'
+  delete paso.error
+  for (const t of paso.tramos) delete t.error
+  guardar(e)
 }
 
 // Apunta en ordenes.sh una orden lanzada, sin secretos y lista para copiar.

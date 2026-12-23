@@ -31,7 +31,7 @@ const dobles = {
 const hora = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[-+]\d\d:\d\d)/g
 
 // Lo que hay en una carpeta: cada archivo con sus permisos y su texto.
-function guardado(casa: string, carpeta: string) {
+export function guardado(casa: string, carpeta: string) {
   const dir = join(casa, carpeta), archivos: Record<string, string> = {}
   if (!existsSync(dir)) return archivos
   for (const ruta of readdirSync(dir, { recursive: true }).map(String).sort()) {
@@ -68,7 +68,11 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
     const estado = Object.fromEntries(Object.entries(guardado(casa, '.local/state/nubeiro')).map(([k, v]) => [k, limpiar(v)]))
     // Al listar los contextos las consultas van a la vez: su orden no cuenta.
     return { pasadas, consultas: ordenes.filter(l => l.startsWith('aws configure')).sort(), ordenes: ordenes.filter(l => !l.startsWith('aws configure')), estado, claves: guardado(casa, 'claves') }
-  } finally { rmSync(casa, { recursive: true, force: true }) }
+  } finally {
+    // Alguna prueba deja carpetas sin permiso de escritura.
+    Bun.spawnSync(['chmod', '-R', 'u+w', casa])
+    rmSync(casa, { recursive: true, force: true })
+  }
 }
 
 export async function iguales(args: string[], escenario?: Escenario) {

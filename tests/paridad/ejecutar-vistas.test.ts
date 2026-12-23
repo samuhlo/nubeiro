@@ -1,0 +1,196 @@
+import { expect, test } from 'bun:test'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { abrir, conducir, type Escena } from './conducir'
+
+// Las vistas 005 y 006: una ejecución desde los valores hasta lo creado, con sus
+// fallos, sus pausas y sus pasos a mano. Al acabar se compara también lo que
+// queda en disco y las órdenes que han salido.
+
+const doble = JSON.stringify(join(import.meta.dir, '../aws-falso/aws'))
+const aws = (casos: string) => `#!/bin/sh\ncase "$1 $2" in\n${casos}\nesac\nexec ${doble} "$@"\n`
+const apunta = 'echo "aws $*" >> "$AWS_FALSO_DIR/ordenes.log"; '
+const error = (codigo: string) => `${apunta}echo "An error occurred (${codigo}) when calling the X operation: no se puede" >&2; exit 254`
+
+const receta = (texto: string) => ({ 'aws/recetas/una/receta.yaml': `receta: una\ntitulo: la mía\norigen: MP1 · x\n${texto}` })
+const crear = '/ l a Space m í a Enter Enter x x'       // buscarla, sus valores, el plan y crear
+
+type Casa = ReturnType<typeof abrir>
+const sinConsultas = (c: Casa) => c.ordenes().split('\n').filter(l => !l.startsWith('aws configure'))
+function mismoResultado(go: Casa, ts: Casa) {
+  expect(ts.ejecuciones()).toEqual(go.ejecuciones())
+  expect(sinConsultas(ts)).toEqual(sinConsultas(go))
+}
+const recorrer = (escena: Partial<Escena> & { teclas: string }, alAcabar = mismoResultado) =>
+  conducir({ vista: 'recetas', conAws: true, tamaño: [120, 60], ...escena }, alAcabar)
+
+for (const tamaño of [[120, 60], [80, 24], [56, 40]] as [number, number][]) {
+  test(`de los valores a lo hecho, en ${tamaño.join('x')}`, async () => {
+    const abre = '#!/bin/sh\necho "abre $*" >> "$AWS_FALSO_DIR/ordenes.log"\n'
+    const vistas = await recorrer({
+      tamaño, entorno: 'PAGER=visor', programas: { 'xdg-open': abre, open: abre, visor: '#!/bin/sh\necho "visor ${1##*/}"; read -r x; [ "$x" ] && echo "$x"\n' },
+      archivos: receta(`valores: { redes: { titulo: redes, tipo: lista, defecto: [a, b] } }
+pasos:
+  - { id: vpc, titulo: vpc, consola: vpc, orden: "aws ec2 create-vpc", guarda: { vpc_id: Vpc.VpcId }, deshace: "no" }
+  - { id: no, titulo: no toca, cuando: con, orden: "aws x" }
+  - { id: subredes, titulo: las subredes de la vpc, consola: subred, region: us-west-2, repite: redes, orden: "aws ec2 create-subnet --v {vpc_id} --c {elemento}", guarda: { s: Subnet.SubnetId }, deshace: "no" }
+  - { id: calla, titulo: sin nada que enseñar, orden: "aws ec2 create-tags", deshace: "no" }
+  - { id: imagen, titulo: imagen, existe: "aws ec2 describe-images", guarda_si_existe: { i: "Images[0].ImageId" }, orden: "aws x" }
+`.replace('redes: {', 'con: { tipo: si_no, defecto: no }, redes: {')),
+      teclas: `${crear} v j v V V Enter j Enter c x m ? o a Enter k G Enter Left`,
+    }, (go, ts) => {
+      mismoResultado(go, ts)
+      expect(ts.ordenes()).toContain('abre https://us-west-2.console.aws.amazon.com/')
+      expect(ts.copiado()).toContain('vpc: vpc-0001\nlas subredes de la vpc: subnet-0002 · subnet-0003')
+      expect(ts.copiado()).toBe(go.copiado())
+    })
+    expect(vistas.join('\n')).toContain('006  HECHO')
+    expect(vistas.join('\n')).toContain('visor ordenes.sh')
+  }, 120_000)
+}
+
+test('un fallo propone su arreglo; se corrige, se reintenta, se salta y se sigue', async () => {
+  const archivos = {
+    ...receta(`valores: { tipo: { titulo: tipo de máquina, defecto: t3.large }, otro: { titulo: otro, defecto: x } }
+pasos:
+  - { id: vpc, titulo: vpc, explica: "Tu RED privada, larga de contar en una sola línea de las que caben en la pantalla", orden: "aws ec2 create-vpc", guarda: { vpc_id: Vpc.VpcId }, deshace: "no" }
+  - { id: maq, titulo: máquina, orden: "aws x crea --t {tipo}", guarda: { m: Id }, deshace: "no", si_falla: { NoDeja: { cambia: tipo, dice: prueba otro } } }
+  - { id: saltado, titulo: no toca, cuando: con, orden: "aws x nada" }
+  - { id: roto, titulo: roto, orden: "aws x rota", deshace: "no" }
+  - { id: fin, titulo: fin, repite: lista, orden: "aws x fin {elemento}", guarda: { f: Id }, deshace: "no" }
+`.replace("otro: {", "con: { tipo: si_no, defecto: no }, lista: { tipo: lista, defecto: [a, b] }, otro: {")),
+  }
+  const programas = { aws: aws(`"x crea") if [ "$4" = t3.large ]; then ${error('NoDeja')}; fi; ${apunta}echo '{"Id":"i-1"}'; exit 0;;
+"x rota") ${error('AccessDenied')};;\n"x fin") ${apunta}echo "{\\"Id\\":\\"f-$3\\"}"; exit 0;;`) }
+  const cambia = 'BSpace '.repeat(8)
+  await recorrer({ archivos, programas, teclas: `${crear} v ? V v r j k ~t Escape ~Enter ${cambia} Enter r j j Enter r s V Left` })
+  await recorrer({ archivos, programas, teclas: `${crear} s v`, tamaño: [70, 40] })
+  const salir = await recorrer({ archivos, programas, teclas: `${crear} G k Enter` })
+  expect(salir.at(-1)).not.toContain('EJECUTANDO')
+}, 120_000)
+
+test('un paso a mano para, dice qué hacer y sigue', async () => {
+  const archivos = receta(`valores: { a: { titulo: a, defecto: b } }
+pasos:
+  - { id: vpc, titulo: vpc, orden: "aws ec2 create-vpc", guarda: { vpc_id: Vpc.VpcId }, deshace: "no" }
+  - { id: monta, titulo: montar el disco, manual: "entra en {vpc_id} y monta el disco en /mnt/disco_aux, que es donde lo busca la aplicación al arrancar", sugiere: "sudo mount {vpc_id}" }
+  - { id: otro, titulo: mirar, manual: "míralo" }
+  - { id: fin, titulo: fin, existe: "aws ec2 describe-images", guarda_si_existe: { i: "Images[0].ImageId" }, orden: "aws x" }
+`)
+  await recorrer({ archivos, teclas: `${crear} j s v ? x x Left` })
+  await recorrer({ archivos, teclas: `${crear} Escape` })
+}, 60_000)
+
+// Se queda en marcha hasta que aparece el archivo «suelta».
+const lenta = `while [ ! -e "$AWS_FALSO_DIR/suelta" ]; do /bin/sleep 0.05; done; `
+const dosPasos = receta(`valores: { a: { titulo: a, defecto: b } }
+pasos:
+  - { id: uno, titulo: el primero, explica: Porque SÍ, orden: "aws x lenta", guarda: { u: Id }, deshace: "no" }
+  - { id: dos, titulo: el segundo, orden: "aws x dos", guarda: { d: Id }, deshace: "no" }
+`)
+const programasLentos = { aws: aws(`"x lenta") ${apunta}${lenta}echo '{"Id":"u-1"}'; exit 0;;\n"x dos") ${apunta}echo '{"Id":"d-1"}'; exit 0;;`) }
+
+test('en marcha solo valen ver, el porqué y la pausa, que no corta la orden', async () => {
+  const vistas = await recorrer({ archivos: dosPasos, programas: programasLentos, corriendo: true, teclas: `${crear} v ? V ? v q Escape d x s C-c v v @suelta x Left` })
+  const todo = vistas.join('\n')
+  expect(todo).toContain('0 de 2 · si algo falla no se borra nada')
+  expect(todo).toContain('se para al acabar lo que está haciendo; no se corta ninguna orden')
+  expect(todo).toContain('pausada · ejecución 0001 guardada')
+}, 60_000)
+
+test('una espera larga dice qué espera, y con la pausa se retoma sin repetir la orden', async () => {
+  const archivos = receta(`valores: { a: { titulo: a, defecto: b } }
+pasos:
+  - { id: uno, titulo: punto, orden: "aws x crea", guarda: { u: Id }, deshace: "no", espera: { orden: "aws x estado", extrae: E, hasta: LISTO, falla_si: MAL, dice: D, cada: 200ms, maximo: 1m } }
+`)
+  const programas = (final: string) => ({ aws: aws(`"x crea") ${apunta}echo '{"Id":"u-1"}'; exit 0;;\n"x estado") if [ -e "$AWS_FALSO_DIR/suelta" ]; then echo '${final}'; else echo '{"E":"CREANDO"}'; fi; exit 0;;`) })
+  // Cuántas veces ha preguntado depende del reloj: aquí no se comparan los archivos.
+  const soloPantalla = (go: Casa, ts: Casa) => { for (const c of [go, ts]) expect(c.ordenes().match(/x crea/g)).toHaveLength(1) }
+  await recorrer({ archivos, programas: programas('{"E":"LISTO"}'), corriendo: true, teclas: `${crear} C-c @suelta x Left` }, soloPantalla)
+  const mal = await recorrer({ archivos, programas: programas('{"E":"MAL","D":"se rompió\\nal final"}'), corriendo: true, teclas: `${crear} @suelta j` }, soloPantalla)
+  expect(mal.at(-1)).toContain('la espera terminó en «MAL»: se rompió')
+}, 60_000)
+
+test('sesión caducada, programa que falta y cuenta real', async () => {
+  const caduca = await recorrer({ archivos: dosPasos, programas: { aws: aws(`"x lenta") ${error('ExpiredToken')};;`) }, teclas: `${crear} v r q` })
+  expect(caduca.join('\n')).toContain('la sesión ha caducado')
+  const falta = await recorrer({ archivos: receta('programas: [aws, nadie]\nvalores: { a: { titulo: a, defecto: b } }\npasos: [{ id: a, titulo: a, orden: aws x, deshace: "no" }]\n'), teclas: `${crear} x v q` })
+  expect(falta.join('\n')).toContain('la receta usa «nadie» y no está instalado')
+  await recorrer({
+    archivos: { ...receta('valores: { a: { titulo: a, defecto: b } }\npasos: [{ id: vpc, titulo: vpc, orden: aws ec2 create-vpc, guarda: { v: Vpc.VpcId }, deshace: "no" }]\n'), 'contextos.yaml': 'actual: aula\ncontextos:\n  aula: {proveedor: aws, perfil: academy, region: us-east-1, real: sí}\n' },
+    teclas: `${crear} a u l a Enter Left`,
+  })
+}, 90_000)
+
+// -----------------------------------------------------------------------------
+// SOLO TYPESCRIPT
+// -----------------------------------------------------------------------------
+
+async function conTS(escena: Partial<Escena>, hacer: (c: Casa, hasta: (texto: string) => Promise<void>) => Promise<void>) {
+  const c = abrir('nubeiro-ts', { vista: 'recetas', conAws: true, tamaño: [120, 60], teclas: '', ...escena })
+  async function hasta(texto: string) {
+    for (const fin = Date.now() + 8000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
+  }
+  try {
+    await hasta('RECETAS')
+    await hacer(c, hasta)
+  } finally { c.cerrar() }
+}
+const pulsarTodo = (c: Casa, teclas: string) => { for (const t of teclas.split(' ')) c.pulsar(t) }
+
+test('las teclas que llegan antes que el plan no lo pierden', async () => {
+  await conTS({ archivos: dosPasos, programas: programasLentos }, async (c, hasta) => {
+    pulsarTodo(c, crear)
+    await hasta('⠋ el primero')
+    await hasta('· el segundo')
+  })
+})
+
+test('cerrar mientras se prepara el plan no crea nada, aunque la tecla de crear ya estuviera dada', async () => {
+  const curl = '#!/bin/sh\nwhile [ ! -e "$AWS_FALSO_DIR/suelta" ]; do /bin/sleep 0.05; done\necho 203.0.113.7\n'
+  const archivos = receta('programas: [aws, curl]\nvalores: { a: { titulo: a, defecto: b } }\npasos: [{ id: a, titulo: a, orden: "aws x crea --ip {mi_ip}", deshace: "no" }]\n')
+  await conTS({ archivos, programas: { curl } }, async (c, hasta) => {
+    pulsarTodo(c, crear)
+    await hasta('004  VA A CREAR')
+    await Bun.sleep(200)
+    c.pulsar('C-c')
+    await Bun.sleep(200)
+    c.pulsar('@suelta')
+    await Bun.sleep(700)
+    expect(c.ordenes()).not.toContain('x crea')
+    expect(c.ejecuciones()).toEqual({})
+  })
+})
+
+test('si la terminal se cierra a mitad, acaba la orden, la apunta y no lanza más', async () => {
+  await conTS({ archivos: dosPasos, programas: programasLentos }, async (c, hasta) => {
+    pulsarTodo(c, crear)
+    await hasta('⠋ el primero')
+    const pid = Bun.spawnSync(['pgrep', '-f', `^./nubeiro -vista recetas$`]).stdout.toString().trim().split('\n').find(p => {
+      try { return readFileSync(`/proc/${p}/environ`, 'utf8').includes(c.casa) } catch { return false }
+    })
+    if (!existsSync('/proc') || !pid) return expect(process.platform).not.toBe('linux')
+    process.kill(Number(pid), 'SIGTERM')
+    await Bun.sleep(300)
+    c.pulsar('@suelta')
+    await Bun.sleep(600)
+    const e = JSON.parse(c.ejecuciones()['0001/ejecucion.json 600'])
+    expect([e.estado, e.pasos[0].tramos[0].resumen, e.pasos[1].estado]).toEqual(['a medias', 'u-1', 'pendiente'])
+    expect(c.ordenes()).not.toContain('x dos')
+    expect(() => process.kill(Number(pid), 0)).toThrow()
+  })
+})
+
+test('con un encargo abierto o para deshacer, dice que aún no y no toca nada', async () => {
+  await conTS({ archivos: { ...dosPasos, '../../.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1"}', '../../.local/state/nubeiro/encargos/.abierto': 'a1\n' } }, async (c, hasta) => {
+    pulsarTodo(c, crear)
+    await hasta('el encargo «a1» está abierto')
+    expect(c.ejecuciones()).toEqual({})
+  })
+  await conTS({ archivos: dosPasos, programas: { aws: aws(`"x lenta") ${error('Nadie')};;`) } }, async (c, hasta) => {
+    pulsarTodo(c, crear)
+    await hasta('deshacer lo creado')
+    c.pulsar('d')
+    await hasta('deshacer aún no está')
+  })
+})

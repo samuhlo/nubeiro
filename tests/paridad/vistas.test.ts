@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { abrir, conducir } from './conducir'
+import { conducir } from './conducir'
 
 const mia = { 'aws/piezas/mia.yaml': 'pieza: mia\ntitulo: una pieza mía sin servicio con un título bastante largo que no cabe en su sitio\npasos: []\n' }
 const rara = Object.fromEntries(['receta.yaml', 'a.sh', 'b.txt'].map(f => [`aws/recetas/rara/${f}`, readFileSync(join(import.meta.dir, 'receta-rara', f), 'utf8')]))
@@ -72,15 +72,3 @@ test('inicio: el estado y la ficha de cada entrada, con contexto y sin él', asy
     await conducir({ vista: 'inicio', conAws, tamaño, teclas: 'j j j j j j j j k g ? j Escape' })
   }
 }, 240_000)
-
-test('aún no ejecuta: con todo listo lo dice y no lanza nada que cree', async () => {
-  const ts = abrir('nubeiro-ts', { vista: 'recetas', conAws: true, tamaño: [100, 60], teclas: '' })
-  try {
-    await Bun.sleep(500)
-    for (const tecla of ['j', 'Enter', 'x', 'x']) { ts.pulsar(tecla); await Bun.sleep(600) }
-    expect(ts.ver()).toContain('004  VA A CREAR · en academy')
-    expect(ts.ver()).toContain('prepara la receta y aún no la ejecuta')
-    expect(ts.ordenes()).toContain('get-caller-identity')
-    expect(ts.ordenes()).not.toContain('create')
-  } finally { ts.cerrar() }
-}, 10_000)

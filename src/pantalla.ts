@@ -16,14 +16,26 @@ export interface Respuesta {
   salir?: true
 }
 
+// Lo que una vista puede pedir sin que haya una tecla de por medio.
+export interface Pantalla {
+  repintar(): void
+  cambiar(de: Vista, a: Vista): void                // si «de» sigue arriba
+  copiar(texto: string): void                       // al portapapeles, por la terminal
+  soltar(args: string[]): Promise<void>             // deja la terminal a un programa y vuelve
+}
+
 export interface Vista {
   readonly nombre: string
   // Mientras escribe, tab y «?» son suyas.
   readonly escribiendo?: boolean
   // Se mueve sola: hay que volver a pintarla.
   readonly animando?: boolean
+  // Trabaja aparte: ctrl+c es una tecla suya y no cierra.
+  readonly pausable?: boolean
   // Lo que hay que mirar al entrar o al volver a ella; se pinta antes y después.
-  cargar?(): Promise<unknown> | void
+  cargar?(pantalla?: Pantalla): Promise<unknown> | void
+  // La terminal se cierra con ella delante.
+  cerrar?(): void
   tecla(t: Tecla): Respuesta | void | Promise<Respuesta | void>
   pintar(columnas: number, alto: number, aviso?: string): string
   pegar?(texto: string): void

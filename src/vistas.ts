@@ -4,9 +4,11 @@
 // =============================================================================
 
 import { cabecera, pie } from './dibujo'
+import { leerEjecuciones } from './ejecucion'
 import { VistaAyuda, VistaInicio } from './inicio'
 import { lineaActual } from './linea'
 import type { Tecla, Vista } from './pantalla'
+import { contar } from './plano'
 import type { TerminalSesion } from './conectar'
 import { VistaAcciones } from './vista-acciones'
 import { VistaContextos } from './vista-contextos'
@@ -65,7 +67,8 @@ class VistaPendiente implements Vista {
       explorar: ['007  EXPLORAR', 'enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · ', '  mías = creadas en una ejecución de nubeiro\n'],
       ejecuciones: ['010  EJECUCIONES', 'enter ver · s seguir · b comprobar · o órdenes · L limpiar · '],
     }[this.nombre] ?? ['012  SISTEMA', '']
-    const cuerpo = this.nombre === 'ejecuciones' ? 'ninguna' : `✗ ${lineaActual()}`
+    const guardadas = this.nombre === 'ejecuciones' ? leerEjecuciones().length : 0
+    const cuerpo = guardadas ? `${contar(guardadas, 'guardada', 'guardadas')} · esta versión en TypeScript aún no las enseña` : this.nombre === 'ejecuciones' ? 'ninguna' : `✗ ${lineaActual()}`
     return cabecera(this.nombre, titulo, { columnas, alto }) + `  ${cuerpo}\n\n${nota}` + pie(teclas + 'esc inicio · q salir', alto ? columnas : Infinity)
   }
 }

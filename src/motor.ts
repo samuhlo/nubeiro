@@ -12,7 +12,7 @@ import { basename, dirname, join } from 'node:path'
 import { completa, fichero, nombreDe, rutaDe } from './adjuntos'
 import { buscarPieza, erroresNube, nombreProveedor, nubePropia, nubeSerie, type Paso, type Pieza } from './catalogo'
 import { clavesDe } from './decodificar'
-import { carpetaDe, guardar, numerar, terminado, type Deshacer, type DatosFallo, type Ejecucion, type Guardados, type PasoHecho, type Tramo } from './ejecucion'
+import { carpetaDe, guardar, NoSeGuarda, numerar, terminado, type Deshacer, type DatosFallo, type Ejecucion, type Guardados, type PasoHecho, type Tramo } from './ejecucion'
 import { Ejecutor, Fallo, type Orden, type Reconectar } from './ejecutor'
 import { conTilde, razonFichero } from './hogar'
 import { consultar } from './jmespath'
@@ -92,7 +92,7 @@ export async function ejecutar(ej: Ejecucion, f: Formulario, trabajo: Trabajo, m
       try { await corrida.paso(p, hecho) }
       catch (e) {
         ej.estado = 'a medias'
-        corrida.apuntarFallo()
+        corrida.intentarGuardar()
         throw e
       }
     }
@@ -117,8 +117,8 @@ class Corrida {
     this.ejecutor = new Ejecutor(t.c, t.guardia, ej, mando.reconectar)
   }
 
-  // El fallo que se está contando importa más que no poder apuntarlo.
-  apuntarFallo() { try { guardar(this.ej) } catch { return } }
+  // Cuando hay algo que contar antes: un fallo, o el id de lo recién creado.
+  intentarGuardar() { try { guardar(this.ej) } catch { return } }
 
   // ---------------------------------------------------------------------------
   // UN PASO
@@ -142,7 +142,7 @@ class Corrida {
       if (!(e instanceof Fallo)) throw e
       Object.assign(hecho, { estado: 'fallado', error: e.datos })
       this.mando.avisar({ tipo: 'fallado', paso, titulo, texto: e.message })
-      this.apuntarFallo()
+      this.intentarGuardar()
       throw new ErrorPaso(paso, e.datos)
     }
     hecho.fin = ahora()
@@ -275,7 +275,7 @@ class Corrida {
       if (!t.esperando) {
         reutilizado = await this.crear(p.id, sp, t, s)
         t.esperando = sp.espera != null
-        guardar(this.ej)
+        this.intentarGuardar()
       }
       if (sp.espera != null) {
         s.e.guardados = { ...s.e.guardados, ...t.guardados }
@@ -283,12 +283,12 @@ class Corrida {
         t.esperando = false
       }
     } catch (e) {
-      if (e instanceof Pausa) throw e
+      if (e instanceof Pausa || e instanceof NoSeGuarda) throw e
       const datos = e instanceof Fallo ? e.datos : { codigo: 'ORDEN', claro: (e as Error).message }
       const arreglo = sp.si_falla && Object.hasOwn(sp.si_falla, datos.codigo) ? sp.si_falla[datos.codigo] : undefined
       Object.assign(t, { estado: 'fallado', error: { ...datos, ...arreglo && { arreglo: { ...arreglo, cambia: deLaReceta(p, arreglo.cambia) } } } })
       this.mando.avisar({ ...evento, tipo: 'fallado', texto: datos.claro })
-      this.apuntarFallo()
+      this.intentarGuardar()
       throw new ErrorPaso(p.id, t.error!)
     }
     t.resumen = resumen(sp, t)
