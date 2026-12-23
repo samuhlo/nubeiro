@@ -101,7 +101,12 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     } else if (args[0] === 'leer') {
       const { leerReceta } = await import('./documento')
       leerReceta(args[1])
-    } else fallo('OPCION_NO_VALE', 'di qué receta: nubeiro receta <nombre> [opciones]')
+    } else if (args[0].startsWith('-')) fallo('FALTA_RECETA', 'di qué receta: nubeiro receta <nombre> [opciones]')
+    else {
+      const { conFallos, ordenGuion, ordenHoja, ordenReceta } = await import('./receta')
+      await conFallos(() => args[0] === 'hoja' ? ordenHoja(args.slice(1), temporal)
+        : args[0] === 'guion' ? ordenGuion(args.slice(1), temporal) : ordenReceta(args, temporal))
+    }
     break
   }
   case 'recetas': case 'piezas': case 'buscar': {

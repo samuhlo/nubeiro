@@ -1,30 +1,16 @@
 import { compilar } from './jmespath'
-import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
+import { normalize } from 'node:path'
+import { completa, esReceta, fichero, nombreDe, rutaDe } from './adjuntos'
 import { buscarPieza, fuentes, listas, nombreProveedor, origenVariante, programa, recursos, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
 
-import { decodificar, lineaDe } from './decodificar'
-import { formatos } from './formato'
+import { lineaDe } from './decodificar'
+import { laxa, leerMarca, leerMarcas } from './marcas'
 
 export interface Aviso { ruta: string; linea: number; razon: string; leve?: boolean }
 const tipos = ['texto', 'cidr', 'numero', 'si_no', 'eleccion', 'recurso', 'lista', 'region', 'tamaño', 'carpeta']
-const laxa = /(?<!\$)\{([A-Za-z_][A-Za-z0-9_]*(?:[.:][A-Za-z0-9_.:-]+)?)\}/g
 const lista = <T>(dato: T | T[] | undefined): T[] => Array.isArray(dato) ? dato : dato == null || dato === '' ? [] : [dato]
 const claves = (mapa?: object) => Object.keys(mapa ?? {})
 const local = (ref: string, carpeta: string) => String(ref).replace(new RegExp(`^${nombreProveedor}/`), '').replace(new RegExp(`^${carpeta}/`), '')
-const adjuntos = import.meta.glob<string>(['../catalogo/aws/recetas/*/*', '../catalogo/aws/piezas/*'], { eager: true, import: 'default', query: '?raw' })
-const fuera = (ruta: string) => isAbsolute(ruta) || ruta === '..' || ruta.startsWith('../')
-
-function fichero(ruta: string, nombre: string) {
-  const limpio = normalize(nombre)
-  if (fuera(limpio)) return
-  const dir = dirname(ruta)
-  if (!isAbsolute(dir)) return adjuntos['../' + join(dir, limpio)]
-  try {
-    const base = realpathSync(dir), destino = realpathSync(join(base, limpio))
-    if (!fuera(relative(base, destino)) && statSync(destino).isFile()) return readFileSync(destino, 'utf8')
-  } catch { return }
-}
 const recurso = (ref: string) => recursos.some(r => r.recurso === local(ref, 'recursos'))
 
 export function expresionValida(x: string) {
@@ -32,25 +18,8 @@ export function expresionValida(x: string) {
 }
 
 export function marcas(valor: unknown, mal: (razon: string) => void): string[] {
-  const texto = String(valor ?? ''), resultado: string[] = []
-  function error(razon: string, inicio: number) {
-    const resto = [...texto.slice(inicio)]
-    mal(`${razon} en «${resto.slice(0, 40).join('')}${resto.length > 40 ? '…' : ''}»`)
-    return []
-  }
-  let abierta = -1
-  for (let i = 0; i < texto.length; i++) {
-    if (texto[i] === '{') {
-      if (abierta >= 0) return error('llave dentro de llave', abierta)
-      abierta = i
-    } else if (texto[i] === '}') {
-      if (abierta < 0) return error('llave «}» suelta', Math.max(0, i - 20))
-      if (abierta + 1 === i) return error('llaves vacías', abierta)
-      resultado.push(texto.slice(abierta + 1, i))
-      abierta = -1
-    }
-  }
-  return abierta < 0 ? resultado : error('llave «{» sin cerrar', abierta)
+  try { return leerMarcas(String(valor ?? '')).map(m => m.texto) }
+  catch (e) { mal((e as Error).message); return [] }
 }
 
 function guardados(p: Paso) {
@@ -59,9 +28,8 @@ function guardados(p: Paso) {
 
 export function validar(r: Receta | Pieza, patrones: string[]) {
   const avisos: Aviso[] = [], fuente = fuentes.get(r)
-  const receta = 'receta' in r, nombre = receta ? r.receta : r.pieza
-  const ruta = fuente?.ruta ?? `catalogo/${nombreProveedor}/` + (receta ? `recetas/${nombre}/receta.yaml` : `piezas/${nombre}.yaml`)
-  const leido = fuente ? r : decodificar(adjuntos['../' + ruta], formatos[receta ? 'receta' : 'pieza'])
+  const receta = esReceta(r), nombre = nombreDe(r), ruta = rutaDe(r)
+  const leido = completa(r)
   const vistos = new Set<string>()
   const anotar = (razon: string, leve = false) => avisos.push({ ruta, linea: 1, razon, leve })
   if (fuente && fuente.declarado !== nombre) anotar(`${receta ? 'la receta' : 'la pieza'} se llama «${fuente.declarado}» y su ${receta ? 'carpeta' : 'archivo'} «${nombre}»`)
@@ -85,8 +53,8 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   function sitio(donde: string, linea: number, repite = false) {
     const mal = (razon: string, leve = false) => avisos.push({ ruta, linea, razon: `${donde}: ${razon}`, leve })
     function comprobar(m: string, escenario = false) {
-      const [, clase, clave, papel] = /^([^:]*):([^:]*):?(.*)$/s.exec(m) ?? [], [k, campo] = m.split('.')
-      if (clave !== undefined) {
+      const { clase, nombre: clave, papel } = leerMarca(m), [k, campo] = m.split('.')
+      if (m.includes(':')) {
         if (clase === 'patron') {
           if (!patrones.includes(clave) && !Object.hasOwn(r.patrones ?? {}, clave)) mal(`no hay ningún patrón «${clave}» en el perfil ni en la receta`)
         } else if (clase === 'etiquetas') {

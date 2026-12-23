@@ -160,7 +160,16 @@ export function valeEnEmulador(orden: string, c: Pick<Contexto, 'perfil' | 'regi
   } catch { return false }
 }
 
+class SinEndpoint extends Error {
+  readonly motivo: string
+  constructor(perfil: string, endpoint = '') {
+    super('sin endpoint')
+    this.motivo = `el perfil «${perfil}» ${endpoint ? `apunta a ${endpoint}, que no es este equipo` : 'no apunta a ningún emulador'}; no se lanza nada`
+  }
+}
+
 export class Guardia {
+  private vistos = new Map<string, string>()          // a dónde apuntaba un perfil que no vale
   private comprobados = new Map<string, number>()
   constructor(private guardados: Guardado[]) {}
 
@@ -191,7 +200,7 @@ export class Guardia {
     const clase = destino && this.clase(destino)
     if (!clase) return entorno
     vetar(clase, args)
-    if (!serie || !await this.local(clase, destino, entorno)) throw new Error('sin endpoint')
+    if (!serie || !await this.local(clase, destino, entorno)) throw new SinEndpoint(destino, this.vistos.get(destino))
     // BLINDAJE -> Con un proxy en el entorno, la petición saldría de este equipo.
     return { ...entorno, NO_PROXY: '*', no_proxy: '*' }
   }
@@ -210,7 +219,10 @@ export class Guardia {
     const edad = Date.now() - (this.comprobados.get(perfil) ?? 0)
     if (edad >= 0 && edad < 10_000 && this.comprobados.has(perfil)) return true
     const destinos = await lineas(orden, perfil).catch(() => undefined)
-    if (destinos?.length !== 1 || !local(destinos[0])) return false
+    if (destinos?.length !== 1 || !local(destinos[0])) {
+      this.vistos.set(perfil, destinos?.[0] ?? '')
+      return false
+    }
     this.comprobados.set(perfil, Date.now())
     return true
   }
@@ -262,6 +274,9 @@ export function ordenIdentidad(c: Pick<Contexto, 'perfil' | 'region' | 'esEmulad
   return ordenPerfil((c.esEmulador ? nubeSerie : nubePropia).identidad, c)
 }
 
+// Las cuatro primeras cifras y las cuatro últimas.
+export const cuentaCorta = (cuenta: string) => cuenta.length > 8 ? cuenta.slice(0, 4) + '…' + cuenta.slice(-4) : cuenta
+
 export function sinPerfil(c: Contexto) {
   return c.sinPerfil ? `el perfil «${c.perfil}» ya no existe` : undefined
 }
@@ -285,7 +300,7 @@ export async function sesion(c: Contexto, guardia: Guardia): Promise<Sesion> {
     r = await guardia.lanzar({ args }, c.perfil)
   } catch (e) {
     const { message } = e as Error
-    if (message === 'sin endpoint') return { ...s, estado: message, orden: '' }
+    if (message === 'sin endpoint') return { ...s, estado: message, orden: '', motivo: e instanceof SinEndpoint ? e.motivo : '' }
     const { programa } = c.esEmulador ? nubeSerie : nubePropia
     s.motivo = e instanceof ProgramaAusente ? `${programa} no está instalado` : message
     return { ...s, estado: 'desconocido · ' + s.motivo }

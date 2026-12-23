@@ -7,7 +7,7 @@ import { revisarEmulador } from './comprobar-catalogo'
 import type { Aviso } from './validar'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
-import { archivo, existePerfil, guardar, Guardia, ordenIdentidad, ordenPerfil, sesion, valeEnEmulador } from './contextos'
+import { archivo, cuentaCorta, existePerfil, guardar, Guardia, ordenIdentidad, ordenPerfil, sesion, valeEnEmulador } from './contextos'
 import { mkdirSync, realpathSync, unlinkSync } from 'node:fs'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { estado } from './hogar'
@@ -170,7 +170,7 @@ async function consultar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
   const salud = await comprobarSalud()
   const sano = salud.sano
   const s = Bun.which(proveedor.programa) ? await sesion(c, new Guardia([c])) : undefined
-  const situacion = s?.activa ? abreviar(s.cuenta) : `${s?.estado ?? `desconocido · ${proveedor.programa} no está instalado`} · ponlo al día con ${comoArrancar}`
+  const situacion = s?.activa ? cuentaCorta(s.cuenta) : `${s?.estado ?? `desconocido · ${proveedor.programa} no está instalado`} · ponlo al día con ${comoArrancar}`
   return [
     { clave: 'emulador', origen, orden: corre.orden, valor: `en marcha · ${nombre}` },
     { clave: 'túnel', origen: partir(d.remoto.tunel.esta)[0], orden: tunel.orden, nota: !!tunel.codigo,
@@ -186,10 +186,6 @@ const direccion = `127.0.0.1:${d.puerto}`
 const c = { nombre: d.contexto, perfil: d.contexto, proveedor: nombreProveedor, region: d.region, clase: d.clase,
   origenRegion: 'catálogo', origen: 'catálogo', sinPerfil: false, esTemporal: false, esEmulador: true }
 const ancho = Math.max(...['emulador', 'contexto', ...d.siembra.map((s: { titulo: string }) => s.titulo)].map(k => k.length))
-
-function abreviar(cuenta: string) {
-  return cuenta.length > 8 ? cuenta.slice(0, 4) + '…' + cuenta.slice(-4) : cuenta
-}
 
 async function titulo(alla: Remoto) {
   const v = await alla(d.imagen.version.orden)
@@ -372,7 +368,7 @@ async function arrancar(alla: Remoto, corre: Respuesta, avisos: Avisos, reconstr
   }
   const s = await sesion(c, guardia)
   if (!s.activa) throw new FalloEmulador('EMULADOR_SIN_PERFIL', 'paso: contexto', 'arrancado, pero su perfil no vale: ' + ocultar(s.motivo || s.estado))
-  hecho({ clave: 'contexto', origen: consultaIdentidad.origen, orden: s.orden, valor: [c.nombre, c.region, abreviar(s.cuenta)].filter(Boolean).join(' · ') })
+  hecho({ clave: 'contexto', origen: consultaIdentidad.origen, orden: s.orden, valor: [c.nombre, c.region, cuentaCorta(s.cuenta)].filter(Boolean).join(' · ') })
   prepararHogar()
   const a = contextosCompatibles()
   guardar({ ...a, contextos: { ...a.contextos, [c.nombre]: { ...c, cuenta: s.cuenta } } })

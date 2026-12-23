@@ -2,6 +2,7 @@ import { archivo, clases, ErrorContextos, esDelEmulador, guardar, listar, retira
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { contexto, rellenar } from './recetas'
+import { lineaDe } from './trabajo'
 import { cabecera } from './vistas'
 import { emuladorDisponible as emulador, manejarEmulador } from './emulador'
 import { enmascarar, prepararConexion, type PasoConexion, type TerminalSesion } from './conectar'
@@ -74,9 +75,7 @@ export class VistaContextos {
   }
 
   private actualizarLinea(nombre: string, region: string, estado: string, id: string) {
-    const cuenta = id.length > 8 ? id.slice(0, 4) + '…' + id.slice(-4) : id
-    const extra = estado.startsWith('conectado') || estado === 'en marcha' ? [cuenta, estado.split(' · ')[1]] : [estado]
-    this.linea = [nombre, region, ...extra].filter(Boolean).join(' · ')
+    this.linea = lineaDe(nombre, region, { estado, cuenta: id, activa: estado.startsWith('conectado') || estado === 'en marcha' })
   }
 
   private async refrescarLinea() {

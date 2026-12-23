@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T13, preparar una receta: valores y orígenes, hojas, variantes, patrones y regiones, y con ello `enter` en las vistas 002 y 011. En T08, contrastar pantalla a pantalla con Go inicio, recetas, opciones y contexto en terminal estrecha, como hace `acciones.test.ts`: el inicio a 56 columnas ya se sabe que difiere. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: T13c, las vistas 003 y 004, y con ellas `enter` en la 002 y la 011. En T08, contrastar pantalla a pantalla con Go inicio, recetas, opciones y contexto en terminal estrecha, como hace `acciones.test.ts`: el inicio a 56 columnas ya se sabe que difiere. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -73,6 +73,9 @@ Siguiente: T13, preparar una receta: valores y orígenes, hojas, variantes, patr
 - [x] T12d · Arrancar y vaciar en modo plano — contraste con Go de imagen, túnel, espera agotada, perfil, siembra, contexto y fallos con dobles. Comprobados permisos 0600 y conservación del contexto elegido. Pedidos: P2.
 - [x] T12e · Emulador en la vista 001 — tmux en Go y TypeScript: 28 aserciones de progreso, cuenta actualizada, órdenes ocultando claves, selección, parada y fallo parcial. Pedidos: P2.
 - [x] T12 · Guardia y emulador — 84 pruebas dirigidas y 512 aserciones de contexto, lanzador, conexión y emulador. La sesión y la siembra pasan por la guardia; T15, T20 y T21 deben usarla al añadir cada consumidor (incluido el paso a mano). Pedidos: P2.
+- [x] T13a · Preparar en modo plano — en seco, JSON y hoja idénticos en 138 recetas, variantes y piezas, y en 2.500 combinaciones al azar de una receta que lo usa todo
+- [x] T13b · Guion — 138 guiones idénticos a los de Go y 430 más con valores al azar
+- [ ] T13c · Vistas 003 y 004 — formulario, listas de la cuenta, guardar variante y lo que va a pasar. Pedidos: P2. Blocked by: T13b.
 - [ ] T13 · Preparar una receta — resolver valores y orígenes, hojas, variantes, patrones y regiones; comparar formularios, vista previa, guion y ejecución en seco. Pedidos: P2. Blocked by: T09, T12.
 - [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.
 
@@ -85,7 +88,7 @@ Siguiente: T13, preparar una receta: valores y orígenes, hojas, variantes, patr
 - [ ] T19 · Explorador — listar, filtrar, consultar detalle y origen de recursos, distinguir los propios y comprobar navegación y recuperación de errores. Pedidos: P2. Blocked by: T18.
 - [ ] T20 · Acciones — ejecutar piezas, etiquetar, borrar y registrar órdenes libres con confirmaciones y rechazos equivalentes. Pedidos: P2. Blocked by: T19.
 - [ ] T21 · Acceso y copia — probar entrar y copiar con procesos simulados, argumentos exactos, fallos y bloqueo en el emulador. Pedidos: P2. Blocked by: T19.
-- [ ] T22 · Encargos — agrupar ejecuciones, resolver valores anteriores, etiquetas e identidad, comprobar, exportar y limpiar también por lotes. Pedidos: P2. Blocked by: T20.
+- [ ] T22 · Encargos — agrupar ejecuciones, dar al hogar la identidad y las etiquetas del encargo abierto (la preparación aún no las lee), resolver valores anteriores, etiquetas e identidad, comprobar, exportar y limpiar también por lotes. Pedidos: P2. Blocked by: T20.
 - [ ] T23 · Prácticas — comparar enunciados, alcance, simulacros y corrección contra respuestas preparadas. Pedidos: P2. Blocked by: T18.
 - [ ] T24 · Motores de IA — completar selectores y estado de sesión de la vista 015, validación de motores propios y reproducir selección, sesiones, modelos, esfuerzo, preguntas y arreglo con dobles, sin herramientas en las preguntas ni claves guardadas. Pedidos: P2. Blocked by: T12.
 - [ ] T25 · Recetas propias — crear a mano o por IA, editar, ensayar, fijar y quitar borradores, respetar ejecuciones sin limpiar y probar el editor externo. Pedidos: P2. Blocked by: T17, T24.
@@ -111,7 +114,7 @@ Siguiente: T13, preparar una receta: valores y orígenes, hojas, variantes, patr
 
 ## Registro
 
-2026-12-23 · T09l: la guardia dejaba pasar `aws configure set endpoint_url` sobre el perfil del emulador; se veta en `no_lanza`. Siguen rechazados en una definición propia el equipo, la imagen, el contenedor, el túnel, el perfil y los nombres. El ADR 0008 prevé cambiar el nombre del equipo en una copia propia y Go lo admite: Samu decide en T37 si se mantiene el rechazo.
+2026-12-23 · T09l: la guardia dejaba pasar `aws configure set endpoint_url` sobre el perfil del emulador; se veta en `no_lanza`. Siguen rechazados en una definición propia el equipo, la imagen, el contenedor, el túnel, el perfil y los nombres. El ADR 0008 prevé cambiar el nombre del equipo en una copia propia y Go lo admite; Samu acepta mantener el rechazo (2026-12-23, «Lo que recomiendes»).
 
 2026-12-23 · T10e: TypeScript ignoraba las claves desconocidas de perfil y preferencias, rechazaba archivos vacíos y editaba con una aproximación de `editar.go` sin comprobar que solo cambiara lo pedido. Se porta. Diferencia de seguridad para T32 y T37: un contexto con el perfil vacío o que empieza por guion se rechaza; Go lo usa.
 

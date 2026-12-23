@@ -7,6 +7,7 @@ import { configuracion, estado } from './hogar'
 import { argumentos } from './argumentos'
 import { ErrorOpcion } from './error-opcion'
 import { fallo, json } from './plano'
+import { esNumero } from './valores'
 
 interface Identidad {
   alumno: string
@@ -17,8 +18,8 @@ interface Perfil extends Identidad {
   identidad?: string
   identidades?: Record<string, Partial<Identidad>>
   region: string
-  patrones: Record<string, string>
-  defecto: Record<string, unknown>
+  patrones?: Record<string, string>
+  defecto?: Record<string, unknown>
 }
 interface Preferencias {
   recetas_por: string
@@ -61,7 +62,7 @@ export function opciones(h = hogar()) {
   agregar('identidad', nombre, 'identidad', h.temporal ? 'orden' : 'perfil', nombres)
   for (const k of ['alumno', 'nombre_completo'] as const) agregar(k, perfil[k], 'identidad', activa?.[k] ? `identidad ${nombre}` : 'perfil')
   for (const k of Object.keys(perfil.etiquetas)) agregar('etiquetas.' + k, perfil.etiquetas[k], 'etiquetas', Object.hasOwn(activa?.etiquetas ?? {}, k) ? `identidad ${nombre}` : 'perfil')
-  for (const k of Object.keys(perfil.patrones ?? {}).sort()) agregar('patrones.' + k, perfil.patrones[k], 'nombres')
+  for (const k of Object.keys(perfil.patrones ?? {}).sort()) agregar('patrones.' + k, perfil.patrones![k], 'nombres')
   agregar('region', perfil.region, 'por defecto', Object.hasOwn(base.datos, 'region') ? 'perfil' : 'serie')
   function hojas(grupo: Record<string, unknown>, prefijo: string) {
     for (const k of Object.keys(grupo).sort()) {
@@ -185,7 +186,7 @@ export async function aplicarOpcion(clave: string, pedido?: string, quitar = fal
   if (grupo === 'patrones' && !dato.trim()) return error('un patrón no puede quedar vacío')
   if (grupo === 'patrones' && dato.split('{').length !== dato.split('}').length) return error('hay una llave sin cerrar')
   const antes = grupo === 'defecto' && partes.reduce<any>((d, k) => d?.[k], h.base.defecto)
-  if (typeof antes === 'number' && !/^[-+]?((\d+\.?\d*|\.\d+)(e[-+]?\d+)?|inf|infinity|nan)$/i.test(dato)) return error('aquí va un número')
+  if (typeof antes === 'number' && !esNumero(dato)) return error('aquí va un número')
   try {
     if (grupo === 'ia') {
       const { elegir } = await import('./motores')

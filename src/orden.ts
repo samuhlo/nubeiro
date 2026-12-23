@@ -116,3 +116,10 @@ export function duracion(ms: number) {
   const minutos = Math.floor(ms / 60_000), h = Math.floor(minutos / 60), m = minutos % 60
   return [h ? `${h} h` : '', m || !h ? `${m} min` : ''].filter(Boolean).join(' ')
 }
+
+// Como escribe Go un decimal: con exponente desde el millón.
+export function decimal(n: number) {
+  const tamaño = Math.abs(n)
+  if (!tamaño || (tamaño >= 1e-4 && tamaño < 1e6)) return String(n)
+  return n.toExponential().replace(/e([-+])(\d)$/, 'e$10$2')
+}

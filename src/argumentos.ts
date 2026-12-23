@@ -19,6 +19,7 @@ export function argumentos(args: string[], marcas: string[], valores: string[], 
   const activas = new Set<string>()
   const datos = new Map<string, string>()
   const etiquetas: [string, string][] = []
+  const varios = new Map<string, string[]>()        // una opción que se puede repetir
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === '--') {
@@ -30,7 +31,7 @@ export function argumentos(args: string[], marcas: string[], valores: string[], 
       continue
     }
     const opcion = arg.match(/^--?([^=-][^=]*)(?:=([\s\S]*))?$/)
-    if (!opcion) return
+    if (!opcion) { rechazar?.(`bad flag syntax: ${arg}`); return }
     const [, nombre, pegado] = opcion
     if (marcas.includes(nombre)) {
       if (pegado === undefined || /^(1|t|T|true|True|TRUE)$/.test(pegado)) activas.add(nombre)
@@ -43,8 +44,11 @@ export function argumentos(args: string[], marcas: string[], valores: string[], 
         const pos = dato.indexOf('=')
         if (pos < 1) return
         etiquetas.push([dato.slice(0, pos), dato.slice(pos + 1)])
-      } else datos.set(nombre, dato)
-    } else { rechazar?.(`flag provided but not defined: -${nombre}`); return }
+      } else {
+        datos.set(nombre, dato)
+        varios.set(nombre, [...varios.get(nombre) ?? [], dato])
+      }
+    } else if (nombre === 'h' || nombre === 'help') { rechazar?.('flag: help requested'); return } else { rechazar?.(`flag provided but not defined: -${nombre}`); return }
   }
-  return { sueltos, activas, datos, etiquetas, enJSON: activas.has('json') }
+  return { sueltos, activas, datos, varios, etiquetas, enJSON: activas.has('json') }
 }

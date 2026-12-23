@@ -3,6 +3,10 @@ export function fallo(codigo: string, razon: string, detalle = '', salida = 2) {
   process.exitCode = salida
 }
 
+export function contar(n: number, uno: string, varios = uno + 's') {
+  return `${n} ${n === 1 ? uno : varios}`
+}
+
 export function escaparJSON(texto: string) {
   return texto.replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
 }

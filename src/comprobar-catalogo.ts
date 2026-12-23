@@ -2,7 +2,7 @@ import { homedir } from 'node:os'
 import { clasesCatalogo, emuladorCatalogo, erroresCatalogo, fuentes, listas, nombreProveedor, piezas, programa, recursos, serviciosNube, simulacros, tarifas, todas } from './catalogo'
 import { hogar } from './opciones'
 import { prepararHogar } from './configuracion'
-import { fallo } from './plano'
+import { fallo, contar } from './plano'
 import { validar, marcas, expresionValida, type Aviso } from './validar'
 
 function revisarServicios(avisos: Aviso[]) {
@@ -124,10 +124,6 @@ function revisarSueltos(avisos: Aviso[]) {
       }
     }
   }
-}
-
-function contar(n: number, uno: string, varios = uno + 's') {
-  return `${n} ${n === 1 ? uno : varios}`
 }
 
 export function comprobarCatalogo(nombre: string | undefined, temporal: string) {

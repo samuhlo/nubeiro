@@ -1,0 +1,48 @@
+// =============================================================================
+// [DATA] RECETAS ENTERAS
+// Una receta o pieza de serie leída con el lector de los archivos propios, para
+// que sus datos sean los escritos («010» es un texto), y los ficheros que lleva
+// al lado.
+// =============================================================================
+
+import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
+import { fuentes, nombreProveedor, origenVariante, type Pieza, type Receta } from './catalogo'
+import { decodificar } from './decodificar'
+import { formatos } from './formato'
+
+const deSerie = import.meta.glob<string>(['../catalogo/aws/recetas/*/*', '../catalogo/aws/piezas/*'], { eager: true, import: 'default', query: '?raw' })
+const fuera = (ruta: string) => isAbsolute(ruta) || ruta === '..' || ruta.startsWith('../')
+const leidas = new WeakMap<object, Receta | Pieza>()
+
+export const esReceta = (r: Receta | Pieza): r is Receta => 'receta' in r
+export const nombreDe = (r: Receta | Pieza) => esReceta(r) ? r.receta : r.pieza
+
+export function rutaDe(r: Receta | Pieza) {
+  return fuentes.get(r)?.ruta ?? `catalogo/${nombreProveedor}/` + (esReceta(r) ? `recetas/${r.receta}/receta.yaml` : `piezas/${r.pieza}.yaml`)
+}
+
+export function completa<T extends Receta | Pieza>(r: T): T {
+  if (fuentes.has(r)) return r
+  let leida = leidas.get(r) as T | undefined
+  if (!leida) {
+    leida = decodificar(deSerie['../' + rutaDe(r)], formatos[esReceta(r) ? 'receta' : 'pieza']) as T
+    // Las variantes guardadas aparte ya vienen leídas así.
+    const guardadas = Object.entries(r.variantes ?? {}).filter(([, v]) => origenVariante.has(v))
+    if (guardadas.length) leida.variantes = { ...leida.variantes, ...Object.fromEntries(guardadas) }
+    leidas.set(r, leida)
+  }
+  return leida
+}
+
+// Un fichero de junto a una receta, sin salir de su carpeta.
+export function fichero(ruta: string, nombre: string) {
+  const limpio = normalize(nombre)
+  if (fuera(limpio)) return
+  const dir = dirname(ruta)
+  if (!isAbsolute(dir)) return deSerie['../' + join(dir, limpio)]
+  try {
+    const base = realpathSync(dir), destino = realpathSync(join(base, limpio))
+    if (!fuera(relative(base, destino)) && statSync(destino).isFile()) return readFileSync(destino, 'utf8')
+  } catch { return }
+}

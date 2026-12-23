@@ -58,10 +58,13 @@ export const erroresNube: {
   sin_conectar?: string[]
   claros?: Record<string, string>
 } = proveedor.errores ?? {}
+export const etiquetasNube: { opcion: string; forma: string; una: string } = { opcion: '', forma: '', una: '', ...proveedor.etiquetas }
+export const guionNube: { extrae?: string[]; quita?: string[]; nulo?: string; si?: string; no?: string } = proveedor.guion ?? {}
+export const ordenMiIP: string = proveedor.mi_ip ?? ''
 export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string }>()
 
-type Espera = string | { orden: string; extrae: string; hasta: string; guarda?: Record<string, string>; falla_si?: string; dice?: string }
+type Espera = string | { orden: string; extrae: string; hasta: string; cada?: string; maximo?: string; guarda?: Record<string, string>; falla_si?: string; dice?: string }
 export interface Paso {
   id: string
   titulo?: string
@@ -248,6 +251,7 @@ export const simulacros = propios('simulacros', 'simulacro', Object.values(impor
 export const emuladorCatalogo = definicion('emulador', emuladorSerie)
 export const todas = conBorradores.map(conVariantes)
 export const calculos = todas.filter(soloCalcula)
+export const esCalculo = (r: Receta | Pieza) => soloCalcula(r as Receta)
 
 export function buscarPieza(ref: string) {
   const local = ref.startsWith(nombreProveedor + '/') ? ref.slice(nombreProveedor.length + 1) : ref

@@ -7,6 +7,7 @@
 
 import { isDeepStrictEqual } from 'node:util'
 import { decodificar, interpretar, libre, mapa, pares } from './decodificar'
+import { decimal } from './orden'
 import { analizar, type Nodo } from './yaml'
 
 type Arbol = Record<string, unknown>
@@ -230,11 +231,4 @@ function escribir(dato: string, comillas = false): [string, unknown] {
     } catch { /* así no se lee: va entre comillas */ }
   }
   return [`"${dato.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`, dato]
-}
-
-// Como escribe Go un decimal: con exponente desde el millón.
-function decimal(n: number) {
-  const tamaño = Math.abs(n)
-  if (!tamaño || (tamaño >= 1e-4 && tamaño < 1e6)) return String(n)
-  return n.toExponential().replace(/e([-+])(\d)$/, 'e$10$2')
 }
