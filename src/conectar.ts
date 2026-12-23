@@ -1,14 +1,14 @@
-import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
-import { archivo, clases, guardar, listar, ordenPerfil, sesion, si, type Guardia, type Contexto } from './contextos'
-import { consultaIdentidad, origenPerfiles } from './catalogo'
+import { archivo, clases, ErrorContextos, guardar, listar, ordenPerfil, sesion, si, type Guardia, type Contexto } from './contextos'
+import { consultaIdentidad, nombreProveedor, nubePropia, origenPerfiles } from './catalogo'
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { fallo } from './plano'
-import { casar, duracion, entornoDe, lanzar, leerDuracion, leerFallo, mostrar as mostrarOrden } from './orden'
+import { abrir } from './lanzar'
+import { casar, completar, duracion, leerDuracion, leerFallo, mostrar as mostrarOrden, ocultar } from './orden'
 
-const cfg = proveedor.contextos.conectar
-const claves: { nombre: string; muestra?: number }[] = cfg.claves
+const cfg = nubePropia.conectar
+const { claves } = cfg
 export interface PasoConexion {
   clave: string
   valor: string
@@ -65,9 +65,7 @@ function mostrar(pasos: PasoConexion[], ver: boolean) {
 }
 
 export function motivo(error: string, secretos: string[]) {
-  let texto = error.trim()
-  for (const secreto of secretos) texto = texto.replaceAll(secreto, '<oculto>')
-  return texto.replace(/[\r\n]+/g, ' ')
+  return ocultar(error.trim(), secretos).replace(/[\r\n]+/g, ' ')
 }
 
 export function enmascarar(linea: string) {
@@ -83,18 +81,31 @@ class ErrorConexion extends Error {
 
 export type TerminalSesion = { suspend(): Promise<void>; resume(): Promise<void> }
 
+function completarOrden(linea: string, valores: Record<string, string>, mostrada = linea) {
+  try { return completar(linea, valores) }
+  catch (e) { throw new Error(`la orden «${mostrada}» está mal escrita: ${(e as Error).message}`) }
+}
+
+async function iniciarSesion(args: string[], entorno?: Record<string, string>, terminal?: TerminalSesion) {
+  await terminal?.suspend()
+  try {
+    return await abrir(args[0], () => Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit', env: { ...process.env, ...entorno } })).exited
+  } finally { await terminal?.resume() }
+}
+
 async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof archivo>, guardia: Guardia, bloque?: string, terminal?: TerminalSesion): Promise<PasoConexion[]> {
   const tipo = clases[clase]
   const pasos: PasoConexion[] = []
   const secretos: string[] = []
   if (tipo.inicia) {
-    const args = tipo.inicia.split(/\s+/).map(v => v === '{perfil}' ? c.perfil : v)
-    const orden = args.join(' ')
-    await terminal?.suspend()
-    let codigo: number
-    try { codigo = await Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit', env: { ...process.env, ...entornoDe(args) } }).exited }
-    finally { await terminal?.resume() }
-    if (codigo) return [{ clave: 'sesión', codigo: 'SESION_NO_INICIADA', valor: `«${orden}» terminó con salida ${codigo}`, ordenes: [orden] }]
+    const orden = tipo.inicia.replaceAll('{perfil}', () => c.perfil)
+    let razon = ''
+    try {
+      const args = completarOrden(tipo.inicia, { perfil: c.perfil }, orden)
+      const codigo = await iniciarSesion(args, await guardia.comprobar({ args }, c.perfil), terminal)
+      if (codigo) razon = `«${orden}» terminó con salida ${codigo}`
+    } catch (e) { razon = (e as Error).message }
+    if (razon) return [{ clave: 'sesión', codigo: 'SESION_NO_INICIADA', valor: razon, ordenes: [orden] }]
     pasos.push({ clave: 'sesión', valor: `iniciada con «${orden}»`, ordenes: [orden] })
   } else {
     const valores = new Map<string, string>()
@@ -107,32 +118,37 @@ async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof a
     for (const { nombre } of claves) if (!valores.has(nombre)) throw new ErrorConexion('PEGADO_INCOMPLETO', `falta «${nombre}» en lo pegado`)
     secretos.push(...[...valores.values()].sort((a, b) => b.length - a.length))
     const ordenes: string[] = []
-    for (const orden of cfg.escribe as string[]) {
-      const plantilla = orden.split(/\s+/)
-      const args = plantilla.map(v => {
-        if (v === '{perfil}') return c.perfil
-        if (v === '{region}') return c.region
-        return /^\{[^}]+\}$/.test(v) ? valores.get(v.slice(1, -1)) ?? v : v
-      })
-      ordenes.push(plantilla.map((v, i) => valores.has(v.slice(1, -1)) ? "'<oculto>'" : args[i]).join(' '))
-      const r = await lanzar({ args })
-      if (r.codigo) return [{ clave: 'credenciales', codigo: 'CREDENCIALES_NO_GUARDADAS', valor: motivo(r.error, secretos), ordenes }]
+    for (const orden of cfg.escribe) {
+      let error = ''
+      try {
+        const args = completarOrden(orden, { ...Object.fromEntries(valores), perfil: c.perfil, region: c.region })
+        ordenes.push(mostrarOrden(args.map(a => ocultar(a, secretos))))
+        const r = await guardia.lanzar({ args }, c.perfil)
+        if (!r.codigo) continue
+        error = r.error
+      } catch (e) { error = (e as Error).message }
+      return [{ clave: 'credenciales', codigo: 'CREDENCIALES_NO_GUARDADAS', valor: motivo(error, secretos), ordenes }]
     }
     pasos.push({ clave: 'credenciales', valor: `guardadas en el perfil «${c.perfil}»`, origen: cfg.donde, ordenes })
   }
   const quien = consultaIdentidad
   const s = await sesion(c, guardia)
-  const ordenes = [s.orden]
+  const ordenes = s.orden ? [s.orden] : []
   if (!s.activa) return [...pasos, { clave: 'identidad', codigo: 'CREDENCIALES_NO_VALEN', valor: motivo(s.motivo || s.estado, secretos), ordenes }]
   const { cuenta } = s
   pasos.push({ clave: 'identidad', valor: casar(quien.corta, s.identidad)?.[1] ?? s.identidad, origen: quien.origen, ordenes },
     { clave: 'cuenta', valor: cuenta.match(/.{1,4}/g)?.join(' ') ?? '', origen: quien.origen },
     { clave: 'región', valor: c.region, origen: c.origenRegion })
   for (const comp of tipo.comprueba ?? []) {
-    const args = ordenPerfil(comp.orden, c)
-    const r = await guardia.lanzar({ args }, c.perfil)
-    const f = r.codigo ? leerFallo(r, secretos) : undefined
-    pasos.push({ codigo: f && (f.codigo || 'COMPROBACION_FALLA'), clave: comp.titulo, origen: comp.origen, valor: f ? f.mensaje : 'existe', ordenes: [mostrarOrden(args)] })
+    const paso: PasoConexion = { clave: comp.titulo, origen: comp.origen, valor: 'existe' }
+    try {
+      const args = ordenPerfil(comp.orden, c)
+      paso.ordenes = [mostrarOrden(args)]
+      const r = await guardia.lanzar({ args }, c.perfil)
+      const f = r.codigo ? leerFallo(r, secretos) : undefined
+      if (f) Object.assign(paso, { codigo: f.codigo || 'COMPROBACION_FALLA', valor: f.mensaje })
+    } catch (e) { Object.assign(paso, { codigo: 'COMPROBACION_FALLA', valor: motivo((e as Error).message, secretos) }) }
+    pasos.push(paso)
   }
   const dura = leerDuracion(tipo.dura)
   if (dura) pasos.push({ clave: 'caduca', valor: `en unas ${duracion(dura)}, contadas desde ahora` })
@@ -145,17 +161,20 @@ async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof a
 export async function prepararConexion(pedido?: string, region?: string) {
   prepararHogar()
   const h = hogar(), a = archivo()
-  if (!Bun.which(proveedor.programa)) throw new ErrorConexion('CONTEXTOS_ROTOS', `${proveedor.proveedor}: no se pueden listar los perfiles: ${proveedor.programa}: programa no encontrado`)
-  const { cs, actual, guardia } = await listar(a, h.perfil.region ?? '')
+  const { cs, actual, guardia } = await listar(a, h.perfil.region ?? '').catch(e => {
+    throw e instanceof ErrorContextos ? new ErrorConexion(e.codigo, e.message) : e
+  })
   const nombre = pedido || actual?.nombre
   if (!nombre) throw new ErrorConexion('SIN_CONTEXTO', 'no hay contextos; di uno: nubeiro conectar <nombre>')
-  const c: Contexto = cs.find(c => c.nombre === nombre) ?? {
-    nombre, proveedor: proveedor.proveedor, perfil: nombre, region: h.perfil.region ?? '', clase: '', origenRegion: 'perfil',
-    origen: origenPerfiles, sinPerfil: false, esTemporal: true,
+  const conocido = cs.find(c => c.nombre === nombre)
+  if (!conocido && !Object.values(clases).some(c => si(c.pega))) throw new ErrorConexion('SIN_PROVEEDOR', 'ningún proveedor sabe conectar pegando credenciales')
+  const c: Contexto = conocido ?? {
+    nombre, proveedor: nombreProveedor, perfil: nombre, region: h.perfil.region ?? '', clase: '', origenRegion: 'perfil',
+    origen: origenPerfiles, sinPerfil: false, esTemporal: true, esEmulador: guardia.esEmulador(nombre),
   }
-  if (cs.some(v => v.perfil === c.perfil && si(clases[v.clase]?.emulador))) throw new ErrorConexion('NO_SE_CONECTA', 'un emulador no se conecta: se arranca con «nubeiro emulador arrancar»', `contexto: ${nombre}`)
-  const clase = clases[c.clase] ? c.clase : Object.keys(clases).sort().find(k => si(clases[k].pega))
-  if (!clase || !(clases[clase].inicia || si(clases[clase].pega))) throw new ErrorConexion('NO_SE_CONECTA', `la clase «${c.clase}» no se conecta pegando ni iniciando sesión`, `contexto: ${nombre}`)
+  if (c.esEmulador || si(clases[c.clase]?.emulador)) throw new ErrorConexion('NO_SE_CONECTA', 'un emulador no se conecta: se arranca con «nubeiro emulador arrancar»', `contexto: ${nombre}`)
+  const clase = clases[c.clase] || c.clase === 'sso' ? c.clase : Object.keys(clases).sort().find(k => si(clases[k].pega))
+  if (!clase || !(clases[clase]?.inicia || si(clases[clase]?.pega))) throw new ErrorConexion('NO_SE_CONECTA', `la clase «${c.clase}» no se conecta pegando ni iniciando sesión`, `contexto: ${nombre}`)
   if (region) { c.region = region; c.origenRegion = 'tú' }
   return { nombre, clase, tipo: clases[clase], siempre: h.prefs.ver_ordenes === 'siempre',
     iniciar: (bloque?: string, terminal?: TerminalSesion) => conectarPerfil(c, clase, a, guardia, bloque, terminal) }

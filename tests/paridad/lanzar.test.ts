@@ -56,6 +56,7 @@ esac
       writeFileSync('destino', 'https://127.0.0.1:9297')
       estados.push(await orden(args), await orden(['aws', 'sts', '--profile=ensayo']))
       for (const programa of ['curl', 'ssh', 'scp', 'docker']) estados.push(await orden([programa, 'destino'], 'ensayo'))
+      estados.push(await orden(['aws', 'sts'], 'ensayo'))
       estados.push(await orden([...args, '--endpoint-url=https://fuera.invalid']), await orden([...args, '--profile', 'aula']))
       estados.push(await orden(args, 'ensayo', { AWS_ENDPOINT_URL_STS: 'https://fuera.invalid' }))
       estados.push(await orden(['aws', 'sts', '--profile', 'aula'], 'ensayo'))
@@ -73,8 +74,9 @@ esac
     expect(estados.slice(0, 2)).toEqual(['sin endpoint', 'sin endpoint'])
     expect(estados.slice(2, 4)).toEqual(['lanzada', 'lanzada'])
     for (const [i, programa] of ['curl', 'ssh', 'scp', 'docker'].entries()) expect(estados[i + 4]).toContain(`aquí no se lanza «${programa}»`)
-    expect(estados.slice(8, 12)).not.toContain('lanzada')
-    expect(estados.slice(12)).toEqual(['lanzada', 'lanzada', 'sin endpoint', 'no se pueden leer los contextos; no se lanza nada'])
+    expect(estados[8]).toBe('sin endpoint')
+    expect(estados.slice(9, 13)).not.toContain('lanzada')
+    expect(estados.slice(13)).toEqual(['lanzada', 'lanzada', 'sin endpoint', 'no se pueden leer los contextos; no se lanza nada'])
     expect(readFileSync(join(casa, 'llamadas'), 'utf8').trim().split('\n')).toEqual([
       'consulta', 'consulta', 'consulta', 'aws sts --profile ensayo', 'aws sts --profile=ensayo', 'aws sts --profile aula', 'curl destino', 'consulta',
     ])

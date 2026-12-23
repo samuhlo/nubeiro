@@ -2,12 +2,12 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import serie from '../catalogo/aws/emulador.yaml'
 import { isDeepStrictEqual } from 'node:util'
-import { consultaIdentidad, emuladorCatalogo } from './catalogo'
+import { consultaIdentidad, emuladorCatalogo, nombreProveedor } from './catalogo'
 import { revisarEmulador } from './comprobar-catalogo'
 import type { Aviso } from './validar'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
-import { archivo, existePerfil, guardar, Guardia, ordenPerfil, sesion } from './contextos'
+import { archivo, existePerfil, guardar, Guardia, ordenIdentidad, ordenPerfil, sesion } from './contextos'
 import { mkdirSync, realpathSync, unlinkSync } from 'node:fs'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { estado } from './hogar'
@@ -82,8 +82,9 @@ function plan(accion: string) {
   for (const fichero of d.remoto.trae) alli(d.remoto.lee, fichero)
   aqui(d.salud.orden)
   for (const orden of d.perfil.escribe) aqui(orden)
-  for (const { orden } of [...d.siembra, consultaIdentidad]) {
-    console.log('       $ ' + mostrar(ordenPerfil(partir(orden), { perfil: d.contexto, region: d.region })))
+  const contexto = { perfil: d.contexto, region: d.region, esEmulador: true }
+  for (const args of [...d.siembra.map((s: { orden: string }) => ordenPerfil(s.orden, contexto)), ordenIdentidad(contexto)]) {
+    console.log('       $ ' + mostrar(args))
   }
 }
 
@@ -170,14 +171,14 @@ async function consultar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
       valor: tunel.codigo ? `cerrado · se repone con ${comoArrancar}` : `abierto · ${direccion} → ${d.equipo}` },
     { clave: 'salud', origen: partir(d.salud.orden)[0], orden: salud.orden, nota: !sano,
       valor: `${sano ? d.salud.dice + ' ·' : 'no contesta en'} https://${direccion}` },
-    { clave: 'contexto', origen: consultaIdentidad.origen, orden: s?.orden || mostrar(ordenPerfil(consultaIdentidad.orden, c)), nota: !s?.activa,
+    { clave: 'contexto', origen: consultaIdentidad.origen, orden: s?.orden || mostrar(ordenIdentidad(c)), nota: !s?.activa,
       valor: [c.nombre, c.region, situacion].filter(Boolean).join(' · ') },
   ]
 }
 
 const direccion = `127.0.0.1:${d.puerto}`
-const c = { nombre: d.contexto, perfil: d.contexto, proveedor: proveedor.proveedor, region: d.region, clase: d.clase,
-  origenRegion: 'catálogo', origen: 'catálogo', sinPerfil: false, esTemporal: false }
+const c = { nombre: d.contexto, perfil: d.contexto, proveedor: nombreProveedor, region: d.region, clase: d.clase,
+  origenRegion: 'catálogo', origen: 'catálogo', sinPerfil: false, esTemporal: false, esEmulador: true }
 const ancho = Math.max(...['emulador', 'contexto', ...d.siembra.map((s: { titulo: string }) => s.titulo)].map(k => k.length))
 
 function abreviar(cuenta: string) {

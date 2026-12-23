@@ -1,5 +1,4 @@
-import proveedor from '../catalogo/aws/proveedor.yaml'
-import { archivo, clases, guardar, listar, retirar, sesion, si, sinPerfil } from './contextos'
+import { archivo, clases, ErrorContextos, esDelEmulador, guardar, listar, retirar, sesion, si, sinPerfil } from './contextos'
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { contexto, rellenar } from './recetas'
@@ -17,6 +16,8 @@ interface Fila {
   emulador: boolean
   actual: boolean
 }
+
+const sinContextos = 'no hay contextos; di uno: nubeiro conectar <nombre>'
 
 export class VistaContextos {
   filas: Fila[] = []
@@ -81,7 +82,7 @@ export class VistaContextos {
   private async refrescarLinea() {
     try {
       const { actual, guardia } = await listar(archivo(), hogar().perfil.region ?? '')
-      if (!actual) { this.linea = 'sin contextos'; return }
+      if (!actual) { this.linea = sinContextos; return }
       const { estado, cuenta } = await sesion(actual, guardia)
       this.actualizarLinea(actual.nombre, actual.region, estado, cuenta)
     } catch { this.linea = 'no se pudieron leer los contextos' }
@@ -139,6 +140,7 @@ export class VistaContextos {
       this.todas = this.siempre = h.prefs.ver_ordenes === 'siempre'
       const { actual } = await listar(a, region)
       const { cs, guardia } = await listar(a, region)
+      if (!actual) this.linea = sinContextos
       const filas = await Promise.all(cs.map(async c => {
         const falta = sinPerfil(c), esActual = c.nombre === actual?.nombre
         const s = falta && !esActual ? undefined : await sesion(c, guardia)
@@ -154,8 +156,8 @@ export class VistaContextos {
       })
       this.filas = filas.sort((a, b) => Number(a.temporal) - Number(b.temporal))
       this.cursor = Math.max(0, this.filas.findIndex(f => seleccion ? f.nombre === seleccion : f.actual))
-    } catch {
-      this.error = Bun.which(proveedor.programa) ? 'no se pudieron leer los contextos' : contexto
+    } catch (e) {
+      this.error = e instanceof ErrorContextos ? e.message : 'no se pudieron leer los contextos'
       this.linea = this.error
     } finally { this.ocupado = false }
   }
@@ -168,7 +170,7 @@ export class VistaContextos {
       const c = cs.find(c => c.nombre === f.nombre)
       if (!c) { this.aviso = `no hay ningún contexto «${f.nombre}»`; return }
       if (quitar) {
-        if (!c.esTemporal || si(clases[c.clase]?.emulador)) { this.aviso = `«${f.nombre}» no se quita`; return }
+        if (!c.esTemporal || esDelEmulador(a, c)) { this.aviso = `«${f.nombre}» no se quita`; return }
         const filas = retirar(a, c, cs, actual)
         this.aviso = `«${c.nombre}» quitado`
         for (const [, clave, valor] of filas) {
@@ -282,7 +284,8 @@ export class VistaContextos {
       return cabecera('contexto', `001  CONTEXTO · ${this.nombre} · ${accion}`, this.linea) + lineas.join('\n')
     }
     if (this.ocupado) lineas.push('  mirando los contextos…')
-    if (this.error) lineas.push('  ✗ ' + this.error)
+    else if (this.error) lineas.push('  ✗ ' + this.error)
+    else if (!this.filas.length) lineas.push('  ninguno · n para crear uno')
     const ancho = (campo: 'nombre' | 'resumen' | 'estado') => Math.max(0, ...this.filas.map(f => Bun.stringWidth(f[campo]))) + 3
     const nombre = ancho('nombre'), resumen = ancho('resumen'), estado = ancho('estado')
     this.filas.forEach((f, i) => {

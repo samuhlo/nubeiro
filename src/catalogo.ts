@@ -2,20 +2,52 @@ import deSerie from '../catalogo/aws/proveedor.yaml'
 import emuladorSerie from '../catalogo/aws/emulador.yaml'
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { configuracion } from './hogar'
 import { isMap, LineCounter, parseDocument, visit } from 'yaml'
 
 export const erroresCatalogo: { ruta: string; razon: string }[] = []
 const proveedor = definicion('proveedor', deSerie)?.dato ?? deSerie
+const [roto] = erroresCatalogo
+export const errorProveedor = roto && `${roto.ruta.replace(homedir() + '/', '~/')}: ${roto.razon}`
 export const clasesCatalogo = proveedor.contextos?.clases ?? {}
-export const origenPerfiles = proveedor.contextos?.donde ?? deSerie.contextos.donde
-const quien = proveedor.quien_soy ?? deSerie.quien_soy
+export const origenPerfiles: string = proveedor.contextos?.donde ?? ''
+const quien = proveedor.quien_soy ?? {}
 export const consultaIdentidad = {
-  orden: deSerie.quien_soy.orden,
   cuenta: String(quien.cuenta ?? ''), identidad: String(quien.identidad ?? ''),
   corta: String(quien.corta ?? ''), origen: String(quien.origen ?? ''),
 }
+
+interface Sitio { archivo: string; variable?: string; seccion: string; solo?: string }
+export interface Nube {
+  programa: string
+  identidad: string
+  anade: { perfil: string[]; region: string[]; siempre: string[] }
+  perfiles: string
+  region: string
+  sso: string[]
+  conectar: { donde: string; claves: { nombre: string; muestra?: number }[]; escribe: string[] }
+  quitar: Sitio[]
+}
+
+const textos = (lista?: unknown[]) => (lista ?? []).map(v => String(v ?? ''))
+
+function leerNube(p: any): Nube {
+  const { contextos: c, anade: a, quien_soy: q } = p
+  return {
+    programa: p.programa ?? '', identidad: q?.orden ?? '',
+    anade: { perfil: textos(a?.perfil), region: textos(a?.region), siempre: textos(a?.siempre) },
+    perfiles: c?.perfiles ?? '', region: c?.region ?? '', sso: textos(c?.sso),
+    conectar: { donde: c?.conectar?.donde ?? '', claves: c?.conectar?.claves ?? [], escribe: textos(c?.conectar?.escribe) },
+    quitar: c?.quitar ?? [],
+  }
+}
+
+// GUARD -> Las cuentas siguen al proveedor propio; los contextos de emulador,
+// siempre al de serie: sus órdenes no pueden cambiar de programa ni de destino.
+export const nubePropia = leerNube(proveedor), nubeSerie = leerNube(deSerie)
+
 export const entornoNube: Record<string, string> = Object.fromEntries(
   Object.entries(proveedor.entorno ?? {}).map(([k, v]) => [k, String(v ?? '')]))
 export const erroresNube: {

@@ -38,6 +38,11 @@ export function partir(linea: string) {
   return args
 }
 
+// Cambia las marcas después de partir: un valor con espacios es un argumento.
+export function completar(linea: string, valores: Record<string, string>) {
+  return partir(linea).map(arg => arg.replace(/\{([^{}]+)\}/g, (marca, clave) => Object.hasOwn(valores, clave) ? valores[clave] : marca))
+}
+
 export function mostrar(args: string[]) {
   return args.map(a => /^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : "'" + a.replaceAll("'", "'\\''") + "'").join(' ')
 }

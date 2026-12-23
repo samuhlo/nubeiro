@@ -4,11 +4,12 @@ import { isIP } from 'node:net'
 import { parse, stringify } from 'yaml'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { configuracion, estado } from './hogar'
-import { clasesCatalogo, consultaIdentidad, origenPerfiles } from './catalogo'
+import { clasesCatalogo, consultaIdentidad, errorProveedor, nombreProveedor, nubePropia, nubeSerie, origenPerfiles } from './catalogo'
+import { lanzar as lanzarPrograma, ProgramaAusente } from './lanzar'
 import { quitarPerfil } from './quitar-perfil'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { hogar } from './opciones'
-import { duracion, entornoDe, extraer, lanzar, leerDuracion, leerFallo, leerJSON, mostrar, partir } from './orden'
+import { completar, duracion, entornoDe, extraer, lanzar, leerDuracion, leerFallo, leerJSON, mostrar, partir } from './orden'
 import { escribir, fallo, tabla } from './plano'
 
 interface Guardado {
@@ -44,28 +45,24 @@ export interface Contexto extends Guardado {
   origen: string
   sinPerfil: boolean
   esTemporal: boolean
+  esEmulador: boolean
 }
 
-const datos = proveedor.contextos
+export class ErrorContextos extends Error {
+  constructor(mensaje: string, readonly codigo = 'CONTEXTOS_ROTOS') { super(mensaje) }
+}
+
 const ruta = join(configuracion, 'contextos.yaml')
 export const si = (valor: unknown) => ['sí', 'si', 's', 'true', 'yes'].includes(String(valor).trim().toLowerCase())
 
 export const clases: Record<string, Clase> = clasesDeContexto()
 
 function clasesDeContexto(): Record<string, Clase> {
-  const base: Record<string, Clase> = datos.clases
-  const protegida = Object.values(base).find(c => si(c.emulador))!
-  const clases = new Map(Object.entries(base))
-  for (const [nombre, propia] of Object.entries(clasesCatalogo as Record<string, Clase>)) {
-    if (!propia || typeof propia !== 'object') continue
-    const anterior = clases.get(nombre)
-    if (si(anterior?.emulador) || si(propia.emulador)) {
-      clases.set(nombre, protegida)
-      continue
-    }
-    clases.set(nombre, { ...anterior, temporal: propia.temporal, dura: propia.dura, como: propia.como })
-  }
-  return Object.fromEntries(clases)
+  const serie = Object.entries(proveedor.contextos.clases as Record<string, Clase>).filter(([, c]) => si(c.emulador))
+  const [, protegida] = serie[0]
+  const propias = Object.entries(clasesCatalogo as Record<string, Clase | null>)
+    .map(([nombre, c]): [string, Clase] => [nombre, si(c?.emulador) ? protegida : c ?? {}])
+  return Object.fromEntries([...propias, ...serie])
 }
 
 export function archivo(): Archivo {
@@ -103,22 +100,37 @@ function local(direccion: string) {
 }
 
 async function lineas(orden: string, perfil = '') {
-  const args = orden.split(/\s+/).map(s => s === '{perfil}' ? perfil : s)
-  const r = await lanzar({ args })
-  if (r.codigo && orden === datos.perfiles) throw new Error('no se pueden listar los perfiles')
-  return r.codigo ? [] : r.salida.split('\n').map(l => l.trim()).filter(Boolean)
+  const r = await lanzar({ args: completar(orden, { perfil }) })
+  if (r.codigo) return
+  return r.salida.split('\n').map(l => l.trim()).filter(Boolean)
+}
+
+async function listarPerfiles(orden: string) {
+  let perfiles: string[] | undefined
+  try { perfiles = await lineas(orden) }
+  catch (e) { throw new ErrorContextos(`${nombreProveedor}: no se pueden listar los perfiles: ${(e as Error).message}`) }
+  if (!perfiles) throw new ErrorContextos('no se pueden listar los perfiles')
+  return perfiles
 }
 
 export async function existePerfil(perfil: string) {
-  return (await lineas(datos.perfiles)).includes(perfil)
+  return (await listarPerfiles(nubeSerie.perfiles)).includes(perfil)
+}
+
+function perfilesCon(args: string[], [opcion, valor]: string[]) {
+  const [antes, despues] = opcion?.split('{perfil}') ?? []
+  if (despues !== undefined) return args.filter(a => a.startsWith(antes) && a.endsWith(despues)).map(a => a.slice(antes.length, a.length - despues.length))
+  if (valor !== '{perfil}') return []
+  return args.flatMap((a, i) => a === opcion ? [args[i + 1] ?? ''] : a.startsWith(opcion + '=') ? [a.slice(opcion.length + 1)] : [])
 }
 
 function perfilOrden(args: string[]) {
-  const [opcion] = proveedor.anade.perfil
-  const perfiles = args.flatMap((arg, i) => arg === opcion ? [args[i + 1] ?? '']
-    : arg.startsWith(opcion + '=') ? [arg.slice(opcion.length + 1)] : [])
-  if (perfiles.length > 1 || perfiles.some(p => !p || p.startsWith('-'))) throw new Error('perfil ambiguo; no se lanza nada')
-  return perfiles[0]
+  const programa = basename(args[0] ?? '')
+  const serie = programa === nubeSerie.programa ? perfilesCon(args, nubeSerie.anade.perfil) : []
+  const propios = args[0] === nubePropia.programa ? perfilesCon(args, nubePropia.anade.perfil) : []
+  const perfiles = new Set([...serie, ...propios])
+  if (serie.length > 1 || perfiles.size > 1 || [...perfiles].some(p => !p || p.startsWith('-'))) throw new Error('perfil ambiguo; no se lanza nada')
+  return { serie: serie[0], indicado: [...perfiles][0] }
 }
 
 export class Guardia {
@@ -129,30 +141,37 @@ export class Guardia {
     let actuales: Guardado[]
     try { actuales = Object.values(archivo().contextos ?? {}) }
     catch { throw new Error('no se pueden leer los contextos; no se lanza nada') }
-    const c = [...this.guardados, ...actuales].find(c => c.proveedor === proveedor.proveedor && c.perfil === perfil && si(clases[c.clase ?? '']?.emulador))
+    const c = [...this.guardados, ...actuales].find(c => c.perfil === perfil && si(clases[c.clase ?? '']?.emulador))
     return c ? clases[c.clase!] : undefined
   }
 
+  esEmulador(perfil: string) {
+    return !!this.clase(perfil)
+  }
+
   async lanzar(peticion: Parameters<typeof lanzar>[0], perfil: string, señal?: AbortSignal) {
+    señal?.throwIfAborted()
+    return lanzarPrograma({ ...peticion, entorno: await this.comprobar(peticion, perfil) }, señal)
+  }
+
+  // Devuelve el entorno con el que puede salir la orden, o falla si no puede.
+  async comprobar(peticion: Parameters<typeof lanzar>[0], perfil: string) {
     const { args } = peticion
     const entorno = entornoDe(args, peticion.entorno)
-    señal?.throwIfAborted()
-    const programa = basename(args[0] ?? '')
-    const nube = programa === proveedor.programa
-    const indicado = nube ? perfilOrden(args) : undefined
+    const { serie, indicado } = perfilOrden(args)
     if (indicado && perfil && indicado !== perfil) throw new Error('el perfil no coincide con el contexto; no se lanza nada')
     const destino = indicado || perfil
     const clase = destino && this.clase(destino)
-    if (clase) {
-      const razon = clase.no_lanza?.[programa]
-      if (razon) throw new Error(`aquí no se lanza «${programa}»: ${razon}`)
-      const sustituye = args.some(a => {
-        const opcion = a.split('=')[0]
-        return opcion.startsWith('--e') && '--endpoint-url'.startsWith(opcion)
-      })
-      if (!nube || !indicado || sustituye || !await this.local(clase, destino, entorno)) throw new Error('sin endpoint')
-    }
-    return lanzar(peticion, señal)
+    if (!clase) return entorno
+    const programa = basename(args[0] ?? ''), razon = clase.no_lanza?.[programa]
+    if (razon) throw new Error(`aquí no se lanza «${programa}»: ${razon}`)
+    const sustituye = args.some(a => {
+      const opcion = a.split('=')[0]
+      return opcion.startsWith('--e') && '--endpoint-url'.startsWith(opcion)
+    })
+    if (!serie || sustituye || !await this.local(clase, destino, entorno)) throw new Error('sin endpoint')
+    // BLINDAJE -> Con un proxy en el entorno, la petición saldría de este equipo.
+    return { ...entorno, NO_PROXY: '*', no_proxy: '*' }
   }
 
   async permite(perfil: string) {
@@ -168,47 +187,57 @@ export class Guardia {
     if (entorno && ['AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE', 'PATH', 'HOME'].some(k => k in entorno && entorno[k] !== process.env[k])) return false
     const edad = Date.now() - (this.comprobados.get(perfil) ?? 0)
     if (edad >= 0 && edad < 10_000 && this.comprobados.has(perfil)) return true
-    const destinos = await lineas(orden, perfil)
-    if (destinos.length !== 1 || !local(destinos[0])) return false
+    const destinos = await lineas(orden, perfil).catch(() => undefined)
+    if (destinos?.length !== 1 || !local(destinos[0])) return false
     this.comprobados.set(perfil, Date.now())
     return true
   }
 }
 
 export async function listar(a: Archivo, region: string) {
-  if (!Bun.which(proveedor.programa)) throw new Error(`${proveedor.proveedor}: no se pueden listar los perfiles: ${proveedor.programa}: programa no encontrado`)
-  const guardados = Object.entries(a.contextos ?? {}).filter(([, g]) => g.proveedor === proveedor.proveedor)
-  const guardia = new Guardia(guardados.map(([, g]) => g))
-  const perfiles = await lineas(datos.perfiles)
+  if (errorProveedor) throw new ErrorContextos(errorProveedor, 'CATALOGO_ROTO')
+  const guardados = Object.entries(a.contextos ?? {}).filter(([, g]) => g.proveedor === nombreProveedor)
+  const guardia = new Guardia(Object.values(a.contextos ?? {}))
+  if (!nubePropia.perfiles) return { cs: [], actual: undefined, guardia }
+  const perfiles = await listarPerfiles(nubePropia.perfiles)
   const info = new Map<string, { region?: string; sso: boolean }>()
   await Promise.all(perfiles.map(async perfil => {
     if (perfil.startsWith('-')) throw new Error('perfil no válido')
+    const nube = guardia.esEmulador(perfil) ? nubeSerie : nubePropia
     async function consultar(orden: string) {
       if (!orden || !await guardia.permite(perfil)) return
-      return (await lineas(orden, perfil))[0]
+      try { return (await lineas(orden, perfil))?.[0] }
+      catch { return }
     }
-    const r = await consultar(datos.region)
+    const r = await consultar(nube.region)
     let sso = false
-    for (const orden of datos.sso) if (await consultar(orden)) { sso = true; break }
+    for (const orden of nube.sso) if (await consultar(orden)) { sso = true; break }
     info.set(perfil, { region: r, sso })
   }))
   function resolver(nombre: string, g: Guardado): Contexto {
     const d = info.get(g.perfil)
     const clase = g.clase || (d?.sso ? 'sso' : 'perfil')
-    return { ...g, nombre, clase, region: g.region || d?.region || region, origenRegion: g.region ? 'contextos' : d?.region ? origenPerfiles : 'perfil', origen: d ? origenPerfiles : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal) }
+    return { ...g, nombre, clase, region: g.region || d?.region || region, origenRegion: g.region ? 'contextos' : d?.region ? origenPerfiles : 'perfil', origen: d ? origenPerfiles : 'contextos', sinPerfil: !d, esTemporal: si(g.temporal ?? clases[clase]?.temporal), esEmulador: guardia.esEmulador(g.perfil) }
   }
   const cs = guardados.map(([nombre, g]) => resolver(nombre, g))
-  for (const perfil of perfiles) if (!guardados.some(([, g]) => g.perfil === perfil)) cs.push(resolver(perfil, { perfil, proveedor: proveedor.proveedor }))
+  for (const perfil of perfiles) if (!guardados.some(([, g]) => g.perfil === perfil)) cs.push(resolver(perfil, { perfil, proveedor: nombreProveedor }))
   cs.sort((a, b) => Buffer.compare(Buffer.from(a.nombre), Buffer.from(b.nombre)))
   const actual = cs.find(c => c.nombre === a.actual) ?? cs[0]
   return { cs, actual, guardia }
 }
 
-export function ordenPerfil(orden: string | string[], c: Pick<Contexto, 'perfil' | 'region'>) {
-  const { anade } = proveedor
+export function ordenPerfil(orden: string | string[], c: Pick<Contexto, 'perfil' | 'region' | 'esEmulador'>) {
+  const { anade, programa } = c.esEmulador ? nubeSerie : nubePropia
   const args = typeof orden === 'string' ? partir(orden) : orden
-  if (args[0] !== proveedor.programa) return args
-  return [...args, ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
+  if (args[0] !== programa) return args
+  return [...args,
+    ...c.perfil ? anade.perfil.map(v => v.replaceAll('{perfil}', () => c.perfil)) : [],
+    ...c.region ? anade.region.map(v => v.replaceAll('{region}', () => c.region)) : [],
+    ...anade.siempre]
+}
+
+export function ordenIdentidad(c: Pick<Contexto, 'perfil' | 'region' | 'esEmulador'>) {
+  return ordenPerfil((c.esEmulador ? nubeSerie : nubePropia).identidad, c)
 }
 
 export function sinPerfil(c: Contexto) {
@@ -226,13 +255,18 @@ export interface Sesion {
 
 export async function sesion(c: Contexto, guardia: Guardia): Promise<Sesion> {
   const clase = clases[c.clase], emulador = si(clase?.emulador)
-  const args = ordenPerfil(consultaIdentidad.orden, c)
-  const s: Sesion = { estado: '', activa: false, orden: mostrar(args), cuenta: '', identidad: '', motivo: '' }
+  const s: Sesion = { estado: '', activa: false, orden: '', cuenta: '', identidad: '', motivo: '' }
   let r
-  try { r = await guardia.lanzar({ args }, c.perfil) }
-  catch (e) {
-    if ((e as Error).message === 'sin endpoint') return { ...s, estado: 'sin endpoint', orden: '' }
-    throw e
+  try {
+    const args = ordenIdentidad(c)
+    s.orden = mostrar(args)
+    r = await guardia.lanzar({ args }, c.perfil)
+  } catch (e) {
+    const { message } = e as Error
+    if (message === 'sin endpoint') return { ...s, estado: message, orden: '' }
+    const { programa } = c.esEmulador ? nubeSerie : nubePropia
+    s.motivo = e instanceof ProgramaAusente ? `${programa} no está instalado` : message
+    return { ...s, estado: 'desconocido · ' + s.motivo }
   }
   if (r.codigo) {
     const { claro, mensaje, caducada, sinConectar } = leerFallo(r)
@@ -272,13 +306,21 @@ function resumen(c: Contexto) {
   return `${c.nombre} · ${c.region}` + (si(c.real) ? ' · real' : '') + (c.esTemporal ? ' · temporal' : '')
 }
 
+function otroUso(a: Archivo, c: Contexto) {
+  return Object.entries(a.contextos ?? {}).find(([nombre, g]) => nombre !== c.nombre && g.perfil === c.perfil)?.[0]
+}
+
+export function esDelEmulador(a: Archivo, c: Contexto) {
+  return si(clases[c.clase]?.emulador) || (c.esEmulador && !otroUso(a, c))
+}
+
 export function retirar(a: Archivo, c: Contexto, cs: Contexto[], actual?: Contexto) {
-  const otro = Object.entries(a.contextos ?? {}).find(([nombre, g]) => nombre !== c.nombre && g.proveedor === c.proveedor && g.perfil === c.perfil)
+  const otro = otroUso(a, c)
   const pendientes = sinLimpiar(c.nombre)
   const filas: [string, string, string, string?][] = []
-  if (otro) filas.push(['[--]', 'perfil', `${c.perfil} · se queda: lo usa «${otro[0]}»`])
+  if (otro) filas.push(['[--]', 'perfil', `${c.perfil} · se queda: lo usa «${otro}»`])
   else {
-    const tocados = quitarPerfil(datos.quitar, c.perfil, c.esTemporal)
+    const tocados = quitarPerfil(nubePropia.quitar, c.perfil, c.esTemporal)
     if (tocados.length) filas.push(['[ok]', 'perfil', `${c.perfil} · borrado`, tocados.join(', ')])
     else filas.push(['[--]', 'perfil', `${c.perfil} · no estaba en ${origenPerfiles}`])
   }
@@ -326,7 +368,7 @@ export async function contexto(args: string[]) {
       if (!c && !quitar && nombre === 'quitar' && !cambios.size) return fallo('FALTA_CONTEXTO', 'di cuál: nubeiro contexto quitar <nombre>')
       if (!c) return fallo('CONTEXTO_NO_EXISTE', `no hay ningún contexto «${nombre}»; mira «nubeiro contexto»`, `contexto: ${nombre}`, 1)
       if (quitar) {
-        if (si(clases[c.clase]?.emulador)) return fallo('CONTEXTO_FIJO', 'es el emulador y no se quita: se para con nubeiro emulador parar', `contexto: ${nombre}`, 1)
+        if (esDelEmulador(a, c)) return fallo('CONTEXTO_FIJO', 'es el emulador y no se quita: se para con nubeiro emulador parar', `contexto: ${nombre}`, 1)
         if (!c.esTemporal && !c.sinPerfil) return fallo('CONTEXTO_FIJO', `es fijo (${c.clase}) y no se quita; si es de usar y tirar, dilo antes: nubeiro contexto ${nombre} --temporal sí`, `contexto: ${nombre}`, 1)
         try {
           const filas = retirar(a, c, cs, actual)
@@ -363,8 +405,7 @@ export async function contexto(args: string[]) {
     console.log('nubeiro · contexto')
     tabla(filas, true)
   } catch (e) {
-    const noInstalado = `${proveedor.proveedor}: no se pueden listar los perfiles: ${proveedor.programa}: programa no encontrado`
-    const razon = e instanceof Error && [noInstalado, 'no se pueden listar los perfiles'].includes(e.message) ? e.message : 'no se pudieron leer los contextos'
-    fallo('CONTEXTOS_ROTOS', razon, '', 1)
+    const { codigo, message } = e instanceof ErrorContextos ? e : new ErrorContextos('no se pudieron leer los contextos')
+    fallo(codigo, message, '', 1)
   }
 }

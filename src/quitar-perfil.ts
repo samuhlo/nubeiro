@@ -2,13 +2,9 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { guardarPrivado } from './configuracion'
+import type { Nube } from './catalogo'
 
-interface Sitio {
-  archivo: string
-  variable?: string
-  seccion: string
-  solo?: string
-}
+type Sitio = Nube['quitar'][number]
 
 function sinSeccion(datos: Buffer, nombre: string) {
   let dentro = false, inicio = 0
