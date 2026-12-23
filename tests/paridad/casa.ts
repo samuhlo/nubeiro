@@ -35,7 +35,8 @@ const hora = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[-+]\d\d:\d\d)/g
 export function guardado(casa: string, carpeta: string) {
   const dir = join(casa, carpeta), archivos: Record<string, string> = {}
   if (!existsSync(dir)) return archivos
-  for (const ruta of readdirSync(dir, { recursive: true }).map(String).sort()) {
+  // El bloqueo de TypeScript queda si a nubeiro lo matan: tiene su propia prueba.
+  for (const ruta of readdirSync(dir, { recursive: true }).map(String).filter(r => !r.includes('.en-marcha-')).sort()) {
     const { mode } = statSync(join(dir, ruta)), carpeta = statSync(join(dir, ruta)).isDirectory()
     archivos[`${ruta} ${(mode & 0o777).toString(8)}`] = carpeta ? '' : readFileSync(join(dir, ruta), 'utf8').replace(hora, 'HORA').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA')
   }
@@ -98,3 +99,25 @@ export function receta(nombre: string, texto: string, mas: Record<string, string
 }
 
 export const estadoDe = (r: Awaited<ReturnType<typeof correr>>, n = '0001') => JSON.parse(r.estado[`ejecuciones/${n}/ejecucion.json 600`])
+
+// Las piezas de serie como propias, con las esperas de minutos en milisegundos.
+const dirPiezas = join(raiz, 'catalogo/aws/piezas')
+export const piezasRapidas = Object.fromEntries(readdirSync(dirPiezas).filter(f => statSync(join(dirPiezas, f)).isFile())
+  .map(f => [`.config/nubeiro/aws/piezas/${f}`, readFileSync(join(dirPiezas, f), 'utf8').replace(/\bcada: *\w+/g, 'cada: 2ms').replace(/\bmaximo: *\w+/g, 'maximo: 5ms')]))
+
+// Quien empieza una ejecución y quien hace lo demás: las cuatro parejas tienen que
+// dar lo mismo.
+export type Pasada = NonNullable<Escenario['luego']>[number]
+const cruces = [['go9', 'go9'], ['nubeiro-ts', 'nubeiro-ts'], ['go9', 'nubeiro-ts'], ['nubeiro-ts', 'go9']]
+
+export async function cruzar(args: string[], luego: Pasada[], escenario: Escenario = {}, igualar = (r: Awaited<ReturnType<typeof correr>>) => r) {
+  const [base, ...otras] = (await Promise.all(cruces.map(([empieza, sigue]) =>
+    correr(empieza, args, { ...escenario, luego: luego.map(p => ({ bin: sigue, ...p })) })))).map(igualar)
+  otras.forEach((r, i) => expect(r, `${cruces[i + 1].join(' → ')}: ${args.join(' ')} · ${luego.map(p => p.args.join(' ')).join(' · ')}`).toEqual(base))
+  return base
+}
+export const cuantas = (r: { ordenes: string[] }, trozo: string) => r.ordenes.filter(l => l.includes(trozo)).length
+export const codigos = (r: { pasadas: { codigo: number | null }[] }) => r.pasadas.map(p => p.codigo)
+
+// Otra cuenta en el mismo perfil: un Learner Lab nuevo, por ejemplo.
+export const otraCuenta = `"sts get-caller-identity") if [ -e "$HOME/otra" ]; then ${apuntaAws}echo '{"Account":"999900001111","Arn":"arn:aws:sts::999900001111:assumed-role/voclabs/user1","UserId":"x"}'; exit 0; fi;;`

@@ -6,9 +6,9 @@ export const estado = join(process.env.XDG_STATE_HOME || join(homedir(), '.local
 
 export function conTilde(ruta: string) { return ruta.startsWith(homedir() + '/') ? '~' + ruta.slice(homedir().length) : ruta }
 
-// Lo que dice el sistema de un fichero que no se deja leer, escribir o crear.
+// Lo que dice el sistema de un fichero que no se deja leer, escribir, crear o borrar.
 export function razonFichero(e: unknown, ruta: string) {
-  const { code, syscall, message } = e as NodeJS.ErrnoException
+  const { code, syscall = '', message } = e as NodeJS.ErrnoException, hace = { read: 'read', mkdir: 'mkdir', unlink: 'remove' }[syscall] ?? 'open'
   const dice = { ENOENT: 'no such file or directory', EACCES: 'permission denied', EISDIR: 'is a directory', ENOTDIR: 'not a directory' }[code ?? '']
-  return dice ? `${['read', 'mkdir'].includes(syscall ?? '') ? syscall : 'open'} ${ruta}: ${dice}` : message
+  return dice ? `${hace} ${ruta}: ${dice}` : message
 }

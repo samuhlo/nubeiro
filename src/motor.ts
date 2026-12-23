@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { soltar } from './bloqueo'
 import { completa, fichero, nombreDe, rutaDe } from './adjuntos'
 import { buscarPieza, erroresNube, nombreProveedor, nubePropia, nubeSerie, type Paso, type Pieza } from './catalogo'
 import { clavesDe } from './decodificar'
@@ -24,7 +25,7 @@ import type { Trabajo } from './trabajo'
 import { Formulario } from './valores'
 
 export interface Evento {
-  tipo: 'empieza' | 'orden' | 'esperando' | 'hecho' | 'reutilizado' | 'saltado' | 'fallado' | 'a mano'
+  tipo: 'empieza' | 'orden' | 'esperando' | 'hecho' | 'reutilizado' | 'saltado' | 'fallado' | 'a mano' | 'borrando' | 'borrado'
   paso: string
   titulo: string
   tramo?: string
@@ -70,6 +71,8 @@ export function nuevaEjecucion(f: Formulario, { c, s }: Trabajo, identidad: stri
   })
 }
 
+// La ejecución llega bloqueada y así sigue si queda a medias: solo este proceso
+// tiene en memoria por dónde va.
 export async function ejecutar(ej: Ejecucion, f: Formulario, trabajo: Trabajo, mando: Mando) {
   const { pasos, programas: declarados } = f.receta, programas = declarados?.length ? declarados : [(trabajo.c.esEmulador ? nubeSerie : nubePropia).programa]
   for (const p of programas) if (!Bun.which(p)) throw new Error(`la receta usa «${p}» y no está instalado`)
@@ -105,6 +108,7 @@ export async function ejecutar(ej: Ejecucion, f: Formulario, trabajo: Trabajo, m
   ej.estado = 'hecha'
   ej.fin = ahora()
   guardar(ej)
+  soltar(carpetaDe(ej))
 }
 
 // Una pasada del motor sobre una ejecución.

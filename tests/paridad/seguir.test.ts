@@ -1,23 +1,12 @@
 import { expect, test } from 'bun:test'
-import { apuntaAws as apunta, aws, correr, estadoDe, receta, type Escenario } from './casa'
+import { apuntaAws as apunta, aws, codigos, correr, cruzar, cuantas, estadoDe, otraCuenta, receta, type Pasada } from './casa'
 
 // Una ejecución que se para y se retoma. Cada caso se hace cuatro veces: la
 // empieza Go o TypeScript y la sigue Go o TypeScript. Tienen que coincidir la
 // salida, las órdenes y lo que queda guardado: nada se crea dos veces.
 
-type Pasada = NonNullable<Escenario['luego']>[number]
-const cruces = [['go9', 'go9'], ['nubeiro-ts', 'nubeiro-ts'], ['go9', 'nubeiro-ts'], ['nubeiro-ts', 'go9']]
-
-async function cruzar(args: string[], luego: Pasada[], escenario: Escenario = {}) {
-  const [base, ...otras] = await Promise.all(cruces.map(([empieza, sigue]) =>
-    correr(empieza, args, { ...escenario, luego: luego.map(p => ({ bin: sigue, ...p })) })))
-  otras.forEach((r, i) => expect(r, `${cruces[i + 1].join(' → ')}: ${args.join(' ')} · ${luego.map(p => p.args.join(' ')).join(' · ')}`).toEqual(base))
-  return base
-}
 const seguir = (...args: string[]): Pasada => ({ args: ['seguir', '1', ...args] })
-const limpiar: Pasada = { args: ['limpiar', '1', '--confirmar', '0001'], bin: 'go9' }
-const cuantas = (r: { ordenes: string[] }, trozo: string) => r.ordenes.filter(l => l.includes(trozo)).length
-const codigos = (r: { pasadas: { codigo: number | null }[] }) => r.pasadas.map(p => p.codigo)
+const limpiar: Pasada = { args: ['limpiar', '1', '--confirmar', '0001'], bin: 'go9' }   // limpiar.test.ts prueba el de TypeScript
 
 test('todas las recetas de serie, paradas por la mitad, siguen igual', async () => {
   const lineas = async (args: string[]) => (await correr('go9', args)).pasadas[0].salida.trim().split('\n').map(l => JSON.parse(l))
@@ -180,3 +169,70 @@ test('solo TypeScript: en seco no crea, y con un encargo abierto se niega', asyn
     expect(estadoDe(r).pasos).toEqual(antes.pasos)
   }
 })
+
+// Dos nubeiro sobre la misma ejecución, que Go permite: haría dos veces lo que falta.
+const lenta = receta('lenta', `pasos:
+  - { id: a, titulo: a, orden: "aws ec2 create-vpc", guarda: { v: Vpc.VpcId }, deshace: "aws ec2 delete-vpc --vpc-id {v}" }
+  - { id: b, titulo: b, orden: "aws x lenta {v}", deshace: "no" }
+`)
+const casosLentos = `"x lenta") ${apunta}/bin/sleep 0.6; exit 0;;`
+// Un aws que en la orden pedida lanza a la vez otros nubeiro y apunta cómo acaban.
+const otroEn = (orden: string, args: string, veces = 1) => aws(`"${orden}") ${apunta}for n in ${Array.from({ length: veces }, (_, i) => i).join(' ')}; do ${process.env.PARIDAD}/nubeiro-ts ${args} > "$HOME/.local/state/nubeiro/otro$n" 2>&1; done; echo '{"Vpc":{"VpcId":"vpc-0001"}}'; exit 0;;`)
+
+test('solo TypeScript: mientras una ejecución está en marcha, nadie más la toca', async () => {
+  const parar = ['receta', 'lenta', '--si', '--hasta', 'a']
+  // Recién creada, seguida y al limpiarla.
+  for (const [orden, luego] of [['ec2 create-vpc', []], ['x lenta', [seguir()]]] as [string, Pasada[]][]) {
+    for (const otro of ['seguir 1', 'limpiar 1 --confirmar 0001']) {
+      const r = await correr('nubeiro-ts', parar, { archivos: lenta, programas: otroEn(orden, otro), luego })
+      expect(codigos(r), JSON.stringify(r.pasadas)).toEqual([0, ...luego.map(() => 0)])
+      expect(r.estado['otro0 644']).toContain('[ERR] :: EN_MARCHA :: ejecución: 1 · reason: ')
+      expect([cuantas(r, 'create-vpc'), cuantas(r, 'x lenta'), cuantas(r, 'delete-vpc')]).toEqual([1, luego.length, 0])
+    }
+  }
+}, 30_000)
+
+test('solo TypeScript: de varios a la vez, como mucho uno sigue; los demás lo dicen', async () => {
+  for (let vez = 0; vez < 5; vez++) {
+    const todos = Array.from({ length: 6 }, (_, i) => `${process.env.PARIDAD}/nubeiro-ts seguir 1 > "$HOME/.local/state/nubeiro/s${i}" 2>&1 &`).join(' ')
+    // El primer nubeiro hace de lanzadera: su orden «x todos» los suelta y espera.
+    const r = await correr('nubeiro-ts', ['receta', 'lenta', '--si', '--hasta', 'a'], {
+      archivos: { ...lenta, ...receta('lanza', 'pasos: [{ id: a, titulo: a, orden: "aws x todos", deshace: "no" }]\n') },
+      programas: aws(`${casosLentos}\n"x todos") ${todos} wait; exit 0;;`), luego: [{ args: ['receta', 'lanza', '--si'] }],
+    })
+    const salidas = Array.from({ length: 6 }, (_, i) => r.estado[`s${i} 644`])
+    expect(cuantas(r, 'x lenta'), salidas.join('\n')).toBeLessThanOrEqual(1)
+    for (const s of salidas) expect(s).toMatch(/EN_MARCHA|hecha/)
+  }
+}, 60_000)
+
+test('solo TypeScript: el bloqueo de un nubeiro muerto no estorba y se retira', async () => {
+  const mata = aws(`"x lenta") ${apunta}if [ ! -e "$HOME/ya" ]; then : > "$HOME/ya"; kill -9 $PPID; exit 1; fi; ls -A "$HOME/.local/state/nubeiro/ejecuciones/0001" > "$HOME/.local/state/nubeiro/dentro"; exit 0;;`)
+  const programas = { ...mata, ls: `#!/bin/sh\nexec ${Bun.which('ls')} "$@"\n` }
+  // Uno de otro arranque que tenía un número de proceso que hoy está vivo.
+  const ajeno = { [`.local/state/nubeiro/ejecuciones/0001/.en-marcha-${process.pid}-1`]: '' }
+  const r = await correr('nubeiro-ts', ['receta', 'lenta', '--si'], { archivos: lenta, programas, luego: [{ ...seguir(), archivos: ajeno }] })
+  expect(codigos(r)[1], JSON.stringify(r.pasadas)).toBe(0)
+  expect(r.estado['dentro 644'].match(/\.en-marcha-/g)).toHaveLength(1)
+}, 30_000)
+
+test('solo TypeScript: no sigue en una cuenta que no es la de la ejecución', async () => {
+  const parar = ['receta', 'lenta', '--si', '--hasta', 'a']
+  for (const forma of [[], ['--json']]) {
+    const r = await correr('nubeiro-ts', parar, { archivos: lenta, programas: aws(otraCuenta), luego: [{ ...seguir(...forma), archivos: { otra: '' } }] })
+    expect(r.pasadas[1]).toMatchObject({ codigo: 1, salida: '' })
+    expect(r.pasadas[1].error).toContain('[ERR] :: OTRA_CUENTA :: ejecución: 0001 · reason: ')
+    expect(r.pasadas[1].error).toMatch(/471200008830.*999900001111/)
+    expect(cuantas(r, 'x lenta')).toBe(0)
+    expect(estadoDe(r).estado).toBe('a medias')
+  }
+  // La sesión caduca a mitad y al entrar otra vez resulta que es otra cuenta.
+  const sso = aws(`${otraCuenta}
+"configure get") if [ "$3" = sso_session ]; then echo aula; exit 0; fi;;
+"sso login") ${apunta}: > "$HOME/otra"; exit 0;;
+"x lenta") if [ ! -e "$HOME/otra" ]; then ${apunta}echo "An error occurred (ExpiredToken) when calling the X operation: no" >&2; exit 254; fi;;`)
+  const r = await correr('nubeiro-ts', ['receta', 'lenta', '--si'], { archivos: lenta, programas: sso })
+  expect(r.pasadas[0].codigo).toBe(1)
+  expect(r.pasadas[0].error).toContain('OTRA_CUENTA')
+  expect([cuantas(r, 'sso login'), cuantas(r, 'x lenta')]).toEqual([1, 1])
+}, 30_000)

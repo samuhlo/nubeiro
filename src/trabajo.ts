@@ -4,8 +4,9 @@
 // su sesión.
 // =============================================================================
 
-import { archivo, clases, cuentaCorta, ErrorContextos, listar, sesion, si, type Contexto, type Sesion } from './contextos'
+import { archivo, clases, cuentaCorta, ErrorContextos, listar, sesion, si, type Contexto, type Guardia, type Sesion } from './contextos'
 import { ErrorOpcion } from './error-opcion'
+import type { Ejecucion } from './ejecucion'
 import type { Perfil } from './valores'
 
 export type Trabajo = NonNullable<Awaited<ReturnType<typeof buscarTrabajo>>>
@@ -21,6 +22,24 @@ export async function buscarTrabajo(perfil: Perfil, { contexto = '', region = ''
   const s = await sesion(c, guardia)
   if (!s.activa && exigirSesion) throw sinSesion(c, s)
   return { c, s, guardia }
+}
+
+export class OtraCuenta extends Error {}
+
+// GUARD -> El mismo perfil puede entrar hoy en otra cuenta (un Learner Lab nuevo).
+// Allí, seguir crearía, y limpiar daría por borrado lo que no encuentra. Go no lo
+// mira.
+export function mismaCuenta({ cuenta: suya }: Pick<Ejecucion, 'cuenta'>, cuenta: string) {
+  if (suya && suya !== cuenta) throw new OtraCuenta(`se lanzó en la cuenta ${suya} y ahora se entra en ${cuenta || 'una que no se sabe cuál es'}; no se toca nada`)
+}
+
+// Pregunta la cuenta de ahora. Con la sesión caducada no se sabe, pero tampoco sale
+// nada; con cualquier otro fallo, sí podría salir.
+export async function comprobarCuenta(ej: Ejecucion, c: Contexto, guardia: Guardia) {
+  if (!ej.cuenta) return
+  const s = await sesion(c, guardia)
+  if (s.activa) return mismaCuenta(ej, s.cuenta)
+  if (!['sesión caducada', 'sin conectar'].includes(s.estado)) throw new OtraCuenta(`no se sabe en qué cuenta se entra (${s.estado}); no se toca nada`)
 }
 
 // Un emulador no se conecta: se arranca, y eso arregla sus tres casos.

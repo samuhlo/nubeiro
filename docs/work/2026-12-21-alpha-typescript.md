@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T17, `limpiar` y deshacer desde la vista 005; T14 (calculadora) puede ir antes o después. Seguir desde la vista 010 va en T18. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
+Siguiente: T18, `ejecuciones`, `comprobar`, informes y las vistas 009 y 010; T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS, donde también falta probar el bloqueo.
 
 ## Pedidos
 
@@ -32,7 +32,7 @@ Siguiente: T17, `limpiar` y deshacer desde la vista 005; T14 (calculadora) puede
 
 - [x] T00 · Fijar 0.1.1-alpha.1 en versión e instalador — build-release e installer-e2e con el binario Go: 11 pasos en Linux amd64. Pedidos: P1.
 - [x] T01 · Fijar la referencia — scripts/check.sh pasó en fa9e99e; [inventario](../../tests/paridad/README.md) contrastado con 45 entradas del despachador, 17 vistas y 658 declaraciones de pruebas. Pedidos: P2.
-- [x] T02 · Comparar ejecutables — bun check y 4 pruebas con dos ejecuciones aisladas de la referencia y diferencias deliberadas en cada flujo y código; T03 contrasta el segundo binario. Pedidos: P1, P2.
+- [x] T02 · Comparar ejecutables — `bun check` y 4 pruebas con diferencias deliberadas
 - [x] T03 · Primera consulta en TypeScript — bun check y bun run paridad: 14 pruebas con AOT Linux, versión, ayuda y alias, errores y las 13 recetas de serie en JSON idénticas a Go. Pedidos: P1, P2.
 - [x] T04 · Primera pantalla — 24 pruebas con Bun y AOT: vista única idéntica en hogar sin aws, recorrido de lista y ficha en tmux 110×32 → 56×25 → 110×32, terminal restaurada con q y Ctrl+C en Go y TypeScript. Pedidos: P2.
 - [x] T05 · Primera orden cancelable — 3 pruebas con bun test y bun test --aot: consulta STS falsa, rechazo 254, cancelación antes y durante la orden con comprobación del PID. Sin exponer órdenes libres desde la CLI. Pedidos: P2.
@@ -85,7 +85,7 @@ Siguiente: T17, `limpiar` y deshacer desde la vista 005; T14 (calculadora) puede
 - [x] T15b · Vistas 005 y 006 — `ejecutar-vistas.test.ts`: 12 recorridos en tmux, con lo guardado y lo lanzado iguales que Go
 - [x] T15 · Primera ejecución completa — T15a y T15b
 - [x] T16 · Seguir — `seguir.test.ts`: las recetas de serie y los casos de corte, empezando y siguiendo en cualquiera de las dos versiones, con salida, órdenes y estado iguales
-- [ ] T17 · Limpiar — comprobar orden inverso, región, confirmaciones, fallo parcial y continuación entre versiones sin tocar recursos ajenos. Pedidos: P2. Blocked by: T16.
+- [x] T17 · Limpiar — `limpiar.test.ts` y `ejecutar-vistas.test.ts`: recetas y piezas de serie, fallos, cortes y deshacer en la vista 005, iguales que Go creando y limpiando con cualquiera de las dos versiones
 - [ ] T18 · Historial y comprobaciones — listar ejecuciones, contrastar resultados automáticos y a mano, informes y exportaciones en modo plano y pantalla. Pedidos: P2. Blocked by: T17.
 - [ ] T19 · Explorador — listar, filtrar, consultar detalle y origen de recursos, distinguir los propios y comprobar navegación y recuperación de errores. Pedidos: P2. Blocked by: T18.
 - [ ] T20 · Acciones — ejecutar piezas, etiquetar, borrar y registrar órdenes libres con confirmaciones y rechazos equivalentes. Pedidos: P2. Blocked by: T19.
@@ -116,7 +116,9 @@ Siguiente: T17, `limpiar` y deshacer desde la vista 005; T14 (calculadora) puede
 
 ## Registro
 
-2026-12-23 · T16: diferencias para T32: `seguir --en-seco` se rechaza (Go crea) y una lista de piezas con `guarda` se puede seguir (Go se cae). Riesgos heredados, por decidir: ni Go ni TypeScript comprueban la cuenta al seguir, ni impiden dos `seguir` a la vez.
+2026-12-23 · T17: Samu decide que `seguir` y `limpiar` rechacen una cuenta distinta de la de la ejecución y que un bloqueo impida dos nubeiro sobre la misma. Go no hace ninguna de las dos: diferencias de seguridad para T32 y T37. Leído en las dos versiones, sin ensayar: si limpiar una ejecución a medias falla, `seguir` da por hecho lo que ya se borró.
+
+2026-12-23 · T16: diferencias para T32: `seguir --en-seco` se rechaza (Go crea) y una lista de piezas con `guarda` se puede seguir (Go se cae).
 
 2026-12-23 · T15b: `d` deshacer avisa de que falta (T17). El inicio ya cuenta las ejecuciones, adelantado de T18. Dos fallos propios corregidos al revisar: crear tras cerrar la pantalla y contar como fallo del paso no poder apuntarlo.
 
@@ -140,6 +142,6 @@ Siguiente: T17, `limpiar` y deshacer desde la vista 005; T14 (calculadora) puede
 
 2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
 
-2026-12-21 · T06: AOT normal en los dos destinos, sin recorte (ahorra 2 MB y no acelera). Linux amd64 106,60 MB, 4,46 ms y 26,11 MiB RSS; macOS 26.3 arm64 87,52 MB, 7,62 ms y 19,03 MiB. Avisos de Bun por importaciones dinámicas, Worker, node:ffi y musl, sin ejercitar. Solo Go deja PENDIN al salir en macOS.
+2026-12-21 · T06: AOT normal en los dos destinos, sin recorte: ahorra 2 MB y no acelera. Linux 106,60 MB y 4,46 ms; macOS 87,52 MB y 7,62 ms.
 
 2026-12-21 · «Cambia la version, a 0.1.1 porque es un salgo gordo, y empieza a trabajar.» Elección: «0.1.1-alpha.1». Sustituye la propuesta 0.1.0-alpha.10; no cambia el canal ni la referencia.

@@ -8,6 +8,7 @@
 
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { bloquear } from './bloqueo'
 import { guardarPrivado } from './configuracion'
 import { estado, razonFichero } from './hogar'
 import { escaparJSON } from './plano'
@@ -92,7 +93,7 @@ export function leerEjecucion(numero: string): Ejecucion {
   const pasos = (e.pasos ?? []).map(p => ({
     ...p, tramos: (p.tramos ?? []).map(t => ({ ...t, guardados: t.guardados ?? {}, ordenes: t.ordenes ?? [], deshacer: t.deshacer ?? [] })),
   }))
-  return { ...e, pasos, valores: e.valores ?? [], guardados: e.guardados ?? {} }
+  return { ...e, numero, pasos, valores: e.valores ?? [], guardados: e.guardados ?? {} }
 }
 
 // Todas, de la más nueva a la más vieja. Una que no se lee no estorba a las demás.
@@ -166,7 +167,7 @@ export function guardar(e: Ejecucion) {
   catch (error) { throw new NoSeGuarda(razonFichero(error, ruta)) }
 }
 
-// Numera la ejecución con el siguiente y la deja en disco.
+// Numera la ejecución con el siguiente y la deja en disco, bloqueada.
 export function numerar(e: Omit<Ejecucion, 'numero'>): Ejecucion {
   mkdirSync(carpeta, { recursive: true, mode: 0o700 })
   for (let intento = 0; intento < 100; intento++) {
@@ -175,6 +176,7 @@ export function numerar(e: Omit<Ejecucion, 'numero'>): Ejecucion {
     // BLINDAJE -> Otro nubeiro puede coger el mismo número a la vez.
     try { mkdirSync(carpetaDe(nueva), { mode: 0o700 }) }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue; throw error }
+    bloquear(carpetaDe(nueva))
     guardar(nueva)
     return nueva
   }

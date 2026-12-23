@@ -16,7 +16,8 @@ const receta = (texto: string) => ({ 'aws/recetas/una/receta.yaml': `receta: una
 const crear = '/ l a Space m í a Enter Enter x x'       // buscarla, sus valores, el plan y crear
 
 type Casa = ReturnType<typeof abrir>
-const sinConsultas = (c: Casa) => c.ordenes().split('\n').filter(l => !l.startsWith('aws configure'))
+// TypeScript pregunta otra vez la cuenta al reintentar y al deshacer: se mira aparte.
+const sinConsultas = (c: Casa) => c.ordenes().split('\n').filter(l => !/^aws (configure|sts)/.test(l))
 function mismoResultado(go: Casa, ts: Casa) {
   expect(ts.ejecuciones()).toEqual(go.ejecuciones())
   expect(sinConsultas(ts)).toEqual(sinConsultas(go))
@@ -122,6 +123,39 @@ test('sesión caducada, programa que falta y cuenta real', async () => {
   })
 }, 90_000)
 
+const creaDos = receta(`valores: { a: { titulo: a, defecto: b } }
+pasos:
+  - { id: uno, titulo: la vpc, orden: "aws ec2 create-vpc", guarda: { v: Vpc.VpcId }, deshace: "aws ec2 delete-vpc --vpc-id {v}" }
+  - { id: dos, titulo: la clave, orden: "aws x clave", guarda_en_fichero: { ruta: "~/k.pem", extrae: K }, deshace: ["aws x borra-clave", "aws x olvida"] }
+  - { id: tres, titulo: rota, orden: "aws x rota", deshace: "no" }
+`)
+const conClave = `"x clave") ${apunta}echo '{"K":"SECRETO"}'; exit 0;;`
+
+for (const tamaño of [[120, 60], [80, 24], [56, 40]] as [number, number][]) {
+  test(`deshacer lo creado tras un fallo, en ${tamaño.join('x')}`, async () => {
+    const programas = { aws: aws(`${conClave}\n"x rota") ${error('Nadie')};;`) }
+    // Se cancela, se escribe otra cosa y a la tercera se borra.
+    const vistas = await recorrer({ tamaño, archivos: creaDos, programas, teclas: `${crear} d q 1 BSpace Escape v G Enter 1 Enter d 0 0 0 1 Enter j Left` })
+    const todo = vistas.join('\n')
+    expect(todo).toContain('escribe 0001 para borrar: ')
+    expect(todo).toContain('no se ha escrito 0001; no se borra nada')
+    expect(todo).toContain('✓ limpiada · ejecución 0001')
+  }, 90_000)
+}
+
+test('deshacer desde un paso a mano, desde una pausa y con un borrado que falla', async () => {
+  const mano = receta(`valores: { a: { titulo: a, defecto: b } }
+pasos:
+  - { id: uno, titulo: la vpc, orden: "aws ec2 create-vpc", guarda: { v: Vpc.VpcId }, deshace: "aws ec2 delete-vpc --vpc-id {v}" }
+  - { id: dos, titulo: mira, manual: "mira {v}" }
+`)
+  await recorrer({ archivos: mano, teclas: `${crear} d 0 0 0 1 Enter Enter` })
+  const mal = await recorrer({ archivos: mano, programas: { aws: aws(`"ec2 delete-vpc") ${error('DependencyViolation')};;`) }, teclas: `${crear} d 0 0 0 1 Enter Escape` })
+  expect(mal.join('\n')).toContain('lo borrado queda apuntado · sigue con: nubeiro limpiar 0001')
+  const pausa = await recorrer({ archivos: dosPasos, programas: programasLentos, corriendo: true, teclas: `${crear} C-c @suelta d 0 0 0 1 Enter q` })
+  expect(pausa.join('\n')).toContain('limpiada · ejecución 0001')
+}, 90_000)
+
 // -----------------------------------------------------------------------------
 // SOLO TYPESCRIPT
 // -----------------------------------------------------------------------------
@@ -181,16 +215,49 @@ test('si la terminal se cierra a mitad, acaba la orden, la apunta y no lanza má
   })
 })
 
-test('con un encargo abierto o para deshacer, dice que aún no y no toca nada', async () => {
+test('con un encargo abierto dice que aún no y no toca nada', async () => {
   await conTS({ archivos: { ...dosPasos, '../../.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1"}', '../../.local/state/nubeiro/encargos/.abierto': 'a1\n' } }, async (c, hasta) => {
     pulsarTodo(c, crear)
     await hasta('el encargo «a1» está abierto')
     expect(c.ejecuciones()).toEqual({})
   })
-  await conTS({ archivos: dosPasos, programas: { aws: aws(`"x lenta") ${error('Nadie')};;`) } }, async (c, hasta) => {
+})
+
+test('si el perfil entra ahora en otra cuenta, ni reintenta ni deshace', async () => {
+  const otra = `"sts get-caller-identity") if [ -e "$AWS_FALSO_DIR/otra" ]; then echo '{"Account":"999900001111","Arn":"a","UserId":"x"}'; exit 0; fi;;`
+  await conTS({ archivos: creaDos, programas: { aws: aws(`${otra}\n${conClave}\n"x rota") ${error('Nadie')};;`) } }, async (c, hasta) => {
     pulsarTodo(c, crear)
     await hasta('deshacer lo creado')
-    c.pulsar('d')
-    await hasta('deshacer aún no está')
+    c.pulsar('@otra')
+    for (const teclas of ['r', 's', 'd 0 0 0 1 Enter']) {
+      pulsarTodo(c, teclas)
+      await hasta('ahora se entra en 999900001111')
+      c.pulsar('v')
+      await Bun.sleep(150)
+      expect(c.ver()).not.toContain('999900001111')
+    }
+    expect(c.ordenes()).not.toMatch(/delete|borra/)
+    expect(c.ordenes().match(/x rota/g)).toHaveLength(1)
+    const e = JSON.parse(c.ejecuciones()['0001/ejecucion.json 600'])
+    expect([e.estado, e.pasos[2].estado]).toEqual(['a medias', 'pendiente'])
+  })
+})
+
+test('cerrar mientras se borra acaba esa orden, la apunta y no borra más; y una abierta en pantalla no la toca nadie', async () => {
+  const lento = `"x borra-clave") ${apunta}${lenta}exit 0;;`
+  await conTS({ archivos: creaDos, programas: { aws: aws(`${conClave}\n${lento}\n"x rota") ${error('Nadie')};;`) } }, async (c, hasta) => {
+    pulsarTodo(c, crear)
+    await hasta('deshacer lo creado')
+    const otro = Bun.spawnSync(['./nubeiro', 'limpiar', '1', '--confirmar', '0001'], { cwd: c.casa, env: { HOME: c.casa, PATH: c.casa, AWS_FALSO_DIR: c.casa } })
+    expect(otro.stderr.toString()).toContain('EN_MARCHA')
+    pulsarTodo(c, 'd 0 0 0 1 Enter')
+    await hasta('borrando…')
+    c.pulsar('C-c')
+    await Bun.sleep(300)
+    c.pulsar('@suelta')
+    await Bun.sleep(600)
+    const e = JSON.parse(c.ejecuciones()['0001/ejecucion.json 600'])
+    expect([e.estado, e.pasos[1].tramos[0].deshacer[0].hechas]).toEqual(['a medias', 1])
+    expect(c.ordenes()).not.toMatch(/x olvida|delete-vpc/)
   })
 })

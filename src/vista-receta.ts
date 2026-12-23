@@ -12,6 +12,7 @@ import { esCalculo, type Pieza, type Receta } from './catalogo'
 import { prepararHogar } from './configuracion'
 import { cuentaCorta, si } from './contextos'
 import { clavesDe } from './decodificar'
+import { deshacer } from './deshacer'
 import { cabecera, partir, pie, pintarFilas, rellenar, ancho } from './dibujo'
 import { documento } from './documento'
 import type { Ejecucion } from './ejecucion'
@@ -23,7 +24,7 @@ import { escribir, mover, type Respuesta, type Tecla, type Vista } from './panta
 import { planear, type PasoPlan } from './plan'
 import { contar } from './plano'
 import { hoy, ponerContexto, todaviaNo } from './receta'
-import { buscarTrabajo, lineaDe, type Trabajo } from './trabajo'
+import { buscarTrabajo, comprobarCuenta, lineaDe, type Trabajo } from './trabajo'
 import { Formulario, type Valor } from './valores'
 import { guardarVariante } from './variantes'
 import { VistaEjecutando } from './vista-ejecucion'
@@ -65,6 +66,12 @@ export class Abierta {
     ej.valores = this.form.apuntados()
     await ejecutar(ej, this.form, this.trabajo!, mando)
   }
+
+  async deshacer(ej: Ejecucion, mando: Mando) { await deshacer(ej, this.trabajo!, mando) }
+
+  // Falla si el perfil entra ahora en otra cuenta: con la pantalla abierta ha podido
+  // conectarse otra.
+  async comprobarCuenta(ej: Ejecucion) { await comprobarCuenta(ej, this.trabajo!.c, this.trabajo!.guardia) }
 
   // Escribe el guion y dice dónde, o por qué no.
   guion() {

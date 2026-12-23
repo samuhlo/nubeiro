@@ -5,6 +5,7 @@ import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { fallo } from './plano'
 import { abrir } from './lanzar'
+import { mismaCuenta, OtraCuenta } from './trabajo'
 import { casar, completar, duracion, leerDuracion, leerFallo, mostrar as mostrarOrden, ocultar } from './orden'
 
 const cfg = nubePropia.conectar
@@ -186,7 +187,7 @@ export async function prepararConexion(pedido?: string, region?: string) {
 
 // Conecta otra vez un contexto cuya sesión caducó a mitad de una ejecución. Sin
 // terminal no se puede pegar nada: se dice cómo seguir.
-export async function reconectar(nombre: string, claro: string) {
+export async function reconectar(nombre: string, claro: string, cuenta = '') {
   const decir = (como: string) => console.log(`[..]   sesión   ${claro} en «${nombre}» · ${como}`)
   let e: Awaited<ReturnType<typeof prepararConexion>> | undefined
   try { e = await prepararConexion(nombre) }
@@ -201,8 +202,11 @@ export async function reconectar(nombre: string, claro: string) {
   try {
     const pasos = await e.iniciar()
     mostrar(pasos, false)
-    return pasos.some(p => p.clave === 'identidad' && !p.codigo)
+    if (!pasos.some(p => p.clave === 'identidad' && !p.codigo)) return false
+    mismaCuenta({ cuenta }, pasos.find(p => p.clave === 'cuenta')?.valor.replaceAll(' ', '') ?? '')
+    return true
   } catch (error) {
+    if (error instanceof OtraCuenta) { fallo('OTRA_CUENTA', error.message, `contexto: ${nombre}`, 1); return false }
     if (!(error instanceof ErrorConexion)) throw error
     fallo(error.codigo, error.message, error.detalle, 1)
     return false

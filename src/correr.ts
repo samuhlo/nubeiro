@@ -8,6 +8,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { reconectar } from './conectar'
+import type { Paso } from './catalogo'
 import { partir } from './dibujo'
 import { carpetaDe, hechos, type Ejecucion } from './ejecucion'
 import { conTilde, razonFichero } from './hogar'
@@ -22,15 +23,15 @@ const largo = (s: string) => [...s].length
 const sangria = ' '.repeat(7)
 const json = (dato: unknown) => console.log(escribirJSON(dato))
 
-class Impresora {
+export class Impresora {
   private pasos: Map<string, { titulo: string; explica: string }>
   private ancho: number
   private ordenes = new Map<string, string[]>()     // las de cada tramo, hasta que acaba
   private dichos = new Set<string>()                // pasos cuyo porqué ya se ha dicho
 
-  constructor(f: Formulario, private ver: Pick<Opciones, 'ordenes' | 'explica' | 'json'>) {
-    this.pasos = new Map(f.receta.pasos.map(p => [p.id, { titulo: tituloDe(p), explica: p.explica ?? '' }]))
-    this.ancho = Math.max(0, ...[...this.pasos.values()].map(p => largo(p.titulo)))
+  constructor(pasos: Paso[], private ver: Pick<Opciones, 'ordenes' | 'explica' | 'json'>, ancho = 0) {
+    this.pasos = new Map(pasos.map(p => [p.id, { titulo: tituloDe(p), explica: p.explica ?? '' }]))
+    this.ancho = Math.max(ancho, ...[...this.pasos.values()].map(p => largo(p.titulo)))
   }
 
   tituloDe(paso: string) { return this.pasos.get(paso)?.titulo ?? '' }
@@ -50,7 +51,7 @@ class Impresora {
   }
 
   evento(e: Evento) {
-    const titulo = this.titulo(e), { paso, tramo = '', orden = '', texto = '', region = '', sugiere } = e, clave = `${paso}|${tramo}`
+    const titulo = this.titulo(e), { paso, tramo = '', orden = '', texto = '', region = '', sugiere } = e, clave = `${paso}|${tramo}` + (e.tipo.startsWith('borra') ? '|' + e.titulo : '')
     if (this.ver.json) return json({ tipo: e.tipo, paso, titulo, orden, texto, region, ...sugiere && { sugiere } })
     switch (e.tipo) {
       case 'orden': this.ordenes.set(clave, [...this.ordenes.get(clave) ?? [], orden]); return
@@ -60,6 +61,14 @@ class Impresora {
       case 'saltado': this.linea('[--]', titulo, 'no se hace'); break
       // La orden va debajo de la fila: se copia de ahí.
       case 'a mano': this.linea('[--]', titulo, `a mano: ${texto}` + (sugiere ? `\n$ ${sugiere}` : '')); break
+      // Lo que se borra con varias órdenes (terminar y esperar) sale una vez.
+      case 'borrando': {
+        const suyas = this.ordenes.get(clave) ?? []
+        if (!suyas.length) this.linea('[..]', titulo, 'borrando')
+        this.ordenes.set(clave, [...suyas, orden])
+        return
+      }
+      case 'borrado': this.linea('[ok]', titulo, 'borrado'); break
       default: return
     }
     this.explicar(paso)
@@ -86,11 +95,11 @@ class Impresora {
 
 // Hace los pasos que falten de una ejecución, recién numerada o a medias.
 export async function correr(ej: Ejecucion, f: Formulario, t: Trabajo, o: Opciones) {
-  const im = new Impresora(f, o), { c } = t
+  const im = new Impresora(f.receta.pasos, o), { c } = t
   if (o.json) json({ tipo: 'inicio', ejecucion: ej.numero, receta: ej.receta, contexto: c.nombre, region: c.region })
   else console.log(`nubeiro · ${lineaDe(c.nombre, c.region, t.s)} · ejecución ${ej.numero}`)
   let error: unknown
-  try { await ejecutar(ej, f, t, { avisar: e => im.evento(e), reconectar: claro => reconectar(c.nombre, claro), hasta: o.hasta }) }
+  try { await ejecutar(ej, f, t, { avisar: e => im.evento(e), reconectar: claro => reconectar(c.nombre, claro, ej.cuenta), hasta: o.hasta }) }
   catch (e) { error = e }
   if (error && !(error instanceof Parada)) process.exitCode = 1
   if (o.json) return acabarJSON(ej, error)

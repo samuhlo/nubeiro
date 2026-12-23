@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apuntaAws as apunta, aws, correr, estadoDe, iguales, receta, type Escenario } from './casa'
+import { apuntaAws as apunta, aws, correr, estadoDe, iguales, piezasRapidas, receta, type Escenario } from './casa'
 
 // Ejecuta recetas de verdad contra programas de mentira. Cada caso compara la
 // salida, las órdenes en el orden en que salen, ejecucion.json, ordenes.sh, los
@@ -12,11 +12,6 @@ const listar = async (orden: string) => (await correr('go9', [orden, '--json']))
 
 // Un error como los escribe AWS CLI. El del doble no nombra la operación y sale sin código.
 const conError = (orden: string, codigo: string) => aws(`"${orden}") ${apunta}echo "An error occurred (${codigo}) when calling the X operation: no" >&2; exit 254;;`)
-
-// Las piezas de serie como propias, con las esperas de minutos en milisegundos.
-const dirPiezas = join(import.meta.dir, '../../catalogo/aws/piezas')
-const piezasRapidas = Object.fromEntries(readdirSync(dirPiezas).filter(f => statSync(join(dirPiezas, f)).isFile())
-  .map(f => [`.config/nubeiro/aws/piezas/${f}`, readFileSync(join(dirPiezas, f), 'utf8').replace(/\bcada: *\w+/g, 'cada: 2ms').replace(/\bmaximo: *\w+/g, 'maximo: 5ms')]))
 
 test('todas las recetas, variantes y piezas hacen lo mismo que en Go', async () => {
   const casos = [
