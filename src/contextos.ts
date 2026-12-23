@@ -135,6 +135,31 @@ function perfilOrden(args: string[]) {
   return { serie: serie[0], indicado: [...perfiles][0] }
 }
 
+// Lo que un contexto de emulador no lanza nunca, apunte donde apunte su perfil.
+function vetar({ no_lanza = {} }: Clase, args: string[]) {
+  const programa = basename(args[0] ?? ''), orden = `${programa} ${args[1] ?? ''}`
+  for (const k of [programa, orden]) if (Object.hasOwn(no_lanza, k)) throw new Error(`aquí no se lanza «${k}»: ${no_lanza[k]}`)
+  // FAIL CLOSED -> Con una opción delante no se sabe cuál es la orden vetada.
+  if (args[1]?.startsWith('-') && Object.keys(no_lanza).some(k => k.startsWith(programa + ' '))) {
+    throw new Error(`aquí no se lanza «${orden}»: las opciones van detrás de la orden`)
+  }
+  const sustituye = args.some(a => {
+    const opcion = a.split('=')[0]
+    return opcion.startsWith('--e') && '--endpoint-url'.startsWith(opcion)
+  })
+  if (sustituye) throw new Error('sin endpoint')
+}
+
+// Dice si una orden escrita en el catálogo podría salir en el emulador, sin
+// lanzarla: solo su programa, con su perfil y sin otro destino.
+export function valeEnEmulador(orden: string, c: Pick<Contexto, 'perfil' | 'region' | 'esEmulador' | 'clase'>) {
+  try {
+    const args = ordenPerfil(orden, c)
+    vetar(clases[c.clase], args)
+    return args[0] === nubeSerie.programa && perfilOrden(args).serie === c.perfil
+  } catch { return false }
+}
+
 export class Guardia {
   private comprobados = new Map<string, number>()
   constructor(private guardados: Guardado[]) {}
@@ -165,13 +190,8 @@ export class Guardia {
     const destino = indicado || perfil
     const clase = destino && this.clase(destino)
     if (!clase) return entorno
-    const programa = basename(args[0] ?? ''), razon = clase.no_lanza?.[programa]
-    if (razon) throw new Error(`aquí no se lanza «${programa}»: ${razon}`)
-    const sustituye = args.some(a => {
-      const opcion = a.split('=')[0]
-      return opcion.startsWith('--e') && '--endpoint-url'.startsWith(opcion)
-    })
-    if (!serie || sustituye || !await this.local(clase, destino, entorno)) throw new Error('sin endpoint')
+    vetar(clase, args)
+    if (!serie || !await this.local(clase, destino, entorno)) throw new Error('sin endpoint')
     // BLINDAJE -> Con un proxy en el entorno, la petición saldría de este equipo.
     return { ...entorno, NO_PROXY: '*', no_proxy: '*' }
   }

@@ -363,6 +363,10 @@ contextos:
         ssh: en el emulador no hay máquina en la que entrar, y su ip en internet es de otro
         scp: en el emulador no hay máquina a la que copiar, y su ip en internet es de otro
         docker: el registro de imágenes sería el de aws de verdad, no el del emulador
+        aws configure: el perfil del emulador lo escribe nubeiro al arrancarlo, y con otro endpoint las órdenes saldrían de este equipo
+        aws sso: iniciar sesión es para una cuenta de aws, y sale de este equipo
+        aws login: iniciar sesión es para una cuenta de aws, y sale de este equipo
+        aws logout: cerrar sesión es para una cuenta de aws, no para el emulador
       limites: >
         No es una cuenta: aquí se ensaya lo que después va a un Learner Lab,
         y trae lo mismo que él. Escribe la receta para un Learner Lab: no deja

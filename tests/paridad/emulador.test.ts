@@ -46,7 +46,7 @@ case "$programa $*" in
   'aws configure list-profiles') case "$CASO" in vista) echo aula; if [ -f "$HOME/activo" ]; then echo emulador; fi;; ajeno|cambiado) echo emulador;; ilegible) exit 1;; esac;;
   'aws configure set '*) if [ "$CASO" = secreto ]; then echo 'fallo: secreto-falso' >&2; exit 1; fi;;
   'aws configure get endpoint_url --profile emulador') if [ "$CASO" = externo ] || [ "$CASO" = desviado ] || [ "$CASO" = ajeno ] || [ "$CASO" = cambiado ]; then echo https://example.org; else echo https://127.0.0.1:9297; fi;;
-  'aws iam '*|'aws ec2 '*) if [ "$CASO" = siembra ] || [ -f "$HOME/denegado" ]; then echo 'sin permiso' >&2; exit 1; fi; echo '{}';;
+  'aws iam '*|'aws ec2 '*) if [ -n "$NEGADO" ]; then echo "$NEGADO" >&2; exit 254; fi; if [ "$CASO" = siembra ] || [ -f "$HOME/denegado" ]; then echo 'sin permiso' >&2; exit 1; fi; echo '{}';;
   'aws sts get-caller-identity '*'--profile aula '*) if [ -f "$HOME/activo" ]; then echo '{"Account":"123400005678"}'; else echo '{"Account":"000000000000"}'; fi;;
   'aws sts get-caller-identity '*) if [ "$CASO" = caducado ]; then echo InvalidClientTokenId >&2; exit 1; fi; echo '{"Account":"000000000000","Arn":"arn:aws:iam::000000000000:root"}';;
   *) exit 91;;
@@ -114,7 +114,7 @@ for (const bin of ['go9', 'nubeiro-ts']) test(`${bin}: vista 001 arranca, muestr
   }
 }, 15_000)
 
-function simular(bin: string, accion: string, caso: string, ver = true, reconstruir = false) {
+function simular(bin: string, accion: string, caso: string, ver = true, reconstruir = false, contenido = '', negado = '') {
   const casa = mkdtempSync(join(tmpdir(), 'remoto-'))
   const ficheros = join(casa, '.aws/emulator/9297')
   try {
@@ -130,8 +130,12 @@ function simular(bin: string, accion: string, caso: string, ver = true, reconstr
     for (const nombre of ['ca.pem', 'emulator_credentials', 'ajeno']) writeFileSync(join(ficheros, nombre), 'prueba')
     for (const programa of ['ssh', 'aws', 'docker', 'curl', 'scp']) writeFileSync(join(casa, programa), doble, { mode: 0o700 })
     writeFileSync(join(casa, 'llamadas'), '')
+    if (contenido) {
+      mkdirSync(join(casa, '.config/nubeiro/aws'), { recursive: true })
+      writeFileSync(join(casa, '.config/nubeiro/aws/emulador.yaml'), contenido)
+    }
     const p = Bun.spawnSync([`${process.env.PARIDAD}/${bin}`, 'emulador', accion, ...ver ? ['--ordenes'] : [], ...reconstruir ? ['--reconstruir'] : []], {
-      cwd: casa, env: { HOME: casa, PATH: casa, CASO: caso, LLAMADAS: join(casa, 'llamadas') }, stdin: 'ignore',
+      cwd: casa, env: { HOME: casa, PATH: casa, CASO: caso, NEGADO: negado, LLAMADAS: join(casa, 'llamadas') }, stdin: 'ignore',
     })
     const normalizar = (b: Buffer) => b.toString().replaceAll(casa, '<casa>')
     const contextos = join(casa, '.config/nubeiro/contextos.yaml')
@@ -146,7 +150,7 @@ function simular(bin: string, accion: string, caso: string, ver = true, reconstr
 
 function conGuardia(base: ReturnType<typeof simular>) {
   const destino = 'aws <configure> <get> <endpoint_url> <--profile> <emulador>\n'
-  return { ...base, llamadas: base.llamadas.replace(/^aws <(sts|iam)>/m, destino + '$&') }
+  return { ...base, llamadas: base.llamadas.replace(/^aws <(sts|iam|ec2)>/m, destino + '$&') }
 }
 
 test('arrancar repone el perfil sin sembrar ni revelar las claves si ya corría', () => {
@@ -233,9 +237,29 @@ test('parar no borra los ficheros de otra carpeta ni da por cerrado un túnel qu
 })
 
 const serie = readFileSync(join(import.meta.dir, '../../catalogo/aws/emulador.yaml'), 'utf8')
+const siembra = (orden: string) => serie.slice(0, serie.indexOf('\nsiembra:')) + `\nsiembra:\n  - titulo: propia\n    origen: EC2\n    orden: ${orden}\n`
+
+test('la siembra y la espera propias se usan, y un rechazo se dice en castellano', () => {
+  const propia = siembra('aws ec2 create-key-pair --key-name otra').replace('espera: 30s', 'espera: 0h0m1.5s')
+  const base = simular('go9', 'arrancar', 'nuevo', true, false, propia)
+  expect(base.codigo).toBe(0)
+  expect(base.llamadas).toContain('<--key-name> <otra>')
+  expect(base.llamadas).not.toContain('LabRole')
+  expect(simular('nubeiro-ts', 'arrancar', 'nuevo', true, false, propia)).toEqual(conGuardia(base))
+  const negado = 'An error occurred (AccessDenied) when calling the CreateKeyPair operation: denied'
+  const fallo = simular('go9', 'arrancar', 'nuevo', true, false, propia, negado)
+  expect(fallo.error).toContain('no tienes permiso para esto en esta cuenta · AccessDenied')
+  expect(simular('nubeiro-ts', 'arrancar', 'nuevo', true, false, propia, negado)).toEqual(conGuardia(fallo))
+  const agotado = simular('go9', 'arrancar', 'agotado', true, false, propia)
+  expect(agotado.error).toContain('no contestó en 1 s')
+  expect(simular('nubeiro-ts', 'arrancar', 'agotado', true, false, propia).error).toBe(agotado.error)
+}, 20_000)
+
 for (const [caso, contenido] of Object.entries({
   puerto: serie.replace('puerto: 9297', 'puerto: 9432').replace('us-east-1', 'eu-west-1'),
   recursos: serie.replace('memoria: 1g', 'memoria: 3g').replace('reposo: 3600', 'reposo: 7200'),
+  siembra: siembra('aws ec2 create-key-pair --key-name otra'),
+  'sin siembra': serie.slice(0, serie.indexOf('\nsiembra:')) + '\n',
   incompleto: 'equipo: macmini',
   ilegible: 'invalido: sí',
   'programa ausente': serie.replace('docker build', 'otro build'),
@@ -246,7 +270,9 @@ for (const [caso, contenido] of Object.entries({
   else if (caso === 'recursos') {
     expect(base.salida).toContain('--memory=3g')
     expect(base.salida).toContain('--idle-timeout 7200')
-  } else expect(base.codigo).toBe(1)
+  } else if (caso === 'siembra') expect(base.salida).toContain('--key-name otra')
+  else if (caso === 'sin siembra') expect(base.salida).not.toContain('LabRole')
+  else expect(base.codigo).toBe(1)
   expect(probar('nubeiro-ts', args, true, contenido)).toEqual(base)
 })
 
@@ -257,6 +283,14 @@ for (const [caso, contenido] of Object.entries({
   lanzador: serie.replace('lanza: ssh', 'lanza: docker'),
   destino: serie.replaceAll('https://127.0.0.1', 'https://fuera.invalid'),
   ficheros: serie.replace('trae: [', 'trae: [../otro, '),
+  'siembra que cambia el destino': siembra('aws configure set endpoint_url https://fuera.invalid'),
+  'siembra con otro perfil': siembra('aws ec2 create-vpc --profile academy'),
+  'siembra con otro destino': siembra('aws ec2 create-vpc --endpoint https://fuera.invalid'),
+  'siembra con opciones delante': siembra('aws --region us-east-1 configure set endpoint_url https://fuera.invalid'),
+  'siembra que inicia sesión': siembra('aws sso login'),
+  'siembra con otro programa': siembra('curl https://fuera.invalid'),
+  'siembra con una ruta': siembra('./aws ec2 create-vpc --profile emulador'),
+  'siembra vacía': siembra('""'),
 })) test(`bloquear emulador propio antes de ejecutar: ${caso}`, () => {
   const r = probar('nubeiro-ts', 'arrancar', true, contenido)
   expect(r.archivos).not.toContain('lanzados')

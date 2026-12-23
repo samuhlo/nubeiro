@@ -48,7 +48,7 @@ esac
         try { await g.lanzar({ args, entorno }, perfil); return 'lanzada' }
         catch (e) { return e.message }
       }
-      const ruta = '.config/nubeiro/contextos.yaml'
+      const ruta = '.config/nubeiro/contextos.yaml', vetadas = []
       const args = ['aws', 'sts', '--profile', 'ensayo']
       writeFileSync('destino', 'https://fuera.invalid')
       writeFileSync(ruta, 'contextos: {local: {proveedor: aws, perfil: ensayo, clase: emulador}}')
@@ -57,6 +57,8 @@ esac
       estados.push(await orden(args), await orden(['aws', 'sts', '--profile=ensayo']))
       for (const programa of ['curl', 'ssh', 'scp', 'docker']) estados.push(await orden([programa, 'destino'], 'ensayo'))
       estados.push(await orden(['aws', 'sts'], 'ensayo'))
+      vetadas.push(await orden(['aws', 'configure', 'set', 'endpoint_url', 'https://fuera.invalid', '--profile', 'ensayo']))
+      vetadas.push(await orden(['aws', '--region', 'x', 'configure', 'set', 'a', 'b', '--profile', 'ensayo']), await orden(['aws', 'sso', 'login', '--profile', 'ensayo']))
       estados.push(await orden([...args, '--endpoint-url=https://fuera.invalid']), await orden([...args, '--profile', 'aula']))
       estados.push(await orden(args, 'ensayo', { AWS_ENDPOINT_URL_STS: 'https://fuera.invalid' }))
       estados.push(await orden(['aws', 'sts', '--profile', 'aula'], 'ensayo'))
@@ -67,10 +69,12 @@ esac
       estados.push(await orden(args))
       writeFileSync(ruta, 'contextos: [')
       estados.push(await orden(['aws', 'sts', '--profile', 'aula']))
-      console.log(JSON.stringify(estados))`
+      console.log(JSON.stringify([estados, vetadas]))`
     const p = Bun.spawnSync([process.execPath, '-e', prueba], { cwd: casa, env: { HOME: casa, PATH: casa } })
     expect(p.stderr.toString()).toBe('')
-    const estados = JSON.parse(p.stdout.toString())
+    const [estados, vetadas] = JSON.parse(p.stdout.toString())
+    expect(vetadas).toHaveLength(3)
+    for (const v of vetadas) expect(v).toContain('aquí no se lanza')
     expect(estados.slice(0, 2)).toEqual(['sin endpoint', 'sin endpoint'])
     expect(estados.slice(2, 4)).toEqual(['lanzada', 'lanzada'])
     for (const [i, programa] of ['curl', 'ssh', 'scp', 'docker'].entries()) expect(estados[i + 4]).toContain(`aquí no se lanza «${programa}»`)

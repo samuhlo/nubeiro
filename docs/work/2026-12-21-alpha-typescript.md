@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: cerrar T09 contrastando el resto de la definición propia del emulador, sin cambiar de equipo ni dejar que sustituya los límites de seguridad, y seguir con T13. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: T09m, la vista 011 de solo lectura; con ella se cierra T09 y sigue T13. De `internal/archivo` quedan las escrituras: variantes en T13, tarifas en T14 y copiar recetas en T25. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino; la línea de contexto de la vista 015 aún no consulta la sesión. T16 y T17 deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -55,6 +55,8 @@ Siguiente: cerrar T09 contrastando el resto de la definición propia del emulado
 - [x] T09j · Órdenes del proveedor propio — 20 proveedores propios contrastados con Go en cuatro entradas; 15 protecciones anuladas una a una y todas detectadas; suite de paridad, tipos y scripts/check.sh correctos
 - [x] T09k · Leer YAML y JMESPath con las reglas de Go — 8.791 archivos rotos y 48.386 expresiones al azar contrastados con Go; los 169 archivos de serie dan los mismos datos con los dos lectores; suite de paridad y tipos correctos
 - [x] T10e · Configuración con erratas — 583 pruebas de paridad, tipos y scripts/check.sh correctos; 459 lecturas de archivos con erratas y 15.000 cambios de opciones al azar sin diferencias con Go
+- [x] T09l · Siembra y espera propias del emulador — 594 pruebas de paridad, tipos y scripts/check.sh correctos; seis protecciones anuladas una a una y todas detectadas
+- [ ] T09m · Vista 011 — servicios, sus acciones y la ficha de cada pieza en pantalla, sin ejecutar; ahora sale vacía. Pedidos: P2. Blocked by: T09l.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
@@ -108,6 +110,8 @@ Siguiente: cerrar T09 contrastando el resto de la definición propia del emulado
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T09l: la guardia dejaba pasar `aws configure set endpoint_url` sobre el perfil del emulador; se veta en `no_lanza`. Siguen rechazados en una definición propia el equipo, la imagen, el contenedor, el túnel, el perfil y los nombres. El ADR 0008 prevé cambiar el nombre del equipo en una copia propia y Go lo admite: Samu decide en T37 si se mantiene el rechazo.
 
 2026-12-23 · T10e: TypeScript ignoraba las claves desconocidas de perfil y preferencias, rechazaba archivos vacíos y editaba con una aproximación de `editar.go` sin comprobar que solo cambiara lo pedido. Se porta. Diferencia de seguridad para T32 y T37: un contexto con el perfil vacío o que empieza por guion se rechaza; Go lo usa.
 

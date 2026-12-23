@@ -7,11 +7,11 @@ import { revisarEmulador } from './comprobar-catalogo'
 import type { Aviso } from './validar'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
-import { archivo, existePerfil, guardar, Guardia, ordenIdentidad, ordenPerfil, sesion } from './contextos'
+import { archivo, existePerfil, guardar, Guardia, ordenIdentidad, ordenPerfil, sesion, valeEnEmulador } from './contextos'
 import { mkdirSync, realpathSync, unlinkSync } from 'node:fs'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { estado } from './hogar'
-import { lanzar, mostrar, partir } from './orden'
+import { lanzar, leerDuracion, leerFallo, mostrar, partir } from './orden'
 import { fallo } from './plano'
 import { motivo } from './conectar'
 
@@ -33,12 +33,18 @@ function resolver() {
   for (const memoria of [remoto.memoria, contenedor.memoria]) {
     if (memoria != null && !/^\d+[bkmg]?$/i.test(memoria)) return fallo('memoria del emulador no válida')
   }
+  const siembra = (dato.siembra ?? []).map((s: object) => ({ titulo: '', origen: '', orden: '', ...s }))
+  const propio = { perfil: serie.contexto, clase: serie.clase, region, esEmulador: true }
+  for (const s of siembra) {
+    if (/[\x00-\x1f]/.test(s.titulo + s.origen) || !valeEnEmulador(s.orden, propio)) return fallo(`la siembra «${s.titulo}» no puede salir en el emulador`)
+  }
   const segura = {
-    ...serie, puerto, region, titulo,
+    ...serie, puerto, region, titulo, siembra, salud: { ...serie.salud, espera: dato.salud.espera },
     remoto: { ...serie.remoto, memoria: remoto.memoria },
     contenedor: { ...serie.contenedor, reposo: contenedor.reposo, memoria: contenedor.memoria },
   }
-  if (!isDeepStrictEqual(dato, segura)) return fallo('no se puede garantizar el aislamiento del emulador con esta definición propia')
+  const escrito = (x: unknown) => JSON.parse(JSON.stringify(x))
+  if (!isDeepStrictEqual(escrito({ ...dato, siembra }), escrito(segura))) return fallo('no se puede garantizar el aislamiento del emulador con esta definición propia')
   return { dato: segura }
 }
 
@@ -308,7 +314,8 @@ async function abrirTunel(alla: Remoto, propio: boolean): Promise<Paso> {
 }
 
 async function esperar(alla: Remoto, propio: boolean, progreso: Avisos['progreso']) {
-  const segundos = parseFloat(d.salud.espera) || 30
+  const espera = String(d.salud.espera ?? ''), ms = espera.startsWith('-') ? 0 : leerDuracion(espera)
+  const segundos = (ms || 30_000) / 1000
   let claves: string | undefined
   for (let ms = 0; ; ms += 500) {
     if (ms === 500) progreso('salud', 'esperando a que conteste')
@@ -320,7 +327,7 @@ async function esperar(alla: Remoto, propio: boolean, progreso: Avisos['progreso
     if (ms >= segundos * 1000) break
     await Bun.sleep(500)
   }
-  let razon = `no contestó en ${segundos} s`
+  let razon = `no contestó en ${Math.trunc(segundos)} s`
   if (propio) {
     const registro = await alla(d.contenedor.registro)
     const ultima = (registro.salida + registro.error).trim().split('\n').at(-1)
@@ -352,7 +359,10 @@ async function arrancar(alla: Remoto, corre: Respuesta, avisos: Avisos, reconstr
     const args = ordenPerfil(partir(s.orden), c)
     try {
       const r = await guardia.lanzar({ args }, c.perfil)
-      if (r.codigo) throw new Error(r.error.trim() || `salida ${r.codigo} sin mensaje`)
+      if (r.codigo) {
+        const { claro, codigo } = leerFallo(r)
+        throw new Error([claro, codigo].filter(Boolean).join(' · '))
+      }
     } catch (e) {
       const razon = (e as Error).message
       if (razon === 'sin endpoint') sinPerfil(razon)

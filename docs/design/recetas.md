@@ -614,8 +614,9 @@ contextos:
         - Could not connect to the endpoint URL
         - Connection was closed before we received a valid response    # por un túnel, sin nadie al otro lado
       de_otro: ["SSL validation failed"]                           # contesta uno que no es el del perfil
-      no_lanza:                                                    # programa: por qué no
+      no_lanza:                                                    # programa, o programa y orden: por qué no
         curl: la dirección que da el emulador es inventada y en internet es de otro
+        aws configure: el perfil lo escribe nubeiro al arrancarlo
 ```
 
 - La sesión de un contexto así dice `en marcha`, `parado`, `perfil de otro arranque` o `sin endpoint`, y no se conecta: `nubeiro conectar` contesta `NO_SE_CONECTA`.
