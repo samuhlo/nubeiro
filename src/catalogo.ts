@@ -10,6 +10,21 @@ export const erroresCatalogo: { ruta: string; razon: string }[] = []
 const proveedor = definicion('proveedor', deSerie)?.dato ?? deSerie
 export const clasesCatalogo = proveedor.contextos?.clases ?? {}
 export const origenPerfiles = proveedor.contextos?.donde ?? deSerie.contextos.donde
+const quien = proveedor.quien_soy ?? deSerie.quien_soy
+export const consultaIdentidad = {
+  orden: deSerie.quien_soy.orden,
+  cuenta: String(quien.cuenta ?? ''), identidad: String(quien.identidad ?? ''),
+  corta: String(quien.corta ?? ''), origen: String(quien.origen ?? ''),
+}
+export const entornoNube: Record<string, string> = Object.fromEntries(
+  Object.entries(proveedor.entorno ?? {}).map(([k, v]) => [k, String(v ?? '')]))
+export const erroresNube: {
+  forma?: string
+  textos?: { contiene?: string; codigo?: string }[]
+  caducada?: string[]
+  sin_conectar?: string[]
+  claros?: Record<string, string>
+} = proveedor.errores ?? {}
 export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string; linea: (...camino: (string | number)[]) => number }>()
 

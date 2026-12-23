@@ -6,6 +6,7 @@ import { search } from '@jmespath-community/jmespath'
 import serie from '../catalogo/ia.yaml' with { type: 'text' }
 import { configuracion } from './hogar'
 import { lanzar } from './lanzar'
+import { expresion, partir } from './orden'
 import { ErrorOpcion } from './error-opcion'
 import type { Cambio } from './configuracion'
 
@@ -25,36 +26,6 @@ function fallo(codigo: string, razon: string, detalle: string, salida = 2): neve
   throw new ErrorOpcion(codigo, razon, detalle, salida)
 }
 
-export function partir(linea: string) {
-  const args: string[] = []
-  let texto = '', comilla = '', abierto = false
-  for (let i = 0; i < linea.length; i++) {
-    const c = linea[i]
-    if (!comilla && /\s/.test(c)) {
-      if (abierto) args.push(texto)
-      abierto = false
-      texto = ''
-      continue
-    }
-    if (comilla === c) comilla = ''
-    else if (!comilla && (c === '"' || c === "'")) comilla = c
-    else if (c === '\\' && i + 1 < linea.length && (!comilla || (comilla === '"' && /["\\]/.test(linea[i + 1])))) {
-      if (linea[++i] === '\n') continue
-      texto += linea[i]
-    } else texto += c
-    abierto = true
-  }
-  if (comilla) throw new Error(`«${linea}» no se entiende como una orden: comilla sin cerrar`)
-  if (abierto) args.push(texto)
-  if (!args.length) throw new Error(`«${linea}» no se entiende como una orden: orden vacía`)
-  return args
-}
-
-function expresion(patron: string) {
-  const marcas = patron.match(/^\(\?([ims]+)\)/)
-  return new RegExp(patron.slice(marcas?.[0].length ?? 0), marcas?.[1])
-}
-
 function cargar() {
   const ruta = join(configuracion, 'ia.yaml')
   const motores = new Map<string, Motor>()
@@ -69,7 +40,7 @@ function cargar() {
         if (esfuerzo && m.esfuerzos?.length && !m.esfuerzos.includes(esfuerzo)) throw new Error(`motor «${nombre}»: de_serie.esfuerzo «${esfuerzo}» no está entre sus esfuerzos (${m.esfuerzos.join(', ')})`)
         for (const linea of [m.pregunta, m.modelos?.orden, m.sesion?.orden, m.entrar]) {
           if (!linea) continue
-          try { partir(linea) } catch (e) { throw new Error(`motor «${nombre}»: ${(e as Error).message}`) }
+          try { partir(linea) } catch (e) { throw new Error(`motor «${nombre}»: «${linea}» no se entiende como una orden: ${(e as Error).message}`) }
         }
         for (const [clave, patron] of Object.entries({ 'modelos.solo': m.modelos?.solo, 'sesion.contiene': m.sesion?.contiene })) {
           if (!patron) continue

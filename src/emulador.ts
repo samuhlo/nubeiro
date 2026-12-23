@@ -2,17 +2,16 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import serie from '../catalogo/aws/emulador.yaml'
 import { isDeepStrictEqual } from 'node:util'
-import { emuladorCatalogo } from './catalogo'
+import { consultaIdentidad, emuladorCatalogo } from './catalogo'
 import { revisarEmulador } from './comprobar-catalogo'
 import type { Aviso } from './validar'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
 import { archivo, existePerfil, guardar, Guardia, ordenPerfil, sesion } from './contextos'
-import { lanzar } from './lanzar'
 import { mkdirSync, realpathSync, unlinkSync } from 'node:fs'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { estado } from './hogar'
-import { partir } from './motores'
+import { lanzar, mostrar, partir } from './orden'
 import { fallo } from './plano'
 import { motivo } from './conectar'
 
@@ -46,10 +45,6 @@ function resolver() {
 const definicion = resolver()
 const d = definicion.dato ?? serie
 export const emuladorDisponible = definicion.dato
-
-function mostrar(args: string[]) {
-  return args.map(a => /^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : "'" + a.replaceAll("'", "'\\''") + "'").join(' ')
-}
 
 function equipo(home: string, sistema = '', uid = '', gid = '') {
   const valores: Record<string, string> = {
@@ -87,7 +82,7 @@ function plan(accion: string) {
   for (const fichero of d.remoto.trae) alli(d.remoto.lee, fichero)
   aqui(d.salud.orden)
   for (const orden of d.perfil.escribe) aqui(orden)
-  for (const { orden } of [...d.siembra, proveedor.quien_soy]) {
+  for (const { orden } of [...d.siembra, consultaIdentidad]) {
     console.log('       $ ' + mostrar(ordenPerfil(partir(orden), { perfil: d.contexto, region: d.region })))
   }
 }
@@ -167,18 +162,15 @@ async function consultar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
   const tunel = await ejecutar(local(d.remoto.tunel.esta))
   const salud = await comprobarSalud()
   const sano = salud.sano
-  const detalle = { cuenta: '', orden: mostrar(ordenPerfil(proveedor.quien_soy.orden, c)), motivo: '' }
-  const estado = Bun.which(proveedor.programa) ? await sesion(c, new Guardia([c]), detalle) : 'desconocido'
-  const cuenta = abreviar(detalle.cuenta)
-  const nota = estado !== 'en marcha'
-  const situacion = nota ? [estado, detalle.motivo, 'ponlo al día con ' + comoArrancar].filter(Boolean).join(' · ') : cuenta
+  const s = Bun.which(proveedor.programa) ? await sesion(c, new Guardia([c])) : undefined
+  const situacion = s?.activa ? abreviar(s.cuenta) : `${s?.estado ?? `desconocido · ${proveedor.programa} no está instalado`} · ponlo al día con ${comoArrancar}`
   return [
     { clave: 'emulador', origen, orden: corre.orden, valor: `en marcha · ${nombre}` },
     { clave: 'túnel', origen: partir(d.remoto.tunel.esta)[0], orden: tunel.orden, nota: !!tunel.codigo,
       valor: tunel.codigo ? `cerrado · se repone con ${comoArrancar}` : `abierto · ${direccion} → ${d.equipo}` },
     { clave: 'salud', origen: partir(d.salud.orden)[0], orden: salud.orden, nota: !sano,
       valor: `${sano ? d.salud.dice + ' ·' : 'no contesta en'} https://${direccion}` },
-    { clave: 'contexto', origen: proveedor.quien_soy.origen, orden: detalle.orden, nota,
+    { clave: 'contexto', origen: consultaIdentidad.origen, orden: s?.orden || mostrar(ordenPerfil(consultaIdentidad.orden, c)), nota: !s?.activa,
       valor: [c.nombre, c.region, situacion].filter(Boolean).join(' · ') },
   ]
 }
@@ -358,7 +350,7 @@ async function arrancar(alla: Remoto, corre: Respuesta, avisos: Avisos, reconstr
   if (propio) for (const s of d.siembra) {
     const args = ordenPerfil(partir(s.orden), c)
     try {
-      const r = await guardia.lanzar({ args, entorno: proveedor.entorno }, c.perfil)
+      const r = await guardia.lanzar({ args }, c.perfil)
       if (r.codigo) throw new Error(r.error.trim() || `salida ${r.codigo} sin mensaje`)
     } catch (e) {
       const razon = (e as Error).message
@@ -367,13 +359,12 @@ async function arrancar(alla: Remoto, corre: Respuesta, avisos: Avisos, reconstr
     }
     hecho({ clave: s.titulo, valor: 'creado', origen: s.origen, orden: mostrar(args) })
   }
-  const detalle = { cuenta: '', orden: '', motivo: '' }
-  const situacion = await sesion(c, guardia, detalle)
-  if (situacion !== 'en marcha') throw new FalloEmulador('EMULADOR_SIN_PERFIL', 'paso: contexto', 'arrancado, pero su perfil no vale: ' + ocultar(detalle.motivo || situacion))
-  hecho({ clave: 'contexto', origen: proveedor.quien_soy.origen, orden: detalle.orden, valor: [c.nombre, c.region, abreviar(detalle.cuenta)].filter(Boolean).join(' · ') })
+  const s = await sesion(c, guardia)
+  if (!s.activa) throw new FalloEmulador('EMULADOR_SIN_PERFIL', 'paso: contexto', 'arrancado, pero su perfil no vale: ' + ocultar(s.motivo || s.estado))
+  hecho({ clave: 'contexto', origen: consultaIdentidad.origen, orden: s.orden, valor: [c.nombre, c.region, abreviar(s.cuenta)].filter(Boolean).join(' · ') })
   prepararHogar()
   const a = contextosCompatibles()
-  guardar({ ...a, contextos: { ...a.contextos, [c.nombre]: { ...c, cuenta: detalle.cuenta } } })
+  guardar({ ...a, contextos: { ...a.contextos, [c.nombre]: { ...c, cuenta: s.cuenta } } })
 }
 
 function retirarFicheros() {

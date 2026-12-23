@@ -1,5 +1,5 @@
 import proveedor from '../catalogo/aws/proveedor.yaml'
-import { archivo, clases, guardar, listar, retirar, sesion, si } from './contextos'
+import { archivo, clases, guardar, listar, retirar, sesion, si, sinPerfil } from './contextos'
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { contexto, rellenar } from './recetas'
@@ -82,9 +82,8 @@ export class VistaContextos {
     try {
       const { actual, guardia } = await listar(archivo(), hogar().perfil.region ?? '')
       if (!actual) { this.linea = 'sin contextos'; return }
-      const detalle = { cuenta: '', orden: '' }
-      const estado = await sesion(actual, guardia, detalle)
-      this.actualizarLinea(actual.nombre, actual.region, estado, detalle.cuenta)
+      const { estado, cuenta } = await sesion(actual, guardia)
+      this.actualizarLinea(actual.nombre, actual.region, estado, cuenta)
     } catch { this.linea = 'no se pudieron leer los contextos' }
   }
 
@@ -141,11 +140,11 @@ export class VistaContextos {
       const { actual } = await listar(a, region)
       const { cs, guardia } = await listar(a, region)
       const filas = await Promise.all(cs.map(async c => {
-        const detalle = { cuenta: '', orden: '' }
-        const estado = c.sinPerfil ? `el perfil «${c.perfil}» ya no existe` : await sesion(c, guardia, detalle)
-        if (c.nombre === actual?.nombre) this.actualizarLinea(c.nombre, c.region, estado, detalle.cuenta)
+        const falta = sinPerfil(c), esActual = c.nombre === actual?.nombre
+        const s = falta && !esActual ? undefined : await sesion(c, guardia)
+        if (s && esActual) this.actualizarLinea(c.nombre, c.region, s.estado, s.cuenta)
         return {
-          nombre: c.nombre, estado, orden: detalle.orden, origen: c.origen, actual: c.nombre === actual?.nombre,
+          nombre: c.nombre, estado: falta ?? s!.estado, orden: falta ? '' : s!.orden, origen: c.origen, actual: esActual,
           resumen: `${c.clase} · ${c.region}` + (si(c.real) ? ' · real' : ''), temporal: c.esTemporal, emulador: si(clases[c.clase]?.emulador),
         }
       }))

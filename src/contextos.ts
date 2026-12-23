@@ -4,11 +4,11 @@ import { isIP } from 'node:net'
 import { parse, stringify } from 'yaml'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { configuracion, estado } from './hogar'
-import { clasesCatalogo, origenPerfiles } from './catalogo'
+import { clasesCatalogo, consultaIdentidad, origenPerfiles } from './catalogo'
 import { quitarPerfil } from './quitar-perfil'
 import { guardarPrivado, prepararHogar } from './configuracion'
 import { hogar } from './opciones'
-import { lanzar } from './lanzar'
+import { duracion, entornoDe, extraer, lanzar, leerDuracion, leerFallo, leerJSON, mostrar, partir } from './orden'
 import { escribir, fallo, tabla } from './plano'
 
 interface Guardado {
@@ -134,7 +134,8 @@ export class Guardia {
   }
 
   async lanzar(peticion: Parameters<typeof lanzar>[0], perfil: string, señal?: AbortSignal) {
-    const { args, entorno } = peticion
+    const { args } = peticion
+    const entorno = entornoDe(args, peticion.entorno)
     señal?.throwIfAborted()
     const programa = basename(args[0] ?? '')
     const nube = programa === proveedor.programa
@@ -205,41 +206,53 @@ export async function listar(a: Archivo, region: string) {
 
 export function ordenPerfil(orden: string | string[], c: Pick<Contexto, 'perfil' | 'region'>) {
   const { anade } = proveedor
-  const args = typeof orden === 'string' ? orden.split(/\s+/) : orden
+  const args = typeof orden === 'string' ? partir(orden) : orden
+  if (args[0] !== proveedor.programa) return args
   return [...args, ...anade.perfil.map((v: string) => v === '{perfil}' ? c.perfil : v), ...anade.region.map((v: string) => v === '{region}' ? c.region : v), ...anade.siempre]
 }
 
-export async function sesion(c: Contexto, guardia: Guardia, detalle?: { cuenta: string; orden: string; motivo?: string }) {
-  const clase = clases[c.clase]
-  const { errores, quien_soy } = proveedor
-  const args = ordenPerfil(quien_soy.orden, c)
+export function sinPerfil(c: Contexto) {
+  return c.sinPerfil ? `el perfil «${c.perfil}» ya no existe` : undefined
+}
+
+export interface Sesion {
+  estado: string
+  activa: boolean
+  orden: string
+  cuenta: string
+  identidad: string
+  motivo: string
+}
+
+export async function sesion(c: Contexto, guardia: Guardia): Promise<Sesion> {
+  const clase = clases[c.clase], emulador = si(clase?.emulador)
+  const args = ordenPerfil(consultaIdentidad.orden, c)
+  const s: Sesion = { estado: '', activa: false, orden: mostrar(args), cuenta: '', identidad: '', motivo: '' }
   let r
   try { r = await guardia.lanzar({ args }, c.perfil) }
   catch (e) {
-    if ((e as Error).message === 'sin endpoint') return 'sin endpoint'
+    if ((e as Error).message === 'sin endpoint') return { ...s, estado: 'sin endpoint', orden: '' }
     throw e
   }
-  if (detalle) detalle.orden = args.join(' ')
-  if (c.sinPerfil) return `el perfil «${c.perfil}» ya no existe`
   if (r.codigo) {
-    if (clase?.parado?.some(s => r.error.includes(s))) return 'parado'
-    if (clase?.de_otro?.some(s => r.error.includes(s))) return 'perfil de otro arranque'
-    const codigo = r.error.match(new RegExp(errores.forma))?.[1] ?? errores.textos.find((t: { contiene: string }) => r.error.includes(t.contiene))?.codigo
-    if (errores.caducada.includes(codigo)) return 'sesión caducada'
-    if (errores.sin_conectar.includes(codigo)) return si(clase?.emulador) ? 'perfil de otro arranque' : 'sin conectar'
-    if (detalle) detalle.motivo = r.error.trim().split('\n').at(-1)
-    return 'desconocido'
+    const { claro, mensaje, caducada, sinConectar } = leerFallo(r)
+    const contiene = (trozos?: string[]) => emulador && trozos?.some(t => t && mensaje.includes(t))
+    s.motivo = claro
+    if (contiene(clase?.parado)) s.estado = 'parado'
+    else if (contiene(clase?.de_otro)) s.estado = 'perfil de otro arranque'
+    else if (caducada) s.estado = 'sesión caducada'
+    else if (sinConectar) s.estado = emulador ? 'perfil de otro arranque' : 'sin conectar'
+    else s.estado = 'desconocido · ' + claro
+    return s
   }
-  if (detalle) {
-    try { detalle.cuenta = String(JSON.parse(r.salida)[quien_soy.cuenta] ?? '') }
-    catch { return 'desconocido' }
-  }
-  if (si(clase?.emulador)) return 'en marcha'
-  if (c.conectado && clase?.dura?.endsWith('h')) {
-    const minutos = Math.floor((Date.parse(c.conectado) - Date.now()) / 60000 + Number(clase.dura.slice(0, -1)) * 60)
-    if (minutos > 0) return 'conectado · ' + [minutos >= 60 ? `${Math.floor(minutos / 60)} h` : '', minutos % 60 ? `${minutos % 60} min` : ''].filter(Boolean).join(' ')
-  }
-  return 'conectado'
+  const datos = leerJSON(r.salida)
+  s.activa = true
+  s.cuenta = extraer(datos, consultaIdentidad.cuenta)
+  s.identidad = extraer(datos, consultaIdentidad.identidad)
+  s.estado = emulador ? 'en marcha' : 'conectado'
+  const queda = c.conectado ? Date.parse(c.conectado) + leerDuracion(clase?.dura) - Date.now() : 0
+  if (!emulador && queda >= 60_000) s.estado += ' · ' + duracion(queda)
+  return s
 }
 
 function sinLimpiar(nombre: string) {
@@ -333,7 +346,10 @@ export async function contexto(args: string[]) {
       console.log('nubeiro · contexto · ' + resumen(c))
       return
     }
-    const estados = await Promise.all(cs.map(c => sesion(c, guardia)))
+    const estados = await Promise.all(cs.map(async c => {
+      const { estado } = await sesion(c, guardia)
+      return sinPerfil(c) ?? estado
+    }))
     const filas: string[][] = []
     for (const temporal of [false, true]) {
       if (!cs.some(c => c.esTemporal === temporal)) continue

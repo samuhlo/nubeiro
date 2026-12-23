@@ -3,8 +3,12 @@ export function fallo(codigo: string, razon: string, detalle = '', salida = 2) {
   process.exitCode = salida
 }
 
+export function escaparJSON(texto: string) {
+  return texto.replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+}
+
 export function json(dato: unknown) {
-  console.log(JSON.stringify(dato).replace(/[<>&\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')))
+  console.log(escaparJSON(JSON.stringify(dato)))
 }
 
 export function escribir(filas: [string, string, string, string?][]) {

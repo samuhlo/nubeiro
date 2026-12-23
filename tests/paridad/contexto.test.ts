@@ -16,8 +16,14 @@ function ensayar(programa: string, archivo: string, falla = '', endpoint?: strin
     }
     symlinkSync(Bun.which('python3')!, join(hogar, 'python3'))
     const falso = join(process.cwd(), 'tests/aws-falso/aws')
-    if (endpoint === undefined) symlinkSync(falso, join(hogar, 'aws'))
+    if (endpoint === undefined && !entorno.RESPUESTA) symlinkSync(falso, join(hogar, 'aws'))
     else writeFileSync(join(hogar, 'aws'), `#!/bin/sh
+if [ "$1" = sts ] && [ -n "$RESPUESTA" ]; then
+  echo "aws $* · $AWS_EC2_METADATA_DISABLED $TZ" >> "$HOME/ordenes.log"
+  [ -z "$SALE" ] || { echo "$RESPUESTA" >&2; exit "$SALE"; }
+  echo "$RESPUESTA"
+  exit 0
+fi
 if [ "$1" = sts ] && [ -n "$AWS_FALSO_FALLA" ]; then
   echo "aws $*" >> "$HOME/ordenes.log"
   echo "An error occurred ($AWS_FALSO_FALLA) when calling the GetCallerIdentity operation: credencial-de-prueba" >&2
@@ -154,6 +160,59 @@ test('vista 001: contexto actual, temporales, cuenta corta, emulador disponible 
 })
 
 const emulador = 'contextos:\n  local: { proveedor: aws, perfil: academy, clase: emulador, region: us-east-1 }\n'
+test('vista 001: lee la cuenta anidada del proveedor, no el campo de serie', () => {
+  const propio = original.replace('cuenta: Account', 'cuenta: Sesion.Cuentas[0]')
+  const probar = (bin: string) => ensayar(bin, lab, '', undefined, true,
+    { RESPUESTA: '{"Account":"000000000000","Sesion":{"Cuentas":["123456789012"]}}' }, propio)
+  const base = probar('go9')
+  expect(base.salida).toContain('1234…9012')
+  expect(probar('nubeiro-ts')).toEqual(base)
+})
+
+for (const vista of [false, true]) test(`un estado desconocido dice el motivo, vista: ${vista}`, () => {
+  for (const [error, esperado] of [
+    ['An error occurred (AccessDenied) when calling the GetCallerIdentity operation: denied', 'no tienes permiso para esto en esta cuenta'],
+    ['An error occurred (Raro) when calling the GetCallerIdentity operation: en inglés', 'en inglés'],
+    ['primera\nsegunda', 'primera'],
+  ]) {
+    const probar = (bin: string) => ensayar(bin, lab, '', undefined, vista, { RESPUESTA: error, SALE: '254' })
+    const base = probar('go9')
+    expect(base.salida).toContain('desconocido · ' + esperado)
+    expect(base.ordenes).toContain('true UTC')
+    expect(probar('nubeiro-ts')).toEqual(base)
+  }
+})
+
+for (const vista of [false, true]) test(`un contexto cuyo perfil ya no existe lo dice en su fila, vista: ${vista}`, () => {
+  const roto = lab.replace('academy', 'fantasma')
+  // En la vista, Go vuelve a listar los perfiles para esta fila: se comparan
+  // las órdenes distintas, no cuántas veces se repite una consulta.
+  const probar = (bin: string) => {
+    const r = ensayar(bin, roto, '', undefined, vista)
+    return { ...r, ordenes: [...new Set(r.ordenes.split('\n'))].sort() }
+  }
+  const base = probar('go9')
+  expect(base.salida).toContain('el perfil «fantasma» ya no existe')
+  expect(probar('nubeiro-ts')).toEqual(base)
+})
+
+test('el proveedor propio decide cómo se leen los errores y qué entorno llevan las órdenes', () => {
+  const propio = original.replace('caducada: [ExpiredToken,', 'caducada: [Raro, ExpiredToken,').replace('TZ: UTC', 'TZ: Europe/Madrid')
+  const probar = (bin: string) => ensayar(bin, lab, '', undefined, false,
+    { RESPUESTA: 'An error occurred (Raro) when calling the X operation: x', SALE: '254' }, propio)
+  const base = probar('go9')
+  expect(base.salida).toContain('sesión caducada')
+  expect(base.ordenes).toContain('true Europe/Madrid')
+  expect(probar('nubeiro-ts')).toEqual(base)
+})
+
+test('el entorno del proveedor propio no puede cambiar el destino del emulador', () => {
+  const propio = original.replace('  TZ: UTC', '  TZ: UTC\n  AWS_ENDPOINT_URL: https://example.org')
+  const r = ensayar('nubeiro-ts', emulador, '', 'https://127.0.0.1:9297', false, {}, propio)
+  expect(r.ordenes).not.toContain('sts')
+  expect(r.salida).toContain('sin endpoint')
+})
+
 test('una clase propia de emulador hereda el bloqueo y no puede dar por local otro destino', () => {
   const propio = original.replace('    emulador:\n', '    copia:\n      emulador: sí\n      endpoint: aws configure get region --profile {perfil}\n    emulador:\n')
   const r = ensayar('nubeiro-ts', emulador.replace('clase: emulador', 'clase: copia'), '', 'https://fuera.invalid', false, {}, propio)

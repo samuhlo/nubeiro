@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de archivo. Ya se aplican el origen y la clasificación de perfiles del proveedor propio. Falta trasladar el resto al ejecutar órdenes y contrastar el resto de la definición propia del emulador sin cambiar de equipo ni dejar que sustituya los límites de seguridad. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
+Siguiente: T09j, aplicar las órdenes del proveedor propio. Después, en T09, contrastar las formas de YAML incorrecto y el inventario de archivo y el resto de la definición propia del emulador, sin cambiar de equipo ni dejar que sustituya los límites de seguridad. Propagar la selección por orden a cada consumidor nuevo; integrar en T24 los selectores y la sesión de IA de la vista 015. Cerrar T08 al comprobar cada destino. T16 y T17 aún deben probar el motor TypeScript completo en ambos sentidos.
 
 ## Pedidos
 
@@ -51,6 +51,8 @@ Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de ar
 - [x] T09f · Diagnósticos de YAML — 25 pruebas de hogar, 235 aserciones; 13 archivos mal formados contrastados en una pasada con la referencia, incluidos varios errores en el mismo archivo. Pedidos: P2.
 - [x] T09g · Parámetros del emulador propio — 13 pruebas y 57 aserciones de vista, planes con puerto, región, memoria y reposo y rechazos sin procesos. Se bloquean equipos, programas y ficheros distintos. Pedidos: P2.
 - [x] T09h · Contextos del proveedor propio — 4 casos y 22 aserciones de origen, clasificación de temporales en modo plano y vista 001 y guardia inalterable ante cambios de clase o de destino. Pedidos: P2.
+- [x] T09i · Identidad, errores y entorno del proveedor propio — 489 pruebas de paridad y tipos correctos; 60 contrastes sueltos de respuestas y errores sin diferencias
+- [ ] T09j · Órdenes del proveedor propio — aplicar programa, consultas de perfiles, clases, escritura y retirada de credenciales y lo que se añade a cada orden, sin que alcancen a un contexto de emulador. Pedidos: P2. Blocked by: T09i.
 - [ ] T09 · Catálogo completo — resolver prioridad de serie, propias y borradores, validación, lectura, búsqueda, servicios, variantes y piezas desde ambas interfaces. Pedidos: P2. Blocked by: T08.
 - [x] T10a · Opciones e identidades en modo plano — 12 comparaciones en fase B y 5 pruebas de hogar con vuelta a Go, XDG, permisos, comentarios y rechazos sin escritura. Pedidos: P2.
 - [x] T10b · Estrenar el hogar con opciones e identidad — tres pruebas contra Go: plantillas, carpetas y permisos XDG, rechazo de `--mal` sin crearlas y perfil previo sin etiquetas conservado con su JSON. Pedidos: P2.
@@ -104,6 +106,8 @@ Siguiente: en T09 contrastar las formas de YAML incorrecto y el inventario de ar
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T09i: al contrastar respuestas raras aparecieron huecos en T11, ya cerrada: `conectar` y `contexto` no daban el motivo en castellano, las órdenes no llevaban el entorno del proveedor y una respuesta sin JSON impedía conectar. Corregidos. Las tareas cerradas no garantizan los casos de error: repetir ese contraste en T32.
 
 2026-12-22 · T12d: en hogares temporales sin contexto guardado, Go alpha.9 siembra y consulta STS sin verificar el destino recién escrito. TypeScript exige la comprobación adicional y revisa también los perfiles ya conocidos antes de reponerlos. Conservar estas diferencias de seguridad para el dictamen de T32 y T37.
 
