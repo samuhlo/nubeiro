@@ -137,10 +137,3 @@ test('las opciones que no valen se dicen como en Go', async () => {
     ['rara', '--en-seco', '--variante', 'no'], ['rara', '--en-seco', '--contexto', 'no'], ['rara', '--en-seco', '--region', 'us-west-2'], ['hoja'], ['hoja', 'a', 'b'], ['hoja', 'rara', '--mal'], ['guion'], ['guion', 'nadie'], ['coste-s3', '--en-seco', '--json'],
     ['vpc-crear', '--si', '--valor', 'vpc_cidr=mal'], ['volumen-ampliar', '--si'], ['volumen-ampliar', '--en-seco']]) await comparar(['receta', ...args])
 })
-
-test('aún no ejecuta: lo dice antes de lanzar ninguna orden que cree', async () => {
-  const r = await lanzar('nubeiro-ts', ['receta', 'vpc-crear', '--si'])
-  expect([r.codigo, r.salida]).toEqual([1, ''])
-  expect(r.error).toContain('TODAVIA_NO')
-  expect(r.ordenes.join('\n')).not.toContain('create')
-})

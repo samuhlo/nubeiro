@@ -1,0 +1,78 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect } from 'bun:test'
+
+// Ejecuta recetas con Go y con TypeScript, cada una en su casa desechable, y
+// compara todo lo que se ve desde fuera: salida, códigos, órdenes en su orden,
+// lo que queda guardado y sus permisos. Los programas de la nube son dobles.
+
+const raiz = join(import.meta.dir, '../..')
+const patrones = readFileSync(join(raiz, 'catalogo/perfil.yaml'), 'utf8').split('\npatrones:\n')[1].split('\n\n')[0]
+export const perfil = `alumno: ana\nnombre_completo: Ana Pérez\nregion: us-east-1\netiquetas: { Owner: "{alumno}", Curso: "2 daw" }\npatrones:\n${patrones}\ndefecto:\n  tipo: t3.small\n  clave: vockey\n  disco: { gib: 9, tipo: gp3 }\n`
+
+export interface Escenario {
+  archivos?: Record<string, string>         // de la casa
+  programas?: Record<string, string>        // guiones de sh que se ponen en el PATH
+  entorno?: Record<string, string>
+  entrada?: string
+  // Otra orden en la misma casa después de la primera, con su propio entorno.
+  luego?: { args: string[]; entorno?: Record<string, string>; bin?: string }[]
+}
+
+// Apuntan sus argumentos y lo que reciben, como el doble de aws.
+const apunta = '#!/bin/sh\necho "${0##*/} $*" >> "$HOME/ordenes.log"\n'
+const dobles = {
+  curl: apunta + '[ -z "$SIN_RED" ] || exit 6\necho 203.0.113.7\n',
+  docker: apunta + 'case "$1" in login) read -r x; echo "entrada $x" >> "$HOME/ordenes.log";; esac\n',
+  ssh: apunta, scp: apunta,
+}
+
+const hora = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[-+]\d\d:\d\d)/g
+
+// Lo que hay en una carpeta: cada archivo con sus permisos y su texto.
+function guardado(casa: string, carpeta: string) {
+  const dir = join(casa, carpeta), archivos: Record<string, string> = {}
+  if (!existsSync(dir)) return archivos
+  for (const ruta of readdirSync(dir, { recursive: true }).map(String).sort()) {
+    const { mode } = statSync(join(dir, ruta)), carpeta = statSync(join(dir, ruta)).isDirectory()
+    archivos[`${ruta} ${(mode & 0o777).toString(8)}`] = carpeta ? '' : readFileSync(join(dir, ruta), 'utf8').replace(hora, 'HORA').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA')
+  }
+  return archivos
+}
+
+export async function correr(bin: string, args: string[], { archivos = {}, programas = {}, entorno = {}, entrada = '', luego = [] }: Escenario = {}) {
+  const casa = mkdtempSync(join(tmpdir(), 'corre ')), dir = join(casa, 'bin')
+  try {
+    for (const c of ['initial-images', 'Descargas/static-website', 'bin']) mkdirSync(join(casa, c), { recursive: true })
+    for (const [ruta, texto] of Object.entries({ '.config/nubeiro/perfil.yaml': perfil, ...archivos })) {
+      mkdirSync(dirname(join(casa, ruta)), { recursive: true })
+      writeFileSync(join(casa, ruta), texto)
+    }
+    cpSync(join(raiz, 'tests/aws-falso/aws'), join(dir, 'aws'))
+    for (const p of ['python3', 'sh']) symlinkSync(Bun.which(p)!, join(dir, p))
+    for (const [nombre, guion] of Object.entries({ ...dobles, ...programas })) {
+      if (guion) { rmSync(join(dir, nombre), { force: true }); writeFileSync(join(dir, nombre), guion, { mode: 0o755 }) }
+      else rmSync(join(dir, nombre), { force: true })
+    }
+    const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replaceAll(process.env.PARIDAD!, 'PARIDAD')
+    const pasadas = []
+    for (const o of [{ args, entorno, bin }, ...luego]) {
+      const p = Bun.spawn([join(process.env.PARIDAD!, o.bin ?? bin), ...o.args], {
+        cwd: casa, env: { HOME: casa, PATH: dir, TMPDIR: casa, AWS_FALSO_DIR: casa, ...o.entorno }, stdin: Buffer.from(entrada), stdout: 'pipe', stderr: 'pipe',
+      })
+      const [salida, error, codigo] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited])
+      pasadas.push({ codigo, salida: limpiar(salida), error: limpiar(error) })
+    }
+    const log = join(casa, 'ordenes.log'), ordenes = existsSync(log) ? limpiar(readFileSync(log, 'utf8')).split('\n') : []
+    const estado = Object.fromEntries(Object.entries(guardado(casa, '.local/state/nubeiro')).map(([k, v]) => [k, limpiar(v)]))
+    // Al listar los contextos las consultas van a la vez: su orden no cuenta.
+    return { pasadas, consultas: ordenes.filter(l => l.startsWith('aws configure')).sort(), ordenes: ordenes.filter(l => !l.startsWith('aws configure')), estado, claves: guardado(casa, 'claves') }
+  } finally { rmSync(casa, { recursive: true, force: true }) }
+}
+
+export async function iguales(args: string[], escenario?: Escenario) {
+  const [base, nueva] = await Promise.all(['go9', 'nubeiro-ts'].map(bin => correr(bin, args, escenario)))
+  expect(nueva, args.join(' ')).toEqual(base)
+  return base
+}

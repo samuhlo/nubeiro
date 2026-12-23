@@ -56,6 +56,7 @@ export const erroresNube: {
   textos?: { contiene?: string; codigo?: string }[]
   caducada?: string[]
   sin_conectar?: string[]
+  no_existe?: string[]
   claros?: Record<string, string>
 } = proveedor.errores ?? {}
 export const etiquetasNube: { opcion: string; forma: string; una: string } = { opcion: '', forma: '', una: '', ...proveedor.etiquetas }
@@ -73,7 +74,7 @@ export interface Paso {
   repite?: string
   region?: string
   usa?: string
-  con?: Record<string, string>
+  con?: Record<string, string | string[]>
   existe?: string
   entrada?: string
   orden?: string
@@ -86,7 +87,7 @@ export interface Paso {
   guarda_si_existe?: Record<string, string>
   etiquetas?: Record<string, string>
   consola?: string
-  si_falla?: Record<string, { cambia?: string }>
+  si_falla?: Record<string, { cambia?: string; dice?: string }>
   guarda_en_fichero?: { ruta?: string; extrae?: string }
   calcula?: { tarifa: string; escenarios: string; cuenta_por_grupo?: string; lineas?: { cuando?: string | string[]; concepto: string; grupo?: string; region?: string; cantidad?: string }[] }
 }

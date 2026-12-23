@@ -33,9 +33,7 @@ async function leerBloque() {
         if (!linea.trim() && lineas.length) return lineas.join('\n')
         if (linea.trim()) {
           lineas.push(linea)
-          const campo = claves.find(k => k.nombre === linea.split('=', 1)[0].trim())
-          const valor = linea.slice(linea.indexOf('=') + 1).trim()
-          if (campo) console.log(`│ ${campo.nombre}=${valor.slice(0, campo.muestra ?? 0)}············`)
+          console.log('│ ' + enmascarar(linea))
         }
         linea = ''
       }
@@ -184,6 +182,31 @@ export async function prepararConexion(pedido?: string, region?: string) {
   if (region) { c.region = region; c.origenRegion = 'tú' }
   return { nombre, clase, tipo: clases[clase], siempre: h.prefs.ver_ordenes === 'siempre',
     iniciar: (bloque?: string, terminal?: TerminalSesion) => conectarPerfil(c, clase, a, guardia, bloque, terminal) }
+}
+
+// Conecta otra vez un contexto cuya sesión caducó a mitad de una ejecución. Sin
+// terminal no se puede pegar nada: se dice cómo seguir.
+export async function reconectar(nombre: string, claro: string) {
+  const decir = (como: string) => console.log(`[..]   sesión   ${claro} en «${nombre}» · ${como}`)
+  let e: Awaited<ReturnType<typeof prepararConexion>> | undefined
+  try { e = await prepararConexion(nombre) }
+  catch (error) { if (!(error instanceof ErrorConexion) || error.codigo !== 'NO_SE_CONECTA') return false }
+  if (!e || (!e.tipo.inicia && !process.stdin.isTTY)) {
+    decir(`conéctate con «nubeiro conectar ${nombre}» y sigue`)
+    return false
+  }
+  decir(e.tipo.inicia ? 'inicia la sesión otra vez' : 'pega las credenciales otra vez')
+  console.log(`nubeiro · conectar · ${e.nombre} · ${e.clase}`)
+  if (!e.tipo.inicia && e.tipo.como) console.log(e.tipo.como)
+  try {
+    const pasos = await e.iniciar()
+    mostrar(pasos, false)
+    return pasos.some(p => p.clave === 'identidad' && !p.codigo)
+  } catch (error) {
+    if (!(error instanceof ErrorConexion)) throw error
+    fallo(error.codigo, error.message, error.detalle, 1)
+    return false
+  }
 }
 
 export async function conectar(args: string[]) {

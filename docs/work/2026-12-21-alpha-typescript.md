@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T15, ejecutar una receta con el proveedor falso, y la vista 005; T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
+Siguiente: T15b, las vistas 005 y 006 (el modo plano ya ejecuta); T14 (calculadora) puede ir antes o después. En T08 faltan los colores de todas las vistas, contrastar opciones y contexto pantalla a pantalla con `conducir.ts` y el destino macOS.
 
 ## Pedidos
 
@@ -81,6 +81,7 @@ Siguiente: T15, ejecutar una receta con el proveedor falso, y la vista 005; T14 
 
 ### C · Ejecutar, seguir y limpiar sin perder trabajo
 
+- [x] T15a · Ejecutar en modo plano — `correr.test.ts`: 136 recetas, variantes y piezas iguales que Go; Go sigue y limpia lo que deja TypeScript
 - [ ] T15 · Primera ejecución completa — comparar confirmación, órdenes, esperas, extracción JMESPath, eventos, IDs y resultado persistido de una receta con el proveedor falso. Pedidos: P2. Blocked by: T13.
 - [ ] T16 · Seguir — detener por tramo, paso a mano, cancelación o error y reanudar en cualquiera de las versiones con la identidad original, sin repetir efectos. Pedidos: P2. Blocked by: T15.
 - [ ] T17 · Limpiar — comprobar orden inverso, región, confirmaciones, fallo parcial y continuación entre versiones sin tocar recursos ajenos. Pedidos: P2. Blocked by: T16.
@@ -113,6 +114,8 @@ Siguiente: T15, ejecutar una receta con el proveedor falso, y la vista 005; T14 
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-23 · T15a: `receta <nombre>` ya crea. Con un encargo abierto o una receta que calcula, se niega antes de crear (T22, T14). Diferencia de seguridad para T32 y T37: en el emulador se rechaza una orden con otro `--endpoint-url` o que cambie el perfil; Go la lanza.
 
 2026-12-23 · T13c: la pantalla pasa a una pila de vistas (`src/terminal.ts`), con la línea de contexto común (`src/linea.ts`), que antes decía siempre «sin conectar». La sonda destapó tres fallos de Go que no se copian: ver tests/paridad/README.md.
 

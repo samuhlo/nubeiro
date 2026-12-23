@@ -27,11 +27,14 @@ export const comoTexto = (d: Dato) => Array.isArray(d) ? d.join(', ') : d
 export class Valor {
   plantilla: Dato
   dato: Dato = ''
+  escrita: boolean              // la plantilla está puesta, aunque sea vacía
+  hay = false                   // y por tanto el dato
   origen: Origen
   fijo = false                  // tuyo o detectado: no se recalcula
 
   constructor(readonly nombre: string, readonly def: Definicion) {
     this.plantilla = def.defecto ?? ''
+    this.escrita = def.defecto != null
     this.origen = origenDe(this.plantilla)
   }
 
@@ -41,6 +44,7 @@ export class Valor {
 
   porDefecto() {
     this.plantilla = this.def.defecto ?? ''
+    this.escrita = this.def.defecto != null
     this.origen = origenDe(this.plantilla)
     this.fijo = false
   }
@@ -48,7 +52,7 @@ export class Valor {
   fijar(dato: Dato, origen: Origen) {
     this.plantilla = this.dato = dato
     this.origen = origen
-    this.fijo = true
+    this.fijo = this.escrita = this.hay = true
   }
 }
 
@@ -138,7 +142,7 @@ export class Formulario {
     for (const v of this.valores) if (v.origen === 'variante') v.porDefecto()
     for (const [k, dato] of Object.entries(variantes[nombre])) {
       const v = k === 'describe' ? undefined : this.por.get(k)
-      if (v) Object.assign(v, { plantilla: (dato as Dato | null) ?? '', origen: 'variante', fijo: false })
+      if (v) Object.assign(v, { plantilla: (dato as Dato | null) ?? '', escrita: dato != null, origen: 'variante', fijo: false })
     }
     this.variante = nombre
     this.recalcular()
@@ -185,6 +189,13 @@ export class Formulario {
     return this.valores.filter(v => v.def.tipo === 'carpeta' && si(v.def.crea) && this.visible(v.nombre) && v.texto).map(v => v.texto)
   }
 
+  // Como quedan apuntados en una ejecución.
+  apuntados() {
+    return this.valores.map(({ nombre, dato, hay, origen }) => ({
+      nombre, origen, dato: Array.isArray(dato) ? { lista: dato, es_lista: true, hay } : { texto: dato, hay },
+    }))
+  }
+
   // Lo que se guardaría como variante: los de la elegida y los tuyos.
   paraVariante() {
     return Object.fromEntries(this.valores.filter(v => v.origen === 'variante' || v.origen === 'tú').map(v => [v.nombre, v.plantilla]))
@@ -224,11 +235,11 @@ export class Formulario {
     // variante se queda para guardarla.
     for (const v of this.valores) {
       if (v.origen !== 'variante' || !v.def.cuando || this.visible(v.nombre)) continue
-      const { plantilla } = v
-      v.plantilla = v.def.defecto ?? ''
+      const { plantilla, escrita } = v
+      Object.assign(v, { plantilla: v.def.defecto ?? '', escrita: v.def.defecto != null })
       hechos.delete(v.nombre)
       try { this.calcular(v, hechos, new Set()) }
-      finally { v.plantilla = plantilla }
+      finally { Object.assign(v, { plantilla, escrita }) }
     }
   }
 
@@ -245,6 +256,7 @@ export class Formulario {
         else if (v.def.tipo === 'si_no') dato = siNo(dato) ?? dato
       }
       v.dato = dato
+      v.hay = v.escrita || Array.isArray(dato)
       hechos.add(v.nombre)
     } finally { visitando.delete(v.nombre) }
   }

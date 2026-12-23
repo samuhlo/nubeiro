@@ -79,7 +79,8 @@ export function extraer(datos: unknown, consulta: string) {
   catch { return '' }
 }
 
-function comoTexto(valor: unknown) {
+// Un valor extraído, como se pondría en una orden.
+export function comoTexto(valor: unknown) {
   if (valor == null) return ''
   if (typeof valor === 'object') return escribirJSON(valor)
   return Number.isInteger(valor) ? BigInt(valor as number).toString() : String(valor)

@@ -5,16 +5,18 @@
 // =============================================================================
 
 import { readFileSync, readSync, writeFileSync, writeSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { argumentos } from './argumentos'
 import { ejecutable, esCalculo, type Pieza, type Receta } from './catalogo'
 import { prepararHogar } from './configuracion'
+import { correr } from './correr'
 import { cuentaCorta, si } from './contextos'
+import { encargoAbierto } from './encargo'
 import { leerSiNo } from './decodificar'
 import { ErrorOpcion } from './error-opcion'
 import version from '../VERSION' with { type: 'text' }
 import { escribirGuion } from './guion'
 import { ErrorHoja, escribirHoja, ponerHoja } from './hoja'
+import { conTilde, razonFichero } from './hogar'
 import { hogar } from './opciones'
 import { planear, type PasoPlan } from './plan'
 import { contar, escribirJSON, fallo } from './plano'
@@ -34,7 +36,7 @@ export function leerOpciones(args: string[], uso: string, mas: string[] = []) {
   return {
     sueltos, variante: dato('variante'), contexto: dato('contexto'), region: dato('region'), confirmar: dato('confirmar'), hoja: dato('hoja'),
     hasta: dato('hasta'), salida: dato('o'), valores: varios.get('valor') ?? [], si: activas.has('si'), ordenes: activas.has('ordenes'),
-    explica: activas.has('explica'), enSeco: activas.has('en-seco'), json: activas.has('json'),
+    explica: activas.has('explica'), enSeco: activas.has('en-seco'), json: activas.has('json'), informe: activas.has('informe'),
   }
 }
 
@@ -56,15 +58,6 @@ export async function conFallos(hacer: () => Promise<void>) {
     if (!(e instanceof ErrorOpcion)) throw e
     fallo(e.codigo, e.message, e.detalle, e.salida)
   }
-}
-
-export function conTilde(ruta: string) { return ruta.startsWith(homedir() + '/') ? '~' + ruta.slice(homedir().length) : ruta }
-
-// Lo que dice el sistema de un fichero que no se deja leer o escribir.
-export function razonFichero(e: unknown, ruta: string) {
-  const { code, syscall, message } = e as NodeJS.ErrnoException
-  const dice = { ENOENT: 'no such file or directory', EACCES: 'permission denied', EISDIR: 'is a directory', ENOTDIR: 'not a directory' }[code ?? '']
-  return dice ? `${syscall === 'read' ? 'read' : 'open'} ${ruta}: ${dice}` : message
 }
 
 // -----------------------------------------------------------------------------
@@ -214,12 +207,22 @@ export async function ordenReceta(args: string[], temporal: string) {
     console.log(`nubeiro · ${lineaDe(contexto, region, t?.s ?? { estado: 'desconocido', activa: false, cuenta: '' })} · ${nombre}\nen seco · no se lanza nada`)
     return pintarPlan(plan, true, o.explica)
   }
-  if (!solo && t && !confirmar(t, plan, o)) {
+  const falta = todaviaNo(f)
+  if (falta || !t) return falla('TODAVIA_NO', falta, `receta: ${nombre}`)
+  if (!confirmar(t, plan, o)) {
     console.log('no se crea nada')
     process.exitCode = 1
     return
   }
-  falla('TODAVIA_NO', 'esta versión en TypeScript prepara la receta y aún no la ejecuta', `receta: ${nombre}`)
+  await correr(f, t, h.nombre, o)
+}
+
+// Por qué esta versión no puede ejecutar todavía una receta, si no puede.
+export function todaviaNo({ receta }: Formulario) {
+  if (receta.pasos.some(p => p.calcula)) return 'esta versión en TypeScript aún no calcula costes'
+  const encargo = encargoAbierto()
+  // GUARD -> Lo creado iría sin las etiquetas ni la identidad del encargo.
+  return encargo ? `el encargo «${encargo}» está abierto y esta versión en TypeScript aún no trabaja con encargos; ciérralo o usa la versión en Go` : ''
 }
 
 // Revisa los valores y dice todos los que faltan o no valen.

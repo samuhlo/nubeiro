@@ -147,7 +147,7 @@ function vetar({ no_lanza = {} }: Clase, args: string[]) {
     const opcion = a.split('=')[0]
     return opcion.startsWith('--e') && '--endpoint-url'.startsWith(opcion)
   })
-  if (sustituye) throw new Error('sin endpoint')
+  if (sustituye) throw new Error('aquí no se lanza una orden con otro destino: solo vale el del perfil')
 }
 
 // Dice si una orden escrita en el catálogo podría salir en el emulador, sin
@@ -160,7 +160,7 @@ export function valeEnEmulador(orden: string, c: Pick<Contexto, 'perfil' | 'regi
   } catch { return false }
 }
 
-class SinEndpoint extends Error {
+export class SinEndpoint extends Error {
   readonly motivo: string
   constructor(perfil: string, endpoint = '') {
     super('sin endpoint')
@@ -200,9 +200,19 @@ export class Guardia {
     const clase = destino && this.clase(destino)
     if (!clase) return entorno
     vetar(clase, args)
+    // Los demás programas (cat, sleep) no llevan perfil: los que saldrían de este
+    // equipo están en «no_lanza».
+    if (![nubeSerie.programa, nubePropia.programa].includes(basename(args[0]))) return entorno
     if (!serie || !await this.local(clase, destino, entorno)) throw new SinEndpoint(destino, this.vistos.get(destino))
     // BLINDAJE -> Con un proxy en el entorno, la petición saldría de este equipo.
     return { ...entorno, NO_PROXY: '*', no_proxy: '*' }
+  }
+
+  // Por qué ese perfil no puede lanzar esa orden, si no puede.
+  porqueNo(args: string[], perfil: string) {
+    const clase = this.clase(perfil)
+    try { if (clase) vetar(clase, args) }
+    catch (e) { return (e as Error).message }
   }
 
   async permite(perfil: string) {
