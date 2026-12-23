@@ -9,6 +9,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { bloquear } from './bloqueo'
+import type { Resultado } from './calculo'
 import { guardarPrivado } from './configuracion'
 import { estado, razonFichero } from './hogar'
 import { escaparJSON } from './plano'
@@ -45,6 +46,7 @@ export interface Tramo {
   ordenes: string[]
   deshacer: Deshacer[]
   esperando?: boolean           // la orden ya se lanzó y falta la espera
+  calculo?: Resultado           // la tabla de un paso «calcula»
   error?: DatosFallo
 }
 
@@ -84,7 +86,12 @@ export interface Ejecucion {
 }
 
 const carpeta = join(estado, 'ejecuciones')
-export const carpetaDe = (e: Ejecucion) => join(carpeta, e.numero)
+// Un cálculo o una comprobación usan el motor sin dejar ejecución: si necesitan
+// ficheros, van a la carpeta que se diga.
+const enMemoria = new WeakMap<Ejecucion, string>()
+export function sinGuardar(e: Ejecucion, dir = '') { enMemoria.set(e, dir); return e }
+export const carpetaDe = (e: Ejecucion) => enMemoria.get(e) ?? join(carpeta, e.numero)
+export const calculosDe = (e: Ejecucion) => e.pasos.flatMap(p => p.tramos.flatMap(t => t.calculo ? [{ paso: p, calculo: t.calculo }] : []))
 export const hechos = (e: Ejecucion) => e.pasos.filter(p => terminado(p.estado)).length
 
 // Lee una por su carpeta. Lo que se omite al escribir por estar vacío vuelve vacío.
@@ -157,6 +164,7 @@ const tramoComo = (t: Tramo) => formar('tramo', { ...t, guardados: ordenado(t.gu
 export class NoSeGuarda extends Error {}
 
 export function guardar(e: Ejecucion) {
+  if (enMemoria.has(e)) return
   const datos = formar('ejecucion', {
     ...e, guardados: ordenado(e.guardados),
     valores: e.valores.length ? e.valores.map(v => formar('valor', { ...v, dato: formar('dato', v.dato) })) : null,
@@ -197,6 +205,7 @@ export function saltarPaso(e: Ejecucion, id: string) {
 
 // Apunta en ordenes.sh una orden lanzada, sin secretos y lista para copiar.
 export function apuntar(e: Ejecucion, titulo: string, linea: string, nota = '') {
+  if (enMemoria.has(e)) return
   const ruta = join(carpetaDe(e), 'ordenes.sh'), hora = new Date().toTimeString().slice(0, 8)
   const cabecera = existsSync(ruta) && statSync(ruta).size ? '' : '#!/usr/bin/env bash\n'
     + `# nubeiro · ejecución ${e.numero} · ${e.receta} · ${e.contexto}\n# las órdenes lanzadas, en orden; se pueden copiar a la terminal.\n`

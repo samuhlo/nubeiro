@@ -19,13 +19,16 @@ const sinServicio = {
 type Servicio = Pick<typeof serviciosNube[number], 'titulo' | 'grupo' | 'que_es'>
 interface Accion { pieza: Pieza; servicios: string[]; grupo: string }
 
-const acciones: Accion[] = piezas.map(pieza => ({
-  pieza, servicios: serviciosPieza(pieza), grupo: pieza.sobre ? recursos.find(r => r.recurso === pieza.sobre)?.plural || pieza.sobre : '',
-})).sort((a, b) => Number(!!a.pieza.sobre) - Number(!!b.pieza.sobre) || comparar(a.grupo, b.grupo) || comparar(a.pieza.titulo, b.pieza.titulo))
+let acciones: Accion[] = [], servicios: Servicio[] = []
+function leer() {
+  acciones = piezas.map(pieza => ({
+    pieza, servicios: serviciosPieza(pieza), grupo: pieza.sobre ? recursos.find(r => r.recurso === pieza.sobre)?.plural || pieza.sobre : '',
+  })).sort((a, b) => Number(!!a.pieza.sobre) - Number(!!b.pieza.sobre) || comparar(a.grupo, b.grupo) || comparar(a.pieza.titulo, b.pieza.titulo))
+  servicios = [...serviciosNube, sinServicio].filter(s => de(s.titulo).length)
+}
 
 const si = (v: unknown) => leerSiNo(String(v ?? '')) === true
 const de = (servicio: string) => acciones.filter(a => a.servicios.length ? a.servicios.includes(servicio) : servicio === sinServicio.titulo)
-const servicios: Servicio[] = [...serviciosNube, sinServicio].filter(s => de(s.titulo).length)
 
 function encabezar(titulo: string, derecha: string, n: number) {
   const t = titulo.toUpperCase(), ancho = Bun.stringWidth(derecha)
@@ -62,7 +65,7 @@ export class VistaAcciones implements Vista {
   private buscando = false
 
   // «servicio» es el título del servicio abierto; vacío, el primer nivel.
-  constructor(private servicio = '') {}
+  constructor(private servicio = '') { leer() }
 
   get escribiendo() { return this.buscando }
   private get enServicios() { return !this.servicio && !this.filtro }

@@ -7,11 +7,11 @@
 
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
-import { fuentes, nombreProveedor, origenVariante, type Pieza, type Receta } from './catalogo'
+import { fuentes, nombreProveedor, origenVariante, type Pieza, type Receta, type Tarifa } from './catalogo'
 import { clavesDe, decodificar, ordenar, unir } from './decodificar'
 import { formatos } from './formato'
 
-const deSerie = import.meta.glob<string>(['../catalogo/aws/recetas/*/*', '../catalogo/aws/piezas/*'], { eager: true, import: 'default', query: '?raw' })
+const deSerie = import.meta.glob<string>(['../catalogo/aws/recetas/*/*', '../catalogo/aws/piezas/*', '../catalogo/aws/tarifas/*'], { eager: true, import: 'default', query: '?raw' })
 const fuera = (ruta: string) => isAbsolute(ruta) || ruta === '..' || ruta.startsWith('../')
 const leidas = new WeakMap<object, Receta | Pieza>()
 
@@ -33,6 +33,12 @@ export function completa<T extends Receta | Pieza>(r: T): T {
     leidas.set(r, leida)
   }
   return leida
+}
+
+// Una tarifa como está escrita, con sus comentarios.
+export function textoDeTarifa(t: Tarifa) {
+  const propia = fuentes.get(t)?.ruta, ruta = propia ?? `catalogo/${nombreProveedor}/tarifas/${t.tarifa}.yaml`
+  return { ruta, texto: propia ? readFileSync(propia, 'utf8') : deSerie['../' + ruta] }
 }
 
 // Un fichero de junto a una receta, sin salir de su carpeta.

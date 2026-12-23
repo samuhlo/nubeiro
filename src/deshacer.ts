@@ -61,7 +61,7 @@ async function borrar(ej: Ejecucion, d: Deshacer, ejecutor: Ejecutor, { avisar, 
       if (e instanceof Pausa) throw e
       const fallo = e instanceof Fallo ? e.datos : undefined
       // Lo que ya no existe cuenta como borrado.
-      if (!fallo || !noExiste(fallo.codigo)) throw new Error(`borrar ${titulo}: ${(e as Error).message}` + (fallo ? ` · ${fallo.codigo}` : ''))
+      if (!fallo || !noExiste(fallo.codigo)) throw new Error(`borrar ${titulo}: ` + (fallo ? `${fallo.claro} · ${fallo.codigo}` : (e as Error).message))
     }
     d.hechas = i + 1
     guardar(ej)

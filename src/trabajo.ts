@@ -4,7 +4,7 @@
 // su sesión.
 // =============================================================================
 
-import { archivo, clases, cuentaCorta, ErrorContextos, listar, sesion, si, type Contexto, type Guardia, type Sesion } from './contextos'
+import { archivo, clases, cuentaCorta, ErrorContextos, Guardia, listar, sesion, si, type Contexto, type Sesion } from './contextos'
 import { ErrorOpcion } from './error-opcion'
 import type { Ejecucion } from './ejecucion'
 import type { Perfil } from './valores'
@@ -22,6 +22,12 @@ export async function buscarTrabajo(perfil: Perfil, { contexto = '', region = ''
   const s = await sesion(c, guardia)
   if (!s.activa && exigirSesion) throw sinSesion(c, s)
   return { c, s, guardia }
+}
+
+// Donde cae lo que no toca la nube cuando no hay ningún contexto.
+export function sinContexto(region = ''): Trabajo {
+  const c: Contexto = { nombre: 'sin contexto', proveedor: '', perfil: '', region, clase: '', origenRegion: '', origen: '', sinPerfil: true, esTemporal: false, esEmulador: false }
+  return { c, s: { estado: 'desconocido', activa: false, orden: '', cuenta: '', identidad: '', motivo: '' }, guardia: new Guardia([]) }
 }
 
 export class OtraCuenta extends Error {}

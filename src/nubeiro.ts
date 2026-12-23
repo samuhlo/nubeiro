@@ -97,10 +97,21 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
       leerReceta(args[1])
     } else if (args[0].startsWith('-')) fallo('FALTA_RECETA', 'di qué receta: nubeiro receta <nombre> [opciones]')
     else {
-      const { conFallos, ordenGuion, ordenHoja, ordenReceta } = await import('./receta')
+      const { avisarDeCoste, conFallos, ordenGuion, ordenHoja, ordenReceta } = await import('./receta')
       await conFallos(() => args[0] === 'hoja' ? ordenHoja(args.slice(1), temporal)
-        : args[0] === 'guion' ? ordenGuion(args.slice(1), temporal) : ordenReceta(args, temporal))
+        : args[0] === 'guion' ? ordenGuion(args.slice(1), temporal) : (avisarDeCoste(args[0]), ordenReceta(args, temporal)))
     }
+    break
+  }
+  case 'coste': {
+    const { conFallos, ordenCoste } = await import('./receta')
+    await conFallos(() => ordenCoste(args, temporal))
+    break
+  }
+  case 'tarifa': {
+    const { conFallos } = await import('./receta')
+    const { tarifa } = await import('./tarifa')
+    await conFallos(() => tarifa(args, temporal))
     break
   }
   case 'seguir': {

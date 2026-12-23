@@ -31,9 +31,7 @@ function cuentas(orden: string[], cosas: string[]) {
   return orden.map(k => [k, cosas.filter(c => c === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')
 }
 
-const recetas = recetasDeSerie(), modulos = recetas.map(r => r.modulo || 'sin módulo'), titulos = serviciosNube.map(s => s.titulo)
-const deLasPiezas = piezas.flatMap(serviciosPieza)
-const comprobables = todas.filter(r => !esCalculo(r) && r.comprobaciones?.length).length
+const titulos = serviciosNube.map(s => s.titulo)
 
 const sigue = (e: Ejecucion) => ['a medias', 'en marcha'].includes(e.estado)
 
@@ -55,6 +53,8 @@ function loHecho(ejs: Ejecucion[]) {
 // Cómo está ahora cada entrada, y su ficha. La versión nueva aún no sale: va con
 // la actualización.
 function estados(hecho: ReturnType<typeof loHecho>) {
+  const recetas = recetasDeSerie(), modulos = recetas.map(r => r.modulo || 'sin módulo'), deLasPiezas = piezas.flatMap(serviciosPieza)
+  const comprobables = todas.filter(r => !esCalculo(r) && r.comprobaciones?.length).length
   const actual = contextoActual(), falta = !Bun.which(programa)
   let opciones = 'no se leen', deOpciones: Pares = []
   try { [opciones, deOpciones] = resumirOpciones() } catch { /* lo dice la línea de contexto */ }

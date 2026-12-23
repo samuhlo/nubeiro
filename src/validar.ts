@@ -1,7 +1,7 @@
 import { compilar } from './jmespath'
 import { normalize } from 'node:path'
 import { completa, esReceta, fichero, nombreDe, rutaDe } from './adjuntos'
-import { buscarPieza, buscarRecurso, fuentes, listas, local, nombreProveedor, origenVariante, programa, regiones, serviciosNube, tarifas, type Paso, type Pieza, type Receta } from './catalogo'
+import { buscarPieza, buscarRecurso, buscarTarifa, fuentes, listas, local, nombreProveedor, origenVariante, programa, regiones, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
 
 import { clavesDe, lineaDe } from './decodificar'
 import { laxa, leerMarca, leerMarcas } from './marcas'
@@ -216,7 +216,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
       for (const x of Object.values(p.guarda ?? {})) if (guarda.length && !guarda.includes(x)) s.mal(`la pieza «${p.usa}» no guarda «${x}»`)
     }
     if (p.calcula) {
-      const c = p.calcula, t = tarifas.find(t => t.tarifa === local(c.tarifa, 'tarifas'))
+      const c = p.calcula, t = buscarTarifa(c.tarifa)
       if (!t) s.mal(`no hay ninguna tarifa «${c.tarifa ?? ''}»`)
       s.texto(c.escenarios); s.texto(c.cuenta_por_grupo)
       for (const l of c.lineas ?? []) {

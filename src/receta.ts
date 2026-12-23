@@ -6,7 +6,7 @@
 
 import { readFileSync, readSync, writeFileSync, writeSync } from 'node:fs'
 import { argumentos } from './argumentos'
-import { ejecutable, esCalculo, type Pieza, type Receta } from './catalogo'
+import { calculos, ejecutable, esCalculo, resumen, type Pieza, type Receta } from './catalogo'
 import { prepararHogar } from './configuracion'
 import { correr } from './correr'
 import { cuentaCorta, si } from './contextos'
@@ -21,9 +21,9 @@ import { conTilde, razonFichero } from './hogar'
 import { nuevaEjecucion } from './motor'
 import { hogar } from './opciones'
 import { planear, type PasoPlan } from './plan'
-import { contar, escribirJSON, fallo } from './plano'
+import { contar, escribirJSON, fallo, lista } from './plano'
 import { partir } from './dibujo'
-import { buscarTrabajo, lineaDe, type Trabajo } from './trabajo'
+import { buscarTrabajo, lineaDe, sinContexto, type Trabajo } from './trabajo'
 import { Formulario } from './valores'
 
 const marcas = ['si', 'ordenes', 'explica', 'en-seco', 'json', 'informe']
@@ -178,40 +178,60 @@ export function hoy() {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
 }
 
-export async function ordenReceta(args: string[], temporal: string) {
-  const encontrada = ejecutable(args[0])
-  if (encontrada && esCalculo(encontrada)) {
-    console.error(`aviso: «nubeiro receta ${args[0]}» ahora es «nubeiro coste ${args[0].replace(/^coste-/, '')}»; esta forma se quitará`)
+// La calculadora: sin nombre lista los cálculos; con nombre pide las cantidades y
+// calcula, con las opciones de una receta. El nombre se escribe sin su «coste-».
+export async function ordenCoste(args: string[], temporal: string) {
+  const [nombre] = args
+  if (!nombre) {
+    console.log('nubeiro · calculadora')
+    if (!calculos.length) return console.log('  ninguno')
+    return lista(calculos.map(r => {
+      const { servicios, variantes, fuente } = resumen(r)
+      return [nombreCorto(r.receta), r.titulo, servicios.join(' · '), contar(variantes.length, 'variante'), `[${fuente}]`]
+    }))
   }
+  if (nombre.startsWith('-')) falla('FALTA_CALCULO', 'di qué cálculo: nubeiro coste <nombre> [opciones]; mira «nubeiro coste»', '', 2)
+  const r = calculos.find(r => r.receta === nombre) ?? calculos.find(r => r.receta === `coste-${nombre}`)
+  if (!r) return falla('NO_EXISTE', `no hay ningún cálculo «${nombre}»; mira «nubeiro coste»`, `cálculo: ${nombre}`)
+  await ordenReceta([r.receta, ...args.slice(1)], temporal)
+}
+
+// «nubeiro receta coste-s3», la forma de antes, sigue valiendo y dice la nueva.
+export function avisarDeCoste(nombre: string) {
+  if (calculos.some(r => r.receta === nombre)) console.error(`aviso: «nubeiro receta ${nombre}» ahora es «nubeiro coste ${nombreCorto(nombre)}»; esta forma se quitará`)
+}
+const nombreCorto = (nombre: string) => nombre.replace(/^coste-/, '')
+
+export async function ordenReceta(args: string[], temporal: string) {
   const o = leerOpciones(args, ''), nombre = o.sueltos[0]
   const h = abrirHogar(temporal), receta = buscarReceta(nombre), solo = esCalculo(receta)
   o.ordenes ||= h.prefs.ver_ordenes === 'siempre'
   // Un cálculo no toca la nube: vale sin conectar y hasta sin ningún perfil.
   const t = await buscarTrabajo(h.perfil, { ...o, exigirSesion: !o.enSeco && !solo }).catch(e => {
-    if (solo) return undefined
+    if (solo) return sinContexto(h.perfil.region)
     throw e
   })
-  const { nombre: contexto, region } = t?.c ?? { nombre: 'sin contexto', region: h.perfil.region ?? '' }
+  const { nombre: contexto, region, perfil, esEmulador } = t.c
   const f = abrirFormulario(receta, h, `receta: ${nombre}`)
-  ponerContexto(f, t?.s.cuenta ?? '', region)
+  ponerContexto(f, t.s.cuenta, region)
   elegirVariante(f, o.variante)
   ponerValores(f, o)
   if (!o.si && !o.enSeco && !o.json) preguntar(f)
   if (!revisar(f, o)) return
   let plan: PasoPlan[]
-  try { plan = await planear(f, { perfil: t?.c.perfil ?? '', region, esEmulador: t?.c.esEmulador ?? false, cuenta: t?.s.cuenta ?? '' }) }
+  try { plan = await planear(f, { perfil, region, esEmulador, cuenta: t.s.cuenta }) }
   catch (e) { return falla('RECETA_ROTA', (e as Error).message) }
   if (o.enSeco && o.json) {
     for (const p of plan) console.log(escribirJSON(lineaPlan(p)))
     return console.log(escribirJSON({ tipo: 'fin', estado: 'en seco', receta: nombre, contexto, region, pasos: plan.length }))
   }
   if (o.enSeco) {
-    console.log(`nubeiro · ${lineaDe(contexto, region, t?.s ?? { estado: 'desconocido', activa: false, cuenta: '' })} · ${nombre}\nen seco · no se lanza nada`)
+    console.log(`nubeiro · ${lineaDe(contexto, region, t.s)} · ${nombre}\nen seco · no se lanza nada`)
     return pintarPlan(plan, true, o.explica)
   }
   const falta = todaviaNo(f)
-  if (falta || !t) return falla('TODAVIA_NO', falta, `receta: ${nombre}`)
-  if (!confirmar(t, plan, o)) {
+  if (falta) falla('TODAVIA_NO', falta, `receta: ${nombre}`)
+  if (!solo && !confirmar(t, plan, o)) {
     console.log('no se crea nada')
     process.exitCode = 1
     return
@@ -224,7 +244,7 @@ export async function ordenReceta(args: string[], temporal: string) {
 
 // Por qué esta versión no puede ejecutar todavía una receta, si no puede.
 export function todaviaNo({ receta }: Formulario) {
-  if (receta.pasos.some(p => p.calcula)) return 'esta versión en TypeScript aún no calcula costes'
+  if (esCalculo(receta)) return ''
   const encargo = encargoAbierto()
   // GUARD -> Lo creado iría sin las etiquetas ni la identidad del encargo.
   return encargo ? `el encargo «${encargo}» está abierto y esta versión en TypeScript aún no trabaja con encargos; ciérralo o usa la versión en Go` : ''

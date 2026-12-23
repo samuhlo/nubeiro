@@ -35,8 +35,9 @@ const hora = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[-+]\d\d:\d\d)/g
 export function guardado(casa: string, carpeta: string) {
   const dir = join(casa, carpeta), archivos: Record<string, string> = {}
   if (!existsSync(dir)) return archivos
+  // Go calcula en una carpeta aparte; TypeScript, en memoria.
   // El bloqueo de TypeScript queda si a nubeiro lo matan: tiene su propia prueba.
-  for (const ruta of readdirSync(dir, { recursive: true }).map(String).filter(r => !r.includes('.en-marcha-')).sort()) {
+  for (const ruta of readdirSync(dir, { recursive: true }).map(String).filter(r => !r.includes('.en-marcha-') && !/^calculos(\/\.trabajo.*)?$/.test(r)).sort()) {
     const { mode } = statSync(join(dir, ruta)), carpeta = statSync(join(dir, ruta)).isDirectory()
     archivos[`${ruta} ${(mode & 0o777).toString(8)}`] = carpeta ? '' : readFileSync(join(dir, ruta), 'utf8').replace(hora, 'HORA').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA')
   }
@@ -73,7 +74,7 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
     const log = join(casa, 'ordenes.log'), ordenes = existsSync(log) ? limpiar(readFileSync(log, 'utf8')).split('\n') : []
     const estado = Object.fromEntries(Object.entries(guardado(casa, '.local/state/nubeiro')).map(([k, v]) => [k, limpiar(v)]))
     // Al listar los contextos las consultas van a la vez: su orden no cuenta.
-    return { pasadas, consultas: ordenes.filter(l => l.startsWith('aws configure')).sort(), ordenes: ordenes.filter(l => !l.startsWith('aws configure')), estado, claves: guardado(casa, 'claves') }
+    return { pasadas, consultas: ordenes.filter(l => l.startsWith('aws configure')).sort(), ordenes: ordenes.filter(l => !l.startsWith('aws configure')), estado, claves: guardado(casa, 'claves'), config: guardado(casa, '.config/nubeiro') }
   } finally {
     // Alguna prueba deja carpetas sin permiso de escritura.
     Bun.spawnSync(['chmod', '-R', 'u+w', casa])

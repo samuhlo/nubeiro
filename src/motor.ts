@@ -11,9 +11,10 @@ import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { soltar } from './bloqueo'
 import { completa, fichero, nombreDe, rutaDe } from './adjuntos'
-import { buscarPieza, erroresNube, nombreProveedor, nubePropia, nubeSerie, type Paso, type Pieza } from './catalogo'
-import { clavesDe } from './decodificar'
-import { carpetaDe, guardar, NoSeGuarda, numerar, terminado, type Deshacer, type DatosFallo, type Ejecucion, type Guardados, type PasoHecho, type Tramo } from './ejecucion'
+import { calcular, type Linea } from './calculo'
+import { buscarPieza, buscarTarifa, erroresNube, esCalculo, nombreProveedor, nubePropia, nubeSerie, type Paso, type Pieza } from './catalogo'
+import { clavesDe, leerSiNo } from './decodificar'
+import { carpetaDe, guardar, NoSeGuarda, numerar, sinGuardar, terminado, type Deshacer, type DatosFallo, type Ejecucion, type Guardados, type PasoHecho, type Tramo } from './ejecucion'
 import { Ejecutor, Fallo, type Orden, type Reconectar } from './ejecutor'
 import { conTilde, razonFichero } from './hogar'
 import { consultar } from './jmespath'
@@ -22,7 +23,7 @@ import { comoTexto, duracion, leerDuracion } from './orden'
 import { etiquetasDe, ordenCon, preguntarIP, soloLee, tituloDe } from './plan'
 import { Sustitucion, type Entorno } from './sustituir'
 import type { Trabajo } from './trabajo'
-import { Formulario } from './valores'
+import { Formulario, gigas } from './valores'
 
 export interface Evento {
   tipo: 'empieza' | 'orden' | 'esperando' | 'hecho' | 'reutilizado' | 'saltado' | 'fallado' | 'a mano' | 'borrando' | 'borrado'
@@ -63,18 +64,20 @@ async function conCodigo<T>(codigo: string, hacer: () => T | Promise<T>, antes =
 }
 const sustituido = <T>(hacer: () => T | Promise<T>, antes?: string) => conCodigo('SUSTITUCION', hacer, antes)
 
-export function nuevaEjecucion(f: Formulario, { c, s }: Trabajo, identidad: string) {
-  return numerar({
+export function nuevaEjecucion(f: Formulario, { c, s }: Trabajo, identidad: string): Ejecucion {
+  const nueva: Omit<Ejecucion, 'numero'> = {
     receta: nombreDe(f.receta), titulo: f.receta.titulo, proveedor: nombreProveedor, contexto: c.nombre, perfil: c.perfil, region: c.region,
     cuenta: s.cuenta, variante: f.variante, identidad, valores: f.apuntados(), estado: 'sin empezar', inicio: ahora(),
     pasos: f.receta.pasos.map(p => ({ id: p.id, titulo: tituloDe(p), estado: 'pendiente', tramos: [] })), guardados: {},
-  })
+  }
+  // Un cálculo no crea nada: no se sigue, ni se limpia, ni sale en el historial.
+  return esCalculo(f.receta) ? sinGuardar({ ...nueva, numero: '0001' }) : numerar(nueva)
 }
 
 // La ejecución llega bloqueada y así sigue si queda a medias: solo este proceso
 // tiene en memoria por dónde va.
 export async function ejecutar(ej: Ejecucion, f: Formulario, trabajo: Trabajo, mando: Mando) {
-  const { pasos, programas: declarados } = f.receta, programas = declarados?.length ? declarados : [(trabajo.c.esEmulador ? nubeSerie : nubePropia).programa]
+  const { pasos, programas: declarados } = f.receta, programas = declarados?.length ? declarados : esCalculo(f.receta) ? [] : [(trabajo.c.esEmulador ? nubeSerie : nubePropia).programa]
   for (const p of programas) if (!Bun.which(p)) throw new Error(`la receta usa «${p}» y no está instalado`)
   const corrida = new Corrida(ej, f, trabajo, mando, programas)
   ej.estado = 'en marcha'
@@ -139,6 +142,7 @@ class Corrida {
       return guardar(this.ej)
     }
     try {
+      if (p.calcula) return await this.calcula(p.calcula, p, hecho)
       if (p.manual) return await this.aMano(p, hecho)
       await this.tramos(p, hecho)
     } catch (e) {
@@ -151,6 +155,43 @@ class Corrida {
     }
     hecho.fin = ahora()
     hecho.estado = hecho.tramos.length && hecho.tramos.every(t => t.estado === 'reutilizado') ? 'reutilizado' : 'hecho'
+    guardar(this.ej)
+  }
+
+  // La tabla de un paso «calcula»: cada línea se resuelve por escenario y se le
+  // aplica la tarifa.
+  private async calcula(c: NonNullable<Paso['calcula']>, p: Paso, hecho: PasoHecho) {
+    let [t] = hecho.tramos
+    if (!t) hecho.tramos.push(t = { clave: '', titulo: tituloDe(p), estado: 'pendiente', guardados: {}, ordenes: [], deshacer: [] })
+    delete t.error
+    try {
+      const tarifa = buscarTarifa(c.tarifa)
+      if (!tarifa) throw new Error(`no hay ninguna tarifa «${c.tarifa}»`)
+      const s = this.deLaReceta(this.contexto.region), escritos = (await s.texto(c.escenarios ?? '')).split(',').map(e => e.trim()).filter(Boolean)
+      const escenarios = escritos.length ? escritos : [''], porGrupo = leerSiNo(await s.texto(c.cuenta_por_grupo ?? '')) === true
+      const lineas = new Map<string, Linea[]>()
+      for (const escenario of escenarios) {
+        s.e.escenario = escenario
+        for (const l of c.lineas ?? []) {
+          if (!this.f.cumple(l.cuando)) continue
+          const [grupo, region, concepto, cantidad] = [await s.texto(l.grupo ?? ''), await s.texto(l.region ?? ''), await s.texto(l.concepto), await s.texto(l.cantidad ?? '')]
+          let gb: number
+          try { gb = gigas(cantidad, tarifa.tb_en_gb || 1024) } catch (e) { throw new Error(`${concepto}: ${(e as Error).message}`) }
+          lineas.set(escenario, [...lineas.get(escenario) ?? [], { grupo, region, concepto, gb, cantidad }])
+        }
+      }
+      t.calculo = calcular(tarifa, escenarios, lineas, porGrupo)
+      t.resumen = `${t.calculo.Grupos?.length ?? 0} grupos · ${escenarios.length} escenarios`
+    } catch (e) {
+      const fallo = { codigo: 'CALCULO', claro: (e as Error).message }
+      Object.assign(t, { estado: 'fallado', error: fallo })
+      this.mando.avisar({ tipo: 'fallado', paso: p.id, titulo: hecho.titulo, texto: fallo.claro })
+      this.intentarGuardar()
+      throw new ErrorPaso(p.id, fallo)
+    }
+    t.estado = hecho.estado = 'hecho'
+    hecho.fin = ahora()
+    this.mando.avisar({ tipo: 'hecho', paso: p.id, titulo: hecho.titulo, texto: t.resumen })
     guardar(this.ej)
   }
 

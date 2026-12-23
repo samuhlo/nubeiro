@@ -218,10 +218,6 @@ function propios<T>(carpeta: string, clase: Clase, base: T[], nombre: (x: T) => 
   return [...mapa.values()].sort((a, b) => comparar(nombre(a), nombre(b)))
 }
 
-const propias = propios('recetas', 'receta', Object.values(serie), r => r.receta)
-const conBorradores = propios('borradores', 'receta', propias, r => r.receta)
-export const piezas = propios('piezas', 'pieza', piezasSerie, p => p.pieza)
-export const recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
 export const origenVariante = new WeakMap<object, string>()
 function conVariantes(r: Receta): Receta {
   const ruta = join(configuracion, deSerie.proveedor, 'variantes', r.receta + '.yaml')
@@ -241,22 +237,51 @@ function conVariantes(r: Receta): Receta {
 
 interface Lista { lista: string; orden: string }
 interface Simulacro { simulacro: string; titulo: string; enunciado: string; receta: string; variante?: string; valores?: Record<string, unknown> }
-interface Tarifa {
+interface TramoTarifa { gb?: number; precio?: number }
+export interface Tarifa {
   tarifa: string
+  titulo?: string
+  moneda?: string
   fecha?: string
-  conceptos?: Record<string, { precio?: number; tramos?: { gb?: number }[]; pide?: { servicio?: string } }>
+  tb_en_gb?: number
+  regiones?: string[]
+  conceptos?: Record<string, {
+    precio?: number; tramos?: TramoTarifa[]; de_la_cuenta?: string | boolean
+    pide?: { servicio?: string; filtros?: string[]; antes?: TramoTarifa[] }
+  }>
   actualiza?: Record<string, string>
 }
-export const listas = propios('listas', 'lista', Object.values(import.meta.glob<Lista>('../catalogo/aws/listas/*.yaml', { eager: true, import: 'default' })), l => l.lista)
-export const tarifas = propios('tarifas', 'tarifa', Object.values(import.meta.glob<Tarifa>('../catalogo/aws/tarifas/*.yaml', { eager: true, import: 'default' })), t => t.tarifa)
-export const simulacros = propios('simulacros', 'simulacro', Object.values(import.meta.glob<Simulacro>('../catalogo/aws/simulacros/*.yaml', { eager: true, import: 'default' })), s => s.simulacro)
+const listasSerie = Object.values(import.meta.glob<Lista>('../catalogo/aws/listas/*.yaml', { eager: true, import: 'default' }))
+const tarifasSerie = Object.values(import.meta.glob<Tarifa>('../catalogo/aws/tarifas/*.yaml', { eager: true, import: 'default' }))
+const simulacrosSerie = Object.values(import.meta.glob<Simulacro>('../catalogo/aws/simulacros/*.yaml', { eager: true, import: 'default' }))
 export const emuladorCatalogo = definicion('emulador', emuladorSerie)
-export const todas = conBorradores.map(conVariantes)
-export const calculos = todas.filter(soloCalcula)
+
+export let recursos: Recurso[], piezas: Pieza[], listas: Lista[], tarifas: Tarifa[], simulacros: Simulacro[]
+export let todas: Receta[]              // recetas, borradores y cálculos, con sus variantes
+export let calculos: Receta[]
+
+// Lee otra vez lo tuyo: la pantalla lo llama cuando ha escrito algo del catálogo. El
+// proveedor y el emulador se leen una sola vez, al empezar.
+const alEmpezar = [...erroresCatalogo]
+export function recargar() {
+  erroresCatalogo.splice(0, Infinity, ...alEmpezar)
+  const recetas = propios('recetas', 'receta', Object.values(serie), r => r.receta)
+  const conBorradores = propios('borradores', 'receta', recetas, r => r.receta)
+  piezas = propios('piezas', 'pieza', piezasSerie, p => p.pieza)
+  recursos = propios('recursos', 'recurso', tipos, r => r.recurso)
+  listas = propios('listas', 'lista', listasSerie, l => l.lista)
+  tarifas = propios('tarifas', 'tarifa', tarifasSerie, t => t.tarifa)
+  simulacros = propios('simulacros', 'simulacro', simulacrosSerie, s => s.simulacro)
+  todas = conBorradores.map(conVariantes)
+  calculos = todas.filter(soloCalcula)
+}
+recargar()
+
 export const esCalculo = (r: Receta | Pieza) => soloCalcula(r as Receta)
 
 // Una referencia vale con su proveedor y su carpeta delante o sin ellos.
 export const local = (ref: string, carpeta: string) => String(ref).replace(new RegExp(`^${nombreProveedor}/`), '').replace(new RegExp(`^${carpeta}/`), '')
+export const buscarTarifa = (ref: string) => tarifas.find(t => t.tarifa === local(ref, 'tarifas'))
 export const buscarRecurso = (ref: string) => recursos.find(r => r.recurso === local(ref, 'recursos'))
 
 export function buscarPieza(ref: string) {

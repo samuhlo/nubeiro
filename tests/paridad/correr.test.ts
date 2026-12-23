@@ -286,8 +286,8 @@ test('en el emulador no sale nada hacia fuera', async () => {
 
 test('lo que aún no hace esta versión se dice antes de crear nada', async () => {
   const encargo = { '.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1","creado":"2026-12-01T10:00:00Z"}', '.local/state/nubeiro/encargos/.abierto': 'a1\n' }
-  for (const [args, archivos] of [[['vpc-crear'], encargo], [['coste-s3'], {}]] as const) {
-    const r = await correr('nubeiro-ts', ['receta', ...args, '--si'], { archivos })
+  {
+    const r = await correr('nubeiro-ts', ['receta', 'vpc-crear', '--si'], { archivos: encargo })
     expect(r.pasadas[0].codigo).toBe(1)
     expect(r.pasadas[0].error).toContain('TODAVIA_NO')
     expect(r.ordenes.join()).not.toContain('create')

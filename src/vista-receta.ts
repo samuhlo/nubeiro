@@ -24,60 +24,66 @@ import { escribir, mover, type Respuesta, type Tecla, type Vista } from './panta
 import { planear, type PasoPlan } from './plan'
 import { contar } from './plano'
 import { hoy, ponerContexto, todaviaNo } from './receta'
-import { buscarTrabajo, comprobarCuenta, lineaDe, type Trabajo } from './trabajo'
+import { buscarTrabajo, comprobarCuenta, lineaDe, sinContexto, type Trabajo } from './trabajo'
 import { Formulario, type Valor } from './valores'
 import { guardarVariante } from './variantes'
+import { VistaCalculado } from './vista-calculado'
 import { VistaEjecutando } from './vista-ejecucion'
 
 // La receta con su formulario y el contexto en el que caería. Un cálculo no toca
 // la nube: vale sin contexto.
 export class Abierta {
-  private constructor(readonly receta: Receta | Pieza, readonly form: Formulario, readonly trabajo: Trabajo | undefined, readonly region: string, private identidad: string) {}
+  private constructor(readonly receta: Receta | Pieza, readonly form: Formulario, readonly trabajo: Trabajo, private identidad: string) {}
 
   static async abrir(receta: Receta | Pieza) {
     prepararHogar()
     const { perfil, nombre } = hogar()
-    const t = await buscarTrabajo(perfil, {}).catch(e => { if (esCalculo(receta)) return undefined; throw e })
-    const form = new Formulario(receta, perfil), region = t ? t.c.region : perfil.region ?? ''
-    ponerContexto(form, t?.s.cuenta ?? '', region)
-    return new Abierta(receta, form, t, region, nombre)
+    const t = await buscarTrabajo(perfil, {}).catch(e => { if (esCalculo(receta)) return sinContexto(perfil.region); throw e })
+    const form = new Formulario(receta, perfil)
+    ponerContexto(form, t.s.cuenta, t.c.region)
+    return new Abierta(receta, form, t, nombre)
   }
 
   get nombre() { return nombreDe(this.receta) }
-  get contexto() { return this.trabajo?.c.nombre ?? 'sin contexto' }
-  get cuenta() { return this.trabajo?.s.cuenta ?? '' }
-  get linea() { return esCalculo(this.receta) ? 'cálculo' : lineaDe(this.contexto, this.region, this.trabajo?.s ?? { estado: 'desconocido', activa: false, cuenta: '' }) }
+  get contexto() { return this.trabajo.c.nombre }
+  get cuenta() { return this.trabajo.s.cuenta }
+  get region() { return this.trabajo.c.region }
+  get linea() { return esCalculo(this.receta) ? 'cálculo' : lineaDe(this.contexto, this.region, this.trabajo.s) }
 
   plan() {
-    return planear(this.form, { perfil: this.trabajo?.c.perfil ?? '', region: this.region, esEmulador: this.trabajo?.c.esEmulador ?? false, cuenta: this.cuenta })
+    const { perfil, region, esEmulador } = this.trabajo.c
+    return planear(this.form, { perfil, region, esEmulador, cuenta: this.cuenta })
   }
 
   // Numera una ejecución, o dice por qué no se puede crear nada.
   nueva() {
     const { trabajo, contexto } = this
-    if (!trabajo?.s.activa) throw new Error(`${contexto}: ${trabajo?.s.estado}; conéctate en la vista de contexto`)
+    if (!trabajo.s.activa) throw new Error(`${contexto}: ${trabajo.s.estado}; conéctate en la vista de contexto`)
     const falta = todaviaNo(this.form)
     if (falta) throw new Error(falta)
     return nuevaEjecucion(this.form, trabajo, this.identidad)
   }
 
+  // Un cálculo no se numera ni necesita sesión.
+  calculo() { return nuevaEjecucion(this.form, this.trabajo, this.identidad) }
+
   // Los valores van como están ahora: al seguir puede haberse corregido uno.
   async ejecutar(ej: Ejecucion, mando: Mando) {
     ej.valores = this.form.apuntados()
-    await ejecutar(ej, this.form, this.trabajo!, mando)
+    await ejecutar(ej, this.form, this.trabajo, mando)
   }
 
-  async deshacer(ej: Ejecucion, mando: Mando) { await deshacer(ej, this.trabajo!, mando) }
+  async deshacer(ej: Ejecucion, mando: Mando) { await deshacer(ej, this.trabajo, mando) }
 
   // Falla si el perfil entra ahora en otra cuenta: con la pantalla abierta ha podido
   // conectarse otra.
-  async comprobarCuenta(ej: Ejecucion) { await comprobarCuenta(ej, this.trabajo!.c, this.trabajo!.guardia) }
+  async comprobarCuenta(ej: Ejecucion) { await comprobarCuenta(ej, this.trabajo.c, this.trabajo.guardia) }
 
   // Escribe el guion y dice dónde, o por qué no.
   guion() {
     let ruta = ''
     try {
-      const texto = escribirGuion(this.form, { perfil: this.trabajo?.c.perfil ?? '', region: this.region, version: version.trim(), fecha: hoy() })
+      const texto = escribirGuion(this.form, { perfil: this.trabajo.c.perfil, region: this.region, version: version.trim(), fecha: hoy() })
       const carpeta = join(estado, 'guiones')
       mkdirSync(carpeta, { recursive: true, mode: 0o700 })
       ruta = join(carpeta, this.nombre + '.sh')
@@ -149,7 +155,8 @@ class VistaValores implements Vista {
       case 'x': case 'right': {
         const [aviso] = form.validar()
         if (aviso) return { aviso }
-        return this.comprobar || esCalculo(this.r.receta) ? { aviso: this.comprobar ? 'comprobar aún no está en esta versión en TypeScript' : todaviaNo(this.r.form) } : { abrir: new VistaPlan(this.r) }
+        if (this.comprobar) return { aviso: 'comprobar aún no está en esta versión en TypeScript' }
+        return { abrir: esCalculo(this.r.receta) ? new VistaCalculado(this.r) : new VistaPlan(this.r) }
       }
       case 'return': return this.cambiar(actual)
     }
@@ -268,7 +275,7 @@ class VistaPlan implements Vista {
       case 's': return { aviso: this.r.guion() }
       case 'x':
         if (this.error) return
-        if (!si(this.r.trabajo?.c.real)) return this.crear()
+        if (!si(this.r.trabajo.c.real)) return this.crear()
         this.confirmando = true
         this.entrada = ''
     }

@@ -31,6 +31,12 @@ export function tabla(filas: string[][], ignorarTitulos = false) {
   for (const fila of filas) console.log(fila.map((s, i) => s + ' '.repeat(Math.max(0, (anchos[i] ?? 0) - Bun.stringWidth(s)))).join('   ').trimEnd())
 }
 
+// Una lista con la marca de la elegida («▸») pegada a la primera columna.
+export function lista(filas: string[][], elegida = -1) {
+  const anchos = filas.reduce((a, f) => f.map((c, i) => Math.max(a[i] ?? 0, [...c].length)), [] as number[])
+  filas.forEach((f, i) => console.log(((i === elegida ? '▸ ' : '  ') + f.map((c, j) => c + ' '.repeat(anchos[j] - [...c].length)).join('   ')).trimEnd()))
+}
+
 export function listar(titulo: string, filas: { grupo: string; columnas: string[] }[]) {
   console.log('nubeiro · ' + titulo)
   if (!filas.length) return console.log('  ninguna')

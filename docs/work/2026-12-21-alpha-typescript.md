@@ -77,7 +77,7 @@ Siguiente: T18, `ejecuciones`, `comprobar`, informes y las vistas 009 y 010; T14
 - [x] T13b · Guion — 138 guiones idénticos a los de Go y 430 más con valores al azar
 - [x] T13c · Vistas 003 y 004 — la misma pantalla que Go tras cada tecla en varios tamaños, con cuenta real, sin sesión y sin aws; más de 3.000 teclas al azar
 - [x] T13 · Preparar una receta — cerrada con T13a–T13c; en Go el dato de un recurso también se escribe a mano: la lista de la cuenta que dice terminal.md no existe
-- [ ] T14 · Calculadora — comparar escenarios, unidades, redondeo, tarifas y actualización simulada sin generar ejecuciones de cálculo. Pedidos: P2. Blocked by: T13.
+- [x] T14 · Calculadora — `calculadora.test.ts`: cifras, informes, tarifas y vista 006 iguales que Go; no deja ejecuciones
 
 ### C · Ejecutar, seguir y limpiar sin perder trabajo
 

@@ -5,13 +5,14 @@
 // con --json, cada evento es una línea JSON y no hay nada más.
 // =============================================================================
 
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { reconectar } from './conectar'
-import type { Paso } from './catalogo'
+import { enMarkdown, tabla as tablaDe } from './calculo'
+import { esCalculo, type Paso, type Pieza, type Receta } from './catalogo'
 import { partir } from './dibujo'
-import { carpetaDe, hechos, type Ejecucion } from './ejecucion'
-import { conTilde, razonFichero } from './hogar'
+import { calculosDe, carpetaDe, hechos, type Ejecucion } from './ejecucion'
+import { conTilde, estado, razonFichero } from './hogar'
 import { ejecutar, ErrorPaso, Parada, type Evento } from './motor'
 import { tituloDe } from './plan'
 import { escribirJSON, fallo } from './plano'
@@ -95,20 +96,35 @@ export class Impresora {
 
 // Hace los pasos que falten de una ejecución, recién numerada o a medias.
 export async function correr(ej: Ejecucion, f: Formulario, t: Trabajo, o: Opciones) {
-  const im = new Impresora(f.receta.pasos, o), { c } = t
+  const im = new Impresora(f.receta.pasos, o), { c } = t, calcula = esCalculo(f.receta)
   if (o.json) json({ tipo: 'inicio', ejecucion: ej.numero, receta: ej.receta, contexto: c.nombre, region: c.region })
+  else if (calcula) console.log(`nubeiro · calculadora · ${ej.titulo}`)
   else console.log(`nubeiro · ${lineaDe(c.nombre, c.region, t.s)} · ejecución ${ej.numero}`)
   let error: unknown
   try { await ejecutar(ej, f, t, { avisar: e => im.evento(e), reconectar: claro => reconectar(c.nombre, claro, ej.cuenta), hasta: o.hasta }) }
   catch (e) { error = e }
   if (error && !(error instanceof Parada)) process.exitCode = 1
   if (o.json) return acabarJSON(ej, error)
-  acabar(ej, error, im)
-  if (!o.informe) return
-  const ruta = join(carpetaDe(ej), 'informe.md')
-  try { writeFileSync(ruta, informe(ej, f), { mode: 0o600 }) }
-  catch (e) { return fallo('INFORME_FALLA', razonFichero(e, ruta), '', 1) }
-  console.log('informe: ' + conTilde(ruta))
+  if (error || !calcula) acabar(ej, error, im)
+  for (const { calculo } of calculosDe(ej)) {
+    console.log([`\n${ej.titulo} · al mes · tarifas del ${calculo.Fecha}`, ...tablaDe(calculo, o.ordenes), ...calculo.Notas ?? []].join('\n'))
+  }
+  // Un cálculo que falla no tiene nada que contar.
+  if (!o.informe || calcula && error) return
+  try { console.log('informe: ' + conTilde(escribirInforme(ej, f.receta))) }
+  catch (e) { fallo('INFORME_FALLA', (e as Error).message, '', 1) }
+}
+
+// Escribe el informe y dice dónde. El de un cálculo va con los de la calculadora,
+// por su nombre: el siguiente del mismo lo pisa.
+export function escribirInforme(ej: Ejecucion, receta?: Receta | Pieza) {
+  const calculos = calculosDe(ej), ruta = calculos.length ? join(estado, 'calculos', ej.receta + '.md') : join(carpetaDe(ej), 'informe.md')
+  const texto = calculos.map(({ paso, calculo }) => enMarkdown(calculo, `${ej.titulo} · ${paso.titulo}`)).join('') || informe(ej, receta)
+  try {
+    mkdirSync(dirname(ruta), { recursive: true, mode: 0o700 })
+    writeFileSync(ruta, texto, { mode: 0o600 })
+  } catch (e) { throw new Error(razonFichero(e, ruta)) }
+  return ruta
 }
 
 function acabarJSON(ej: Ejecucion, error: unknown) {
@@ -146,7 +162,7 @@ function acabar(ej: Ejecucion, error: unknown, im: Impresora) {
 }
 
 // Qué monta la receta, su esquema y cómo quedó.
-function informe({ numero, titulo, estado }: Ejecucion, { receta }: Formulario) {
-  const describe = receta.describe?.trim().split(/\s+/).join(' '), esquema = receta.esquema?.replace(/^\n+|\n+$/g, '')
+function informe({ numero, titulo, estado }: Ejecucion, receta?: Receta | Pieza) {
+  const describe = receta?.describe?.trim().split(/\s+/).join(' '), esquema = receta?.esquema?.replace(/^\n+|\n+$/g, '')
   return [`# ${titulo}`, ...describe ? [describe] : [], ...esquema?.trim() ? ['```\n' + esquema + '\n```'] : [], `Ejecución ${numero}: ${estado}.`].join('\n\n') + '\n'
 }

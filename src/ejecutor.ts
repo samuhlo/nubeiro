@@ -14,6 +14,7 @@ import { leerFallo, leerJSON, mostrar, ocultar } from './orden'
 export class Fallo extends Error {
   // «respuesta»: el programa llegó a correr y contestó con error.
   constructor(readonly datos: DatosFallo, readonly respuesta = false) { super(datos.claro) }
+  get conCodigo() { return this.message + (this.datos.codigo && ` · ${this.datos.codigo}`) }
 }
 
 export interface Orden {
@@ -28,7 +29,7 @@ export interface Orden {
 export type Reconectar = (claro: string) => Promise<boolean>
 
 export class Ejecutor {
-  constructor(private c: Contexto, private guardia: Guardia, private ej: Ejecucion, private reconectar?: Reconectar) {}
+  constructor(private c: Contexto, private guardia: Guardia, private ej?: Ejecucion, private reconectar?: Reconectar) {}
 
   private args({ linea, region }: Orden) { return ordenPerfil(linea, { ...this.c, region }) }
 
@@ -51,7 +52,7 @@ export class Ejecutor {
 
   private async unaVez(o: Orden) {
     const secretos = o.entrada ? [o.entrada] : [], linea = ocultar(this.mostrada(o), secretos)
-    const nota = (texto = '') => { if (!o.callada) apuntar(this.ej, o.titulo, linea, texto) }
+    const nota = (texto = '') => { if (this.ej && !o.callada) apuntar(this.ej, o.titulo, linea, texto) }
     let args: string[]
     try { args = this.args(o) }
     catch (e) { throw new Fallo({ codigo: 'ORDEN', claro: (e as Error).message, orden: linea }) }
