@@ -68,4 +68,4 @@ for (const { clase, nombre, texto, junto, de } of casos.values()) test.concurren
     // «ver» lista los tipos a la vez: el orden de sus consultas no cuenta.
     return { ...r, ordenes: clase === 'recurso' ? lanzadas.sort() : lanzadas }
   })
-}, 120_000)
+}, 240_000)

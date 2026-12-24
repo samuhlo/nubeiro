@@ -30,7 +30,7 @@ test('abrir, cerrar y listar, y lo que no vale', async () => {
   ])
   for (const args of [[], ['ver'], ['ver', 'viejo'], ['limpiar'], ['guion'], ['comprobar']]) await iguales(['encargo', ...args], { archivos: abierto() })
   await iguales(['encargo'], { archivos: { ...abierto(), '.local/state/nubeiro/encargos/.abierto': 'borrado\n', '.local/state/nubeiro/encargos/roto.json': '{' } })
-}, 60_000)
+}, 240_000)
 
 test('lo que se lanza dentro queda junto, y se comprueba, se exporta y se limpia entero', async () => {
   const dentro = [paso('receta', 'mal', '--si'), paso('orden', '--si', '--deshace', 'aws x deshaz', '--', 'aws', 'x', 'y'), paso('encargo'), paso('encargo', 'ver'), paso('ejecuciones'), paso('ejecuciones', '--json')]
@@ -43,7 +43,7 @@ test('lo que se lanza dentro queda junto, y se comprueba, se exporta y se limpia
   expect(r.ordenes.find(l => l.includes('create-vpc'))).toContain('{Key=Practica,Value=a 1}')
   expect(cuantas(r, 'create-vpc')).toBe(2)
   expect(Object.keys(r.claves)).toContain('g.sh 755')
-}, 60_000)
+}, 240_000)
 
 test('si algo no se borra, el encargo queda a medio limpiar y sigue por ahí', async () => {
   const falla = aws(`"x borra") ${apunta}if [ ! -e "$HOME/ya" ]; then : > "$HOME/ya"; echo "An error occurred (EnUso) when calling the X operation: no" >&2; exit 254; fi; exit 0;;`)
@@ -51,7 +51,7 @@ test('si algo no se borra, el encargo queda a medio limpiar y sigue por ahí', a
   const r = await cruzar(['receta', 'red', '--si'], [paso('receta', 'mal', '--si'), limpiar, paso('encargo'), limpiar, paso('encargo')], { archivos: { ...red, ...abierto() }, programas: falla }, sinCuenta)
   expect(codigos(r)).toEqual([0, 0, 1, 0, 0, 0])
   expect(cuantas(r, 'delete-vpc')).toBe(1)
-}, 30_000)
+}, 240_000)
 
 test('la identidad y las etiquetas del encargo mandan sobre las que están en uso', async () => {
   const perfil = { '.config/nubeiro/perfil.yaml': 'alumno: ana\nregion: us-east-1\nidentidad: cris\netiquetas: { Owner: "{alumno}", Curso: daw }\npatrones: { vpc: "v-{alumno}" }\nidentidades: { bea: { alumno: bea, etiquetas: { Grupo: b } }, cris: { alumno: cris } }\n' }
@@ -69,7 +69,7 @@ test('la identidad y las etiquetas del encargo mandan sobre las que están en us
     const mal = await iguales(args, { archivos: { ...archivos, ...abierto(',"identidad":"nadie"') } })
     expect(mal.pasadas[0].error).toContain('usa una identidad que ya no está')
   }
-}, 90_000)
+}, 240_000)
 
 test('una acción parte de lo último que creó el encargo', async () => {
   const pieza = { '.config/nubeiro/aws/piezas/subred-en.yaml': 'pieza: subred-en\ntitulo: subred en\nsobre: vpc\nvalores: { vpc_id: { titulo: vpc, tipo: recurso, de: vpc }, otra: { titulo: otra, tipo: recurso, de: subred }, rara: { titulo: rara, tipo: recurso, de: nadie } }\npasos: [{ id: a, titulo: a, orden: "aws ec2 create-subnet --v {vpc_id} --o {otra}", deshace: "no" }]\n' }
@@ -81,7 +81,7 @@ test('una acción parte de lo último que creó el encargo', async () => {
   const puesta = (i: number) => /--v (\S+)/.exec(r.pasadas[i].salida)?.[1]
   expect([1, 3, 4, 8, 10].map(puesta)).toEqual(['vpc-1', 'vpc-2', 'vpc-ajena', 'vpc-1', "''"])
   await iguales(['pieza', 'subred-en', '--en-seco'], { archivos: { ...red, ...pieza, ...abierto() }, entorno: { AWS_FALSO_FALLA: 'sts get-caller-identity=ExpiredToken' } })
-}, 60_000)
+}, 240_000)
 
 test('solo TypeScript: una identidad que falta se puede guardar sin cerrar el encargo, y uno roto no se ignora', async () => {
   const archivos = { ...red, ...abierto(',"identidad":"nadie"') }

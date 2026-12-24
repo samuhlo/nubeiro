@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrir, conducir, type Escena } from './conducir'
 
@@ -47,7 +47,7 @@ pasos:
     })
     expect(vistas.join('\n')).toContain('006  HECHO')
     expect(vistas.join('\n')).toContain('visor ordenes.sh')
-  }, 120_000)
+  }, 240_000)
 }
 
 test('un fallo propone su arreglo; se corrige, se reintenta, se salta y se sigue', async () => {
@@ -68,7 +68,7 @@ pasos:
   await recorrer({ archivos, programas, teclas: `${crear} s v`, tamaño: [70, 40] })
   const salir = await recorrer({ archivos, programas, teclas: `${crear} G k Enter` })
   expect(salir.at(-1)).not.toContain('EJECUTANDO')
-}, 120_000)
+}, 240_000)
 
 test('un paso a mano para, dice qué hacer y sigue', async () => {
   const archivos = receta(`valores: { a: { titulo: a, defecto: b } }
@@ -80,7 +80,7 @@ pasos:
 `)
   await recorrer({ archivos, teclas: `${crear} j s v ? x x Left` })
   await recorrer({ archivos, teclas: `${crear} Escape` })
-}, 60_000)
+}, 240_000)
 
 // Se queda en marcha hasta que aparece el archivo «suelta».
 const lenta = `while [ ! -e "$AWS_FALSO_DIR/suelta" ]; do /bin/sleep 0.05; done; `
@@ -97,7 +97,7 @@ test('en marcha solo valen ver, el porqué y la pausa, que no corta la orden', a
   expect(todo).toContain('0 de 2 · si algo falla no se borra nada')
   expect(todo).toContain('se para al acabar lo que está haciendo; no se corta ninguna orden')
   expect(todo).toContain('pausada · ejecución 0001 guardada')
-}, 60_000)
+}, 240_000)
 
 test('una espera larga dice qué espera, y con la pausa se retoma sin repetir la orden', async () => {
   const archivos = receta(`valores: { a: { titulo: a, defecto: b } }
@@ -110,7 +110,7 @@ pasos:
   await recorrer({ archivos, programas: programas('{"E":"LISTO"}'), corriendo: true, teclas: `${crear} C-c =pausada @suelta x Left` }, soloPantalla)
   const mal = await recorrer({ archivos, programas: programas('{"E":"MAL","D":"se rompió\\nal final"}'), corriendo: true, teclas: `${crear} @suelta j` }, soloPantalla)
   expect(mal.at(-1)).toContain('la espera terminó en «MAL»: se rompió')
-}, 60_000)
+}, 240_000)
 
 test('sesión caducada, programa que falta y cuenta real', async () => {
   const caduca = await recorrer({ archivos: dosPasos, programas: { aws: aws(`"x lenta") ${error('ExpiredToken')};;`) }, teclas: `${crear} v r q` })
@@ -121,7 +121,7 @@ test('sesión caducada, programa que falta y cuenta real', async () => {
     archivos: { ...receta('valores: { a: { titulo: a, defecto: b } }\npasos: [{ id: vpc, titulo: vpc, orden: aws ec2 create-vpc, guarda: { v: Vpc.VpcId }, deshace: "no" }]\n'), 'contextos.yaml': 'actual: aula\ncontextos:\n  aula: {proveedor: aws, perfil: academy, region: us-east-1, real: sí}\n' },
     teclas: `${crear} a u l a Enter Left`,
   })
-}, 90_000)
+}, 240_000)
 
 const creaDos = receta(`valores: { a: { titulo: a, defecto: b } }
 pasos:
@@ -140,7 +140,7 @@ for (const tamaño of [[120, 60], [80, 24], [56, 40]] as [number, number][]) {
     expect(todo).toContain('escribe 0001 para borrar: ')
     expect(todo).toContain('no se ha escrito 0001; no se borra nada')
     expect(todo).toContain('✓ limpiada · ejecución 0001')
-  }, 90_000)
+  }, 240_000)
 }
 
 test('deshacer desde un paso a mano, desde una pausa y con un borrado que falla', async () => {
@@ -154,7 +154,7 @@ pasos:
   expect(mal.join('\n')).toContain('lo borrado queda apuntado · sigue con: nubeiro limpiar 0001')
   const pausa = await recorrer({ archivos: dosPasos, programas: programasLentos, corriendo: true, teclas: `${crear} C-c @suelta d 0 0 0 1 Enter q` })
   expect(pausa.join('\n')).toContain('limpiada · ejecución 0001')
-}, 90_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // SOLO TYPESCRIPT
@@ -163,13 +163,18 @@ pasos:
 async function conTS(escena: Partial<Escena>, hacer: (c: Casa, hasta: (texto: string) => Promise<void>) => Promise<void>) {
   const c = abrir('nubeiro-ts', { vista: 'recetas', conAws: true, tamaño: [120, 60], teclas: '', ...escena })
   async function hasta(texto: string) {
-    for (const fin = Date.now() + 8000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
+    for (const fin = Date.now() + 15_000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
   }
   try {
     await hasta('RECETAS')
     await hacer(c, hasta)
   } finally { c.cerrar() }
 }
+// Espera a que pase algo que no se ve en pantalla.
+async function cuando(pasa: () => boolean) {
+  for (const fin = Date.now() + 15_000; !pasa(); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no ha pasado: ${pasa}`)
+}
+const vivo = (pid: number) => { try { return process.kill(pid, 0) } catch { return false } }
 const pulsarTodo = (c: Casa, teclas: string) => { for (const t of teclas.split(' ')) c.pulsar(t) }
 
 test('las teclas que llegan antes que el plan no lo pierden', async () => {
@@ -207,11 +212,10 @@ test('si la terminal se cierra a mitad, acaba la orden, la apunta y no lanza má
     process.kill(Number(pid), 'SIGTERM')
     await Bun.sleep(300)
     c.pulsar('@suelta')
-    await Bun.sleep(600)
+    await cuando(() => !vivo(Number(pid)))
     const e = JSON.parse(c.ejecuciones()['0001/ejecucion.json 600'])
     expect([e.estado, e.pasos[0].tramos[0].resumen, e.pasos[1].estado]).toEqual(['a medias', 'u-1', 'pendiente'])
     expect(c.ordenes()).not.toContain('x dos')
-    expect(() => process.kill(Number(pid), 0)).toThrow()
   })
 })
 
@@ -223,7 +227,7 @@ test('con un encargo abierto, lo creado en pantalla queda dentro y lleva sus eti
     expect(ts.ordenes()).toContain('Tags=[{Key=Name,Value=v-bea},{Key=Practica,Value=a 1}]')
     expect(JSON.parse(ts.ejecuciones()['0001/ejecucion.json 600'])).toMatchObject({ encargo: 'a1', identidad: 'bea' })
   })
-}, 60_000)
+}, 240_000)
 
 test('si el perfil entra ahora en otra cuenta, ni reintenta ni deshace', async () => {
   const otra = `"sts get-caller-identity") if [ -e "$AWS_FALSO_DIR/otra" ]; then echo '{"Account":"999900001111","Arn":"a","UserId":"x"}'; exit 0; fi;;`
@@ -235,8 +239,7 @@ test('si el perfil entra ahora en otra cuenta, ni reintenta ni deshace', async (
       pulsarTodo(c, teclas)
       await hasta('ahora se entra en 999900001111')
       c.pulsar('v')
-      await Bun.sleep(150)
-      expect(c.ver()).not.toContain('999900001111')
+      await cuando(() => !c.ver().includes('999900001111'))
     }
     expect(c.ordenes()).not.toMatch(/delete|borra/)
     expect(c.ordenes().match(/x rota/g)).toHaveLength(1)
@@ -253,11 +256,13 @@ test('cerrar mientras se borra acaba esa orden, la apunta y no borra más; y una
     const otro = Bun.spawnSync(['./nubeiro', 'limpiar', '1', '--confirmar', '0001'], { cwd: c.casa, env: { HOME: c.casa, PATH: c.casa, AWS_FALSO_DIR: c.casa } })
     expect(otro.stderr.toString()).toContain('EN_MARCHA')
     pulsarTodo(c, 'd 0 0 0 1 Enter')
-    await hasta('borrando…')
+    // «borrando…» sale ya al comprobar la cuenta: se corta con la orden lanzada.
+    await cuando(() => c.ordenes().includes('x borra-clave'))
     c.pulsar('C-c')
     await Bun.sleep(300)
     c.pulsar('@suelta')
-    await Bun.sleep(600)
+    // Al acabar suelta la ejecución.
+    await cuando(() => !readdirSync(join(c.casa, '.local/state/nubeiro/ejecuciones/0001')).some(f => f.startsWith('.en-marcha-')))
     const e = JSON.parse(c.ejecuciones()['0001/ejecucion.json 600'])
     expect([e.estado, e.pasos[1].tramos[0].deshacer[0].hechas]).toEqual(['a medias', 1])
     expect(c.ordenes()).not.toMatch(/x olvida|delete-vpc/)

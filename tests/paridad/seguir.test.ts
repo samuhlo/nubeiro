@@ -49,7 +49,7 @@ test('tras parar, a mano y con un fallo: se corrige, termina y se limpia sin cre
     expect(r.ordenes.filter(l => /delete|terminate/.test(l)).map(l => l.split(' --profile')[0].split(' ').slice(2).join(' ')))
       .toEqual(['terminate-instances --instance-ids i-0004', 'delete-subnet --subnet-id subnet-0003', 'delete-subnet --subnet-id subnet-0002', 'delete-vpc --vpc-id vpc-0001'])
   }
-}, 60_000)
+}, 240_000)
 
 test('al seguir valen una hoja y un sí/no cambiado: lo que se saltó y ahora toca, se hace', async () => {
   const r = await cruzar(['receta', 'cadena', '--si', '--variante', 'v'], [seguir('--hoja', 'hoja.yaml', '--valor', 'extra=sí')], {
@@ -59,7 +59,7 @@ test('al seguir valen una hoja y un sí/no cambiado: lo que se saltó y ahora to
   expect(codigos(r)).toEqual([0, 0])
   expect(estadoDe(r).valores.find((v: { nombre: string }) => v.nombre === 'tipo')).toMatchObject({ dato: { texto: 't3.nano' }, origen: 'tú' })
   expect(estadoDe(r).pasos.map((p: { estado: string }) => p.estado)).toEqual(Array(5).fill('hecho'))
-}, 30_000)
+}, 240_000)
 
 // Una pieza de dos pasos por cada red; falla una vez donde diga «falla».
 const usaPieza = (guarda: string, ver: string) => ({
@@ -83,7 +83,7 @@ test('una pieza y una lista a medias siguen por el elemento que faltaba', async 
   const r = await cruzar(['receta', 'usa', '--si'], [seguir('--ordenes'), limpiar], { archivos: usaPieza('', '{cosa_id}'), programas: fallaEn('pone dos') })
   expect(codigos(r)).toEqual([1, 0, 0])
   expect([cuantas(r, 'create-vpc'), cuantas(r, 'x pone'), cuantas(r, 'delete-vpc')]).toEqual([3, 4, 3])
-}, 30_000)
+}, 240_000)
 
 // Go alpha.9 se cae aquí: escribe en un tramo que leyó sin nada guardado.
 test('solo TypeScript: al seguir una lista de piezas, cada elemento guarda lo suyo una vez', async () => {
@@ -93,7 +93,7 @@ test('solo TypeScript: al seguir una lista de piezas, cada elemento guarda lo su
     expect(cuantas(r, 'create-vpc'), falla).toBe(vpcs)
     expect(cuantas(r, 'aws ver vpc-0001 vpc-0002 vpc-0003 --profile'), falla).toBe(1)
   }
-}, 30_000)
+}, 240_000)
 
 test('una espera cortada se retoma sin repetir la orden', async () => {
   const archivos = receta('espera', `pasos:
@@ -104,7 +104,7 @@ test('una espera cortada se retoma sin repetir la orden', async () => {
   const r = await cruzar(['receta', 'espera', '--si'], [seguir('--ordenes')], { archivos, programas })
   expect(codigos(r)).toEqual([1, 0])
   expect([cuantas(r, 'create-vpc'), cuantas(r, 'aws ver 10')]).toEqual([1, 1])
-}, 30_000)
+}, 240_000)
 
 test('si nubeiro muere a mitad, se sigue desde lo apuntado', async () => {
   // La orden mata a quien la lanza, la primera vez: en la segunda subred.
@@ -113,7 +113,7 @@ test('si nubeiro muere a mitad, se sigue desde lo apuntado', async () => {
   expect(codigos(r).slice(1)).toEqual([0, 0])
   expect([cuantas(r, 'create-vpc'), cuantas(r, 'create-subnet')]).toEqual([1, 2])
   expect(estadoDe(r).estado).toBe('hecha')
-}, 30_000)
+}, 240_000)
 
 test('sigue con la identidad, el contexto y la región con que se lanzó', async () => {
   const identidades = (mas: string) => ({ '.config/nubeiro/perfil.yaml': `alumno: ana\nregion: us-east-1\netiquetas: { Owner: "{alumno}" }\npatrones: { vpc: "v-{alumno}" }\n${mas}` })
@@ -133,7 +133,7 @@ test('sigue con la identidad, el contexto y la región con que se lanzó', async
     expect(orden).toContain(`v-${dueña}`)
     expect(orden).toContain('--region us-west-1')
   }
-}, 60_000)
+}, 240_000)
 
 test('lo que no se puede seguir se dice y no toca la ejecución', async () => {
   const parar = ['receta', 'cadena', '--si', '--hasta', 'vpc']
@@ -154,7 +154,7 @@ test('lo que no se puede seguir se dice y no toca la ejecución', async () => {
   // Una guardada sin valores ni pasos, y con los campos vacíos que Go omite, se sigue igual.
   const r = await cruzar(parar, [{ ...seguir('--hasta', 'subredes'), archivos: { [ruta]: suelta('') } }], { archivos: cadena })
   expect(codigos(r)).toEqual([0, 0])
-}, 90_000)
+}, 240_000)
 
 test('solo TypeScript: en seco no crea', async () => {
   const parar = ['receta', 'cadena', '--si', '--hasta', 'vpc'], antes = estadoDe(await correr('nubeiro-ts', parar, { archivos: cadena }))
@@ -189,7 +189,7 @@ test('solo TypeScript: mientras una ejecución está en marcha, nadie más la to
       expect([cuantas(r, 'create-vpc'), cuantas(r, 'x lenta'), cuantas(r, 'delete-vpc')]).toEqual([1, luego.length, 0])
     }
   }
-}, 30_000)
+}, 240_000)
 
 test('solo TypeScript: de varios a la vez, como mucho uno sigue; los demás lo dicen', async () => {
   for (let vez = 0; vez < 5; vez++) {
@@ -203,7 +203,7 @@ test('solo TypeScript: de varios a la vez, como mucho uno sigue; los demás lo d
     expect(cuantas(r, 'x lenta'), salidas.join('\n')).toBeLessThanOrEqual(1)
     for (const s of salidas) expect(s).toMatch(/EN_MARCHA|hecha/)
   }
-}, 60_000)
+}, 240_000)
 
 test('solo TypeScript: el bloqueo de un nubeiro muerto no estorba y se retira', async () => {
   const mata = aws(`"x lenta") ${apunta}if [ ! -e "$HOME/ya" ]; then : > "$HOME/ya"; kill -9 $PPID; exit 1; fi; ls -A "$HOME/.local/state/nubeiro/ejecuciones/0001" > "$HOME/.local/state/nubeiro/dentro"; exit 0;;`)
@@ -213,7 +213,7 @@ test('solo TypeScript: el bloqueo de un nubeiro muerto no estorba y se retira', 
   const r = await correr('nubeiro-ts', ['receta', 'lenta', '--si'], { archivos: lenta, programas, luego: [{ ...seguir(), archivos: ajeno }] })
   expect(codigos(r)[1], JSON.stringify(r.pasadas)).toBe(0)
   expect(r.estado['dentro 644'].match(/\.en-marcha-/g)).toHaveLength(1)
-}, 30_000)
+}, 240_000)
 
 test('solo TypeScript: no sigue en una cuenta que no es la de la ejecución', async () => {
   const parar = ['receta', 'lenta', '--si', '--hasta', 'a']
@@ -234,4 +234,4 @@ test('solo TypeScript: no sigue en una cuenta que no es la de la ejecución', as
   expect(r.pasadas[0].codigo).toBe(1)
   expect(r.pasadas[0].error).toContain('OTRA_CUENTA')
   expect([cuantas(r, 'sso login'), cuantas(r, 'x lenta')]).toEqual([1, 1])
-}, 30_000)
+}, 240_000)

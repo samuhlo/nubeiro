@@ -25,14 +25,14 @@ for (const tamaño of [[120, 70], [80, 24], [56, 40]] as [number, number][]) {
     const vistas = await recorrer({ tamaño, teclas: 'j j k G g f v p c Enter Enter j v m m r Enter v j j j Enter Escape Left Left / Escape f d a t o s Enter Enter Escape Escape Left' })
     const todo = vistas.join('\n')
     for (const texto of ['007  EXPLORAR · us-east-1', tamaño[0] > 60 ? 'mía · 0003' : 'mía · 00…', ...tamaño[0] > 60 ? ['no se puede mirar', 'con uno se puede'] : []]) expect(todo).toContain(texto)
-  }, 120_000)
+  }, 240_000)
 }
 
 test('otra región, solo las mías y refrescar', async () => {
   const vistas = await recorrer({ teclas: 'R j j Escape R k j Enter m r Enter Enter Left Left m' })
   expect(vistas.join('\n')).toContain('región que se mira')
   expect(vistas.join('\n')).toContain('· solo las mías')
-}, 90_000)
+}, 240_000)
 
 test('etiquetar, borrar tras escribir el nombre, y la consola', async () => {
   const abre = '#!/bin/sh\necho "abre $*" >> "$AWS_FALSO_DIR/ordenes.log"\n'
@@ -41,7 +41,7 @@ test('etiquetar, borrar tras escribir el nombre, y la consola', async () => {
   const vistas = await recorrer({ teclas: 'f m a q u i n a s Enter Enter Enter B w e b Enter' })
   expect(vistas.at(-1)).toContain('borrado «web»')
   await recorrer({ programas: nube(`"ec2 delete-vpc"|"ec2 create-tags") ${apunta}echo "An error occurred (EnUso) when calling the X operation: no" >&2; exit 254;;`), teclas: 'Enter Enter B r o j a Enter t a = Enter' })
-}, 120_000)
+}, 240_000)
 
 test('las acciones de un recurso van con él puesto; y entrar, si su tipo dice cómo', async () => {
   const vistas = await recorrer({ teclas: 'Enter Enter e a j Escape a Enter Left Left Left Left' })
@@ -49,13 +49,13 @@ test('las acciones de un recurso van con él puesto; y entrar, si su tipo dice c
   const ssh = '#!/bin/sh\necho "ssh ${@: -1}" >> "$AWS_FALSO_DIR/ordenes.log" 2>/dev/null; echo "dentro de la máquina"; read -r x; exit ${x:-0}\n'.replace('${@: -1}', '$#')
   await recorrer({ programas: { ...nube(), ssh }, teclas: 'f m a q u i n a s Enter Enter Enter e' })
   await conducir({ vista: 'explorar', conAws: true, tamaño: [120, 70], programas: { ...nube(), ssh }, archivos: { '../../.ssh/labsuser.pem': 'x' }, teclas: 'f m a q u i n a s Enter Enter Enter e a Enter e 3 Enter v e Enter Escape' })
-}, 120_000)
+}, 240_000)
 
 test('sin aws, sin sesión y con un tipo que falla', async () => {
   await recorrer({ conAws: false, programas: {}, teclas: 'Enter j r Escape' })
   await recorrer({ entorno: "AWS_FALSO_FALLA='sts get-caller-identity=ExpiredToken'", teclas: 'r Enter R Enter Escape' })
   await recorrer({ teclas: 'f d a t o s Enter Enter v r Escape' })
-}, 90_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // SOLO TYPESCRIPT
@@ -64,7 +64,7 @@ test('sin aws, sin sesión y con un tipo que falla', async () => {
 test('una acción sobre un recurso de otra región cae en esa región; Go la lanza en la del contexto', async () => {
   const c = abrir('nubeiro-ts', { vista: 'explorar', conAws: true, tamaño: [120, 70], programas: nube(), teclas: '' })
   async function hasta(texto: string) {
-    for (const fin = Date.now() + 8000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
+    for (const fin = Date.now() + 15_000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
   }
   try {
     await hasta('us-east-1 ·')
@@ -72,4 +72,4 @@ test('una acción sobre un recurso de otra región cae en esa región; Go la lan
     await hasta('003  RECETA')
     expect(c.ver()).not.toContain('academy · us-east-1')
   } finally { c.cerrar() }
-}, 20_000)
+}, 240_000)

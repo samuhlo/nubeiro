@@ -37,7 +37,7 @@ test('qué motores hay, cómo están y elegir uno', async () => {
   }
   await iguales(['ia'], { programas: { ...ia, nein: '', pi: '' } })
   for (const args of [['volar'], ['motor'], ['motor', 'a', 'b'], ['motor', 'nadie'], ['motor', 'openai', '--json'], ['motor', ''], ['modelo'], ['esfuerzo'], ['modelo', 'x'], ['salir'], ['entrar'], ['entrar', 'nadie'], ['modelo', 'a', 'b']]) await iguales(['ia', ...args], { programas: ia })
-}, 120_000)
+}, 240_000)
 
 test('modelos y esfuerzos del motor elegido', async () => {
   for (const motor of ['claude', 'openai', 'openai-pi', 'claude-code']) {
@@ -48,7 +48,7 @@ test('modelos y esfuerzos del motor elegido', async () => {
   await iguales(['ia', 'modelo'], { archivos: con('motor: openai'), programas: ia, entorno: { ROTO: '1' } })
   const mudo = propio('  mio: { programa: agente, pregunta: "agente x" }\n')
   for (const args of [['modelo'], ['modelo', 'x'], ['esfuerzo'], ['esfuerzo', 'x']]) await iguales(['ia', ...args], { archivos: { ...con('motor: mio'), ...mudo }, programas: ia })
-}, 120_000)
+}, 240_000)
 
 test('entrar suelta la terminal al programa y mira cómo quedó; salir la cierra', async () => {
   for (const [args, escenario] of [
@@ -56,7 +56,7 @@ test('entrar suelta la terminal al programa y mira cómo quedó; salir la cierra
     [['entrar', 'openai-pi'], {}], [['entrar', 'claude'], { programas: { ...ia, nein: '' } }], [['entrar', 'mio'], { archivos: { ...propio('  mio: { programa: agente, pregunta: "agente x" }\n'), ...con('', 'agente: "agente x"\n') } }],
     [['salir', 'claude-code'], {}], [['salir', 'claude-code'], { entorno: { MAL: '2' } }], [['salir', 'claude'], {}], [['salir'], { archivos: con('motor: openai-pi') }], [['salir', 'claude-code'], { programas: { ...ia, claude: '' } }],
   ] as [string[], Escenario][]) await iguales(['ia', ...args], { programas: ia, ...escenario })
-}, 60_000)
+}, 240_000)
 
 test('preguntar lleva la misma petición, sin herramientas, y dice por qué falla', async () => {
   const respuesta = { respuesta0: '\nusa «nubeiro receta red»\n\n' }
@@ -73,7 +73,7 @@ test('preguntar lleva la misma petición, sin herramientas, y dice por qué fall
     [['hola'], { archivos: { ...respuesta, ...con('motor: claude', 'agente: "agente a \'b c\'"\n') } }], [['hola', '--modelo', 'x'], { archivos: con('', 'agente: agente\n') }], [['hola'], { archivos: con('', 'agente: agente\n') }], [['hola'], { archivos: con('', 'agente: "nadie x"\n') }],
     [['hola'], { archivos: con('', 'agente: "x \'"\n') }], [['hola'], { archivos: con('motor: nadie') }], [['hola'], { archivos: con('motor: openai-pi'), programas: { ...ia, pi: '' } }],
   ] as [string[], Escenario][]) await iguales(['pregunta', ...args], { programas: ia, ...escenario })
-}, 90_000)
+}, 240_000)
 
 test('el arreglo de una ejecución propone y nubeiro mira que valga', async () => {
   const red = receta('red', 'valores: { tipo: { titulo: tipo, tipo: eleccion, de: [a, "b c"], defecto: a }, oculto: { titulo: o, cuando: con }, con: { titulo: con, tipo: si_no, defecto: no } }\npasos:\n  - { id: a, titulo: crea, explica: "por\\n qué", orden: "aws x crea {tipo}", deshace: "no" }\n')
@@ -83,7 +83,7 @@ test('el arreglo de una ejecución propone y nubeiro mira que valga', async () =
   }
   for (const args of [[], ['x'], ['7'], ['1', '2']]) await iguales(['arreglo', ...args], { archivos: con('motor: claude'), programas: ia })
   await iguales(['receta', 'vpc-crear', '--si'], { archivos: con('motor: claude'), programas: ia, luego: [paso('arreglo', '1')] })
-}, 60_000)
+}, 240_000)
 
 test('de un enunciado sale la receta, el reparto y una hoja que vale', async () => {
   const red = receta('red', `valores:
@@ -112,7 +112,7 @@ pasos: [{ id: a, titulo: a, orden: "aws x {vpc_nombre} {vpc_cidr}", deshace: "no
   for (const [args, mas] of [[[]], [['a', 'b']], [['no.txt']], [['-']], [['claves']], [['e.PDF'], { pdftotext: '#!/bin/sh\nexit 1\n' }], [['e.PDF']], [['e.txt', '-o', 'nadie/x']], [['e.txt', '--modelo', 'x', '--nada']]] as [string[], Record<string, string>?][]) {
     await iguales(['enunciado', ...args], { archivos: { ...red, ...con('motor: claude'), 'e.txt': texto, 'e.PDF': 'x', 'claves/x': '', respuesta0: elige('red'), respuesta1: buena }, programas: { ...ia, ...mas } })
   }
-}, 120_000)
+}, 240_000)
 
 test('a la ia no le llega nada de las credenciales', async () => {
   const r = await correr('nubeiro-ts', ['pregunta', 'hola'], { archivos: { ...con('motor: claude'), respuesta0: 'x', '.aws/credentials': '[academy]\naws_secret_access_key=SECRETISIMO\n' }, programas: ia, entorno: { AWS_SECRET_ACCESS_KEY: 'OTROSECRETO' } })

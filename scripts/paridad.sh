@@ -28,4 +28,4 @@ bun install --frozen-lockfile >/dev/null
 bun compile src/nubeiro.ts --outfile "$PARIDAD/nubeiro-ts"
 if (($# == 0)); then set -- tests/paridad; fi
 # MOTIVO -> Los 5 s que da Bun por defecto no llegan en una máquina de CI cargada.
-bun test --timeout 30000 "$@"
+bun test --timeout 60000 "$@"

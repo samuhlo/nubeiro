@@ -96,14 +96,14 @@ test('cada forma de comprobación, sola y contra una ejecución', async () => {
   await cruzar(['receta', 'variada', '--si', '--valor', 'nom=mi red'], [{ args: ['comprobar', '0001', '--ordenes'] }, { args: ['comprobar', '1', '--json'] }], escenario)
   await iguales(['comprobar', 'variada'], { ...escenario, archivos: { ...suyas, '.config/nubeiro/preferencias.yaml': 'ver_ordenes: siempre\n' } })
   await iguales(['comprobar', 'variada'], { ...escenario, entorno: { SIN_RED: '1' } })
-}, 60_000)
+}, 240_000)
 
 test('una receta que calcula se comprueba sin nube', async () => {
   for (const mas of [[], ['--json'], ['--informe'], ['--valor', 'b1_salida=5 TB'], ['--valor', 'clases=standard'], ['--valor', 'b1_region=eu-west-1']]) {
     const r = await iguales(['comprobar', 'coste-s3', '--variante', 'ud2-costes', ...mas], { programas: { aws: '' } })
     expect(Object.keys(r.estado).join()).not.toContain('ejecucion.json')
   }
-}, 30_000)
+}, 240_000)
 
 test('lo que no se puede comprobar se dice', async () => {
   const ruta = '.local/state/nubeiro/ejecuciones/0001/ejecucion.json', suelta = (mas: string) => ({ [ruta]: `{"numero":"0001","receta":"variada","titulo":"t","proveedor":"aws","contexto":"academy","region":"us-east-1","estado":"a medias","inicio":"2026-12-01T10:00:00Z"${mas}}` })
@@ -112,7 +112,7 @@ test('lo que no se puede comprobar se dice', async () => {
     [['variada'], { entorno: { AWS_FALSO_FALLA: 'sts get-caller-identity=ExpiredToken' } }], [['1'], { archivos: { ...suyas, ...suelta('') } }], [['1'], { archivos: suelta('') }],
     [['1'], { archivos: { ...suyas, ...suelta(',"proveedor":"nube"') } }], [['1'], { archivos: { ...suyas, ...suelta(',"contexto":"nadie"') } }], [['1'], { archivos: { ...suyas, ...suelta(',"valores":[{"nombre":"extra","dato":{"texto":"quizá"},"origen":"tú"}]') } }],
   ] as [string[], Escenario?][]) await iguales(['comprobar', ...args], { archivos: suyas, programas, ...mas })
-}, 60_000)
+}, 240_000)
 
 test('en el emulador, comprobar no lanza lo que saldría de este equipo', async () => {
   const contextos = { '.config/nubeiro/contextos.yaml': 'actual: ensayo\ncontextos:\n  ensayo: {proveedor: aws, perfil: academy, clase: emulador, region: us-east-1, real: no}\n' }
@@ -121,7 +121,7 @@ test('en el emulador, comprobar no lanza lo que saldría de este equipo', async 
   const archivos = { ...contextos, ...pieza, ...receta('una', 'programas: [aws, curl]\npasos: []\ncomprobaciones:\n  - { titulo: web, orden: "curl http://x", contiene: a }\n  - { titulo: pieza, usa: fuera }\n  - { titulo: nube, orden: "aws ec2 describe-vpcs" }\n') }
   const r = await iguales(['comprobar', 'una', '--ordenes'], { archivos, programas: local })
   expect(r.ordenes.join('\n')).not.toMatch(/^curl/m)
-}, 30_000)
+}, 240_000)
 
 test('el historial, con encargos, estados y fechas', async () => {
   const una = (n: string, mas: string) => ({ [`.local/state/nubeiro/ejecuciones/${n}/ejecucion.json`]: `{"numero":"${n}","receta":"x","titulo":"la ${n}","contexto":"aula","region":"us-east-1","pasos":[{"id":"a","estado":"hecho"},{"id":"b","estado":"a mano"},{"id":"c","estado":"saltado"}],${mas}}` })
@@ -130,7 +130,7 @@ test('el historial, con encargos, estados y fechas', async () => {
     '.local/state/nubeiro/ejecuciones/0012/ejecucion.json': '{', '.local/state/nubeiro/ejecuciones/nota/x': '',
   }
   for (const args of [[], ['--json'], ['x'], ['--nada']]) for (const datos of [archivos, {}] as Record<string, string>[]) await iguales(['ejecuciones', ...args], { archivos: datos, entorno: { TZ: 'Europe/Madrid' } })
-}, 30_000)
+}, 240_000)
 
 test('solo TypeScript: tras un borrado a medias no se sigue, porque daría por hecho lo borrado', async () => {
   const red = receta('red', `pasos:
@@ -147,4 +147,4 @@ test('solo TypeScript: tras un borrado a medias no se sigue, porque daría por h
   expect(codigos(ts), JSON.stringify(ts.pasadas)).toEqual([1, 1, 1, 0])
   expect(ts.pasadas[2].error).toContain('A_MEDIO_LIMPIAR')
   expect(cuantas(ts, 'x maquina')).toBe(1)
-}, 30_000)
+}, 240_000)

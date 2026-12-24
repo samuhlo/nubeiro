@@ -64,7 +64,7 @@ for (const [titulo, previos, despues] of [
       const hechos = await Promise.all(casos.slice(i, i + 8).map((c, j) => comparar([...previos, ...c, ...despues], { sinAws: titulo === 'hoja' && (i + j) % 7 === 0 })))
       for (const r of hechos) expect(r.codigo, r.error).toBe(0)
     }
-  }, 60_000)
+  }, 240_000)
 }
 
 const rara = (...valores: string[]) => ['receta', 'hoja', 'rara', ...valores.flatMap(v => ['--valor', v])]
@@ -81,7 +81,7 @@ test('un valor recalcula los que salen de él, y uno que no vale dice por qué',
   // El solape solo se mira entre los que se preguntan, y al lanzar se revisan todos.
   await comparar(rara('con=sí', 'otra=10.0.1.0/25'))
   await comparar(['receta', 'rara', '--en-seco', '--valor', 'red=10.9.0.0/16'])
-}, 30_000)
+}, 240_000)
 
 test('una hoja cambia solo lo que dice distinto, y sus fallos llevan la línea', async () => {
   const ida = (await lanzar('go9', ['receta', 'hoja', 'servidor-web'])).salida

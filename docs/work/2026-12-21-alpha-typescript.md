@@ -117,7 +117,7 @@ Siguiente: T38. Con la matriz de este commit en verde, macOS incluido, integrar 
 
 ## Registro
 
-2026-12-24 · T38: la matriz de `afa4a30` dio 3 fallos de 1246 en una máquina más lenta. Eran de las pruebas, que iban por reloj: reproducidos ahogando los núcleos y corregidos en `conducir.ts` y `paridad.sh`. El programa no cambia desde `32a6523`, que es lo probado en AWS.
+2026-12-24 · T38: las matrices de `afa4a30` y `28de176` dieron 3 y 4 fallos de 1246 en máquinas más lentas. Eran de las pruebas, que iban por reloj, y de teclas que Go pierde: reproducidos ahogando los núcleos y corregidos en `tests/paridad`. La batería se reparte en tres trabajos. El programa no cambia desde `32a6523`, que es lo probado en AWS.
 
 2026-12-24 · T37, dictamen: sin diferencias de paridad por resolver (1246 pruebas), sin limpieza pendiente y con los datos de la alpha.9 utilizables en los dos sentidos. Se aceptan, y están en las notas: el ejecutable de unos 110 MB; en macOS, no haber actualizado desde la alpha.9 real; y sin probar en AWS `bucket-compartido`, `web-estatica` e IAM. `yaml` 2.8.2 tiene un aviso moderado (GHSA-48c2-rrv3-qjmp, desbordar la pila con YAML muy anidado): no alcanza, porque antes lee `src/yaml.ts`, que corta a 10.000 niveles; subirla en la siguiente. La protección de `main` pedía un trabajo con su nombre antiguo: cambiado con permiso de Samu.
 

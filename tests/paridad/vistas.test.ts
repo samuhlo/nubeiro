@@ -11,7 +11,7 @@ for (const tamaño of tamaños) {
   test(`acciones sin aws, en ${tamaño.join('x')}`, async () => {
     const vistas = await conducir({ vista: 'piezas', tamaño, archivos: mia, teclas: 'j j Enter G k l j Enter g f p u e r t BSpace Enter End Left Left G Enter Escape / v p c Enter Down l Escape f z z Escape Home Up' })
     for (const v of vistas) expect(v).toContain('011  ACCIONES')
-  }, 40_000)
+  }, 240_000)
 
   test(`listas de recetas, en ${tamaño.join('x')}`, async () => {
     const archivos = {
@@ -21,7 +21,7 @@ for (const tamaño of tamaños) {
     await conducir({ vista: 'recetas', tamaño, archivos, teclas: 'k k j G m m m f l o t BSpace Enter g Escape / z z Escape End d F Tab ? ? BTab G Left' })
     await conducir({ vista: 'comprobar', tamaño, teclas: 'j G m f m p Enter Escape' })
     await conducir({ vista: 'calculadora', tamaño, teclas: 'j m d f x Escape' })
-  }, 180_000)
+  }, 240_000)
 }
 
 for (const tamaño of [[100, 60], [80, 24], [56, 40]] as [number, number][]) {
@@ -59,13 +59,13 @@ test('cuenta real: sin escribir su nombre no se crea nada', async () => {
     archivos: { 'contextos.yaml': 'actual: aula\ncontextos:\n  aula: {proveedor: aws, perfil: academy, region: us-east-1, real: sí}\n' },
   })
   expect(vistas.join('\n')).toContain('no se ha escrito «aula»; no se crea nada')
-}, 180_000)
+}, 240_000)
 
 test('sin sesión se preparan los valores, y crear dice cómo conectarse', async () => {
   const vistas = await conducir({ vista: 'recetas', conAws: true, tamaño: [180, 60], entorno: "AWS_FALSO_FALLA='sts get-caller-identity=ExpiredToken'", teclas: 'j Enter x x' })
   expect(vistas.at(-1)).toContain('conéctate en la vista de contexto')
   await conducir({ vista: 'recetas', conAws: true, tamaño: [100, 40], archivos: { 'contextos.yaml': 'a: [' }, teclas: 'Enter l j' })
-}, 180_000)
+}, 240_000)
 
 test('inicio: el estado y la ficha de cada entrada, con contexto y sin él', async () => {
   for (const conAws of [true, false]) for (const tamaño of [[100, 40], [80, 24], [56, 25]] as [number, number][]) {

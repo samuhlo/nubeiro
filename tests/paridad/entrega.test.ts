@@ -64,7 +64,7 @@ test('instalar, actualizar, volver y desinstalar', async () => {
   publicado.push({ v: '0.1.0' }, { v: '0.0.9' })
   await comparar(['instalar'], { luego: [paso('actualizar'), paso('novedades', '--canal', 'preview'), paso('actualizar', '--canal', 'preview'), paso('instalar', '--version', '0.0.9'), paso('actualizar', '--canal', 'estable')] })
   await comparar(p, { luego: [paso('actualizar', '--canal', 'estable'), paso('actualizar', '--version', '0.1.0-rc.1'), paso('actualizar', '--canal', 'estable')] })
-}, 60_000)
+}, 240_000)
 
 test('lo que no vale se dice y no toca nada', async () => {
   publicado = [{ v: '0.1.0' }, { v: '0.0.9' }]
@@ -75,7 +75,7 @@ test('lo que no vale se dice y no toca nada', async () => {
   await comparar(['instalar'], { archivos: { '.local/share/nubeiro/descarga-vieja/x': '', '.local/share/nubeiro/versiones/0.0.1/nubeiro': '' } })
   for (const entrada of ['nubeiro\n', 'no\n', '']) await comparar(['instalar'], { entrada, luego: [paso('desinstalar', '--todo')] })
   await comparar(['instalar'], { luego: [paso('desinstalar', '--todo', '--confirmar', 'nubeiro')] })
-}, 60_000)
+}, 240_000)
 
 test('una descarga torcida, que no arranca o sin red deja la de antes', async () => {
   publicado = [{ v: '0.1.0' }]
@@ -98,7 +98,7 @@ test('una descarga torcida, que no arranca o sin red deja la de antes', async ()
     expect(r.instalado.join('\n')).toContain('versiones/0.1.0/nubeiro')
   }
   for (const api of ['http://127.0.0.1:1', 'http://example.invalid', 'ftp://x', 'x']) await comparar(['instalar'], { entorno: { NUBEIRO_RELEASES_API: api } })
-}, 90_000)
+}, 240_000)
 
 test('doctor mira el equipo sin crear nada', async () => {
   const reloj = (dice: string) => ({ timedatectl: `#!/bin/sh\necho ${dice}\n` }), aws = (v: string) => ({ aws: `#!/bin/sh\necho "aws-cli/${v} Python/3"\n` })
@@ -114,7 +114,7 @@ test('doctor mira el equipo sin crear nada', async () => {
     expect(r.instalado).toEqual([])
     expect(Object.keys(r.estado).filter(k => k !== '(archivo)')).toEqual([])
   }
-}, 60_000)
+}, 240_000)
 
 test('doctor dice si hay versión nueva y no lo apunta', async () => {
   const instala = ['instalar', '--version', '0.1.0-alpha.1', '--solo-nubeiro'], apuntado = (n: object) => ({ '.local/state/nubeiro/novedad.json': JSON.stringify({ mirado: new Date().toISOString(), instalada: '0.1.0-alpha.1', canal: 'preview', al_dia: false, ...n }) })
@@ -124,7 +124,7 @@ test('doctor dice si hay versión nueva y no lo apunta', async () => {
     expect(Object.keys(r.estado).length).toBe('.local/state/nubeiro/novedad.json' in archivos ? 1 : 0)
   }
   await comparar(instala, { luego: [{ args: ['doctor'], entorno: { ...API, NUBEIRO_RELEASES_API: 'http://127.0.0.1:1' } }] })
-}, 60_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // EL PROGRAMA DE LA NUBE
@@ -175,7 +175,7 @@ test.if(process.platform === 'linux')('instala el programa de la nube si falta, 
     expect(codigos(r)).toEqual([1, 0])
     expect(r.instalado.some(l => /programas\/aws|bin\/aws|descarga-/.test(l))).toBe(false)
   }
-}, 60_000)
+}, 240_000)
 
 test('en una terminal se cuenta paso a paso', async () => {
   const terminal = { terminal: true, entrada: '' }
@@ -188,11 +188,11 @@ test('en una terminal se cuenta paso a paso', async () => {
   await comparar(['instalar'], { ...terminal, programas: { aws: '' } })
   publicado = [{ v: '0.2.0' }]
   await comparar(['instalar'], terminal)
-}, 60_000)
+}, 240_000)
 
 test('la skill es la misma, por la salida o en una carpeta', async () => {
   await iguales(['skill', '--en', 'claves'], { luego: [paso('skill', '--en', 'claves/nubeiro/SKILL.md'), paso('skill')] })
-}, 20_000)
+}, 240_000)
 
 // Los colores del logo y de los pasos, como los deja la terminal al acabar.
 test('el logo y los pasos llevan los mismos colores', async () => {
@@ -213,7 +213,7 @@ test('el logo y los pasos llevan los mismos colores', async () => {
   }))
   expect(pantallas[0]).toContain('\x1b[38;2;255;202;64m')
   expect(pantallas[1]).toBe(pantallas[0])
-}, 20_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // DESDE LA PANTALLA
@@ -240,7 +240,7 @@ for (const tamaño of [[120, 45], [80, 24], [56, 40]] as [number, number][]) {
     await ver({ teclas: 'r Escape', entorno: 'NUBEIRO_RELEASES_API=http://127.0.0.1:1', archivos: puesta('estable') })
     publicado = [{ v: '0.1.0-alpha.1' }]
     await ver({ teclas: 'j', archivos: { ...puesta(), 'preferencias.yaml': 'mirar_versiones: no\n' } })
-  }, 120_000)
+  }, 240_000)
 }
 
 test('tras actualizar desde la pantalla se sigue en la versión nueva', async () => {
@@ -261,7 +261,7 @@ test('tras actualizar desde la pantalla se sigue en la versión nueva', async ()
       await espera(instalado ? 'soy la nueva -vista sistema' : 'anterior VERSION')
     } finally { casa.cerrar() }
   }
-}, 60_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // DONDE GO FALLA

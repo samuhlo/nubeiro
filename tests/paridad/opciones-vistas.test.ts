@@ -15,7 +15,7 @@ for (const tamaño of [[120, 50], [80, 24], [56, 40]] as [number, number][]) {
     const perfil = 'alumno: ana\nregion: us-east-1\netiquetas: { Owner: "{alumno}" }\npatrones: { vpc: "v-{alumno}" }\ndefecto: { tipo: t3.micro, disco: { gib: 8 } }\nidentidades: { bea: { alumno: bea, etiquetas: { Grupo: b } } }\n'
     await recorrer({ tamaño, archivos: { 'perfil.yaml': perfil }, teclas: `Enter j Enter n r d j Enter 2 Enter Enter BSpace BSpace BSpace BSpace Enter x Escape ${bajar(2)} n a Enter = Enter BSpace BSpace b = c Enter r Enter z Enter d j d d G k k k Enter j Enter` })
     await recorrer({ tamaño, archivos: { 'perfil.yaml': perfil }, teclas: 'G g End Home Enter f b e Enter Enter f x Escape Escape Tab' })
-  }, 120_000)
+  }, 240_000)
 }
 
 const programa = (casos: string) => `#!/bin/sh\necho "\${0##*/} $*" >> "$AWS_FALSO_DIR/ordenes.log"\ncase "$*" in\n${casos}\nesac\nexit 9\n`
@@ -29,7 +29,7 @@ for (const tamaño of [[130, 60], [80, 30]] as [number, number][]) {
     const vistas = await recorrer({ tamaño, programas: ia, teclas: `G k k k e s ~Enter Escape e Enter j Enter j e ~Enter j j Enter ~Enter f p r o Enter Enter ~Enter Escape j ~Enter j j Enter k k ~Enter k Enter e s ~Enter G Enter` })
     const todo = vistas.join('\n')
     for (const texto of ['elige antes un motor', 'sesión abierta · pro']) expect(todo).toContain(texto)
-  }, 120_000)
+  }, 240_000)
 }
 
 test('entrar y salir de un motor suelto, y un modelo escrito entero', async () => {
@@ -37,8 +37,8 @@ test('entrar y salir de un motor suelto, y un modelo escrito entero', async () =
   expect(vistas.join('\n')).toContain('claude-code · en uso · sesión abierta')
   await recorrer({ programas: ia, tamaño: [130, 60], archivos: { 'preferencias.yaml': 'ver_ordenes: a petición\nagente: "x y"\nia: { motor: openai-pi }\n' }, teclas: 'G k k Enter e k ~Enter j Enter s' })
   await recorrer({ tamaño: [130, 60], archivos: { 'ia.yaml': 'motores: [' }, teclas: 'G k k k Enter e Enter' })
-}, 120_000)
+}, 240_000)
 
 test('con un perfil roto lo dice y deja salir', async () => {
   await recorrer({ archivos: { 'perfil.yaml': 'region: x\n' }, teclas: 'j Enter Escape' })
-}, 30_000)
+}, 240_000)

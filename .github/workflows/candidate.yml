@@ -85,7 +85,11 @@ jobs:
         run: ./scripts/installer-e2e.sh candidate "$RELEASE_VERSION"
 
   paridad:
-    name: Paridad con la última alpha en Go
+    name: Paridad con la última alpha en Go (${{ matrix.parte }} de 3)
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -99,9 +103,13 @@ jobs:
         with:
           go-version: '1.27'
       - name: La referencia sale del tag; sin ella no hay con qué comparar
+        env:
+          PARTE: ${{ matrix.parte }}
         run: |
           sudo apt-get update && sudo apt-get install -y tmux openssh-client
-          ./scripts/paridad.sh
+          mapfile -t pruebas < <(ls tests/paridad/*.test.ts | awk -v p="$PARTE" 'NR % 3 == p - 1')
+          ((${#pruebas[@]} > 0))
+          ./scripts/paridad.sh "${pruebas[@]}"
 
   distros:
     name: Sistema limpio (${{ matrix.distro }})

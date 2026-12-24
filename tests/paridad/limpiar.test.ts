@@ -27,7 +27,7 @@ test('todas las recetas y piezas de serie se limpian igual', async () => {
   }))
   expect(nombres.length).toBeGreaterThan(110)
   expect(limpias).toBeGreaterThan(20)
-}, 400_000)
+}, 900_000)
 
 const red = receta('red', `programas: [aws, docker]
 valores: { redes: { titulo: redes, tipo: lista, defecto: [a, b] }, nom: { titulo: n, defecto: x } }
@@ -56,7 +56,7 @@ test('borra en orden inverso, en su región, sin lo que ya existía y con sus fi
     expect(r.claves).toEqual({})
     expect(estadoDe(r).estado).toBe('limpiada')
   }
-}, 30_000)
+}, 240_000)
 
 test('si algo falla, para, lo dice y volver a limpiar sigue por ahí', async () => {
   for (const [orden, codigo] of [['ec2 terminate-instances', 'Denied'], ['ec2 delete-subnet', 'DependencyViolation'], ['ec2 delete-tags', 'ExpiredToken'], ['ec2 delete-vpc', 'DependencyViolation'], ['ec2 delete-vpc', '']]) {
@@ -67,7 +67,7 @@ test('si algo falla, para, lo dice y volver a limpiar sigue por ahí', async () 
     expect(borrados(r).length).toBe(7)
     expect(cuantas(r, orden.split(' ')[1])).toBe(orden.includes('subnet') ? 3 : 2)
   }
-}, 60_000)
+}, 240_000)
 
 test('lo que ya no existe cuenta como borrado', async () => {
   const no = (orden: string, codigo: string) => `"${orden}") ${falla(codigo)};;`
@@ -76,7 +76,7 @@ test('lo que ya no existe cuenta como borrado', async () => {
   })
   expect(codigos(r)).toEqual([0, 0])
   expect(estadoDe(r).estado).toBe('limpiada')
-}, 30_000)
+}, 240_000)
 
 test('las preguntas esperan la respuesta, fallan o se agotan', async () => {
   for (const [respuestas, codigo] of [['A\nB', 0], ['A\nMAL', 1], ['A\nB\nC\nD\nE', 1], ['!AccessDenied', 1]] as [string, number][]) {
@@ -84,7 +84,7 @@ test('las preguntas esperan la respuesta, fallan o se agotan', async () => {
     expect(codigos(r), respuestas + JSON.stringify(r.pasadas)).toEqual([0, codigo, 0])
     expect(cuantas(r, 'terminate-instances')).toBe(1)
   }
-}, 30_000)
+}, 240_000)
 
 test('sin escribir el número no se borra nada, y lo que no vale se dice', async () => {
   const ruta = '.local/state/nubeiro/ejecuciones/0001/ejecucion.json'
@@ -101,7 +101,7 @@ test('sin escribir el número no se borra nada, y lo que no vale se dice', async
     if (codigo) expect(borrados(r)).toEqual([])
     else expect(borrados(r)).toHaveLength(6)
   }
-}, 90_000)
+}, 240_000)
 
 test('limpia una ejecución a medias, sin nada creado, de una receta que ya no está o de otro perfil', async () => {
   const una = receta('una', 'pasos:\n  - { id: a, titulo: a, orden: "aws ec2 create-vpc", guarda: { v: Vpc.VpcId }, deshace: "aws ec2 delete-vpc --vpc-id {v}" }\n  - { id: b, titulo: b, orden: "aws x b" }\n')
@@ -113,7 +113,7 @@ test('limpia una ejecución a medias, sin nada creado, de una receta que ya no e
   const contexto = (perfil: string) => ({ '.config/nubeiro/contextos.yaml': `actual: aula\ncontextos:\n  aula: {proveedor: aws, perfil: ${perfil}, region: us-east-1, real: no}\n` })
   const otro = await cruzar(['receta', 'una', '--si'], [{ ...limpiar(), archivos: contexto('nuevo') }], { archivos: { ...una, ...contexto('academy') } })
   expect(otro.ordenes.find(l => l.includes('delete-vpc'))).toContain('--profile academy')
-}, 30_000)
+}, 240_000)
 
 test('un fichero que no se deja borrar deja la ejecución sin limpiar', async () => {
   const cierra = `"ec2 delete-vpc") ${apunta}/bin/chmod 500 "$HOME/claves"; exit 0;;`
@@ -121,14 +121,14 @@ test('un fichero que no se deja borrar deja la ejecución sin limpiar', async ()
   expect(codigos(r)).toEqual([0, 1])
   expect(r.pasadas[1].salida).toContain('borrar ~/claves/x.pem: ')
   expect(estadoDe(r).estado).toBe('hecha')
-}, 30_000)
+}, 240_000)
 
 test('si nubeiro muere a mitad, se sigue borrando desde lo apuntado', async () => {
   const muere = `"ec2 delete-subnet") if [ ! -e "$HOME/ya" ]; then ${apunta}: > "$HOME/ya"; kill -9 $PPID; exit 1; fi;;`
   const r = await cruzar(['receta', 'red', '--si'], [limpiar(), limpiar()], { archivos: red, programas: aws(`${pregunta}\n${muere}`) })
   expect(codigos(r)[2]).toBe(0)
   expect([cuantas(r, 'terminate-instances'), cuantas(r, 'delete-subnet'), cuantas(r, 'delete-vpc')]).toEqual([1, 3, 1])
-}, 30_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // SOLO TYPESCRIPT
@@ -155,7 +155,7 @@ test('solo TypeScript: no da por borrado lo que no encuentra en otra cuenta', as
     expect(codigos(r), JSON.stringify(r.pasadas)).toEqual([0, 1])
     expect(borrados(r)).toEqual([])
   }
-}, 30_000)
+}, 240_000)
 
 test('solo TypeScript: en el emulador limpiar no lanza lo que saldría de este equipo', async () => {
   const contextos = { '.config/nubeiro/contextos.yaml': 'actual: ensayo\ncontextos:\n  ensayo: {proveedor: aws, perfil: academy, clase: emulador, region: us-east-1, real: no}\n' }
@@ -165,4 +165,4 @@ test('solo TypeScript: en el emulador limpiar no lanza lo que saldría de este e
   expect(codigos(r), JSON.stringify(r.pasadas)).toEqual([0, 1])
   expect(r.pasadas[1].salida).toContain('aquí no se lanza «docker»')
   expect(r.ordenes.join('\n')).not.toMatch(/^docker/m)
-}, 30_000)
+}, 240_000)

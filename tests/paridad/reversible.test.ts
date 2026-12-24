@@ -75,4 +75,4 @@ test('de Go a TypeScript, vuelta y otra vez', async () => {
     chmodSync(casa, 0o700)
     rmSync(casa, { recursive: true, force: true })
   }
-}, 90_000)
+}, 240_000)

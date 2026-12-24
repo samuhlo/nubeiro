@@ -26,26 +26,26 @@ test('nueva desde la plantilla, editarla, fijarla y quitarla', async () => {
     await iguales(['receta', ...args], { programas })
   }
   for (const escenario of [{ programas: {} }, { programas, entorno: { SALE: '3' } }] as Escenario[]) await iguales(['receta', 'nueva', 'mia'], { ...escenario, luego: [paso('recetas', '--json')] })
-}, 60_000)
+}, 240_000)
 
 test('editar una de serie hace una copia que gana, y quitarla la devuelve', async () => {
   const variantes = { '.config/nubeiro/aws/variantes/bucket.yaml': 'otra: { describe: la mía }\n' }
   for (const nombre of ['bucket', 'servidor-web', 'coste-s3']) {
     await iguales(['receta', 'editar', nombre], { archivos: variantes, programas, luego: [paso('receta', 'editar', nombre), paso('receta', 'fijar', nombre), paso('receta', nombre, '--en-seco'), paso('receta', 'quitar', nombre), paso('receta', 'comprobar', nombre)] })
   }
-}, 60_000)
+}, 240_000)
 
 test('no se quita una receta con ejecuciones que limpiar', async () => {
   const lanzada = { archivos: { ...receta('mia', 'pasos: [{ id: a, titulo: a, orden: "aws x y", deshace: "aws x z" }]\n'), '.config/nubeiro/aws/variantes/mia.yaml': 'v: { describe: x }\n' }, programas }
   await iguales(['receta', 'mia', '--si'], { ...lanzada, luego: [paso('receta', 'quitar', 'mia'), paso('limpiar', '1', '--si'), paso('receta', 'quitar', 'mia')] })
-}, 30_000)
+}, 240_000)
 
 test('lo que el catálogo no usa también se quita', async () => {
   for (const archivos of [borrador('mia', 'a: ['), { ...borrador('mia', 'a: ['), ...receta('mia', 'pasos: []\n') }, borrador('bucket', simple), receta('mia', 'nada: x\n')] as Record<string, string>[]) {
     for (const orden of ['quitar', 'fijar', 'editar']) for (const nombre of ['mia', 'bucket']) await iguales(['receta', orden, nombre], { archivos, programas, luego: [paso('receta', 'comprobar')] })
   }
   await iguales(['receta', 'fijar', 'mia'], { archivos: { ...borrador('mia', simple), '.config/nubeiro/aws/recetas/mia/notas.txt': 'x' }, programas })
-}, 60_000)
+}, 240_000)
 
 test('dentro de herdr se edita en otra pestaña y se espera', async () => {
   const tab = '{"result":{"root_pane":{"pane_id":"w1:p9"},"tab":{"tab_id":"w1:t9"}}}', entorno = { HERDR_ENV: '1', HERDR_TAB_ID: 'w1:t1' }
@@ -56,7 +56,7 @@ test('dentro de herdr se edita en otra pestaña y se espera', async () => {
   }
   await iguales(['_editar'], { programas })
   await iguales(['_editar', 'x'], { programas, entorno: { SALE: '2' } })
-}, 60_000)
+}, 240_000)
 
 const buena = `Aquí la tienes:
 \`\`\`yaml
@@ -97,7 +97,7 @@ test('con la ia: la misma petición, una sola vuelta para corregir y lo que falt
   const pieza = { '.config/nubeiro/aws/piezas/mia.yaml': 'pieza: mia\ntitulo: mía\nvalores: { a: { tipo: lista, defecto: [x, "010"] }, b: { titulo: b }, c: { tipo: numero, defecto: 007, cuando: d }, d: { tipo: si_no, defecto: no } }\npasos: [{ id: a, orden: aws x y, guarda: { z: Z, y: Y }, guarda_si_existe: { y: Y, w: W } }]\n' }
   const r = await iguales(['receta', 'nueva', 'mi-red', '--desde', 'x'], { archivos: { ...fichero, ...lab, ...pieza, ...receta('bucket', 'pasos: []\n') }, programas }, sinFormato)
   expect(r.ordenes.join('\n')).toContain('# Dónde se va a lanzar')
-}, 120_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // DONDE GO FALLA

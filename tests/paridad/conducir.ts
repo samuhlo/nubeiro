@@ -97,6 +97,10 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
   }
 }
 
+const titulo = (pantalla: string) => pantalla.match(/\/\/ \d{3} .*/)?.[0]
+// Go sigue donde estaba, aunque su lista se haya acabado de rellenar, y TypeScript no.
+const sinCaso = (antes: string, go: string, ts: string) => go !== ts && (go === antes || !go || titulo(go) === titulo(antes) && titulo(ts) !== titulo(go))
+
 // Abren otra vista: la de Go pierde las teclas que llegan mientras la carga.
 const abren = ['Enter', 'Right', 'Left', 'l', 'x', 's', 'b']
 
@@ -116,16 +120,21 @@ type Acabada = (go: ReturnType<typeof abrir>, ts: ReturnType<typeof abrir>) => v
 class GoCaido extends Error {}
 
 // Go alpha.9 a veces se cae al abrir la 004 (calcula el plan dos veces a la vez).
-// Entonces no hay con qué comparar: se repite la escena. Solo por su traza; si se
-// cae TypeScript, la comparación falla.
+// Entonces no hay con qué comparar: se repite la escena. También si no hace caso a una
+// tecla que TypeScript sí atiende (pierde las que llegan mientras carga) o se queda en
+// blanco al volver de otro programa. Una diferencia de verdad se repite las cinco veces,
+// y la última se compara; si es TypeScript quien se cae o no hace caso, falla a la primera.
 export async function conducir(escena: Escena, alAcabar?: Acabada) {
   for (let intento = 1; ; intento++) {
-    try { return await recorrer(escena, alAcabar) }
-    catch (e) { if (!(e instanceof GoCaido) || intento === 5) throw e }
+    try { return await recorrer(escena, alAcabar, intento === 5) }
+    catch (e) {
+      if (!(e instanceof GoCaido) || intento === 5) throw e
+      console.warn(`[otra vez] ${e.message}`)
+    }
   }
 }
 
-async function recorrer(escena: Escena, alAcabar?: Acabada) {
+async function recorrer(escena: Escena, alAcabar: Acabada | undefined, ultima: boolean) {
   const go = abrir('go9', escena), ts = abrir('nubeiro-ts', escena), teclas = escena.teclas.split(' ').filter(Boolean), vistas: string[] = []
   try {
     for (const [i, escrita] of ['', ...teclas].entries()) {
@@ -138,11 +147,11 @@ async function recorrer(escena: Escena, alAcabar?: Acabada) {
       if (tecla) for (const p of [go, ts]) p.pulsar(tecla)
       if (tecla === 'Escape') await Bun.sleep(90)
       if (!tecla || escena.conAws && abren.includes(tecla)) await Bun.sleep(escena.vista === 'inicio' && !tecla ? 3200 : 450)
-      const fin = Date.now() + 15_000
+      const fin = Date.now() + 15_000, perdida = Date.now() + 5000
       let base = '', nueva = '-'
       // Varias lecturas seguidas iguales: que no sea la pantalla de antes. Más si la tecla
       // abre algo, que en una máquina lenta tarda en verse.
-      for (let iguales = 0; iguales < (base !== antes ? 2 : escena.conAws && abren.includes(tecla) ? 25 : 4) && Date.now() < fin;) {
+      for (let iguales = 0; iguales < (base !== antes ? 2 : escena.conAws && abren.includes(tecla) ? 25 : 4) && Date.now() < (sinCaso(antes, base, nueva) ? perdida : fin);) {
         await Bun.sleep(30)
         nueva = ts.ver()
         base = sinGiros(go.ver(), nueva)
@@ -150,8 +159,9 @@ async function recorrer(escena: Escena, alAcabar?: Acabada) {
         iguales = base && base === nueva && !enMarcha ? iguales + 1 : 0
       }
       if (tecla !== escrita) continue
-      if (/goroutine \d|\.go:\d+|concurrent map/.test(base)) throw new GoCaido('la referencia se cayó cinco veces')
+      if (/goroutine \d|\.go:\d+|concurrent map/.test(base)) throw new GoCaido('la referencia se ha caído')
       const cuando = `${escena.vista}, tecla ${i}: ${teclas.slice(0, i).join(' ')}`
+      if (tecla && !ultima && sinCaso(antes, base, nueva)) throw new GoCaido(`la referencia no hizo caso · ${cuando}`)
       expect(nueva, cuando).toBe(base)
       const mirar = () => { const nuestros = ts.colores(); return [sinGirosDeColor(go.colores(), nuestros), nuestros] }
       let [suyos, nuestros] = mirar()

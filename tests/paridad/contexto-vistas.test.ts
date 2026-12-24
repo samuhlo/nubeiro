@@ -33,7 +33,7 @@ for (const tamaño of [[140, 40], [80, 24], [56, 30]] as [number, number][]) {
     })
     expect(vistas.join('\n')).toContain('temporales')
     expect(vistas.join('\n')).toContain('d otra vez para quitar')
-  }, 120_000)
+  }, 240_000)
 }
 
 test('uno nuevo: el nombre, un bloque que no vale, pegar otra vez y conectado', async () => {
@@ -45,29 +45,31 @@ test('uno nuevo: el nombre, un bloque que no vale, pegar otra vez y conectado', 
   expect(todo).toContain('001  CONTEXTO · pr_1 · pegar credenciales')
   expect(todo).toContain('pr_1')
   expect(todo).not.toContain('simulada')
-}, 120_000)
+}, 240_000)
 
 // Si la orden falla, Go solo dice «exit status 1».
 test('iniciar sesión, y lo que no se conecta así', async () => {
   for (const [entorno, ver] of [['', 'v'], ['SSO=1', '~v']]) await conducir({ ...base, tamaño: [120, 40], entorno, teclas: `p Escape ~s ${ver} Enter G s k p Escape Escape` })
-}, 120_000)
+}, 240_000)
 
 test('sin contextos, sin aws y con un archivo roto', async () => {
   const nadie = { aws: '#!/bin/sh\nexit 0\n' }
   await conducir({ vista: 'contexto', conAws: true, programas: nadie, tamaño: [100, 30], teclas: 'j v d ~Enter j n Escape' })
   await conducir({ vista: 'contexto', tamaño: [100, 30], archivos: { 'contextos.yaml': contextos }, teclas: 'j v d s Escape' })
   await conducir({ vista: 'contexto', conAws: true, tamaño: [100, 30], archivos: { 'contextos.yaml': 'a: [' }, teclas: 'j n Escape Tab' })
-}, 120_000)
+}, 240_000)
 
 test('de una línea que no se reconoce no asoma nada', async () => {
   const p = abrir('nubeiro-ts', { ...base, tamaño: [110, 40], teclas: '' })
   try {
-    await Bun.sleep(1500)
-    for (const t of ['n', 'x', 'Enter', '%trozo-de-un-secreto|otra=secreta|', 'aws_secret_access_key=mia']) { p.pulsar(t); await Bun.sleep(400) }
+    for (const [t, sale] of [['', '▸ aula'], ['n', 'nombre del contexto'], ['x', 'x▏'], ['Enter', 'pega y pulsa enter dos veces'], ['%trozo-de-un-secreto|otra=secreta|', '│ ············\n  │ ·'], ['aws_secret_access_key=mia', 'aws_secret_access_key=···']]) {
+      if (t) p.pulsar(t)
+      for (const fin = Date.now() + 10_000; !p.ver().includes(sale) && Date.now() < fin;) await Bun.sleep(30)
+    }
     expect(p.ver()).toContain('pegar credenciales')
     expect(p.ver().match(/│ (.*)/g)).toEqual(['│ ············', '│ ············', '│ aws_secret_access_key=············'])
   } finally { p.cerrar() }
-}, 20_000)
+}, 240_000)
 
 // Go enseña el resultado y atiende sus teclas a la vez. Con la sesión tardando, un fallo a
 // la vista que aún no las atiende se traga lo que se pega después.
@@ -75,7 +77,7 @@ test('un bloque que falla no se enseña hasta que se puede pegar otra vez', asyn
   const lenta = { aws: programas.aws.replace('case "$*" in', 'case "$*" in\n"sts "*) [ ! -e "$AWS_FALSO_DIR/lenta" ] || /bin/sleep 1.5;;\nesac\ncase "$*" in') }
   const ts = abrir('nubeiro-ts', { ...base, programas: lenta, tamaño: [120, 40], teclas: '' })
   const hasta = async (texto: string) => {
-    for (const fin = Date.now() + 8000; Date.now() < fin; await Bun.sleep(25)) if (ts.ver().includes(texto)) return ts.ver()
+    for (const fin = Date.now() + 15_000; Date.now() < fin; await Bun.sleep(25)) if (ts.ver().includes(texto)) return ts.ver()
     throw new Error(`no apareció «${texto}»:\n${ts.ver()}`)
   }
   try {
@@ -95,4 +97,4 @@ test('un bloque que falla no se enseña hasta que se puede pegar otra vez', asyn
     ts.pulsar('aws_access_key_id=y')
     expect(await hasta('aws_access_key_id=')).not.toContain('falta «')
   } finally { ts.cerrar() }
-}, 30_000)
+}, 240_000)

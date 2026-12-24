@@ -41,4 +41,4 @@ for (const caso of casos) test(caso.slice(1).join(' '), async () => {
   if (r.pasadas[0].codigo) aMedias.push(`${caso.slice(1).join(' ')}: ${r.pasadas[0].salida.split('\n').find(l => l.startsWith('[ERR]')) ?? r.pasadas[0].error}`)
   expect(r.pasadas[0]).toMatchObject({ codigo: 0, error: '' })
   expect(estadoDe(r).estado, r.pasadas[2].salida + r.pasadas[2].error).toBe('limpiada')
-}, 60_000)
+}, 240_000)

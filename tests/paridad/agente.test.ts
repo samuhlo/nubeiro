@@ -57,7 +57,7 @@ test('una práctica entera desde fuera, con un fallo a mitad', async () => {
   expect(codigos(r)[9]).toBe(1)
   expect(lineas(11).at(-1)).toMatchObject({ tipo: 'fin', estado: 'hecha' })
   for (const e of lineas(r.pasadas.length - 2)) expect(e.estado).toBe('limpiada')
-}, 60_000)
+}, 240_000)
 
 // Con --json, el arreglo de un fallo va en la línea de fin: un agente lo lee de ahí.
 test('el arreglo de un fallo sale en la línea de fin', async () => {
@@ -65,7 +65,7 @@ test('el arreglo de un fallo sale en la línea de fin', async () => {
   const r = await iguales(['receta', 'red', '--si', '--json'], { archivos: red, programas: falla, luego: [paso('seguir', '1', '--valor', 'tipo=t3.micro', '--json')] })
   expect(JSON.parse(r.pasadas[0].salida.trim().split('\n').at(-1)!).arreglo).toEqual({ cambia: 'tipo', dice: 'este lab no deja usar ese tipo', sigue: 'nubeiro seguir 0001 --valor tipo=…' })
   expect(codigos(r)).toEqual([1, 0])
-}, 20_000)
+}, 240_000)
 
 test('en la salida de errores solo van errores, y con --json no sale nada más', async () => {
   for (const args of [['recetas', '--json'], ['piezas', '--json'], ['receta', 'vpc-crear', '--si', '--json'], ['ejecuciones', '--json'], ['opciones', '--json']]) {
@@ -73,4 +73,4 @@ test('en la salida de errores solo van errores, y con --json no sale nada más',
     expect(error).toBe('')
     for (const l of salida.trim().split('\n').filter(Boolean)) expect(() => JSON.parse(l)).not.toThrow()
   }
-}, 20_000)
+}, 240_000)

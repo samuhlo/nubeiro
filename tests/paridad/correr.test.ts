@@ -69,7 +69,7 @@ test('lo que guarda un paso llega a los siguientes, y se apunta cómo se borra',
   expect(guardados.subred_ids).toEqual(['subnet-0002', 'subnet-0003'])
   expect(pasos[1].tramos[1].deshacer[0].preguntas['1'].cada).toBe(65e9)
   expect(pasos[3].region).toBe('us-west-2')
-}, 30_000)
+}, 240_000)
 
 test('Go sigue y limpia lo que TypeScript deja a medias', async () => {
   const luego = [{ args: ['seguir', '1'], bin: 'go9' }, { args: ['limpiar', '1', '--confirmar', '0001'], bin: 'go9' }]
@@ -83,7 +83,7 @@ test('Go sigue y limpia lo que TypeScript deja a medias', async () => {
     expect(estadoDe(r).estado).toBe('limpiada')
     expect(r.ordenes.filter(l => l.includes('create-vpc'))).toHaveLength(1)
   }
-}, 30_000)
+}, 240_000)
 
 test('una pieza recibe su con, sus etiquetas y renombra lo que guarda', async () => {
   const archivos = {
@@ -123,7 +123,7 @@ pasos:
     await iguales(['receta', 'usa', '--si', forma], { archivos, programas: conError('ec2 create-subnet', 'Nadie') })
     await iguales(['receta', 'usa', '--si', forma, '--valor', 'a_cidr=10.0.0.0/8', '--valor', 'redes=solo'], { archivos })
   }
-}, 30_000)
+}, 240_000)
 
 test('las esperas preguntan hasta la respuesta, fallan o se agotan', async () => {
   const espera = (mas: string) => receta('espera', `valores: { fin: { titulo: fin, defecto: LISTO }, corta: { titulo: corta, defecto: s } }
@@ -144,7 +144,7 @@ pasos:
       expect(hecha.pasadas[0].codigo, respuestas.join()).toBe(codigo)
     }
   }
-}, 30_000)
+}, 240_000)
 
 test('un dato secreto va a su fichero y no sale en ningún otro sitio', async () => {
   const archivos = receta('clave', `programas: [aws, docker]
@@ -166,7 +166,7 @@ pasos:
   const chiva = await iguales(['receta', 'clave', '--si', '--ordenes'], { archivos, programas: { ...programas, docker: '#!/bin/sh\nread -r x\necho "mal: $x" >&2\nexit 1\n' } })
   expect(chiva.pasadas[0].codigo).toBe(1)
   expect(JSON.stringify([chiva.pasadas, chiva.estado])).not.toContain('no-es-una')
-}, 30_000)
+}, 240_000)
 
 test('un paso a mano para, y otros fallos dicen por qué', async () => {
   const paso = (p: string, mas = '') => receta('uno', `${mas}pasos:\n  - { id: vpc, titulo: vpc, orden: "aws ec2 create-vpc", guarda: { vpc_id: Vpc.VpcId }, deshace: "aws ec2 delete-vpc --vpc-id {vpc_id}" }\n  - { id: x, titulo: equis, ${p} }\n  - { id: fin, titulo: fin, orden: "aws fin", deshace: "no" }\n`)
@@ -186,7 +186,7 @@ test('un paso a mano para, y otros fallos dicen por qué', async () => {
   await iguales(['receta', 'uno', '--si'], { archivos: paso('orden: "docker x"', 'programas: [aws, docker]\n'), programas: { docker: '#!/bin/sh\nexit 3\n' } })
   await iguales(['receta', 'uno', '--si'], { archivos: paso('orden: "docker x"', 'programas: [aws, docker]\n'), programas: { docker: '#!/bin/sh\necho; echo " se cayó " >&2; echo dos >&2; exit 1\n' } })
   await iguales(['receta', 'uno', '--si'], { archivos: { ...paso('orden: aws x', 'valores: { c: { titulo: c, tipo: carpeta, crea: sí, defecto: "~/f/x" } }\n'), f: 'fichero' } })
-}, 60_000)
+}, 240_000)
 
 test('si no se puede apuntar lo hecho, para y no lo cuenta como un fallo del paso', async () => {
   const archivos = receta('una', 'pasos:\n  - { id: a, titulo: uno, orden: "aws x cierra", deshace: "no" }\n  - { id: b, titulo: dos, orden: "aws ec2 create-vpc", deshace: "no" }\n')
@@ -198,7 +198,7 @@ test('si no se puede apuntar lo hecho, para y no lo cuenta como un fallo del pas
   expect(nueva).toEqual(base)
   expect(base.salida).toContain('EJECUCION_FALLA')
   expect(base.ordenes.join()).not.toContain('create-vpc')
-}, 30_000)
+}, 240_000)
 
 test('cada ejecución lleva su número, su contexto y quién la lanzó', async () => {
   const vacia = { '.local/state/nubeiro/ejecuciones/0041/x': '', '.local/state/nubeiro/ejecuciones/nota/x': '', '.local/state/nubeiro/ejecuciones/0099': 'no es una carpeta' }
@@ -212,7 +212,7 @@ test('cada ejecución lleva su número, su contexto y quién la lanzó', async (
   const escrita = await iguales(['receta', 'vpc-crear'], { entrada: 'mi red\n\ns\n' })
   expect(escrita.pasadas[0].codigo, escrita.pasadas[0].salida).toBe(0)
   await iguales(['receta', 'vpc-crear', '--si'], { archivos: { '.config/nubeiro/preferencias.yaml': 'ver_ordenes: siempre\n' } })
-}, 30_000)
+}, 240_000)
 
 test('si la sesión caduca a mitad, sin terminal dice cómo seguir', async () => {
   for (const forma of ['--ordenes', '--json']) {
@@ -227,7 +227,7 @@ test('si la sesión caduca a mitad, sin terminal dice cómo seguir', async () =>
   const sso = await iguales(['receta', 'vpc-crear', '--si'], { programas })
   expect(sso.pasadas[0].codigo, JSON.stringify(sso.pasadas)).toBe(0)
   expect(sso.ordenes.filter(l => l.includes('create-vpc'))).toHaveLength(2)
-}, 30_000)
+}, 240_000)
 
 // En una terminal, la sesión que caduca a mitad se arregla pegando otra.
 async function pegarAMitad(bin: string) {
@@ -235,7 +235,7 @@ async function pegarAMitad(bin: string) {
   const tmux = (...args: string[]) => Bun.spawnSync(['tmux', '-S', join(casa, 's'), '-f', '/dev/null', ...args], { cwd: casa, env: { HOME: casa, PATH: process.env.PATH, LANG: 'en_US.UTF-8', SHELL: '/bin/sh' } }).stdout.toString()
   const ver = () => tmux('capture-pane', '-p').split('\n').map(l => l.trimEnd()).filter(Boolean).join('\n').replaceAll(casa, 'CASA')
   async function hasta(texto: string) {
-    for (const fin = Date.now() + 8000; !ver().includes(texto);) {
+    for (const fin = Date.now() + 15_000; !ver().includes(texto);) {
       if (Date.now() > fin) throw new Error(`${bin}: no sale «${texto}»\n${ver()}`)
       await Bun.sleep(40)
     }
@@ -262,7 +262,7 @@ test('si la sesión caduca a mitad, en una terminal se pega otra y sigue sola', 
   expect(nueva).toEqual(base)
   expect(base.ordenes.filter(l => l.includes('create-vpc'))).toHaveLength(2)
   expect(nueva.pantalla).not.toContain('falsa')
-}, 30_000)
+}, 240_000)
 
 test('en el emulador no sale nada hacia fuera', async () => {
   const contextos = { '.config/nubeiro/contextos.yaml': 'actual: ensayo\ncontextos:\n  ensayo: {proveedor: aws, perfil: academy, clase: emulador, region: us-east-1, real: no}\n' }
@@ -282,4 +282,4 @@ test('en el emulador no sale nada hacia fuera', async () => {
     expect(r.pasadas[0].codigo, r.pasadas[0].salida).toBe(1)
     expect([...r.ordenes, ...r.consultas].join('\n')).not.toContain('fuera.invalid')
   }
-}, 30_000)
+}, 240_000)

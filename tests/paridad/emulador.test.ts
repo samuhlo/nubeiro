@@ -112,7 +112,7 @@ for (const bin of ['go9', 'nubeiro-ts']) test(`${bin}: vista 001 arranca, muestr
   } finally {
     try { tmux('kill-server') } finally { rmSync(casa, { recursive: true, force: true }) }
   }
-}, 15_000)
+}, 240_000)
 
 function simular(bin: string, accion: string, caso: string, ver = true, reconstruir = false, contenido = '', negado = '') {
   const casa = mkdtempSync(join(tmpdir(), 'remoto-'))
@@ -184,7 +184,7 @@ test('al agotar la espera se para el contenedor nuevo y se retira el túnel', ()
   expect(base.error).toContain('no contestó en 30 s: no inicia; se ha parado')
   expect(base.quedan).toEqual(['ajeno'])
   expect(simular('nubeiro-ts', 'arrancar', 'agotado')).toEqual(base)
-}, 90_000)
+}, 240_000)
 
 for (const caso of ['enlace', 'cambiado', 'ilegible']) test(`arrancar no pisa otro perfil ni sigue enlaces: ${caso}`, () => {
   const r = simular('nubeiro-ts', 'arrancar', caso)
@@ -253,7 +253,7 @@ test('la siembra y la espera propias se usan, y un rechazo se dice en castellano
   const agotado = simular('go9', 'arrancar', 'agotado', true, false, propia)
   expect(agotado.error).toContain('no contestó en 1 s')
   expect(simular('nubeiro-ts', 'arrancar', 'agotado', true, false, propia).error).toBe(agotado.error)
-}, 20_000)
+}, 240_000)
 
 for (const [caso, contenido] of Object.entries({
   puerto: serie.replace('puerto: 9297', 'puerto: 9432').replace('us-east-1', 'eu-west-1'),

@@ -28,21 +28,21 @@ test('entra por su nombre o su id, por otra y con lo que se le diga', async () =
   for (const SALIDA of ['3', '255']) for (const args of [['web'], ['web', '--', 'ls']]) await iguales(['entrar', ...args], { ...base, entorno: { SALIDA } })
   await iguales(['entrar', 'web'], { ...base, programas: { ...nube(), ssh: '' } })
   await iguales(['entrar', 'web'], { ...base, archivos: { ...base.archivos, '.config/nubeiro/preferencias.yaml': 'ver_ordenes: siempre\n' } })
-}, 90_000)
+}, 240_000)
 
 test('un guion tuyo o el de una pieza corre dentro como root', async () => {
   const archivos = { ...base.archivos, 'g.sh': 'echo {hola} ${HOME}\n' }
   for (const args of [['--guion', 'g.sh'], ['--guion', 'g.sh', '--ordenes'], ['--guion', 'g.sh', '--en-seco'], ['--guion', 'no.sh'], ['--pieza', 'disco-montar', '--en-seco'], ['--pieza', 'disco-montar', '--valor', 'nadie=1'], ['--pieza', 'disco-montar', '--valor', 'x'],
     ['--pieza', 'maquina-carga', '--ordenes'], ['--pieza', 'vpc-crear'], ['--pieza', 'nadie'], ['--guion', 'g.sh', '--pieza', 'x'], ['--guion', 'g.sh', '--', 'ls']]) await iguales(['entrar', 'web', ...args], { ...base, archivos, entorno: { LEE: '1' } })
   for (const SALIDA of ['2', '255']) await iguales(['entrar', 'web', '--guion', 'g.sh'], { ...base, archivos, entorno: { SALIDA } })
-}, 60_000)
+}, 240_000)
 
 test('copia ficheros y carpetas, a la máquina y desde ella', async () => {
   for (const args of [['web', 'index.html', ':/var/www/'], ['web', 'web', 'index.html', ':', '--ordenes'], ['web', ':/etc/a b', 'web'], ['privada', 'index.html', ':x', '--por', 'web', '--en-seco'], ['web', 'a', 'b'], ['web', ':a'], ['web'], [], ['nadie', 'a', ':b'], ['web', 'a', ':b', '--nada']]) {
     await iguales(['copiar', ...args], base)
   }
   for (const SALIDA of ['1', '255']) await iguales(['copiar', 'web', 'a', ':b'], { ...base, entorno: { SALIDA } })
-}, 60_000)
+}, 240_000)
 
 test('la clave que no es la de esta cuenta no se usa, y se elige la que sí', async () => {
   const [una, otra] = [0, 1].map(() => generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey), puntos = (h: string) => h.match(/../g)!.join(':')
@@ -53,7 +53,7 @@ test('la clave que no es la de esta cuenta no se usa, y se elige la que sí', as
     const archivos = { '.ssh/labsuser.pem': ssh, ...descargas ? { 'Descargas/labsuser.pem': descargas } : {} } as Record<string, string>
     await iguales(['entrar', 'web', '--en-seco'], { archivos, programas: { ...nube(huella), ssh: programa } })
   }
-}, 60_000)
+}, 240_000)
 
 test('en el emulador no se entra ni se copia', async () => {
   const contextos = { '.config/nubeiro/contextos.yaml': 'actual: ensayo\ncontextos:\n  ensayo: {proveedor: aws, perfil: academy, clase: emulador, region: us-east-1, real: no}\n' }
@@ -63,4 +63,4 @@ test('en el emulador no se entra ni se copia', async () => {
     expect(codigos(r)).toEqual([1])
     expect(r.ordenes.join('\n')).not.toMatch(/^(ssh|scp)/m)
   }
-}, 30_000)
+}, 240_000)

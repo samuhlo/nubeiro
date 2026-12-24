@@ -13,7 +13,7 @@ test('los simulacros de serie: enunciado, corrección y solución', async () => 
   }
   for (const args of [[], ['nadie'], ['a', 'b'], ['red-con-bastion', '--corregir', '--solucion'], ['red-con-bastion', '--nada'], ['red-con-bastion', '--corregir', '--contexto', 'nadie']]) await iguales(['simulacro', ...args])
   await iguales(['simulacros', 'x'])
-}, 90_000)
+}, 240_000)
 
 test('uno propio, con su variante y valores que hay que citar', async () => {
   const archivos = {
@@ -22,7 +22,7 @@ test('uno propio, con su variante y valores que hay que citar', async () => {
     '.config/nubeiro/aws/simulacros/roto.yaml': 'simulacro: roto\ntitulo: roto\nreceta: nadie\nenunciado: x\n',
   }
   for (const args of [['simulacros'], ['simulacro', 'mio'], ['simulacro', 'mio', '--corregir', '--ordenes'], ['simulacro', 'mio', '--solucion'], ['simulacro', 'roto', '--corregir'], ['simulacro', 'roto', '--solucion']]) await iguales(args, { archivos })
-}, 30_000)
+}, 240_000)
 
 test('por qué no se llega a una máquina o a un balanceador', async () => {
   const programas = aws(`"ec2 describe-instances") ${apunta}echo '{"Reservations":[{"Instances":[{"InstanceId":"i-1","State":{"Name":"running"},"SubnetId":"subnet-1","VpcId":"vpc-1","PublicIpAddress":"1.2.3.4","SecurityGroups":[{"GroupId":"sg-1"}],"Tags":[{"Key":"Name","Value":"web"}]},{"InstanceId":"i-2","Tags":[{"Key":"Name","Value":"dos"}]},{"InstanceId":"i-3","Tags":[{"Key":"Name","Value":"dos"}]}]}]}'; exit 0;;
@@ -32,4 +32,4 @@ test('por qué no se llega a una máquina o a un balanceador', async () => {
   }
   const roto = (llega: string) => ({ '.config/nubeiro/aws/recursos/maquina.yaml': `recurso: maquina\ntitulo: máquina\nlista: { orden: "aws ec2 describe-instances", elementos: "Reservations[].Instances[]", id: InstanceId }\nllega: ${llega}\n` })
   for (const p of ['nadie', 'vpc-crear']) await iguales(['llega', 'i-1'], { programas, archivos: roto(p) })
-}, 60_000)
+}, 240_000)

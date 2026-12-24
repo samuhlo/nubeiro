@@ -22,7 +22,7 @@ test('los cálculos de serie dan las mismas cifras, y no dejan ejecución', asyn
   const r = await uno(['coste', 's3', '--variante', 'ud2-costes', '--si'])
   expect(r.salida).toContain('  total                            1.039,36 $        985,60 $\n')
   expect((await uno(['receta', 'coste-s3', '--si'])).error).toContain('ahora es «nubeiro coste s3»')
-}, 60_000)
+}, 240_000)
 
 test('calcula sin contextos, con aws ausente, preguntando y con un encargo abierto', async () => {
   await iguales(['coste', 's3', '--si'], { programas: { aws: '' } })
@@ -30,7 +30,7 @@ test('calcula sin contextos, con aws ausente, preguntando y con un encargo abier
   const r = await uno(['coste', 's3'], { entrada: 'mi bucket\n\n2 TB\n\nmal\n200 GB\nsí\n' })
   expect(r.salida).toContain('mi bucket · us-east-1')
   await iguales(['coste', 's3', '--si', '--informe'], { archivos: { '.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1","creado":"2026-12-01T10:00:00Z"}', '.local/state/nubeiro/encargos/.abierto': 'a1\n' } })
-}, 30_000)
+}, 240_000)
 
 const tarifa = (conceptos: string, mas = '') => ({ '.config/nubeiro/aws/tarifas/mia.yaml': `# de prueba
 tarifa: mia
@@ -62,7 +62,7 @@ test('tramos, franquicias, mitades y errores de una tarifa propia', async () => 
   for (const [de, concepto] of [[tarifa(conceptos), 'corto'], [{}, 'fijo']] as const) for (const forma of ['--ordenes', '--json']) {
     expect((await uno(['coste', 'gasto', '--si', forma], { archivos: { ...de, ...cuenta(linea(concepto, '11 GB')) } })).codigo).toBe(1)
   }
-}, 60_000)
+}, 240_000)
 
 test('una receta que crea y además calcula guarda la tabla en su ejecución', async () => {
   const mixta = receta('mixta', `valores: { a: { titulo: a, defecto: b } }
@@ -74,7 +74,7 @@ pasos:
     const r = await iguales(['receta', 'mixta', '--si', ...mas], { archivos: { ...tarifa('  p.x: { precio: 0.33 }\n  p.y: { precio: 1e-7 }\n'), ...mixta } })
     expect(r.estado['ejecuciones/0001/ejecucion.json 600']).toContain('"Coste": 0.99')
   }
-}, 30_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // ACTUALIZAR
@@ -111,7 +111,7 @@ test('actualizar una tarifa enseña qué cambia y escribe la misma copia propia'
     const r = await iguales(['tarifa', 'actualizar', 'mia', ...args], { archivos, programas, entrada, ...propia })
     expect(codigos(r), JSON.stringify(r.pasadas)).toEqual([0, 0, 0, 0])
   }
-}, 60_000)
+}, 240_000)
 
 test('lo que no se puede leer de la nube se dice y se queda como está', async () => {
   const mas = (texto: string) => ({ archivos: tarifa(conceptos, texto) })
@@ -123,14 +123,14 @@ test('lo que no se puede leer de la nube se dice y se queda como está', async (
   await iguales(['tarifa', 'actualizar', 's3', '--si'], { programas: roto })
   for (const args of [[], ['otra'], ['actualizar'], ['actualizar', 'nadie'], ['actualizar', 'mia', 'x'], ['actualizar', 'mia', '--nada'], ['actualizar', 'mia', '--contexto', 'nadie'], ['actualizar', 'mia']]) await iguales(['tarifa', ...args], mas(''))
   await iguales(['tarifa', 'actualizar', 'mia'], { ...mas(actualiza), entorno: { AWS_FALSO_FALLA: 'sts get-caller-identity=ExpiredToken' } })
-}, 60_000)
+}, 240_000)
 
 test('la tarifa de serie actualizada queda igual que con Go', async () => {
   const uno = `"pricing get-products") echo '{"PriceList":[${producto(['0', 'Inf', '0.5'])}]}'; exit 0;;`
   const r = await iguales(['tarifa', 'actualizar', 's3', '--si'], { programas: aws(uno), luego: [{ args: ['coste', 's3', '--si', '--ordenes'] }] })
   expect(codigos(r)).toEqual([0, 0])
   expect(Object.keys(r.config)).toContain('aws/tarifas/s3.yaml 644')
-}, 30_000)
+}, 240_000)
 
 for (const tamaño of [[100, 45], [80, 24]] as [number, number][]) {
   test(`el resultado en pantalla, con sus cuentas, su tarifa y su informe, en ${tamaño.join('x')}`, async () => {
@@ -138,7 +138,7 @@ for (const tamaño of [[100, 45], [80, 24]] as [number, number][]) {
     const vistas = await conducir({ vista: 'calculadora', conAws: true, tamaño, entorno: 'PAGER=visor', programas: { visor }, teclas: 'Enter Enter j Enter x v ? v r r m t a Enter j Escape' })
     expect(vistas.join('\n')).toContain('006  CALCULADO · coste de s3 · al mes · tarifas del 2026-12-04')
     expect(vistas.join('\n')).toContain('visor s3.yaml')
-  }, 90_000)
+  }, 240_000)
 }
 
 test('ctrl+c en un programa al que se cede la terminal no cierra nubeiro; ya de vuelta, sí', async () => {
@@ -148,7 +148,7 @@ test('ctrl+c en un programa al que se cede la terminal no cierra nubeiro; ya de 
   })
   expect(vistas.join('\n')).toContain('corte')
   expect(vistas.at(-1)).toContain('006  CALCULADO')
-}, 60_000)
+}, 240_000)
 
 test('en pantalla se actualiza la tarifa y se calcula con lo guardado; y lo que falla se dice', async () => {
   const pone = (casos: string) => ({ aws: aws(casos.replaceAll('$HOME', '$AWS_FALSO_DIR')).aws, bash: `#!/bin/sh\nexec ${Bun.which('bash')} "$@"\n` })
@@ -159,4 +159,4 @@ test('en pantalla se actualiza la tarifa y se calcula con lo guardado; y lo que 
   const mal = { 'aws/recetas/gasto/receta.yaml': 'receta: gasto\ntitulo: gasto\norigen: MP1 · x\nvalores: { a: { titulo: a, defecto: b } }\npasos: [{ id: a, titulo: gasto, calcula: { tarifa: nadie, escenarios: "", lineas: [] } }]\n' }
   await conducir({ vista: 'calculadora', conAws: true, tamaño: [120, 50], archivos: mal, teclas: 'j Enter x v r t Escape' })
   await conducir({ vista: 'calculadora', tamaño: [120, 50], teclas: 'Enter x v Escape' })
-}, 90_000)
+}, 240_000)

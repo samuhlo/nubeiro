@@ -130,7 +130,7 @@ En GitHub, `check.yml` llama a `candidate.yml` en cada push a `main`, en cada PR
 | Construir y probar | Ubuntu 24.04 y macOS 15 arm64 | `check.sh`, y cada una construye una sola vez los bytes de su plataforma. |
 | Juntar | Ubuntu 24.04 | Une los dos y comprueba sus sumas. Sin las dos plataformas no hay candidata, y sin candidata no se publica. |
 | Instalar | Ubuntu 24.04 y macOS 15 arm64 | La instalación de punta a punta con esos mismos bytes. |
-| Paridad | Ubuntu 24.04 | `paridad.sh` entero. |
+| Paridad | Ubuntu 24.04 | `paridad.sh` entero, repartido en tres trabajos: seguido pasa de 50 minutos en una máquina lenta. |
 | Sistema limpio | contenedores de Arch y Ubuntu 24.04 | El mismo binario de Linux, con un usuario sin privilegios. |
 | Catálogo | contenedor de Arch | El catálogo contra el AWS CLI que instala Arch. |
 

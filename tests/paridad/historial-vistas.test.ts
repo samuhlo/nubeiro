@@ -46,13 +46,13 @@ for (const tamaño of [[120, 50], [80, 24], [56, 40]] as [number, number][]) {
     const vistas = await recorrer({ tamaño, entorno: 'TZ=Europe/Madrid PAGER=visor', programas: { ...responde(), visor }, teclas: 'j j j k G g L Enter v v o a Enter Escape s j Enter Escape e z o a Enter j Enter v Left G Enter v V Left' })
     const todo = vistas.join('\n')
     for (const texto of ['010  EJECUCIONES', 'cambiaste', '010  EJECUCIÓN 0002', '006  HECHO', 'visor ordenes.sh', 'ya está limpiada']) expect(todo).toContain(texto)
-  }, 120_000)
+  }, 240_000)
 
   test(`comprobar una ejecución y una receta, en ${tamaño.join('x')}`, async () => {
     const vistas = await recorrer({ tamaño, teclas: 'j b v j j V G v m r Enter Left j b Escape' })
     expect(vistas.join('\n')).toContain('009  COMPROBAR · receta red · ejecución 0003')
     await recorrer({ vista: 'comprobar', tamaño, teclas: 'G k k Enter j x v j v m r Left Left' })
-  }, 120_000)
+  }, 240_000)
 }
 
 test('limpiar desde la lista: sin el número no borra; con él, borra eso y nada más', async () => {
@@ -61,14 +61,14 @@ test('limpiar desde la lista: sin el número no borra; con él, borra eso y nada
   expect(vistas.join('\n')).toContain('se borra, en este orden')
   await recorrer({ teclas: 'G L q Escape Enter L Escape' })
   await recorrer({ teclas: 'j L 0 0 0 3 Enter q', programas: responde('"ec2 delete-subnet") echo "An error occurred (EnUso) when calling the X operation: no" >&2; exit 254;;') })
-}, 120_000)
+}, 240_000)
 
 test('seguir desde la lista y desde el detalle', async () => {
   const vistas = await recorrer({ teclas: 'j j s Left' })
   expect(vistas.join('\n')).toContain('006  HECHO · 5 de 5')
   await recorrer({ teclas: 'j j Enter s Left' })
   await recorrer({ teclas: 'j s x v Left' })
-}, 90_000)
+}, 240_000)
 
 test('con un encargo abierto, solo las suyas; sin historial, sin aws y con lo que no se puede', async () => {
   const encargo = { '../../.local/state/nubeiro/encargos/a1.json': '{"nombre":"a1","creado":"2026-12-01T10:00:00Z"}', '../../.local/state/nubeiro/encargos/.abierto': 'a1\n' }
@@ -77,7 +77,7 @@ test('con un encargo abierto, solo las suyas; sin historial, sin aws y con lo qu
   await conducir({ vista: 'ejecuciones', conAws: true, tamaño: [100, 30], teclas: 'j Enter s L b o e Escape' })
   await recorrer({ conAws: false, programas: {}, teclas: 'Enter j L b' })
   await recorrer({ archivos: { 'aws/recetas/red/receta.yaml': 'receta: red\ntitulo: r\nvalores: { tipo: { tipo: cidr } }\npasos: []\n' }, teclas: 'j Enter s L b' })
-}, 120_000)
+}, 240_000)
 
 // -----------------------------------------------------------------------------
 // SOLO TYPESCRIPT
@@ -86,7 +86,7 @@ test('con un encargo abierto, solo las suyas; sin historial, sin aws y con lo qu
 async function conTS(escena: Partial<Escena>, hacer: (c: ReturnType<typeof abrir>, hasta: (texto: string) => Promise<void>) => Promise<void>) {
   const c = abrir('nubeiro-ts', { vista: 'ejecuciones', conAws: true, tamaño: [120, 50], teclas: '', programas: responde(), ...escena, archivos: { ...await suyas, ...escena.archivos } })
   async function hasta(texto: string) {
-    for (const fin = Date.now() + 8000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
+    for (const fin = Date.now() + 15_000; !c.ver().includes(texto); await Bun.sleep(30)) if (Date.now() > fin) throw new Error(`no sale «${texto}»\n${c.ver()}`)
   }
   try { await hasta('0003'); await hacer(c, hasta) } finally { c.cerrar() }
 }
@@ -102,7 +102,7 @@ test('si otro la cambia mientras se confirma, se vuelve a enseñar lo que se bor
     await hasta('ha cambiado mientras tanto')
     expect(c.ver()).toContain('nada que borrar')
   })
-}, 20_000)
+}, 240_000)
 
 test('una a medio limpiar no se sigue, y mirarla no la bloquea', async () => {
   await conTS({ programas: responde('"ec2 delete-vpc") echo "An error occurred (EnUso) when calling the X operation: no" >&2; exit 254;;') }, async (c, hasta) => {
@@ -114,4 +114,4 @@ test('una a medio limpiar no se sigue, y mirarla no la bloquea', async () => {
     await hasta('ya se ha borrado parte')
     expect(desdeFuera(c, 'seguir', '3').stderr.toString()).toContain('A_MEDIO_LIMPIAR')
   })
-}, 20_000)
+}, 240_000)

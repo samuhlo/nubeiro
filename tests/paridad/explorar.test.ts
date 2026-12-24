@@ -37,7 +37,7 @@ test('un recurso entero, con lo que lleva y lo relacionado', async () => {
   await iguales(['ver', 'vpc'], { programas, archivos: { '.config/nubeiro/preferencias.yaml': 'ver_ordenes: siempre\n' } })
   await iguales(['ver'], { entorno: { AWS_FALSO_FALLA: 'sts get-caller-identity=ExpiredToken' } })
   await iguales(['ver', 'vpc', '--contexto', 'nadie'])
-}, 60_000)
+}, 240_000)
 
 test('un tipo de recurso propio, con lo que las de serie no juntan', async () => {
   const recurso = (texto: string) => ({ '.config/nubeiro/aws/recursos/mio.yaml': `recurso: mio\ntitulo: mío\n${texto}` })
@@ -47,7 +47,7 @@ test('un tipo de recurso propio, con lo que las de serie no juntan', async () =>
     'lista: { orden: "aws x lista", elementos: M, id: "@", nombre: "@" }\n', 'lista: { orden: "aws x lista", elementos: "L[", id: Id }\n', 'lista: { desde: nadie }\n', 'lista: { desde: vpc }\n', 'lista: { orden: "aws \'x" }\n', '']) {
     for (const args of [['mio'], ['mio', '--json', '--ordenes'], ['mio', '--ordenes'], ['mio', 'uno', '--ordenes'], ['mio', '7', '--json'], ['mío', 'x']]) await iguales(['ver', ...args], { archivos: recurso(mas), programas })
   }
-}, 90_000)
+}, 240_000)
 
 test('lo creado en una ejecución sale como mío hasta que se limpia', async () => {
   const red = receta('red', `pasos:
@@ -59,14 +59,14 @@ test('lo creado en una ejecución sale como mío hasta que se limpia', async () 
   const r = await cruzar(['receta', 'red', '--si'], [...ver, { args: ['ver'] }, { args: ['limpiar', '1', '--confirmar', '0001'] }, ...ver], { archivos: red, programas }, r => ({ ...enOrden(r), ordenes: enOrden(r).ordenes.filter(l => !l.includes('sts get-caller')) }))
   expect(r.pasadas[1].salida).toContain('mía · ejecución 0001')
   expect(r.pasadas[4].salida).toContain('ninguno')
-}, 60_000)
+}, 240_000)
 
 test('etiquetar y quitar etiquetas, con espacios y lo que no vale', async () => {
   const programas = aws(cuenta)
   for (const args of [['vpc', 'vpc-1', "a=b c 'd' {id}"], ['vpc', 'vpc-1', 'a='], ['vpc', 'vpc-1', '-a b'], ['vpc', 'vpc-1', '--region', 'eu-west-1', 'x=y=z'], ['vpc', 'vpc-1', 'sin'], ['vpc', 'vpc-1', '=x'], ['vpc', '', 'a=b'], ['vpc', ' ', '-a'],
     ['vpc', 'vpc-1'], [], ['nadie', 'x', 'a=b'], ['bucket', 'cubo', 'a=b'], ['cluster', 'uno', '-a'], ['vpc', 'vpc-1', '-region'], ['vpc', 'vpc-1', '--region', 'x', '-a']]) await iguales(['etiquetar', ...args], { programas })
   await iguales(['etiquetar', 'vpc', 'vpc-1', 'a=b'], { entorno: { AWS_FALSO_FALLA: 'ec2 create-tags=Denied' } })
-}, 60_000)
+}, 240_000)
 
 test('borrar pide el nombre, dice quién lo usa y lanza sus órdenes', async () => {
   const programas = aws(cuenta)
@@ -74,7 +74,7 @@ test('borrar pide el nombre, dice quién lo usa y lanza sus órdenes', async () 
     [['vpc', 'vpc-9', '--confirmar', 'x']], [['vpc', '']], [['vpc']], [['vpc', 'a', 'b']], [['nadie', 'x']], [['bucket', 'cubo', '--confirmar', 'cubo']], [['vpc', 'vpc-1', '--si']]] as [string[], string?][]) await iguales(['borrar', ...args], { programas, entrada })
   const r = await iguales(['borrar', 'maquina', 'i-1', '--confirmar', 'web'], { programas: aws(`${cuenta}\n"ec2 terminate-instances") echo "An error occurred (Denied) when calling the X operation: no" >&2; exit 254;;`) })
   expect([codigos(r), cuantas(r, 'wait')]).toEqual([[1], 0])
-}, 60_000)
+}, 240_000)
 
 test('una pieza suelta y una orden libre se lanzan, se apuntan y se limpian', async () => {
   const limpiar = [{ args: ['ejecuciones'] }, { args: ['seguir', '1'] }, { args: ['comprobar', '1'] }, { args: ['limpiar', '1', '--confirmar', '0001', '--ordenes'] }]
@@ -86,7 +86,7 @@ test('una pieza suelta y una orden libre se lanzan, se apuntan y se limpian', as
     [['orden', '--nada', '--', 'aws', 's3']], [['orden', '--en-seco', '--', 'aws', 's3', 'ls', 's3://a b']], [['orden', '--en-seco', '--json', '--explica', '--', 'aws', 's3']], [['orden', '--json', '--si', '--region', 'eu-west-1', '--', 'aws', 's3', 'ls']], [['orden', '--', 'aws', 's3', 'ls'], 'sí\n'], [['orden', '--', 'aws', 's3', 'ls'], 'no\n'], [['orden', '--si', '--', 'aws']]] as [string[], string?][]) await iguales(args, { entrada })
   const falla = await iguales(['orden', '--si', '--', 'aws', 'x', 'y'], { entorno: { AWS_FALSO_FALLA: 'x y=Nada' }, luego: [{ args: ['seguir', '1'] }] })
   expect(codigos(falla)).toEqual([1, 1])
-}, 90_000)
+}, 240_000)
 
 test('solo TypeScript: un id con espacios es un solo argumento', async () => {
   // Go lo parte: «borrar maquina "i-1 i-2"» daría dos máquinas a la orden de borrado.

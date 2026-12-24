@@ -34,7 +34,7 @@ for (const programa of ['go9', 'nubeiro-ts']) {
         return proceso.stdout.toString()
       }
       async function ver(texto: string) {
-        const fin = Date.now() + 1800
+        const fin = Date.now() + 10_000
         let pantalla: string
         do {
           pantalla = tmux('capture-pane', '-p')
