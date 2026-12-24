@@ -41,13 +41,18 @@ const rotos = {
   'pregunta sin hasta': 'pasos: [{id: a, orden: aws, deshace: [{orden: aws}]}]', 'deshace con lista': 'pasos: [{id: a, orden: aws, deshace: [[a]]}]',
   'bloque con tabulador': 'describe: |\n \t a\n\t b', 'bloque sin sangría': 'describe: |0\n a', 'CRLF': 'titulo: a\r\norigen: b\r\n x: y\r\n',
   'marca con dos puntos de más': 'etiquetas: {a: "{etiquetas:vpc::x}", b: "{patron:a:b}"}',
+  // Salieron de romper archivos al azar.
+  'llaves vacías y más': 'pasos:\n  - {} id: a, orden: aws }', 'corchetes vacíos y más': 'programas:\n  - [] a: b',
+  'lista con etiqueta suelta': 'valores: !- []', 'mapa con etiqueta suelta': 'pasos: !- {a: b}',
+  'marca sin clase': 'valores: {a: {}}\npasos: [{id: a, orden: "aws {:a} {:b} {: a}", deshace: "no"}]', 'llave suelta tras una eñe': 'pasos: [{id: a, orden: "aws --descripción ñandú} x", deshace: "no"}]',
+  'pregunta sin extrae': 'pasos: [{id: a, orden: aws, deshace: [{orden: aws, hasta: b}]}]', 'expresión que acaba en guion': 'pasos: [{id: a, orden: aws, deshace: "no", guarda: {b: "a | [- "}}]',
   'es nulo': 'comprobaciones: [{titulo: a, orden: aws, es: null}]', 'tipos dentro de un paso': 'pasos: [{id: a, calcula: {lineas: [uno, [dos]]}, si_falla: [a]}]',
 }
 
 test('un yaml roto o con datos de otro tipo da la misma línea y la misma razón que en Go', () => {
   const nombres = Object.keys(rotos).map(n => n.replaceAll(' ', '-'))
   const { lineas } = comparar(Object.fromEntries(Object.values(rotos).map((texto, i) => [`recetas/${nombres[i]}/receta.yaml`, texto])))
-  const leida = ['decimal-como-número', 'dos-documentos', 'binario', 'nulos', 'vacio', 'comentario', 'número-como-texto', 'lista-con-nulos', 'es-nulo', 'mezcla']
+  const leida = ['corchetes-vacíos-y-más', 'decimal-como-número', 'dos-documentos', 'binario', 'nulos', 'vacio', 'comentario', 'número-como-texto', 'lista-con-nulos', 'es-nulo', 'mezcla']
   for (const n of nombres) if (!leida.includes(n)) expect(lineas.some(l => l.startsWith('[ERR]') && l.includes(`/${n}/`)), n).toBe(true)
 })
 
@@ -63,7 +68,7 @@ function azar(semilla: number) {
 for (const [carpeta, archivo] of [['recetas', 'receta.yaml'], ['piezas', ''], ['recursos', ''], ['tarifas', '']]) {
   test(`trescientas roturas al azar de ${carpeta} se diagnostican igual que en Go`, () => {
     const dado = azar(20261223), uno = <T>(l: T[]) => l[Math.floor(dado() * l.length)]
-    const fuentes = readdirSync(join(catalogo, carpeta)).filter(n => archivo || n.endsWith('.yaml')).map(n => readFileSync(join(catalogo, carpeta, n, archivo), 'utf8'))
+    const fuentes = readdirSync(join(catalogo, carpeta)).sort().filter(n => archivo || n.endsWith('.yaml')).map(n => readFileSync(join(catalogo, carpeta, n, archivo), 'utf8'))
     const trozos = ['{', '}', '[', ']', ',', ':', '#', '&a ', '*a', '!', '|', '>', "'", '"', '%', '@', '`', '-', '?', '\t', ' ', ': ', ' #', '- ', '\n', '\r\n', '!!int ', '<<: ', '---\n', '\\', 'ñ', '1e3', 'null']
     const archivos = Object.fromEntries(Array.from({ length: 300 }, (_, i) => {
       let texto = uno(fuentes)

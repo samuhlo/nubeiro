@@ -275,7 +275,8 @@ function leer(n: Nodo, tipo: Tipo, errores: string[], paseo: Paseo): unknown {
   if (tipo.leer) return tipo.leer(n)
   const mal = () => {
     const bytes = Buffer.from(n.valor)
-    const valor = n.clase === 'texto' ? ' `' + (bytes.length > 10 ? bytes.subarray(0, 7) + '...' : n.valor) + '`' : ''
+    // Una lista o un mapa con etiqueta propia lleva también su texto, vacío.
+    const valor = n.clase === 'texto' || !['!!seq', '!!map'].includes(n.etiqueta) ? ' `' + (bytes.length > 10 ? bytes.subarray(0, 7) + '...' : n.valor) + '`' : ''
     errores.push(`line ${n.linea}: cannot unmarshal ${n.etiqueta}${valor} into ${tipo.go}`)
     return undefined
   }

@@ -162,8 +162,9 @@ class Compilador {
   }
 
   private entero() {
-    const n = Number(this.fichas[this.i++].valor)
-    if (!Number.isSafeInteger(n)) throw new Error('no es un número')
+    const { valor } = this.fichas[this.i], n = Number(valor)
+    if (valor === '-' || !Number.isSafeInteger(n)) throw new Error('no es un número')
+    this.i++
     return n
   }
 

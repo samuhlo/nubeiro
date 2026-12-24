@@ -52,8 +52,9 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   function sitio(donde: string, linea: number, repite = false) {
     const mal = (razon: string, leve = false) => avisos.push({ ruta, linea, razon: `${donde}: ${razon}`, leve })
     function comprobar(m: string, escenario = false) {
-      const { clase, nombre: clave, papel } = leerMarca(m), [k, campo] = m.split('.')
-      if (m.includes(':')) {
+      // «{:x}» no tiene clase: vale como «{x}».
+      const { clase, nombre: clave, papel, campo } = leerMarca(m), k = clave
+      if (clase) {
         if (clase === 'patron') {
           if (!patrones.includes(clave) && !Object.hasOwn(r.patrones ?? {}, clave)) mal(`no hay ningún patrón «${clave}» en el perfil ni en la receta`)
         } else if (clase === 'etiquetas') {
@@ -97,7 +98,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
     function region(z?: string) {
       if (!z) return
       if (String(z).includes('{')) {
-        for (const m of marcas(z, mal)) if (m.includes(':') || tipo(m.split('.')[0]) !== 'region') mal(`«${m}» no es un valor de tipo region`)
+        for (const m of marcas(z, mal)) if (leerMarca(m).clase || tipo(leerMarca(m).nombre) !== 'region') mal(`«${m}» no es un valor de tipo region`)
       } else if (regiones.length && !regiones.includes(z)) mal(`«${z}» no es una región de ${nombreProveedor}`)
     }
     function usa(ref: string, con: Paso['con'] = {}) {
@@ -192,7 +193,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
       else {
         s.orden(d.orden)
         const pregunta = sitio(donde, lineaDe(d) || linea, !!p.repite)
-        if (d.extrae) pregunta.expresion(d.extrae)
+        pregunta.expresion(d.extrae ?? '')
         pregunta.texto(d.hasta)
       }
     }

@@ -4,6 +4,7 @@ import { hogar } from './opciones'
 import { prepararHogar } from './configuracion'
 import { fallo, contar } from './plano'
 import { validar, marcas, expresionValida, type Aviso } from './validar'
+import { leerMarca } from './marcas'
 
 function revisarServicios(avisos: Aviso[]) {
   if (!serviciosNube.length) return
@@ -85,7 +86,7 @@ function revisarSueltos(avisos: Aviso[]) {
     }
     for (const c of r.ver?.campos ?? []) if (c.recurso && !buscar(c.recurso)) anotar(`campo «${c.titulo}»: «${c.recurso}» no es un tipo de recurso`)
     for (const texto of [r.consola, r.lista?.orden, r.ver?.orden, r.etiquetar, r.desetiquetar, r.borrar, r.detalle?.map(d => d.filtro)].flat()) {
-      for (const m of marcas(texto, anotar)) if (m.includes(':') || !['id', 'nombre', 'region', 'cuenta', 'clave', 'valor'].includes(m.split('.')[0])) anotar(`«{${m}}» no vale en un tipo de recurso; valen {id}, {nombre}, {region}, {cuenta}, {clave} y {valor}`)
+      for (const m of marcas(texto, anotar)) if (leerMarca(m).clase || !['id', 'nombre', 'region', 'cuenta', 'clave', 'valor'].includes(leerMarca(m).nombre)) anotar(`«{${m}}» no vale en un tipo de recurso; valen {id}, {nombre}, {region}, {cuenta}, {clave} y {valor}`)
     }
   }
   for (const l of listas) {

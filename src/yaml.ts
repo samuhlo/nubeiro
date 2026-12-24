@@ -58,6 +58,9 @@ class Lector {
   private sangria = -1
   private sangrias: number[] = []
   private claves: ClaveSimple[] = []
+  // De qué ficha empieza cada clave posible, con sus descuidos: al cerrar unas llaves vacías,
+  // Go olvida que podían ser una clave. De ahí sale la razón de algunos errores.
+  private claveDe = new Map<number, number>()
   private admiteClave = true
 
   constructor(private texto: string) {}
@@ -66,8 +69,8 @@ class Lector {
     if (!this.lista) {
       while (true) {
         if (this.fichas.length > 2) {
-          const clave = this.claves.find(k => k.posible && k.numero === this.leidas)
-          if (!clave || !this.vigente(clave)) break
+          const cual = this.claveDe.get(this.leidas)
+          if (cual === undefined || !this.vigente(this.claves[cual])) break
         }
         this.siguiente()
       }
@@ -106,7 +109,8 @@ class Lector {
   }
 
   private poner(tipo: Tipo, desde = this.marca(), hasta = desde, extra: Partial<Ficha> = {}, lugar = this.fichas.length) {
-    this.fichas.splice(lugar, 0, { tipo, desde, hasta, valor: '', sufijo: '', comilla: '', ...extra })
+    // Lo que ya se leyó no se puede cambiar: va al final.
+    this.fichas.splice(lugar < 0 ? this.fichas.length : lugar, 0, { tipo, desde, hasta, valor: '', sufijo: '', comilla: '', ...extra })
   }
 
   private ponerSigno(tipo: Tipo, largo = 1) {
@@ -145,14 +149,14 @@ class Lector {
     }
     if (c === '[' || c === '{') {
       this.guardarClave()
-      this.claves.push({ posible: false, obligada: false, numero: 0, marca: this.marca() })
+      this.claves.push({ posible: false, obligada: false, numero: this.leidas + this.fichas.length, marca: this.marca() })
       if (++this.nivel > 10000) this.falla('exceeded max depth of 10000', this.marca())
       this.admiteClave = true
       return this.ponerSigno(c)
     }
     if (c === ']' || c === '}') {
       this.quitarClave()
-      if (flujo) { this.nivel--; this.claves.pop() }
+      if (flujo) { this.nivel--; this.claveDe.delete(this.claves.pop()!.numero) }
       this.admiteClave = false
       return this.ponerSigno(c)
     }
@@ -228,12 +232,15 @@ class Lector {
     this.claves[this.claves.length - 1] = {
       posible: true, obligada: !this.nivel && this.sangria === this.columna, numero: this.leidas + this.fichas.length, marca: this.marca(),
     }
+    this.claveDe.set(this.leidas + this.fichas.length, this.claves.length - 1)
   }
 
   private quitarClave() {
     const k = this.claves.at(-1)!
-    if (k.posible && k.obligada) this.falla("could not find expected ':'", k.marca)
+    if (!k.posible) return
+    if (k.obligada) this.falla("could not find expected ':'", k.marca)
     k.posible = false
+    this.claveDe.delete(k.numero)
   }
 
   private abrirBloque(tipo: 'mapa' | 'lista', problema: string) {
@@ -270,6 +277,7 @@ class Lector {
       this.poner('clave', k.marca, k.marca, {}, lugar)
       this.sangrar(k.marca.columna, 'mapa', k.marca, lugar)
       k.posible = false
+      this.claveDe.delete(k.numero)
       this.admiteClave = false
     } else {
       if (!this.nivel) this.abrirBloque('mapa', 'mapping values are not allowed in this context')

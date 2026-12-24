@@ -30,7 +30,11 @@ export function leerMarcas(texto: string) {
       if (abierta >= 0) falla('llave dentro de llave', abierta)
       abierta = i
     } else if (texto[i] === '}') {
-      if (abierta < 0) falla('llave «}» suelta', Math.max(0, i - 20))
+      // Los 20 de antes son bytes, como en Go.
+      if (abierta < 0) {
+        const antes = Buffer.from(texto.slice(0, i))
+        falla('llave «}» suelta', i - antes.subarray(Math.max(0, antes.length - 20)).toString().length)
+      }
       const dentro = texto.slice(abierta + 1, i)
       if (!dentro.trim()) falla('llaves vacías', abierta)
       leidas.push(leerMarca(dentro))
