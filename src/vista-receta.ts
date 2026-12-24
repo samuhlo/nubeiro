@@ -6,7 +6,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import version from '../VERSION' with { type: 'text' }
+import { amarillo, claro, gris } from './color'
+import { version } from './version'
 import { nombreDe } from './adjuntos'
 import { esCalculo, nombreProveedor, type Pieza, type Receta } from './catalogo'
 import { prepararHogar } from './configuracion'
@@ -62,6 +63,8 @@ export class Abierta {
   get contexto() { return this.trabajo.c.nombre }
   get cuenta() { return this.trabajo.s.cuenta }
   get region() { return this.trabajo.c.region }
+  // Para la cabecera de lo que se abre dentro de la receta.
+  get donde() { return { linea: this.linea, real: !esCalculo(this.receta) && si(this.trabajo.c.real), dentro: true } }
   get linea() { return esCalculo(this.receta) ? 'cálculo' : lineaDe(this.contexto, this.region, this.trabajo.s) }
 
   plan() {
@@ -95,7 +98,7 @@ export class Abierta {
   guion() {
     let ruta = ''
     try {
-      const texto = escribirGuion(this.form, { perfil: this.trabajo.c.perfil, region: this.region, version: version.trim(), fecha: hoy() })
+      const texto = escribirGuion(this.form, { perfil: this.trabajo.c.perfil, region: this.region, version: version, fecha: hoy() })
       const carpeta = join(estado, 'guiones')
       mkdirSync(carpeta, { recursive: true, mode: 0o700 })
       ruta = join(carpeta, this.nombre + '.sh')
@@ -232,17 +235,17 @@ class VistaValores implements Vista {
   }
 
   pintar(columnas: number, alto: number) {
-    const { form, linea } = this.r, describe = form.receta.variantes?.[form.variante]?.describe
+    const { form, donde } = this.r, describe = form.receta.variantes?.[form.variante]?.describe
     const filas = this.filas().map((v, i) => v ? {
-      clave: v.titulo, origen: v.origen, valor: i === this.cursor && this.modo === 'editar' ? this.entrada + '▏' : v.texto,
+      clave: v.titulo, origen: v.origen, valor: i === this.cursor && this.modo === 'editar' ? this.entrada + claro('▏') : v.texto,
       debajo: this.explicadas.has(i) ? partir((v.def.explica?.trim() || 'sin explicación').toLowerCase(), 70).map(l => ' ' + l) : [],
     } : { clave: 'variante', origen: 'receta', valor: (form.variante || 'ninguna') + (describe ? ` · ${describe}` : '') })
     const lineas = pintarFilas(filas, this.cursor)
     if (this.opciones) lineas.push('', ...this.opciones.map((o, i) => (i === this.opcion ? '    ▸ ' : '      ') + o))
     if (this.modo === 'guardar') lineas.push('', `  nombre de la variante: ${this.entrada}▏`)
     const cambiados = form.valores.filter(v => v.origen === 'tú').length
-    lineas.push('', `  ${contar(form.valores.length, 'valor', 'valores')} · ${cambiados} cambiados`)
-    return cabecera('receta', '003  RECETA · ' + form.receta.titulo, { linea, columnas, alto, dentro: true }) + lineas.join('\n') + '\n'
+    lineas.push('', '  ' + gris(`${contar(form.valores.length, 'valor', 'valores')} · ${cambiados} cambiados`))
+    return cabecera('receta', '003  RECETA · ' + form.receta.titulo, { ...donde, columnas, alto }) + lineas.join('\n') + '\n'
       + pie('enter cambiar · a avanzado · g guardar variante · ? explica · x seguir · esc volver', alto ? columnas : Infinity)
   }
 }
@@ -318,21 +321,21 @@ class VistaPlan implements Vista {
   }
 
   pintar(columnas: number, alto: number) {
-    const { contexto, cuenta, linea } = this.r, regiones = [...new Set(this.pasos.filter(p => p.hace).map(p => p.region))], varias = regiones.length > 1
+    const { contexto, cuenta, donde: arriba } = this.r, regiones = [...new Set(this.pasos.filter(p => p.hace).map(p => p.region))], varias = regiones.length > 1
     const donde = varias ? ` · ${regiones.slice(0, -1).join(', ')} y ${regiones.at(-1)}` : cuenta && ` · cuenta ${cuentaCorta(cuenta)}`
-    const titulos = Math.max(0, ...this.pasos.map(p => ancho(p.titulo))), sangria = ' '.repeat(7), lineas = this.error ? ['  ✗ ' + this.error] : []
+    const titulos = Math.max(0, ...this.pasos.map(p => ancho(p.titulo))), sangria = ' '.repeat(7), lineas = this.error ? ['  ' + amarillo('✗ ' + this.error)] : []
     this.pasos.forEach((p, i) => {
-      const fila = `  ${i === this.cursor ? '▸ ' : '  '}${String(p.numero).padStart(2)}  ${rellenar(p.titulo, titulos + 3)}${p.hace ? '' : 'no se hace'}`
-      lineas.push((varias ? rellenar(fila, titulos + 25) + p.region : fila).trimEnd())
+      const fila = `  ${i === this.cursor ? '▸ ' : '  '}${String(p.numero).padStart(2)}  ${rellenar(p.titulo, titulos + 3)}${p.hace ? '' : gris('no se hace')}`
+      lineas.push((varias ? rellenar(fila, titulos + 25) + gris(p.region) : fila).trimEnd())
       if (this.explicadas.has(i) && p.explica) lineas.push('', ...partir(p.explica.trim().toLowerCase(), 70).map(l => sangria + l), '')
       if (!p.hace) return
       // Un paso a mano se ve siempre: conviene saberlo antes de crear.
-      if (p.manual) lineas.push(...partir('a mano: ' + p.manual, 70).map(l => sangria + l), ...p.sugiere ? [`${sangria}$ ${p.sugiere}`] : [])
-      if (this.todas || this.vistas.has(i)) lineas.push(...p.ordenes.map(o => `${sangria}$ ${o}`))
+      if (p.manual) lineas.push(...partir('a mano: ' + p.manual, 70).map(l => sangria + gris(l)), ...p.sugiere ? [sangria + gris(`$ ${p.sugiere}`)] : [])
+      if (this.todas || this.vistas.has(i)) lineas.push(...p.ordenes.map(o => sangria + gris(`$ ${o}`)))
     })
-    lineas.push('', '  ' + contar(this.pasos.filter(p => p.hace).length, 'paso', 'pasos'))
-    if (this.confirmando) lineas.push('', `  ${contexto} es una cuenta real · escribe ${contexto} para crear: ${this.entrada}▏`)
-    return cabecera('receta', `004  VA A CREAR · en ${contexto}${donde}`, { linea, columnas, alto, dentro: true }) + lineas.join('\n') + '\n'
+    lineas.push('', '  ' + gris(contar(this.pasos.filter(p => p.hace).length, 'paso', 'pasos')))
+    if (this.confirmando) lineas.push('', `  ${amarillo(`${contexto} es una cuenta real · escribe ${contexto} para crear:`)} ${this.entrada}▏`)
+    return cabecera('receta', `004  VA A CREAR · en ${contexto}${donde}`, { ...arriba, columnas, alto }) + lineas.join('\n') + '\n'
       + pie('x crear · v ver órdenes · ? explica · s exportar guion · esc cambiar valores', alto ? columnas : Infinity)
   }
 }
@@ -371,10 +374,10 @@ class VistaLectura implements Vista {
 
   pintar(columnas: number, alto: number) {
     this.pagina = Math.max(5, alto - 8)
-    const { receta, linea } = this.r, hasta = this.desde + this.pagina
+    const { receta, donde } = this.r, hasta = this.desde + this.pagina
     const visibles = this.lineas.slice(this.desde, hasta).map(l => l ? '  ' + l : '')
-    if (hasta < this.lineas.length) visibles.push('  …')
-    return cabecera('receta', `008  RECETA · ${receta.titulo}` + (receta.origen ? ` · ${receta.origen}` : ''), { linea, columnas, alto, dentro: true })
+    if (hasta < this.lineas.length) visibles.push('  ' + gris('…'))
+    return cabecera('receta', `008  RECETA · ${receta.titulo}` + (receta.origen ? ` · ${receta.origen}` : ''), { ...donde, columnas, alto })
       + visibles.join('\n') + '\n\n' + pie('j/k mover · e editar · s exportar guion · x ejecutar · esc volver', alto ? columnas : Infinity)
   }
 }

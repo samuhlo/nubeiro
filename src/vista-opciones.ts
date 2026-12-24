@@ -6,8 +6,10 @@
 // =============================================================================
 
 import { coincide } from './buscar'
+import { amarillo, gris } from './color'
 import { prepararHogar } from './configuracion'
-import { cabecera, conFicha, cortar, enPares, partir, pie, rellenar, ancho } from './dibujo'
+import { cabecera, conFicha, cortar, encabezar, enPares, partir, pie, rellenar, ancho } from './dibujo'
+import { hayPrograma } from './lanzar'
 import { lineaActual } from './linea'
 import { comoSeEntra, decirEstado, gruposDe, leerMotores, mirar, modelosDe, motorElegido, ordenDeEntrar, rotulo, salir, type Motor } from './motores'
 import { aplicarOpcion, hogar, opciones, type Opcion } from './opciones'
@@ -235,7 +237,7 @@ export class VistaOpciones implements Vista {
   // Suelta la terminal al inicio de sesión del motor y, al volver, mira si vale.
   private async entrar(nombre: string): Promise<Respuesta> {
     const m = motorElegido({ motor: nombre })
-    if (!Bun.which(m.programa)) throw new Error(`falta el programa ${m.programa}: instálalo y vuelve a entrar`)
+    if (!hayPrograma(m.programa)) throw new Error(`falta el programa ${m.programa}: instálalo y vuelve a entrar`)
     if (m.sesion?.orden && (await mirar(m)).sesion) throw new Error(`${nombre} ya tiene la sesión abierta`)
     if (!m.entrar) throw new Error(`${nombre} no se abre desde aquí: ${comoSeEntra(m)}`)
     this.modo = ''
@@ -265,13 +267,13 @@ export class VistaOpciones implements Vista {
 
   pintar(columnas: number, alto: number, aviso = '') {
     const { actual, lista } = this, arriba = cabecera('opciones', '015  OPCIONES', { linea: lineaActual(), columnas, alto }), pies = (t: string) => pie(t, alto ? columnas : Infinity)
-    if (!actual) return `${arriba}  ${this.error}\n\n` + pies('esc inicio · q salir')
+    if (!actual) return `${arriba}  ${amarillo(this.error)}\n\n` + pies('esc inicio · q salir')
     const claves = Math.max(...lista.map(o => ancho(etiqueta(o)))) + 3, datos = Math.min(largoDato, Math.max(...lista.map(o => ancho(o.dato)))), lineas: string[] = []
     let foco = 0
     lista.forEach((o, i) => {
-      if (o.apartado !== lista[i - 1]?.apartado) lineas.push('  ' + o.apartado)
+      if (o.apartado !== lista[i - 1]?.apartado) lineas.push('  ' + gris(o.apartado))
       if (i === this.cursor) foco = lineas.length
-      const dato = i === this.cursor && this.modo === 'editar' ? this.entrada + '▏' : cortar(o.dato || this.deSerie(o.clave), largoDato) || '—'
+      const dato = i === this.cursor && this.modo === 'editar' ? this.entrada + '▏' : cortar(o.dato, largoDato) || gris(cortar(this.deSerie(o.clave), largoDato) || '—')
       lineas.push((i === this.cursor ? '  ▸ ' : '    ') + rellenar(etiqueta(o), claves) + rellenar(dato, datos))
     })
     const debajo = this.debajo(actual), cuerpo = conFicha(lineas, foco, columnas, alto ? alto - 7 - debajo.length : Infinity, n => this.ficha(actual, n), aviso ? 2 : 0)
@@ -281,17 +283,17 @@ export class VistaOpciones implements Vista {
   private ficha(o: Opcion, n: number) {
     const que = explicacion[o.clave] ?? explicacion[o.clave.split('.')[0]] ?? `un valor que usan las recetas cuando no dicen otro ({perfil.${o.clave}}).`
     const archivo = ['comportamiento', 'ia'].includes(o.apartado) ? 'preferencias.yaml' : 'perfil.yaml', serie = this.deSerie(o.clave)
-    const filas = [...partir(o.clave.toUpperCase(), n), ...partir(que, n), '', ...enPares([
+    const filas = [...encabezar(o.clave, '', n), ...partir(que, n), '', ...enPares([
       ['ahora', o.dato || (serie ? `sin elegir · de serie, ${serie}` : 'sin poner')], ['vale', o.vale?.join(' · ') ?? ''],
       ['origen', o.origen === 'serie' ? `de serie: no está escrito en ${archivo}` : `${o.origen} · ${archivo}`],
     ], n)]
     if (o.apartado !== 'ia') return filas
     // Cómo está cada motor: dice si se puede preguntar ya o hay que entrar antes.
-    if (!this.miradas) return [...filas, '', 'mirando la sesión de los motores…']
+    if (!this.miradas) return [...filas, '', gris('mirando la sesión de los motores…')]
     if (this.errorIA) return [...filas, '', ...partir(this.errorIA, n)]
     const nombres = Math.max(0, ...this.motores.map(m => ancho(m.motor.nombre))), conGrupos = this.motores.some(m => m.motor.por)
     return [...filas, '', ...this.motores.flatMap(({ motor: { nombre, por }, estado }, i) => [
-      ...conGrupos && (!i || (this.motores[i - 1].motor.por ?? '') !== (por ?? '')) ? [por ? `por ${por}` : 'sueltos'] : [],
+      ...conGrupos && (!i || (this.motores[i - 1].motor.por ?? '') !== (por ?? '')) ? [gris(por ? `por ${por}` : 'sueltos')] : [],
       ...enPares([[rellenar(nombre, nombres), (nombre === this.motor ? 'en uso · ' : '') + estado]], n),
     ])]
   }
@@ -303,11 +305,11 @@ export class VistaOpciones implements Vista {
     if (this.modo !== 'elegir') return []
     const visibles = this.visibles(), textos = Math.max(0, ...visibles.map(e => ancho(leida(e)))) + 3
     return [
-      '', ...this.buscando || this.filtro ? [`    buscar: ${this.filtro}${this.buscando ? '▏' : ''}`] : [],
+      '', ...this.buscando || this.filtro ? [`    ${gris('buscar:')} ${this.filtro}${this.buscando ? '▏' : ''}`] : [],
       ...visibles.flatMap((e, i) => [
-        ...e.grupo && e.grupo !== visibles[i - 1]?.grupo ? ['    ' + e.grupo] : [], (i === this.elegida ? '    ▸ ' : '      ') + (e.nota ? rellenar(leida(e), textos) + e.nota : leida(e)),
+        ...e.grupo && e.grupo !== visibles[i - 1]?.grupo ? ['    ' + gris(e.grupo)] : [], (i === this.elegida ? '    ▸ ' : '      ') + (e.nota ? rellenar(leida(e), textos) + gris(e.nota) : leida(e)),
       ]),
-      ...visibles.length ? [] : ['      ninguno casa con eso'],
+      ...visibles.length ? [] : ['      ' + gris('ninguno casa con eso')],
     ]
   }
 

@@ -4,7 +4,9 @@ import serie from '../catalogo/aws/emulador.yaml'
 import { isDeepStrictEqual } from 'node:util'
 import { consultaIdentidad, emuladorCatalogo, nombreProveedor } from './catalogo'
 import { revisarEmulador } from './comprobar-catalogo'
+import { hayPrograma } from './lanzar'
 import type { Aviso } from './validar'
+import type { Mirada } from './doctor'
 import proveedor from '../catalogo/aws/proveedor.yaml'
 import { argumentos } from './argumentos'
 import { archivo, cuentaCorta, existePerfil, guardar, Guardia, ordenIdentidad, ordenPerfil, sesion, valeEnEmulador } from './contextos'
@@ -169,7 +171,7 @@ async function consultar(alla: Remoto, corre: Respuesta): Promise<Paso[]> {
   const tunel = await ejecutar(local(d.remoto.tunel.esta))
   const salud = await comprobarSalud()
   const sano = salud.sano
-  const s = Bun.which(proveedor.programa) ? await sesion(c, new Guardia([c])) : undefined
+  const s = hayPrograma(proveedor.programa) ? await sesion(c, new Guardia([c])) : undefined
   const situacion = s?.activa ? cuentaCorta(s.cuenta) : `${s?.estado ?? `desconocido · ${proveedor.programa} no está instalado`} · ponlo al día con ${comoArrancar}`
   return [
     { clave: 'emulador', origen, orden: corre.orden, valor: `en marcha · ${nombre}` },
@@ -424,13 +426,17 @@ async function mirar(alla: Remoto) {
   return corre
 }
 
+function exigirLocales() {
+  for (const orden of [d.remoto.lanza, d.remoto.tunel.abre, d.salud.orden]) {
+    const [programa] = partir(orden)
+    if (!hayPrograma(programa)) throw new FalloEmulador('FALTA_PROGRAMA', `programa: ${programa}`, `«${programa}» no está instalado y el emulador lo necesita`)
+  }
+}
+
 export async function manejarEmulador(nombre: string, accion: 'arrancar' | 'vaciar' | 'parar' | 'estado', avisos: Avisos, reconstruir = false) {
   if (definicion.error) throw definicion.error
   if (nombre !== d.contexto) throw new Error(`«${nombre}» no es el emulador`)
-  for (const orden of [d.remoto.lanza, d.remoto.tunel.abre, d.salud.orden]) {
-    const [programa] = partir(orden)
-    if (!Bun.which(programa)) throw new FalloEmulador('FALTA_PROGRAMA', `programa: ${programa}`, `«${programa}» no está instalado y el emulador lo necesita`)
-  }
+  exigirLocales()
   const alla = await preparar()
   if (accion === 'vaciar') {
     for (const paso of await parar(alla, await mirar(alla))) avisos.hecho(paso)
@@ -443,6 +449,22 @@ export async function manejarEmulador(nombre: string, accion: 'arrancar' | 'vaci
   const corre = await mirar(alla)
   const pasos = accion === 'parar' ? await parar(alla, corre) : await consultar(alla, corre)
   for (const paso of pasos) avisos.hecho(paso)
+}
+
+// Si se puede arrancar, sin arrancarlo; nada si nunca se ha usado.
+export async function doctorEmulador(): Promise<Mirada | undefined> {
+  try {
+    if (definicion.error) return
+    const g = archivo().contextos?.[c.nombre]
+    if (g?.perfil !== c.perfil || g?.clase !== c.clase) return
+  } catch { return }
+  const fila = { clave: 'emulador', valor: '', origen, sabe: true }
+  try {
+    exigirLocales()
+    const alla = await preparar()
+    if ((await alla(d.imagen.hay)).codigo) return { ...fila, valor: `${d.titulo} · imagen sin construir: se hace al arrancar` }
+    return { ...fila, valor: `${await titulo(alla)} · imagen ${d.imagen.nombre}` }
+  } catch (e) { return { ...fila, codigo: e instanceof FalloEmulador ? e.codigo : 'EMULADOR_NO_SE_MIRA', razon: (e as Error).message } }
 }
 
 export async function emulador(args: string[]) {

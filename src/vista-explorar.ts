@@ -7,11 +7,13 @@
 
 import { coincide } from './buscar'
 import { buscarRecurso, comparar, piezas, regiones, serviciosNube } from './catalogo'
+import { amarillo, gris } from './color'
 import { prepararHogar } from './configuracion'
+import { si } from './contextos'
 import { ancho, cabecera, conFicha, cortar, encabezar, partir, pie, pintarFilas, rellenar, ventana } from './dibujo'
 import { dejarEntrar, prepararAcceso } from './entrar'
 import { Explorador, leerEtiqueta, llamarse, type Detalle, type Lista, type TipoResumen } from './explorar'
-import { lineaActual } from './linea'
+import { hayPrograma } from './lanzar'
 import { hogar } from './opciones'
 import { mostrar } from './orden'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
@@ -29,7 +31,7 @@ class Exploracion {
   async abrir() {
     prepararHogar()
     const t = await buscarTrabajo(hogar().perfil, { region: this.region, exigirSesion: true })
-    return { x: new Explorador(t), linea: lineaDe(t.c.nombre, t.c.region, t.s) }
+    return { x: new Explorador(t), linea: lineaDe(t.c.nombre, t.c.region, t.s), real: si(t.c.real) }
   }
 }
 
@@ -37,7 +39,8 @@ class Exploracion {
 // que llega tarde de una pregunta anterior no cuenta.
 abstract class Mirada {
   protected pantalla?: Pantalla
-  protected linea = ''
+  private linea = ''
+  private real = false
   protected error = ''
   protected cargado = false
   protected mirando: Promise<void> = Promise.resolve()
@@ -54,18 +57,22 @@ abstract class Mirada {
 
   private async preguntar() {
     const pregunta = ++this.pregunta
-    let poner = () => {}, linea = '', error = ''
+    let poner = () => {}, linea = '', real = false, error = ''
     try {
       const abierto = await this.ex.abrir()
-      ;({ linea } = abierto)
+      ;({ linea, real } = abierto)
       poner = await this.mirar(abierto.x)
     } catch (e) { error = (e as Error).message }
     if (pregunta !== this.pregunta) return
-    this.linea = linea || lineaActual()
+    this.linea = linea
+    this.real = real
     this.error = error
     this.cargado = true
     poner()
   }
+
+  // Para la cabecera: dónde se ha mirado o, si aún no se sabe, el contexto actual.
+  protected get donde() { return this.linea ? { linea: this.linea, real: this.real } : {} }
 
   abstract tecla(t: Tecla): Respuesta | undefined | Promise<Respuesta | undefined>
 
@@ -149,27 +156,27 @@ export class VistaExplorar extends Mirada implements Vista {
     const lista = this.lista(), titulos = Math.max(0, ...lista.map(t => ancho(t.plural))) + 3, busca = this.buscando || !!this.filtro, lineas: string[] = []
     let foco = 0, grupo: string | undefined
     lista.forEach((t, i) => {
-      if ((t.de || t.grupo) !== grupo) lineas.push('    ' + (grupo = t.de || t.grupo))
+      if ((t.de || t.grupo) !== grupo) lineas.push('    ' + gris(grupo = t.de || t.grupo))
       if (i === this.cursor) foco = lineas.length
-      lineas.push((i === this.cursor ? '  ▸ ' : '    ') + rellenar(t.plural, titulos) + (t.error === undefined ? t.cuenta : '·'))
+      lineas.push((i === this.cursor ? '  ▸ ' : '    ') + rellenar(t.plural, titulos) + (t.error !== undefined ? amarillo('·') : t.cuenta || gris('0')))
     })
     const region = this.eligiendo === undefined ? [] : ['', '  región que se mira', ...regiones.map((r, i) => (i === this.eligiendo ? '    ▸ ' : '      ') + r)]
     const fijas = 9 + (busca ? 2 : 0) + region.length, elegido = lista[this.cursor]
     const cuerpo = lineas.length ? conFicha(lineas, foco, columnas, alto ? alto - fijas : Infinity, n => elegido ? fichaTipo(elegido, n) : [], aviso ? 2 : 0) : []
     const donde = [this.region, this.ex.mias && 'solo las mías'].filter(Boolean).join(' · ')
-    return cabecera('explorar', '007  EXPLORAR' + (donde && ` · ${donde}`), { linea: this.linea || lineaActual(), columnas, alto }) + [
-      ...!this.cargado ? ['  mirando la cuenta…'] : this.error ? ['  ✗ ' + this.error] : [], ...cuerpo, ...region,
-      ...busca ? ['', '  f ' + this.filtro] : [], '', '  mías = creadas en una ejecución de nubeiro', '',
+    return cabecera('explorar', '007  EXPLORAR' + (donde && ` · ${donde}`), { ...this.donde, columnas, alto }) + [
+      ...!this.cargado ? ['  ' + gris('mirando la cuenta…')] : this.error ? ['  ' + amarillo('✗ ' + this.error)] : [], ...cuerpo, ...region,
+      ...busca ? ['', `  ${amarillo('f')} ${this.filtro}`] : [], '', '  ' + gris('mías = creadas en una ejecución de nubeiro'), '',
     ].join('\n').trimEnd() + '\n' + pie('enter ver · f buscar · r refrescar · R región · m solo las mías · v ver órdenes · esc inicio · q salir', alto ? columnas : Infinity)
   }
 }
 
 // Qué es, cuántos hay y cuáles, quién lo contesta y qué se puede hacer con uno.
 function fichaTipo(t: TipoResumen, n: number) {
-  const hay = t.error !== undefined ? ['hay        no se puede mirar', ...partir(t.error, n)]
-    : t.cuenta ? [`hay        ${t.cuenta}`, ...partir(t.resumen, n).map(l => cortar(l, n))] : ['hay        ninguno']
+  const hay = t.error !== undefined ? [gris('hay        ') + amarillo('no se puede mirar'), ...partir(t.error, n).map(gris)]
+    : t.cuenta ? [gris('hay        ') + t.cuenta, ...partir(t.resumen, n).map(l => cortar(l, n))] : [gris('hay        ') + 'ninguno']
   const puede = accionesDe(t.nombre).flatMap(p => partir(p.titulo, n).map((l, i) => cortar(i ? '  ' + l : l, n)))
-  return [...encabezar(t.plural, t.de, n), ...partir(t.queEs.toLowerCase(), n), '', ...hay, `origen     [${t.servicio}]`, ...puede.length ? ['', 'con uno se puede (enter, y luego a)', ...puede] : []]
+  return [...encabezar(t.plural, t.de, n), ...partir(t.queEs.toLowerCase(), n), '', ...hay, gris(`origen     [${t.servicio}]`), ...puede.length ? ['', gris('con uno se puede (enter, y luego a)'), ...puede] : []]
 }
 
 // -----------------------------------------------------------------------------
@@ -212,12 +219,12 @@ class VistaLista extends Mirada implements Vista {
 
   pintar(columnas: number, alto: number, aviso = '') {
     const elementos = this.elementos(), { columnas: titulos, orden } = this.lista
-    const estado = !this.cargado ? '  mirando…' : this.error ? '  ✗ ' + this.error : elementos.length ? '' : '  ninguno'
+    const estado = !this.cargado ? '  ' + gris('mirando…') : this.error ? '  ' + amarillo('✗ ' + this.error) : elementos.length ? '' : '  ' + gris('ninguno')
     const filas = elementos.map(e => [e.id, e.nombre, ...e.columnas]), anchos = ['', '', ...titulos].map((c, i) => Math.max(ancho(c), ...filas.map(f => ancho(f[i]))) + 3)
     const alinear = (f: string[]) => f.map((c, i) => rellenar(c, anchos[i])).join('')
-    const lineas = elementos.map((e, i) => ((i === this.cursor ? '  ▸ ' : '    ') + alinear(filas[i]) + (e.mia && 'mía · ' + e.mia)).trimEnd())
-    return cabecera('explorar', '007  EXPLORAR · ' + this.titulo, { linea: this.linea || lineaActual(), columnas, alto, dentro: true }) + [
-      ...estado ? [estado] : [], ...this.ver && orden ? ['      $ ' + orden] : [], ...elementos.length && titulos.length ? ['    ' + alinear(['', '', ...titulos])] : [],
+    const lineas = elementos.map((e, i) => ((i === this.cursor ? '  ▸ ' : '    ') + alinear(filas[i]) + (e.mia && gris('mía · ' + e.mia))).trimEnd())
+    return cabecera('explorar', '007  EXPLORAR · ' + this.titulo, { ...this.donde, columnas, alto, dentro: true }) + [
+      ...estado ? [estado] : [], ...this.ver && orden ? ['      ' + gris('$ ' + orden)] : [], ...elementos.length && titulos.length ? ['    ' + gris(alinear(['', '', ...titulos]))] : [],
       ...alto ? ventana(lineas, this.cursor, Math.max(6, alto - 8 - (aviso ? 2 : 0))) : lineas, '', '',
     ].join('\n') + pie('enter ver · r refrescar · m solo las mías · v ver órdenes · esc volver', alto ? columnas : Infinity)
   }
@@ -312,7 +319,7 @@ class VistaRecurso extends Mirada implements Vista {
     try {
       const a = await prepararAcceso(hogar(), this.id, 'entrar', { region: this.ex.region }), args = ['ssh', ...a.opciones, a.destino]
       dejarEntrar(a)
-      if (!Bun.which('ssh')) return { aviso: 'ssh terminó mal: exec: "ssh": executable file not found in $PATH' }
+      if (!hayPrograma('ssh')) return { aviso: 'ssh terminó mal: exec: "ssh": executable file not found in $PATH' }
       const salida = await this.pantalla?.soltar(args)
       return { aviso: salida ? `ssh terminó mal: exit status ${salida}` : this.ver ? '$ ' + mostrar(args) : 'de vuelta de ' + this.como }
     } catch (e) { return { aviso: (e as Error).message } }
@@ -348,10 +355,10 @@ class VistaRecurso extends Mirada implements Vista {
 
   pintar(columnas: number, alto: number) {
     const { d, modo } = this, titulo = [this.cargado || d ? buscarRecurso(this.tipo)?.titulo ?? this.tipo : '', this.como].filter(Boolean).join(' · ')
-    const arriba = cabecera('explorar', '007  EXPLORAR · ' + titulo, { linea: this.linea || lineaActual(), columnas, alto, dentro: true }), pies = (t: string) => pie(t, alto ? columnas : Infinity)
+    const arriba = cabecera('explorar', '007  EXPLORAR · ' + titulo, { ...this.donde, columnas, alto, dentro: true }), pies = (t: string) => pie(t, alto ? columnas : Infinity)
     if (this.haciendo) return arriba + '  ' + this.haciendo
-    if (!this.cargado || !d && !this.error) return arriba + '  mirando…'
-    if (this.error || !d) return `${arriba}  ✗ ${this.error}\n\n` + pies('esc volver')
+    if (!this.cargado || !d && !this.error) return arriba + '  ' + gris('mirando…')
+    if (this.error || !d) return `${arriba}  ${amarillo(`✗ ${this.error}`)}\n\n` + pies('esc volver')
     let salto = 0, señalada = -1
     const filas = [{ clave: 'id', valor: d.id, debajo: this.ver ? d.ordenes.map(o => '$ ' + o) : [] }, ...d.mia ? [{ clave: 'creado por', valor: 'ejecución ' + d.mia, origen: 'nubeiro' }] : []]
     for (const { titulo, valor, recurso } of d.campos) {
@@ -360,13 +367,13 @@ class VistaRecurso extends Mirada implements Vista {
       filas.push({ clave: titulo, valor: valor + (recurso ? '  →' : ''), debajo: [] })
     }
     const lineas = pintarFilas(filas, señalada)
-    for (const l of d.listas) if (l.elementos.length) lineas.push('', '    ' + l.titulo, ...l.elementos.map(e => '    ' + e))
+    for (const l of d.listas) if (l.elementos.length) lineas.push('', '    ' + gris(l.titulo), ...l.elementos.map(e => '    ' + e))
     for (const r of d.relacionados) if (r.elementos.length) {
-      lineas.push('', '    ' + r.titulo, ...r.elementos.map(e => `${salto++ === this.cursor ? '  ▸ ' : '    '}${e.nombre ? `${e.nombre}  ${e.id}` : e.id}  →`))
+      lineas.push('', '    ' + gris(r.titulo), ...r.elementos.map(e => `${salto++ === this.cursor ? '  ▸ ' : '    '}${e.nombre ? `${e.nombre}  ${gris(e.id)}` : e.id}  →`))
     }
     if (modo === 'acciones') lineas.push('', '  acciones', ...accionesDe(this.tipo).map((p, i) => (i === this.opcion ? '    ▸ ' : '      ') + p.titulo))
     if (modo === 'etiqueta') lineas.push('', `  etiqueta (clave=valor, o -clave para quitarla): ${this.entrada}▏`)
-    if (modo === 'borrar') lineas.push(...this.usan.length ? ['', '  lo usan: ' + this.usan.join(' · ')] : [], '', `  escribe ${this.como} para borrar: ${this.entrada}▏`)
+    if (modo === 'borrar') lineas.push(...this.usan.length ? ['', '  ' + amarillo('lo usan: ' + this.usan.join(' · '))] : [], '', `  ${amarillo(`escribe ${this.como} para borrar:`)} ${this.entrada}▏`)
     return arriba + lineas.join('\n') + '\n\n' + pies('a acciones · t etiquetas · → ir · o ↗ consola · v ver órdenes') + '\n' + pies((this.entrar ? 'e entrar por ssh · ' : '') + 'B borrar · esc volver')
   }
 }

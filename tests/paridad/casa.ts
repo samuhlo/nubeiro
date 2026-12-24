@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect } from 'bun:test'
@@ -16,6 +16,7 @@ export interface Escenario {
   programas?: Record<string, string>        // guiones de sh que se ponen en el PATH
   entorno?: Record<string, string>
   entrada?: string
+  terminal?: boolean                        // con terminal: la salida y los fallos van juntos
   // Otra orden en la misma casa después de la primera, con su propio entorno y
   // los archivos que cambien antes de lanzarla.
   luego?: { args: string[]; entorno?: Record<string, string>; bin?: string; archivos?: Record<string, string> }[]
@@ -35,6 +36,7 @@ const hora = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[-+]\d\d:\d\d)/g
 export function guardado(casa: string, carpeta: string) {
   const dir = join(casa, carpeta), archivos: Record<string, string> = {}
   if (!existsSync(dir)) return archivos
+  if (!statSync(dir).isDirectory()) return { '(archivo)': readFileSync(dir, 'utf8') }
   // Go calcula en una carpeta aparte; TypeScript, en memoria.
   // El bloqueo de TypeScript queda si a nubeiro lo matan: tiene su propia prueba.
   for (const ruta of readdirSync(dir, { recursive: true }).map(String).filter(r => !r.includes('.en-marcha-') && !/^calculos(\/\.trabajo.*)?$/.test(r)).sort()) {
@@ -44,7 +46,15 @@ export function guardado(casa: string, carpeta: string) {
   return archivos
 }
 
-export async function correr(bin: string, args: string[], { archivos = {}, programas = {}, entorno = {}, entrada = '', luego = [] }: Escenario = {}) {
+// Lo que deja el instalador: cada archivo y enlace con a dónde apunta.
+function puesto(casa: string) {
+  return ['.local/share/nubeiro', '.local/bin'].flatMap(c => existsSync(join(casa, c)) ? readdirSync(join(casa, c), { recursive: true }).map(String).sort().map(f => {
+    const ruta = join(casa, c, f), info = lstatSync(ruta)
+    return `${c}/${f} ` + (info.isSymbolicLink() ? '→ ' + readlinkSync(ruta).replaceAll(casa, 'CASA') : info.isDirectory() ? '' : `${(info.mode & 0o777).toString(8)} ${readFileSync(ruta, 'utf8').slice(0, 300).replaceAll(casa, 'CASA')}`)
+  }) : [])
+}
+
+export async function correr(bin: string, args: string[], { archivos = {}, programas = {}, entorno = {}, entrada = '', terminal = false, luego = [] }: Escenario = {}) {
   const casa = mkdtempSync(join(tmpdir(), 'corre ')), dir = join(casa, 'bin')
   try {
     for (const c of ['initial-images', 'Descargas/static-website', 'bin']) mkdirSync(join(casa, c), { recursive: true })
@@ -61,13 +71,13 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
       if (guion) { rmSync(join(dir, nombre), { force: true }); writeFileSync(join(dir, nombre), guion, { mode: 0o755 }) }
       else rmSync(join(dir, nombre), { force: true })
     }
-    const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/CUANDO-').replace(/("inicio":")[-\dT:]+Z/g, '$1HORA')
+    const limpiar = (s: string) => s.replaceAll(casa, 'CASA').replace(/^# \d\d:\d\d:\d\d/gm, '# HORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/CUANDO-').replace(/nubeiro-pieza-\w+/g, 'nubeiro-pieza-X').replace(/("inicio":")[-\dT:]+Z/g, '$1HORA')
       // Por qué no vale una expresión lo dice cada versión con sus palabras.
-      .replace(/(la expresión «[^»]*» no vale): .*/g, '$1').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 HORA').replaceAll(process.env.PARIDAD!, 'PARIDAD').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
+      .replace(/(la expresión «[^»]*» no vale): .*/g, '$1').replace(/\b(hoy|ayer) \d\d:\d\d/g, 'DÍA HORA').replaceAll(process.env.PARIDAD!, 'PARIDAD').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
     const pasadas = []
     for (const o of [{ args, entorno, bin, archivos: {} }, ...luego]) {
       escribir(o.archivos ?? {})
-      const p = Bun.spawn([join(process.env.PARIDAD!, o.bin ?? bin), ...o.args], {
+      const p = Bun.spawn(terminal ? [Bun.which('script')!, '-qec', [join(process.env.PARIDAD!, o.bin ?? bin), ...o.args].map(a => `'${a}'`).join(' '), '/dev/null'] : [join(process.env.PARIDAD!, o.bin ?? bin), ...o.args], {
         cwd: casa, env: { HOME: casa, PATH: dir, TMPDIR: casa, AWS_FALSO_DIR: casa, ...o.entorno }, stdin: Buffer.from(entrada), stdout: 'pipe', stderr: 'pipe',
       })
       const [salida, error, codigo] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited])
@@ -76,7 +86,7 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
     const log = join(casa, 'ordenes.log'), ordenes = existsSync(log) ? limpiar(readFileSync(log, 'utf8')).split('\n') : []
     const estado = Object.fromEntries(Object.entries(guardado(casa, '.local/state/nubeiro')).map(([k, v]) => [k, limpiar(v)]))
     // Al listar los contextos las consultas van a la vez: su orden no cuenta.
-    return { pasadas, consultas: ordenes.filter(l => l.startsWith('aws configure')).sort(), ordenes: ordenes.filter(l => !l.startsWith('aws configure')), estado, claves: guardado(casa, 'claves'), config: guardado(casa, '.config/nubeiro') }
+    return { pasadas, consultas: ordenes.filter(l => l.startsWith('aws configure')).sort(), ordenes: ordenes.filter(l => !l.startsWith('aws configure')), estado, claves: guardado(casa, 'claves'), config: guardado(casa, '.config/nubeiro'), instalado: puesto(casa) }
   } finally {
     // Alguna prueba deja carpetas sin permiso de escritura.
     Bun.spawnSync(['chmod', '-R', 'u+w', casa])

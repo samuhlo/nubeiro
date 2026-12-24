@@ -19,6 +19,7 @@ import { Ejecutor, Fallo, type Orden, type Reconectar } from './ejecutor'
 import { encargoAbierto } from './encargo'
 import { conTilde, razonFichero } from './hogar'
 import { consultar } from './jmespath'
+import { hayPrograma } from './lanzar'
 import { trocearLaxo } from './marcas'
 import { comoTexto, duracion, leerDuracion } from './orden'
 import { etiquetasDe, ordenCon, preguntarIP, soloLee, tituloDe } from './plan'
@@ -85,7 +86,7 @@ function programasDe(r: Receta | Pieza, { c }: Trabajo) {
 // tiene en memoria por dónde va.
 export async function ejecutar(ej: Ejecucion, f: Formulario, trabajo: Trabajo, mando: Mando) {
   const { pasos } = f.receta, programas = programasDe(f.receta, trabajo)
-  for (const p of programas) if (!Bun.which(p)) throw new Error(`la receta usa «${p}» y no está instalado`)
+  for (const p of programas) if (!hayPrograma(p)) throw new Error(`la receta usa «${p}» y no está instalado`)
   const corrida = new Corrida(ej, f, trabajo, mando, programas)
   ej.estado = 'en marcha'
   guardar(ej)

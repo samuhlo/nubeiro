@@ -7,6 +7,7 @@
 
 import { coincide, serviciosPieza } from './buscar'
 import { comparar, piezas, recursos, serviciosNube, type Pieza } from './catalogo'
+import { amarillo, gris } from './color'
 import { cabecera, conFicha, cortar, encabezar, partir, pie, rellenar } from './dibujo'
 import { leerSiNo } from './decodificar'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
@@ -35,7 +36,7 @@ function fichaServicio(s: Servicio, n: number) {
   const filas = [...encabezar(s.titulo, '', n), ...partir(s.que_es.toLowerCase(), n)]
   for (const [titulo, sobre] of [['de cero', false], ['sobre lo que ya hay', true]] as const) {
     const suyas = de(s.titulo).filter(a => !!a.pieza.sobre === sobre)
-    if (suyas.length) filas.push('', titulo, ...suyas.flatMap(a => partir(a.pieza.titulo, n).map((l, i) => cortar(i ? '  ' + l : l, n))))
+    if (suyas.length) filas.push('', gris(titulo), ...suyas.flatMap(a => partir(a.pieza.titulo, n).map((l, i) => cortar(i ? '  ' + l : l, n))))
   }
   return filas
 }
@@ -44,12 +45,12 @@ function fichaAccion({ pieza: p, servicios, grupo }: Accion, n: number) {
   const pide = Object.values(p.valores ?? {}).filter(v => !si(v.avanzado) && !v.cuando && v.titulo).map(v => v.titulo)
   const filas = [
     ...encabezar(p.titulo, servicios.join(' · '), n), ...partir((p.describe || p.resumen || '').toLowerCase(), n).filter(Boolean), '',
-    'parte de   ' + (p.sobre ? cortar(`${grupo}, ya creado`, n - 11) : 'nada: lo crea o lo consulta'),
+    gris('parte de   ') + (p.sobre ? cortar(`${grupo}, ya creado`, n - 11) : 'nada: lo crea o lo consulta'),
   ]
-  if (pide.length) partir(pide.join(', '), n - 11).forEach((l, i) => filas.push((i ? '' : 'pregunta').padEnd(11) + l))
-  if (p.pasos.length) filas.push(`pasos      ${p.pasos.length}`)
-  filas.push('', 'sin pantalla', cortar('nubeiro pieza ' + p.pieza, n))
-  if (p.sobre) filas.push(cortar('en explorar: a, sobre el recurso', n))
+  if (pide.length) partir(pide.join(', '), n - 11).forEach((l, i) => filas.push(rellenar(i ? '' : gris('pregunta'), 11) + l))
+  if (p.pasos.length) filas.push(gris('pasos      ') + p.pasos.length)
+  filas.push('', gris('sin pantalla'), cortar('nubeiro pieza ' + p.pieza, n))
+  if (p.sobre) filas.push(gris(cortar('en explorar: a, sobre el recurso', n)))
   return filas
 }
 
@@ -100,17 +101,17 @@ export class VistaAcciones implements Vista {
     const lineas: string[] = [], { enServicios } = this, lista = this.lista()
     let foco = 0, grupo: string | undefined
     const fila = (i: number, suGrupo: string | undefined, texto: string) => {
-      if (suGrupo !== undefined && suGrupo !== grupo) lineas.push('    ' + suGrupo)
+      if (suGrupo !== undefined && suGrupo !== grupo) lineas.push('    ' + gris(suGrupo))
       grupo = suGrupo
       if (i === this.cursor) foco = lineas.length
       lineas.push((i === this.cursor ? '  ▸ ' : '    ') + texto)
     }
     if (enServicios) {
       const ancho = Math.max(0, ...servicios.map(s => Bun.stringWidth(s.titulo))) + 3
-      servicios.forEach((s, i) => fila(i, s.grupo, rellenar(s.titulo, ancho) + String(de(s.titulo).length).padStart(2)))
+      servicios.forEach((s, i) => fila(i, s.grupo, rellenar(s.titulo, ancho) + gris(String(de(s.titulo).length).padStart(2))))
     } else {
       lista.forEach((a, i) => fila(i, !this.servicio ? undefined : a.pieza.sobre ? 'sobre ' + a.grupo : 'de cero', a.pieza.titulo))
-      if (!lista.length) lineas.push('  ninguna')
+      if (!lista.length) lineas.push('  ' + gris('ninguna'))
     }
     const s = servicios[this.cursor], a = lista[this.cursor], busca = this.buscando || !!this.filtro
     const ficha = (n: number) => enServicios ? s ? fichaServicio(s, n) : [] : a ? fichaAccion(a, n) : []
@@ -118,6 +119,6 @@ export class VistaAcciones implements Vista {
     const teclas = enServicios ? 'enter abrir · f buscar en todas · esc inicio · q salir'
       : `enter abrir · l leer · e editar · ${this.servicio ? 'f buscar · esc volver' : 'esc quitar el filtro · q salir'}`
     return cabecera('acciones', '011  ACCIONES · ' + (this.servicio || 'por servicio'), { columnas, alto, dentro: !!this.servicio }) + cuerpo.join('\n')
-      + (busca ? `\n\n  f ${this.filtro}${this.buscando ? '▏' : ''}` : '') + '\n\n' + pie(teclas, alto ? columnas : Infinity)
+      + (busca ? `\n\n  ${amarillo('f')} ${this.filtro}${this.buscando ? '▏' : ''}` : '') + '\n\n' + pie(teclas, alto ? columnas : Infinity)
   }
 }

@@ -6,8 +6,10 @@
 
 import { join } from 'node:path'
 import { buscarRecurso, nubePropia, type Paso } from './catalogo'
-import { ancho, cabecera, partir, pie, pintarFilas, rellenar } from './dibujo'
+import { amarillo, gris } from './color'
+import { ancho, cabecera, enSuColor, partir, pie, pintarFilas, rellenar } from './dibujo'
 import { carpetaDe, hechos, resumenDe, saltarPaso, terminado, type Ejecucion } from './ejecucion'
+import { hayPrograma } from './lanzar'
 import { ErrorPaso, Parada, Pausa, type Evento } from './motor'
 import { hogar } from './opciones'
 import { duracion } from './orden'
@@ -169,13 +171,13 @@ export class VistaEjecutando implements Vista {
 
   pintar(columnas: number, alto: number) {
     const { ej, plan, error } = this, { numero } = ej, titulo = `005  EJECUTANDO · ${this.r.form.receta.titulo} · ejecución ${numero}`
-    return cabecera('receta', titulo, { linea: this.r.linea, columnas, alto, dentro: true }) + this.pasos().join('\n') + '\n\n' + (
+    return cabecera('receta', titulo, { ...this.r.donde, columnas, alto }) + this.pasos().join('\n') + '\n\n' + (
       error instanceof ErrorPaso ? this.pintarFallo(error)
         : error instanceof Parada && error.manual ? this.pintarParada(error)
           : error instanceof Pausa || error instanceof Parada ? `  pausada · ejecución ${numero} guardada · x sigue · d deshacer · q salir`
-            : error ? '  ✗ ' + error.message
+            : error ? '  ' + amarillo('✗ ' + error.message)
               : pie(`${this.hechos()} de ${plan.length} · si algo falla no se borra nada · v ver órdenes · ? explica · ctrl+c pausa`, alto ? columnas : Infinity)
-    ) + (this.borrar ? `\n\n  escribe ${numero} para borrar: ${this.entrada}▏` : '')
+    ) + (this.borrar ? `\n\n  ${amarillo(`escribe ${numero} para borrar:`)} ${this.entrada}▏` : '')
   }
 
   private hechos() { return this.plan.filter(p => p.id !== this.corre && terminado(this.estado(p.id))).length }
@@ -194,18 +196,18 @@ export class VistaEjecutando implements Vista {
   private pintarFallo({ paso, fallo: { codigo, claro, orden = '', mensaje } }: ErrorPaso) {
     const opciones = this.opciones(), titulo = this.plan.find(p => p.id === paso)?.titulo ?? paso
     return [
-      `  ✗ ${titulo}   ${claro}`, '    ' + [codigo, orden.trim().split(/\s+/).slice(0, 3).join(' ')].filter(Boolean).join(' · '),
-      ...this.entero ? [...orden ? ['    $ ' + orden] : [], ...mensaje ? ['    ' + mensaje] : []] : [],
+      `  ${amarillo(`✗ ${titulo}`)}   ${claro}`, '    ' + gris([codigo, orden.trim().split(/\s+/).slice(0, 3).join(' ')].filter(Boolean).join(' · ')),
+      ...this.entero ? [...orden ? ['    ' + gris('$ ' + orden)] : [], ...mensaje ? ['    ' + gris(mensaje)] : []] : [],
       '', `  lo creado se queda como está · ejecución ${this.ej.numero} guardada`, '',
-      ...opciones.map((o, i) => `  ${i === this.cursor ? '▸ ' : '  '}${rellenar(o.texto, 34)}${o.tecla}`),
+      ...opciones.map((o, i) => `  ${i === this.cursor ? '▸ ' : '  '}${rellenar(o.texto, 34)}${gris(o.tecla)}`),
     ].join('\n')
   }
 
   private pintarParada({ titulo, manual, sugiere }: Parada) {
     return [
-      '  a mano · ' + titulo, ...partir(manual, 70).map(l => '    ' + l),
+      '  ' + amarillo('a mano · ' + titulo), ...partir(manual, 70).map(l => '    ' + l),
       // Entera en su línea, sin partir: es para copiarla.
-      ...sugiere ? ['', '    $ ' + sugiere] : [],
+      ...sugiere ? ['', '    ' + amarillo('$ ' + sugiere)] : [],
       '', `  ejecución ${this.ej.numero} guardada · x hecho, sigue · d deshacer · q salir`,
     ].join('\n')
   }
@@ -219,9 +221,9 @@ export function pintarPasos(plan: PasoPlan[], pasos: Map<string, PasoPintado>, c
   return plan.flatMap((p, i) => {
     const { marca, texto, dicho = [], ordenes, tiempo = '' } = suyos[i]
     return [
-      `  ${marca} ${rellenar(p.titulo, titulos)}${rellenar(texto, textos)}${tiempo}`,
+      `  ${['✓', '·', '✗'].includes(marca) ? enSuColor(marca) : amarillo(marca)} ${rellenar(marca === '·' && texto !== 'a mano' ? gris(p.titulo) : p.titulo, titulos)}${rellenar(texto, textos)}${gris(tiempo)}`,
       ...conExplica && p.explica ? partir(p.explica.trim().toLowerCase(), 70).map(l => '      ' + l) : [],
-      ...dicho.map(l => ('      ' + l).trimEnd()), ...conOrdenes ? ordenes.map(o => '      $ ' + o) : [],
+      ...dicho.map(l => ('      ' + l).trimEnd()), ...conOrdenes ? ordenes.map(o => '      ' + gris('$ ' + o)) : [],
     ]
   })
 }
@@ -230,14 +232,14 @@ export function pintarPasos(plan: PasoPlan[], pasos: Map<string, PasoPintado>, c
 export function abrirEnlace(enlace: string): Respuesta | undefined {
   if (!enlace) return { aviso: 'no hay página de la consola para esto' }
   const programa = process.platform === 'darwin' ? 'open' : 'xdg-open'
-  if (!Bun.which(programa)) return { aviso: `exec: "${programa}": executable file not found in $PATH` }
-  Bun.spawn([programa, enlace], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' }).unref()
+  if (!hayPrograma(programa)) return { aviso: `exec: "${programa}": executable file not found in $PATH` }
+  Bun.spawn([programa, enlace], { stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', env: process.env }).unref()
 }
 
 // Abre en el visor las órdenes lanzadas por una ejecución.
 export async function verOrdenes(ej: Ejecucion, pantalla?: Pantalla): Promise<Respuesta | undefined> {
   const visor = process.env.PAGER || 'less', ruta = join(carpetaDe(ej), 'ordenes.sh')
-  if (!Bun.which(visor)) return { aviso: `no se puede abrir «${visor}»; las órdenes están en ${ruta}` }
+  if (!hayPrograma(visor)) return { aviso: `no se puede abrir «${visor}»; las órdenes están en ${ruta}` }
   await pantalla?.soltar([visor, ruta])
 }
 
@@ -263,7 +265,7 @@ class VistaCorregir implements Vista {
   }
 
   pintar(columnas: number, alto: number) {
-    return cabecera('receta', '005  EJECUTANDO · cambiar ' + this.titulo, { linea: this.r.linea, columnas, alto, dentro: true })
+    return cabecera('receta', '005  EJECUTANDO · cambiar ' + this.titulo, { ...this.r.donde, columnas, alto })
       + `  ▸ ${rellenar(this.titulo, 18)}${this.entrada}▏\n\n` + pie('enter cambiar y seguir · esc volver', alto ? columnas : Infinity)
   }
 }
@@ -283,7 +285,7 @@ export class VistaLimpiando implements Vista {
 
   cargar({ repintar }: Pantalla) {
     const avisar = ({ tipo, titulo, orden }: Evento) => {
-      this.lineas.push(tipo === 'borrado' ? `✓ ${titulo} borrado` : `· ${titulo} · ${orden}`)
+      this.lineas.push(tipo === 'borrado' ? `✓ ${titulo} borrado` : gris(`· ${titulo} · ${orden}`))
       repintar()
     }
     void this.r.deshacer(this.ej, { avisar, pausa: () => this.parar }).catch(e => { this.error = (e as Error).message }).finally(() => {
@@ -303,8 +305,8 @@ export class VistaLimpiando implements Vista {
 
   pintar(columnas: number, alto: number) {
     const { numero } = this.ej
-    const fin = this.error ? [`  ✗ ${this.error}`, `  lo borrado queda apuntado · sigue con: nubeiro limpiar ${numero}`] : [this.listo ? `  ✓ limpiada · ejecución ${numero}` : '  borrando…']
-    return cabecera('receta', `010  LIMPIAR · ejecución ${numero} · ${this.r.form.receta.titulo}`, { linea: this.r.linea, columnas, alto, dentro: true })
+    const fin = this.error ? ['  ' + amarillo(`✗ ${this.error}`), `  lo borrado queda apuntado · sigue con: nubeiro limpiar ${numero}`] : [this.listo ? `  ✓ limpiada · ejecución ${numero}` : '  ' + gris('borrando…')]
+    return cabecera('receta', `010  LIMPIAR · ejecución ${numero} · ${this.r.form.receta.titulo}`, { ...this.r.donde, columnas, alto })
       + [...this.lineas.map(l => '  ' + l), '', ...fin, ''].join('\n') + '\n' + pie('esc inicio · q salir', alto ? columnas : Infinity)
   }
 }
@@ -355,8 +357,8 @@ export class VistaHecho implements Vista {
     const filas = creados.map((c, i) => ({
       clave: c.titulo, valor: c.ids, estado: c.enlace && '↗', debajo: this.todas || this.vistas.has(i) ? c.ordenes.map(o => '$ ' + o) : [],
     }))
-    return cabecera('receta', `006  HECHO · ${hechos(ej)} de ${ej.pasos.length} · ${tiempo(this.dura)}`, { linea: this.r.linea, columnas, alto, dentro: true })
-      + ['  para las capturas', ...pintarFilas(filas, this.cursor), ''].join('\n') + '\n'
+    return cabecera('receta', `006  HECHO · ${hechos(ej)} de ${ej.pasos.length} · ${tiempo(this.dura)}`, { ...this.r.donde, columnas, alto })
+      + ['  ' + gris('para las capturas'), ...pintarFilas(filas, this.cursor), ''].join('\n') + '\n'
       + pie('enter abrir en la consola · v ver órdenes · x explorar · c copiar ids · m informe · o órdenes · esc inicio', alto ? columnas : Infinity)
   }
 }

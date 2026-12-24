@@ -13,7 +13,7 @@ import { cuentaCorta, si } from './contextos'
 import { leerSiNo } from './decodificar'
 import type { Ejecucion } from './ejecucion'
 import { ErrorOpcion } from './error-opcion'
-import version from '../VERSION' with { type: 'text' }
+import { version } from './version'
 import { escribirGuion } from './guion'
 import { ErrorHoja, escribirHoja, ponerHoja } from './hoja'
 import { proponerDelEncargo } from './explorar'
@@ -21,7 +21,7 @@ import { conTilde, razonFichero } from './hogar'
 import { nuevaEjecucion } from './motor'
 import { hogar } from './opciones'
 import { planear, type PasoPlan } from './plan'
-import { contar, escribirJSON, fallo, lista } from './plano'
+import { aErrores, contar, escribirJSON, fallo, lista } from './plano'
 import { partir } from './dibujo'
 import { buscarTrabajo, lineaDe, sinContexto, type Trabajo } from './trabajo'
 import { Formulario } from './valores'
@@ -164,7 +164,7 @@ export async function ordenGuion(args: string[], temporal: string) {
   let guion = ''
   try {
     guion = escribirGuion(f, {
-      perfil: t?.c.perfil ?? 'default', region: t ? t.c.region : h.perfil.region ?? '', version: version.trim(), fecha: hoy(),
+      perfil: t?.c.perfil ?? 'default', region: t ? t.c.region : h.perfil.region ?? '', version: version, fecha: hoy(),
     })
   } catch (e) { falla('GUION_NO_SALE', (e as Error).message, `receta: ${nombre}`) }
   if (!o.salida) return void process.stdout.write(guion)
@@ -199,7 +199,7 @@ export async function ordenCoste(args: string[], temporal: string) {
 
 // «nubeiro receta coste-s3», la forma de antes, sigue valiendo y dice la nueva.
 export function avisarDeCoste(nombre: string) {
-  if (calculos.some(r => r.receta === nombre)) console.error(`aviso: «nubeiro receta ${nombre}» ahora es «nubeiro coste ${nombreCorto(nombre)}»; esta forma se quitará`)
+  if (calculos.some(r => r.receta === nombre)) aErrores(`aviso: «nubeiro receta ${nombre}» ahora es «nubeiro coste ${nombreCorto(nombre)}»; esta forma se quitará`)
 }
 const nombreCorto = (nombre: string) => nombre.replace(/^coste-/, '')
 

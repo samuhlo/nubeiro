@@ -6,8 +6,9 @@
 
 import { coincide } from './buscar'
 import { comparar, esCalculo, grupo, listaDeSerie, resumen, serviciosNube, type Receta } from './catalogo'
+import { amarillo, gris } from './color'
 import { prepararHogar } from './configuracion'
-import { ancho, cabecera, conFicha, cortar, partir, pie, rellenar } from './dibujo'
+import { cabecera, conFicha, cortar, encabezar, partir, pie, rellenar } from './dibujo'
 import { hogar } from './opciones'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { fijarReceta, quitarReceta } from './propias'
@@ -117,22 +118,22 @@ export class VistaRecetas implements Vista {
     const filas = this.filas(), calculos = this.nombre === 'calculadora', lineas: string[] = []
     let foco = 0
     filas.forEach(({ r, grupo }, i) => {
-      if (r && !calculos && (grupo !== filas[i - 1]?.grupo || !filas[i - 1]?.r)) lineas.push('    ' + grupo)
+      if (r && !calculos && (grupo !== filas[i - 1]?.grupo || !filas[i - 1]?.r)) lineas.push('    ' + gris(grupo))
       if (i === this.cursor) foco = lineas.length
-      lineas.push((i === this.cursor ? '  ▸ ' : '    ') + (r?.titulo ?? '+ receta nueva'))
+      lineas.push((i === this.cursor ? '  ▸ ' : '    ') + (r?.titulo ?? amarillo('+ receta nueva')))
     })
     const actual = filas[this.cursor], r = actual?.r, busca = this.buscando || !!this.filtro
     const cuerpo = conFicha(lineas, foco, columnas, alto ? alto - 8 - (calculos ? 1 : 0) - (busca ? 2 : 0) - (this.quitando ? 2 : 0) : Infinity,
       n => !actual ? [] : r ? ficha(r, n) : fichaNueva(n), aviso ? 2 : 0)
-    if (!filas.length) cuerpo.unshift('  ninguna')
+    if (!filas.length) cuerpo.unshift('  ' + gris('ninguna'))
     const propia = r?.fuente !== 'propia' ? '' : r.borrador ? ' · d quitar · F fijar' : ' · d quitar'
     const titulo = { recetas: `002  RECETAS · por ${this.por}`, comprobar: `009  COMPROBAR · elige la receta · por ${this.por}`, calculadora: '014  CALCULADORA · cuánto cuesta, con precios de lista' }
     const teclas = {
       recetas: `enter abrir · l leer · e editar · n nueva${propia} · m agrupar`, comprobar: 'enter elegir · l leer · m agrupar', calculadora: `enter calcular · l leer · e editar${propia}`,
     }[this.nombre] + ' · f buscar · esc inicio · q salir'
     return cabecera(this.nombre, titulo[this.nombre], { columnas, alto }) + cuerpo.join('\n')
-      + (this.quitando ? `\n\n  quitar «${this.quitando.receta}»: se borra de este equipo, y nada de la cuenta · enter quitarla · esc dejarla` : '') + (busca ? `\n\n  f ${this.filtro}${this.buscando ? '▏' : ''}` : '')
-      + (calculos ? '\n\n  no crea nada ni llama a la nube: multiplica cantidades por una tarifa\n' : '\n\n') + pie(teclas, alto ? columnas : Infinity)
+      + (this.quitando ? `\n\n  ${amarillo(`quitar «${this.quitando.receta}»: se borra de este equipo, y nada de la cuenta`)}${gris(' · enter quitarla · esc dejarla')}` : '') + (busca ? `\n\n  ${amarillo('f')} ${this.filtro}${this.buscando ? '▏' : ''}` : '')
+      + (calculos ? `\n\n  ${gris('no crea nada ni llama a la nube: multiplica cantidades por una tarifa')}\n` : '\n\n') + pie(teclas, alto ? columnas : Infinity)
   }
 }
 
@@ -141,7 +142,7 @@ function resumido(r: Receta) { return r.resumen || r.pasos.map(p => p.titulo).fi
 
 function fichaNueva(n: number) {
   return [
-    'RECETA NUEVA', 'una receta tuya, de dos maneras:', '',
+    amarillo('RECETA NUEVA'), 'una receta tuya, de dos maneras:', '',
     ...partir('con ia: pegas un enunciado o cuentas con tus palabras qué quieres montar, y la ia la escribe con las piezas del catálogo, su esquema y su explicación.', n), '',
     ...partir('a mano: parte de la plantilla y se abre en nvim.', n), '',
     ...partir('nace borrador: la pruebas y, si te convence, la fijas.', n),
@@ -151,16 +152,14 @@ function fichaNueva(n: number) {
 // El esquema va delante de la explicación: en una terminal baja es lo que no se
 // corta.
 function ficha(receta: Receta, n: number) {
-  const datos = resumen(receta), titulo = receta.titulo.toUpperCase(), servicios = datos.servicios.join(' · ')
-  const filas = servicios && ancho(titulo) + 3 + ancho(servicios) <= n
-    ? [rellenar(titulo, n - ancho(servicios)) + servicios] : [...partir(titulo, n), ...servicios ? [cortar(servicios, n)] : []]
-  if (receta.borrador) filas.push('borrador' + cortar(' · F lo fija con las demás · d lo quita', n - 8))
-  if (datos.origen.trim()) filas.push(...partir(datos.origen, n))
+  const datos = resumen(receta), filas = encabezar(receta.titulo, datos.servicios.join(' · '), n)
+  if (receta.borrador) filas.push(amarillo('borrador') + gris(cortar(' · F lo fija con las demás · d lo quita', n - 8)))
+  if (datos.origen.trim()) filas.push(...partir(datos.origen, n).map(gris))
   if (receta.esquema?.trim()) filas.push('', ...receta.esquema.replace(/^\n+|\n+$/g, '').split('\n').map(l => cortar(l.trimEnd(), n)))
   if (receta.describe?.trim()) filas.push('', ...partir(receta.describe.toLowerCase(), n))
   else if (resumido(receta)) filas.push('', cortar(resumido(receta), n))
   filas.push('')
-  if (receta.pasos.length) filas.push(`pasos      ${receta.pasos.length}`)
-  partir(datos.variantes.map(v => v.nombre).join(', ') || 'ninguna', n - 11).forEach((l, i) => filas.push((i ? '' : 'variantes').padEnd(11) + l))
-  return [...filas, '', 'sin pantalla', cortar(esCalculo(receta) ? `nubeiro coste ${receta.receta.replace(/^coste-/, '')}` : `nubeiro receta ${receta.receta}`, n)]
+  if (receta.pasos.length) filas.push(gris('pasos      ') + receta.pasos.length)
+  partir(datos.variantes.map(v => v.nombre).join(', ') || 'ninguna', n - 11).forEach((l, i) => filas.push(rellenar(i ? '' : gris('variantes'), 11) + l))
+  return [...filas, '', gris('sin pantalla'), cortar(esCalculo(receta) ? `nubeiro coste ${receta.receta.replace(/^coste-/, '')}` : `nubeiro receta ${receta.receta}`, n)]
 }

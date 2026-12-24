@@ -9,10 +9,12 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { textoDeTarifa } from './adjuntos'
 import { tabla, type Resultado } from './calculo'
 import { buscarTarifa, recargar } from './catalogo'
+import { amarillo, gris } from './color'
 import { escribirInforme } from './correr'
 import { cabecera, partir, pie } from './dibujo'
 import { calculosDe, type Ejecucion } from './ejecucion'
 import { conTilde, estado } from './hogar'
+import { hayPrograma } from './lanzar'
 import type { Pantalla, Respuesta, Tecla, Vista } from './pantalla'
 import type { Abierta } from './vista-receta'
 
@@ -70,7 +72,7 @@ export class VistaCalculado implements Vista {
   private async verTarifa(): Promise<Respuesta | undefined> {
     const { ruta, texto } = textoDeTarifa(this.tarifa), carpeta = join(estado, 'vistos'), copia = join(carpeta, basename(ruta))
     const visor = process.env.PAGER || 'less'
-    if (!Bun.which(visor)) return { aviso: `no se puede abrir «${visor}»` }
+    if (!hayPrograma(visor)) return { aviso: `no se puede abrir «${visor}»` }
     mkdirSync(carpeta, { recursive: true, mode: 0o700 })
     writeFileSync(copia, texto, { mode: 0o600 })
     await this.pantalla?.soltar([visor, copia])
@@ -87,20 +89,23 @@ export class VistaCalculado implements Vista {
 
   pintar(columnas: number, alto: number) {
     const { ej, error } = this, { receta } = this.r.form, hechos = ej ? calculosDe(ej) : [], fecha = hechos[0]?.calculo.Fecha
-    const lineas = error ? ['  ✗ ' + error] : ej ? [] : ['  calculando…']
+    const lineas = error ? ['  ' + amarillo('✗ ' + error)] : ej ? [] : ['  ' + gris('calculando…')]
     for (const { paso, calculo } of hechos) {
       const explica = receta.pasos.find(p => p.id === paso.id)?.explica?.trim()
       if (this.explica && explica) lineas.push(...partir(explica.toLowerCase(), 70).map(l => '  ' + l), '')
-      lineas.push(...sangrada(calculo, this.cuentas), '', ...(calculo.Notas ?? []).map(n => '  ' + n))
+      lineas.push(...sangrada(calculo, this.cuentas), '', ...(calculo.Notas ?? []).map(n => '  ' + gris(n)))
     }
     const sinRecuperacion = this.r.form.valor('recuperacion') && !this.r.form.si('recuperacion')
-    lineas.push(`  sin contar: ${sinRecuperacion ? 'la recuperación · ' : ''}peticiones · impuestos`, '')
-    return cabecera('calculadora', `006  CALCULADO · ${receta.titulo} · al mes` + (fecha ? ` · tarifas del ${fecha}` : ''), { linea: this.r.linea, columnas, alto, dentro: true })
+    lineas.push('  ' + gris(`sin contar: ${sinRecuperacion ? 'la recuperación · ' : ''}peticiones · impuestos`), '')
+    return cabecera('calculadora', `006  CALCULADO · ${receta.titulo} · al mes` + (fecha ? (vieja(fecha) ? amarillo : (t: string) => t)(` · tarifas del ${fecha}`) : ''), { ...this.r.donde, columnas, alto })
       + lineas.join('\n') + '\n' + pie('r con recuperación · v ver cuentas · ? explica · t tarifas · a actualizar tarifas · m informe · esc inicio', alto ? columnas : Infinity)
   }
 }
 
+// Con más de cuatro meses, los precios han podido cambiar.
+const vieja = (fecha: string) => Date.now() - Date.parse(fecha) > 120 * 86_400_000
+
 // La cabecera, las cuentas y los totales van dos espacios más a la izquierda.
 function sangrada(r: Resultado, cuentas: boolean) {
-  return tabla(r, cuentas).map((l, i) => (!i || l.startsWith('      ') || l.startsWith('  total') ? '  ' : '    ') + l)
+  return tabla(r, cuentas).map((l, i) => l.startsWith('  total') ? '  ' + amarillo(l) : !i || l.startsWith('      ') ? '  ' + gris(l) : '    ' + l)
 }

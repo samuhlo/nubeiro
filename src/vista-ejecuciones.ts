@@ -5,9 +5,10 @@
 // =============================================================================
 
 import { soltar } from './bloqueo'
+import { amarillo, gris } from './color'
 import { cuentaCorta } from './contextos'
 import { ficherosPorBorrar, porDeshacer } from './deshacer'
-import { ancho, cabecera, conFicha, enPares, partir, pie, rellenar, type Pares } from './dibujo'
+import { ancho, cabecera, conFicha, encabezar, enPares, enSuColor, partir, pie, rellenar, type Pares } from './dibujo'
 import { carpetaDe, cuando, hechos, leerEjecuciones, resumenDe, terminado, type Deshacer, type Ejecucion } from './ejecucion'
 import { encargoAbierto } from './encargo'
 import { conTilde } from './hogar'
@@ -91,8 +92,8 @@ export class VistaEjecuciones implements Vista {
 
   pintar(columnas: number, alto: number) {
     const encargo = encargoAbierto(), lista = this.lista(), solo = this.solo && encargo
-    const lineas = lista.map((e, i) => `  ${i === this.cursor ? '▸ ' : '  '}${e.numero}  ${e.titulo}`)
-    const cuerpo = lista.length ? conFicha(lineas, this.cursor, columnas, alto ? alto - 8 : Infinity, n => ficha(lista[this.cursor], n)) : ['  ninguna']
+    const lineas = lista.map((e, i) => `  ${i === this.cursor ? '▸ ' : '  '}${e.numero}  ${e.estado === 'a medias' ? amarillo(e.titulo) : e.titulo}`)
+    const cuerpo = lista.length ? conFicha(lineas, this.cursor, columnas, alto ? alto - 8 : Infinity, n => ficha(lista[this.cursor], n)) : ['  ' + gris('ninguna')]
     const teclas = 'enter ver · s seguir · b comprobar · o órdenes · L limpiar' + (encargo ? this.solo ? ' · e todas' : ' · e solo el encargo' : '') + ' · esc inicio · q salir'
     return cabecera('ejecuciones', '010  EJECUCIONES' + (solo ? ` · encargo ${encargo}` : ''), { columnas, alto }) + cuerpo.join('\n') + '\n\n' + pie(teclas, alto ? columnas : Infinity)
   }
@@ -107,9 +108,9 @@ function ficha(e: Ejecucion, n: number) {
     ...e.variante ? [['variante', e.variante]] as Pares : [], ...e.encargo ? [['encargo', e.encargo]] as Pares : [], ...tuyos.length ? [['cambiaste', tuyos.join(' · ')]] as Pares : [],
   ]
   return [
-    ...partir(e.titulo.toUpperCase(), n), ...enPares(pares, n), ...e.pasos.length ? ['', 'lo que hizo'] : [],
+    ...encabezar(e.titulo, '', n), ...enPares(pares, n), ...e.pasos.length ? ['', gris('lo que hizo')] : [],
     ...e.pasos.flatMap(p => partir([p.titulo, resumenDe(p)].filter(Boolean).join(' · '), n - 2)
-      .map((l, i) => `${i ? ' ' : p.estado === 'fallado' ? '✗' : terminado(p.estado) ? '✓' : '·'} ${l}`)),
+      .map((l, i) => `${i ? ' ' : enSuColor(p.estado === 'fallado' ? '✗' : terminado(p.estado) ? '✓' : '·')} ${l}`)),
   ]
 }
 
@@ -143,7 +144,7 @@ class VistaDetalle implements Vista {
       const texto = error ? error.claro : p.estado === 'saltado' ? 'no se hace' : resumenDe(p)
       return [p.id, { marca: error || p.estado === 'fallado' ? '✗' : ['hecho', 'reutilizado'].includes(p.estado) ? '✓' : '·', texto, ordenes: p.tramos.flatMap(t => t.ordenes) }]
     }))
-    return cabecera('ejecuciones', `010  EJECUCIÓN ${ej.numero} · ${r.form.receta.titulo} · ${estadoDe(ej)}`, { linea: r.linea, columnas, alto, dentro: true })
+    return cabecera('ejecuciones', `010  EJECUCIÓN ${ej.numero} · ${r.form.receta.titulo} · ${estadoDe(ej)}`, { ...r.donde, columnas, alto })
       + pintarPasos(this.plan, pintados, this.todas, false).join('\n') + '\n\n' + pie('s seguir · v ver órdenes · o órdenes · L limpiar · esc volver', alto ? columnas : Infinity)
   }
 }
@@ -197,10 +198,10 @@ class VistaLimpiar implements Vista {
     const { ej, r } = this, pendientes = porDeshacer(ej), ficheros = ficherosPorBorrar(ej), titulos = Math.max(0, ...pendientes.map(d => ancho(d.titulo))) + 3
     const lineas = !pendientes.length ? ['  nada que borrar: esta ejecución no creó nada', ''] : [
       '  se borra, en este orden',
-      ...pendientes.flatMap((d, i) => [`    ${String(i + 1).padStart(2)}  ${rellenar(d.titulo, titulos)}${idsDe(d)}`, ...this.todas ? d.ordenes.map(o => '        $ ' + o) : []]),
-      ...ficheros.length ? ['    y sus ficheros: ' + ficheros.map(conTilde).join(' · ')] : [], '', '  no se toca: nada que esta ejecución no haya creado', '',
+      ...pendientes.flatMap((d, i) => [`    ${String(i + 1).padStart(2)}  ${rellenar(d.titulo, titulos)}${gris(idsDe(d))}`, ...this.todas ? d.ordenes.map(o => '        ' + gris('$ ' + o)) : []]),
+      ...ficheros.length ? ['    y sus ficheros: ' + gris(ficheros.map(conTilde).join(' · '))] : [], '', '  ' + gris('no se toca: nada que esta ejecución no haya creado'), '',
     ]
-    return cabecera('ejecuciones', `010  LIMPIAR · ejecución ${ej.numero} · ${r.form.receta.titulo}`, { linea: r.linea, columnas, alto, dentro: true })
-      + [...lineas, `  escribe ${ej.numero} para borrar: ${this.entrada}▏`, ''].join('\n') + '\n' + pie('V ver órdenes · esc volver', alto ? columnas : Infinity)
+    return cabecera('ejecuciones', `010  LIMPIAR · ejecución ${ej.numero} · ${r.form.receta.titulo}`, { ...r.donde, columnas, alto })
+      + [...lineas, `  ${amarillo(`escribe ${ej.numero} para borrar:`)} ${this.entrada}▏`, ''].join('\n') + '\n' + pie('V ver órdenes · esc volver', alto ? columnas : Infinity)
   }
 }

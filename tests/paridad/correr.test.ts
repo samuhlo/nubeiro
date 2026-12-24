@@ -161,7 +161,7 @@ pasos:
   // Lo que ya existe no se pisa ni se lanza la orden, y vacío no se escribe.
   const hay = await iguales(['receta', 'clave', '--si'], { programas, archivos: { ...archivos, 'claves/mia.pem': 'antes\n' } })
   expect([hay.pasadas[0].codigo, Object.values(hay.claves), hay.ordenes.join().includes('create-key-pair')]).toEqual([1, ['antes\n'], false])
-  expect((await iguales(['receta', 'clave', '--si'], { archivos })).claves).toEqual({})
+  expect((await iguales(['receta', 'clave', '--si'], { archivos, programas: aws(`"ec2 create-key-pair") echo '{"KeyFingerprint":"aa"}'; exit 0;;`) })).claves).toEqual({})
   // Un docker que repite por error lo que recibe no lo deja apuntado.
   const chiva = await iguales(['receta', 'clave', '--si', '--ordenes'], { archivos, programas: { ...programas, docker: '#!/bin/sh\nread -r x\necho "mal: $x" >&2\nexit 1\n' } })
   expect(chiva.pasadas[0].codigo).toBe(1)

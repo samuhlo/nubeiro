@@ -14,7 +14,7 @@ import { ErrorOpcion } from './error-opcion'
 import { formatos } from './formato'
 import { conTilde, configuracion } from './hogar'
 import { consultar } from './jmespath'
-import { lanzar } from './lanzar'
+import { hayPrograma, lanzar } from './lanzar'
 import { comoTexto, expresion, partir } from './orden'
 
 export interface Eleccion { modelo?: string; esfuerzo?: string }
@@ -88,7 +88,7 @@ export function motorElegido({ motor = '' }: Elegido = {}) {
 
 // Por dónde empezar sin ia elegida: el primero que tiene su programa instalado.
 function comoEmpezar(motores: Map<string, Motor>) {
-  const primero = [...motores.values()].find(m => Bun.which(m.programa))
+  const primero = [...motores.values()].find(m => hayPrograma(m.programa))
   if (primero) return `; elige una con «nubeiro ia entrar ${primero.nombre}», o mira las que hay con «nubeiro ia»`
   return ` ni programa con el que entrar (${[...new Set([...motores.values()].map(m => m.programa))].join(', ')}); mira «nubeiro ia»`
 }
@@ -122,7 +122,7 @@ export function ordenDePreguntar(m: Motor, e: Eleccion) {
 export interface Mirado { instalado: boolean; sesion: boolean; dice?: string }
 
 export async function mirar(m: Motor): Promise<Mirado> {
-  const { orden, vale, contiene, dice } = m.sesion ?? {}, instalado = !!Bun.which(m.programa)
+  const { orden, vale, contiene, dice } = m.sesion ?? {}, instalado = hayPrograma(m.programa)
   // Si no dice cómo mirarla, se da por buena: si no lo es, lo dirá al preguntar.
   if (!instalado || !orden) return { instalado, sesion: instalado }
   try {
@@ -138,7 +138,7 @@ export async function mirar(m: Motor): Promise<Mirado> {
 export async function modelosDe(m: Motor): Promise<{ modelos?: string[]; fija: boolean }> {
   const { lista, orden, solo = '', columna = 1 } = m.modelos ?? {}, detalle = `motor: ${m.nombre}`
   if (lista?.length) return { modelos: lista, fija: true }
-  if (!Bun.which(m.programa)) falla('FALTA_PROGRAMA', 'no está instalado', `${detalle} · programa: ${m.programa}`)
+  if (!hayPrograma(m.programa)) falla('FALTA_PROGRAMA', 'no está instalado', `${detalle} · programa: ${m.programa}`)
   if (!orden) return { fija: false }
   let razon: string
   try {
@@ -197,7 +197,7 @@ export function ordenDeEntrar(m: Motor) {
 export async function salir(m: Motor) {
   const detalle = `motor: ${m.nombre}`
   if (!m.salir) falla('AGENTE_FALLA', `su sesión no se cierra desde nubeiro: es la de ${m.programa}`, detalle)
-  if (!Bun.which(m.programa)) falla('FALTA_PROGRAMA', 'no está instalado', `${detalle} · programa: ${m.programa}`)
+  if (!hayPrograma(m.programa)) falla('FALTA_PROGRAMA', 'no está instalado', `${detalle} · programa: ${m.programa}`)
   let r: Awaited<ReturnType<typeof lanzar>>
   try { r = await lanzar({ args: argsDe(m, m.salir) }) } catch (e) { return falla('AGENTE_FALLA', (e as Error).message, detalle) }
   if (r.codigo) falla('AGENTE_FALLA', `${m.programa} terminó con salida ${r.codigo}: ${r.error.trim()}`, detalle)

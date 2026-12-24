@@ -4,7 +4,7 @@ import { consultaIdentidad, nombreProveedor, nubePropia, origenPerfiles } from '
 import { prepararHogar } from './configuracion'
 import { hogar } from './opciones'
 import { fallo } from './plano'
-import { abrir } from './lanzar'
+import { enLaTerminal } from './lanzar'
 import { mismaCuenta, OtraCuenta } from './trabajo'
 import { casar, completar, duracion, leerDuracion, leerFallo, mostrar as mostrarOrden, ocultar } from './orden'
 
@@ -16,6 +16,7 @@ export interface PasoConexion {
   origen?: string
   ordenes?: string[]
   codigo?: string
+  nota?: boolean                          // un dato, no algo hecho
 }
 
 async function leerBloque() {
@@ -78,21 +79,15 @@ class ErrorConexion extends Error {
   constructor(readonly codigo: string, mensaje: string, readonly detalle = '') { super(mensaje) }
 }
 
-export type TerminalSesion = { suspend(): Promise<void>; resume(): Promise<void> }
+// Deja la terminal a un programa y vuelve con su salida.
+type Soltar = typeof enLaTerminal
 
 function completarOrden(linea: string, valores: Record<string, string>, mostrada = linea) {
   try { return completar(linea, valores) }
   catch (e) { throw new Error(`la orden «${mostrada}» está mal escrita: ${(e as Error).message}`) }
 }
 
-async function iniciarSesion(args: string[], entorno?: Record<string, string>, terminal?: TerminalSesion) {
-  await terminal?.suspend()
-  try {
-    return await abrir(args[0], () => Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit', env: { ...process.env, ...entorno } })).exited
-  } finally { await terminal?.resume() }
-}
-
-async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof archivo>, guardia: Guardia, bloque?: string, terminal?: TerminalSesion): Promise<PasoConexion[]> {
+async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof archivo>, guardia: Guardia, bloque?: string, soltar: Soltar = enLaTerminal): Promise<PasoConexion[]> {
   const tipo = clases[clase]
   const pasos: PasoConexion[] = []
   const secretos: string[] = []
@@ -101,7 +96,7 @@ async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof a
     let razon = ''
     try {
       const args = completarOrden(tipo.inicia, { perfil: c.perfil }, orden)
-      const codigo = await iniciarSesion(args, await guardia.comprobar({ args }, c.perfil), terminal)
+      const codigo = await soltar(args, await guardia.comprobar({ args }, c.perfil))
       if (codigo) razon = `«${orden}» terminó con salida ${codigo}`
     } catch (e) { razon = (e as Error).message }
     if (razon) return [{ clave: 'sesión', codigo: 'SESION_NO_INICIADA', valor: razon, ordenes: [orden] }]
@@ -150,7 +145,7 @@ async function conectarPerfil(c: Contexto, clase: string, a: ReturnType<typeof a
     pasos.push(paso)
   }
   const dura = leerDuracion(tipo.dura)
-  if (dura) pasos.push({ clave: 'caduca', valor: `en unas ${duracion(dura)}, contadas desde ahora` })
+  if (dura) pasos.push({ clave: 'caduca', valor: `en unas ${duracion(dura)}, contadas desde ahora`, nota: true })
   a.actual = c.nombre
   a.contextos = { ...a.contextos, [c.nombre]: { ...c, cuenta, clase, conectado: new Date().toISOString() } }
   guardar(a)
@@ -182,7 +177,7 @@ export async function prepararConexion(pedido?: string, region?: string) {
   if (!clase || !(clases[clase]?.inicia || si(clases[clase]?.pega))) throw new ErrorConexion('NO_SE_CONECTA', `la clase «${c.clase}» no se conecta pegando ni iniciando sesión`, `contexto: ${nombre}`)
   if (region) { c.region = region; c.origenRegion = 'tú' }
   return { nombre, clase, tipo: clases[clase], siempre: h.prefs.ver_ordenes === 'siempre',
-    iniciar: (bloque?: string, terminal?: TerminalSesion) => conectarPerfil(c, clase, a, guardia, bloque, terminal) }
+    iniciar: (bloque?: string, soltar?: Soltar) => conectarPerfil(c, clase, a, guardia, bloque, soltar) }
 }
 
 // Conecta otra vez un contexto cuya sesión caducó a mitad de una ejecución. Sin

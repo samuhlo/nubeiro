@@ -5,7 +5,7 @@
 // =============================================================================
 
 import { prepararHogar } from './configuracion'
-import type { Contexto, Sesion } from './contextos'
+import { si, type Contexto, type Sesion } from './contextos'
 import { ErrorOpcion } from './error-opcion'
 import { hogar } from './opciones'
 import { buscarTrabajo, lineaDe } from './trabajo'
@@ -16,11 +16,14 @@ let actual: { c: Contexto; s: Sesion } | undefined
 let pedida: Promise<void> | undefined
 
 export const lineaActual = () => linea
+// Si cae en una cuenta real, va en amarillo.
+export const lineaReal = () => si(actual?.c.real)
 // El contexto actual con su sesión, si se han podido mirar.
 export const contextoActual = () => actual
 
-export function ponerLinea(texto: string) {
+export function ponerLinea(texto: string, de?: { c: Contexto; s: Sesion }) {
   linea = texto
+  actual = de
   pedida ??= Promise.resolve()
 }
 

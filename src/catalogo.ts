@@ -62,6 +62,9 @@ export const erroresNube: {
 } = proveedor.errores ?? {}
 export const etiquetasNube: { opcion: string; forma: string; una: string } = { opcion: '', forma: '', una: '', ...proveedor.etiquetas }
 export const guionNube: { extrae?: string[]; quita?: string[]; nulo?: string; si?: string; no?: string } = proveedor.guion ?? {}
+export const ordenVersion = { orden: String(proveedor.version?.orden ?? ''), patron: String(proveedor.version?.patron ?? ''), minima: String(proveedor.version_minima ?? '') }
+// Cómo se instala su programa, por plataforma.
+export const instalacionNube: Record<string, { descarga?: string; escribe?: string; ordenes?: string[] } | undefined> = proveedor.instalacion ?? {}
 export const ordenMiIP: string = proveedor.mi_ip ?? ''
 // Si una orden solo pregunta. Sin «solo_lee», ninguna: ante la duda no se repite.
 export function ordenSoloLee(orden: string) {

@@ -14,7 +14,7 @@ import { ejecutable, type Recurso } from './catalogo'
 import { esLaClave } from './clave'
 import { Explorador, llamarse, type Elemento } from './explorar'
 import { conTilde, estado, razonFichero } from './hogar'
-import { abrir, lanzar } from './lanzar'
+import { abrir, enLaTerminal, hayPrograma, lanzar } from './lanzar'
 import { extraer, mostrar } from './orden'
 import { escribirFilas, type Fila } from './plano'
 import { abrirFormulario, abrirHogar, falla, ponerValores } from './receta'
@@ -145,8 +145,8 @@ async function lanzarAcceso(a: Acceso, args: string[], o: Pedido, guion?: string
   console.log(a.cabecera)
   escribirFilas(a.filas)
   if (o.enSeco) return void process.stdout.write(guion ?? '')
-  if (!Bun.which(args[0])) falla('FALTA_PROGRAMA', 'no está instalado', `programa: ${args[0]}`)
-  if (guion === undefined) return abrir(args[0], () => Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' })).exited
+  if (!hayPrograma(args[0])) falla('FALTA_PROGRAMA', 'no está instalado', `programa: ${args[0]}`)
+  if (guion === undefined) return enLaTerminal(args)
   const r = await lanzar({ args, entrada: guion })
   process.stdout.write(r.salida + r.error)
   return r.codigo

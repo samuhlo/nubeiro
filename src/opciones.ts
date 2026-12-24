@@ -21,7 +21,7 @@ interface Perfil extends Identidad {
   patrones?: Record<string, string>
   defecto?: Record<string, unknown>
 }
-interface Preferencias {
+export interface Preferencias {
   recetas_por: string
   ver_ordenes: string
   mirar_versiones?: boolean

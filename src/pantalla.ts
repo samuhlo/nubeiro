@@ -14,6 +14,7 @@ export interface Respuesta {
   ir?: string                   // a una vista de arriba, sin nada debajo
   volver?: true
   salir?: true
+  reabrir?: true                // al salir, sigue la versión que está ahora en uso
 }
 
 // Lo que una vista puede pedir sin que haya una tecla de por medio.
@@ -22,7 +23,7 @@ export interface Pantalla {
   avisar(texto: string): void                       // cambia el aviso y repinta
   responder(de: Vista, r: Respuesta): void          // como a una tecla, si «de» sigue arriba
   copiar(texto: string): void                       // al portapapeles, por la terminal
-  soltar(args: string[]): Promise<number>           // deja la terminal a un programa y vuelve con su salida
+  soltar(args: string[], entorno?: Record<string, string>): Promise<number>  // deja la terminal a un programa y vuelve con su salida
 }
 
 export interface Vista {

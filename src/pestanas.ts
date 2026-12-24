@@ -1,3 +1,5 @@
+import { gris } from './color'
+
 // Las vistas de arriba, en el orden en que las recorre tab.
 export const nombres = ['recetas', 'acciones', 'calculadora', 'explorar', 'comprobar', 'ejecuciones', 'contexto', 'opciones', 'sistema']
 
@@ -19,5 +21,5 @@ export function pestanas(actual: string, columnas = 80, recorta = false) {
       if (cabe(desde - 1, hasta)) { desde--; crece = true }
     }
   }
-  return '  ' + [...desde ? ['…'] : [], ...nombres.slice(desde, hasta), ...hasta < nombres.length ? ['…'] : []].join(separador)
+  return '  ' + [...desde ? [gris('…')] : [], ...nombres.slice(desde, hasta).map(n => n === actual ? n : gris(n)), ...hasta < nombres.length ? [gris('…')] : []].join(gris(separador))
 }

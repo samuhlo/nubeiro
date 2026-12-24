@@ -12,7 +12,7 @@ import { llano } from './buscar'
 import { todas, type Receta } from './catalogo'
 import { escribirLinea, escribirHoja, leerHoja } from './hoja'
 import { conTilde, razonFichero } from './hogar'
-import { lanzar } from './lanzar'
+import { hayPrograma, lanzar } from './lanzar'
 import type { Eleccion } from './motores'
 import { contar, escribirFilas } from './plano'
 import { catalogoParaAgente, preguntar, trasEtiqueta } from './preguntar'
@@ -155,7 +155,7 @@ export async function leerEnunciado(ruta: string) {
   }
   try { statSync(ruta) } catch (e) { mal(razonFichero(e, ruta)) }
   if (/\.pdf$/i.test(ruta)) {
-    if (!Bun.which('pdftotext')) mal('para leer un pdf hace falta pdftotext (poppler); o pásalo a texto y dame el .txt')
+    if (!hayPrograma('pdftotext')) mal('para leer un pdf hace falta pdftotext (poppler); o pásalo a texto y dame el .txt')
     const r = await lanzar({ args: ['pdftotext', '-layout', ruta, '-'] }).catch(() => undefined)
     return !r || r.codigo ? mal('pdftotext no ha podido leerlo') : r.salida
   }

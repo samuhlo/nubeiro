@@ -4,6 +4,7 @@
 // una ejecución. Solo sale ✓ en lo que se ha mirado.
 // =============================================================================
 
+import { amarillo, gris } from './color'
 import { comprobar, deEjecucion, deReceta, escribirInforme, marcaDe, resumir, type AComprobar, type Linea } from './comprobar'
 import { cabecera, pie, pintarFilas } from './dibujo'
 import type { Ejecucion } from './ejecucion'
@@ -55,14 +56,14 @@ export class VistaComprobando implements Vista {
   }
 
   pintar(columnas: number, alto: number) {
-    const { linea, form } = this.r, donde = this.ej ? `ejecución ${this.ej.numero}` : 'contra lo que hay en la cuenta'
+    const { donde, form } = this.r, contra = this.ej ? `ejecución ${this.ej.numero}` : 'contra lo que hay en la cuenta'
     const filas = this.lineas.map((l, i) => ({
-      clave: l.titulo, valor: l.estado === 'a mano' ? 'a mano · ' + l.detalle : l.detalle, marca: marcaDe(l),
+      clave: l.titulo, valor: l.estado === 'a mano' ? 'a mano · ' + l.detalle : l.detalle, marca: marcaDe(l), avisa: l.estado === 'mal',
       debajo: this.todas || this.vistas.has(i) ? (l.ordenes ?? []).map(o => '$ ' + o) : [],
     }))
-    const cuerpo = [...!this.listo ? ['  mirando…'] : this.error ? ['  ✗ ' + this.error] : [], ...pintarFilas(filas, this.cursor)]
+    const cuerpo = [...!this.listo ? ['  ' + gris('mirando…')] : this.error ? ['  ' + amarillo('✗ ' + this.error)] : [], ...pintarFilas(filas, this.cursor)]
     if (this.listo && !this.error) cuerpo.push('', '  ' + resumir(this.lineas))
-    return cabecera('comprobar', `009  COMPROBAR · ${form.receta.titulo} · ${donde}`, { linea, columnas, alto, dentro: true }) + cuerpo.join('\n') + '\n\n'
+    return cabecera('comprobar', `009  COMPROBAR · ${form.receta.titulo} · ${contra}`, { ...donde, columnas, alto }) + cuerpo.join('\n') + '\n\n'
       + pie('enter ver el recurso · v ver órdenes · r repetir · m informe · esc volver', alto ? columnas : Infinity)
   }
 }

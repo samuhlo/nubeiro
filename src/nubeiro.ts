@@ -1,8 +1,11 @@
 import ayuda from './ayuda.txt' with { type: 'text' }
-import version from '../VERSION' with { type: 'text' }
 
 import { sacarOpcion } from './argumentos'
-import { fallo } from './plano'
+import { completarPath } from './hogar'
+import { aErrores, fallo } from './plano'
+import { version } from './version'
+
+completarPath()
 
 const escritas = Bun.argv.slice(2)
 const { args: opciones, dato: temporal } = ['identidad', 'encargo'].includes(escritas[0]) ? { args: escritas, dato: '' } : sacarOpcion(escritas, 'identidad')
@@ -40,7 +43,7 @@ if (['pregunta', 'arreglo', 'enunciado'].includes(orden) || orden === 'receta' &
     eleccion[nombre] = sacada.dato
   }
 }
-const cabecera = `nubeiro ${version.trim()}`
+const cabecera = `nubeiro ${version}`
 
 const unaVez = opciones.some(arg => arg === '-once' || arg === '--once')
 const vista = opciones.filter(arg => arg !== '-once' && arg !== '--once')
@@ -49,18 +52,20 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
   const nombre = vista[1] === 'piezas' ? 'acciones' : vista[1] ?? 'inicio'
   const interactiva = process.stdin.isTTY && process.stdout.isTTY
   if (vista.length === 1) {
-    console.error('[ERR] :: OPCION_NO_VALE :: reason: flag needs an argument: -vista; mira «nubeiro ayuda»')
+    aErrores('[ERR] :: OPCION_NO_VALE :: reason: flag needs an argument: -vista; mira «nubeiro ayuda»')
     process.exitCode = 2
   } else if (!vistas.includes(nombre)) {
-    console.error(`[ERR] :: VISTA_NO_EXISTE :: vista: ${nombre} · reason: no hay ninguna vista «${nombre}»; hay ${vistas.join(', ')}`)
+    aErrores(`[ERR] :: VISTA_NO_EXISTE :: vista: ${nombre} · reason: no hay ninguna vista «${nombre}»; hay ${vistas.join(', ')}`)
     process.exitCode = 2
   } else if (unaVez || !interactiva) {
     const { abrirVista } = await import('./vistas')
     const { mirarLinea } = await import('./linea')
+    const { activarColor, conMarcas } = await import('./color')
     const abierta = abrirVista(nombre)
     if (!['ayuda', 'contexto'].includes(nombre)) await mirarLinea()
     await abierta.cargar?.()
-    console.log(abierta.pintar(80, 0) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
+    if (process.stdout.isTTY) activarColor()
+    console.log(conMarcas(abierta.pintar(80, 0)) + (interactiva ? '' : '\n\n[terminal] vista única · sin TTY'))
   } else {
     const { navegar } = await import('./terminal')
     await navegar(nombre)
@@ -170,6 +175,24 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     await conFallos(async () => orden === 'simulacros' ? listarSimulacros(args) : orden === 'llega' ? llega(args, temporal) : simulacro(args, temporal))
     break
   }
+  case 'doctor': {
+    const { conFallos } = await import('./receta')
+    const { doctor } = await import('./doctor')
+    await conFallos(doctor)
+    break
+  }
+  case 'skill': {
+    const { conFallos } = await import('./receta')
+    const { skill } = await import('./skill')
+    await conFallos(() => skill(args))
+    break
+  }
+  case 'instalar': case 'actualizar': case 'volver': case 'desinstalar': case 'novedades': {
+    const { conFallos } = await import('./receta')
+    const entregas = await import('./instalar')
+    await conFallos(() => entregas[orden as 'instalar' | 'actualizar' | 'volver' | 'desinstalar' | 'novedades'](args))
+    break
+  }
   case 'ia': {
     const { conFallos } = await import('./receta')
     const { ia } = await import('./ia')
@@ -223,6 +246,6 @@ if (!orden || ['-vista', '--vista', '-once', '--once'].includes(orden)) {
     break
   }
   default:
-    console.error(`[ERR] :: ORDEN_DESCONOCIDA :: orden: ${orden} · reason: mira «nubeiro ayuda»`)
+    aErrores(`[ERR] :: ORDEN_DESCONOCIDA :: orden: ${orden} · reason: mira «nubeiro ayuda»`)
     process.exitCode = 2
 }

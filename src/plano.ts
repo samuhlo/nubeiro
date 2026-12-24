@@ -1,5 +1,8 @@
+// MOTIVO -> console.error pinta de rojo en una terminal, y estas líneas son contrato.
+export const aErrores = (linea: string) => { process.stderr.write(linea + '\n') }
+
 export function fallo(codigo: string, razon: string, detalle = '', salida = 2) {
-  console.error(`[ERR] :: ${codigo} :: ${detalle ? detalle + ' · ' : ''}reason: ${razon}`)
+  aErrores(`[ERR] :: ${codigo} :: ${detalle ? detalle + ' · ' : ''}reason: ${razon}`)
   process.exitCode = salida
 }
 

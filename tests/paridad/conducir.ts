@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect } from 'bun:test'
@@ -16,19 +16,27 @@ export interface Escena {
   conAws?: boolean
   entorno?: string                        // «CLAVE=valor », delante de la orden
   programas?: Record<string, string>      // guiones de sh que se ponen en el PATH
+  instalado?: boolean                     // se lanza desde donde lo deja el instalador
   corriendo?: boolean                     // se compara también con una ejecución en marcha
 }
 
 const raiz = join(import.meta.dir, '../..')
 const perfil = readFileSync(join(raiz, 'catalogo/perfil.yaml'), 'utf8').replace('{usuario}', 'ana')
 
-export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {}, conAws, entorno = '', programas = {} }: Escena) {
+export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {}, conAws, entorno = '', programas = {}, instalado }: Escena) {
   const casa = mkdtempSync(join(tmpdir(), 'vista-')), dir = join(casa, '.config/nubeiro')
   for (const [ruta, texto] of Object.entries({ 'perfil.yaml': perfil, ...archivos })) {
     mkdirSync(dirname(join(dir, ruta)), { recursive: true })
     writeFileSync(join(dir, ruta), texto)
   }
-  symlinkSync(join(process.env.PARIDAD!, bin), join(casa, 'nubeiro'))
+  const suyo = join(casa, '.local/share/nubeiro/versiones/0.1.0-alpha.1/nubeiro')
+  if (instalado) {
+    mkdirSync(dirname(suyo), { recursive: true })
+    copyFileSync(join(process.env.PARIDAD!, bin), suyo)
+    mkdirSync(join(casa, '.local/bin'), { recursive: true })
+    symlinkSync(suyo, join(casa, '.local/bin/nubeiro'))
+  }
+  symlinkSync(instalado ? suyo : join(process.env.PARIDAD!, bin), join(casa, 'nubeiro'))
   if (conAws) {
     if (!programas.aws) symlinkSync(join(raiz, 'tests/aws-falso/aws'), join(casa, 'aws'))
     symlinkSync(Bun.which('python3')!, join(casa, 'python3'))
@@ -37,7 +45,7 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
   const tmux = (...args: string[]) => Bun.spawnSync(['tmux', '-S', join(casa, 's'), '-f', '/dev/null', ...args], {
     cwd: casa, env: { HOME: casa, PATH: process.env.PATH, LANG: 'en_US.UTF-8', SHELL: '/bin/sh' },
   }).stdout.toString()
-  tmux('new-session', '-d', '-x', String(ancho), '-y', String(alto), `${entorno} AWS_FALSO_DIR="$PWD" PATH="$PWD" ./nubeiro -vista ${vista}; exec /bin/sh`)
+  tmux('new-session', '-d', '-x', String(ancho), '-y', String(alto), `AWS_FALSO_DIR="$PWD" PATH="$PWD" ${entorno} ./nubeiro -vista ${vista}; exec /bin/sh`)
   tmux('set', '-g', 'set-clipboard', 'on')
   // tmux puede devolver los huecos como tabuladores, que no pasan del borde.
   function enderezar(linea: string) {
@@ -56,9 +64,28 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
         tmux('paste-buffer', '-p')
       } else tmux('send-keys', tecla)
     },
-    ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/\b(hoy|ayer) \d\d:\d\d/g, '$1 AHORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/2026-12-01-000000-').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
+    ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/\b(hoy|ayer) \d\d:\d\d/g, 'hoy AHORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/2026-12-01-000000-').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
       // El giro y los segundos de una ejecución dependen de cuándo se mira.
       .replace(/^  [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /gm, '  ⠋ ').replace(/-?\d+ s$/gm, 'N s'),
+    // El texto con una marca donde cambia el color de lo que se ve; los huecos los mira
+    // ya «ver». Las cifras dependen de cuándo se mira, y el color de siempre es el claro.
+    colores() {
+      let color = '.', dicho = '.', fuerte = ''
+      return tmux('capture-pane', '-pe').replace(/\x1b\[([\d;]*)m|(\S)/g, (_, codigo?: string, letra = '') => {
+        if (codigo === undefined) {
+          const cambia = color + fuerte !== dicho
+          dicho = color + fuerte
+          return (cambia ? `‹${dicho}›` : '') + letra
+        }
+        if (codigo === '' || codigo === '0') color = '.', fuerte = ''
+        // Go los rebaja a 256 dentro de tmux.
+        for (const [, pinta] of codigo.matchAll(/38;(2;\d+;\d+;\d+|5;\d+)/g)) color = { '2;250;243;240': '.', '5;255': '.', '2;115;115;115': 'gris', '5;243': 'gris', '2;255;202;64': 'amarillo', '5;221': 'amarillo' }[pinta] ?? pinta
+        if (/(^|;)39(;|$)/.test(codigo)) color = '.'
+        if (/^1(;|$)/.test(codigo)) fuerte = '!'
+        if (/(^|;)22(;|$)/.test(codigo)) fuerte = ''
+        return ''
+      }).replaceAll(casa, 'CASA').replace(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/g, '⠋').replace(/\d+/g, 'N').replace(/[ \t]+/g, ' ').split('\n').map(l => l.trimEnd()).join('\n').trimEnd()
+    },
     leer: (carpeta: string) => existsSync(join(dir, carpeta)) ? readdirSync(join(dir, carpeta), { withFileTypes: true }).filter(e => e.isFile()).map(({ name: f }) => [f, readFileSync(join(dir, carpeta, f), 'utf8')]) : [],
     guiones: () => { const d = join(casa, '.local/state/nubeiro/guiones'); return existsSync(d) ? readdirSync(d) : [] },
     ordenes: () => existsSync(join(casa, 'ordenes.log')) ? readFileSync(join(casa, 'ordenes.log'), 'utf8').replaceAll(casa, 'CASA') : '',
@@ -77,6 +104,10 @@ const abren = ['Enter', 'Right', 'Left', 'l', 'x']
 function sinGiros(go: string, ts: string) {
   const lineas = ts.split('\n')
   return go.split('\n').map((l, i) => l.startsWith('  ⠋ ') && lineas[i]?.replace(/^  ✓ /, '  ⠋ ') === l ? lineas[i] : l).join('\n')
+}
+function sinGirosDeColor(go: string, ts: string) {
+  const lineas = ts.split('\n'), limpia = (l = '') => l.replace(/‹[^›]*›/g, '').replace(/^ [✓⠋] /, ' ✓ ')
+  return go.split('\n').map((l, i) => /⠋/.test(l) && /^ (‹\.›)?✓/.test(lineas[i] ?? '') && limpia(l) === limpia(lineas[i]) ? lineas[i] : l).join('\n')
 }
 
 type Acabada = (go: ReturnType<typeof abrir>, ts: ReturnType<typeof abrir>) => void
@@ -113,7 +144,15 @@ async function recorrer(escena: Escena, alAcabar?: Acabada) {
       }
       if (tecla !== escrita) continue
       if (/goroutine \d|\.go:\d+|concurrent map/.test(base)) throw new GoCaido('la referencia se cayó cinco veces')
-      expect(nueva, `${escena.vista}, tecla ${i}: ${teclas.slice(0, i).join(' ')}`).toBe(base)
+      const cuando = `${escena.vista}, tecla ${i}: ${teclas.slice(0, i).join(' ')}`
+      expect(nueva, cuando).toBe(base)
+      const mirar = () => { const nuestros = ts.colores(); return [sinGirosDeColor(go.colores(), nuestros), nuestros] }
+      let [suyos, nuestros] = mirar()
+      for (let vez = 0; suyos !== nuestros && vez < 10; vez++) {
+        await Bun.sleep(60)
+        ;[suyos, nuestros] = mirar()
+      }
+      expect(nuestros, `colores · ${cuando}`).toBe(suyos)
       vistas.push(base)
     }
     alAcabar?.(go, ts)

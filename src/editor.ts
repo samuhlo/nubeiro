@@ -8,16 +8,16 @@
 import { basename, dirname } from 'node:path'
 import { ErrorOpcion } from './error-opcion'
 import { conTilde } from './hogar'
-import { lanzar } from './lanzar'
+import { enLaTerminal, hayPrograma, lanzar } from './lanzar'
 import { copiable } from './orden'
 
 const editor = 'nvim'
 
 function exigirEditor() {
-  if (!Bun.which(editor)) throw new ErrorOpcion('SIN_EDITOR', `nubeiro edita con ${editor} y no está instalado`, `editor: ${editor}`, 1)
+  if (!hayPrograma(editor)) throw new ErrorOpcion('SIN_EDITOR', `nubeiro edita con ${editor} y no está instalado`, `editor: ${editor}`, 1)
 }
 
-const enHerdr = () => process.env.HERDR_ENV === '1' && !!Bun.which('herdr')
+const enHerdr = () => process.env.HERDR_ENV === '1' && hayPrograma('herdr')
 
 // Lo que lanza la pantalla, soltando la terminal. En herdr, este mismo nubeiro, que
 // abre la pestaña y espera.
@@ -30,7 +30,7 @@ export function ordenDeEditar(ruta: string) {
 export async function abrirEditor(ruta: string) {
   exigirEditor()
   if (enHerdr() && await editarEnPestana(ruta)) return
-  const codigo = await Bun.spawn([editor, ruta], { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' }).exited
+  const codigo = await enLaTerminal([editor, ruta])
   if (codigo) throw new Error(`el editor terminó con salida ${codigo}`)
 }
 

@@ -14,6 +14,16 @@ export function abrir<T>(programa: string, iniciar: () => T) {
   }
 }
 
+// Si un programa está en el PATH.
+// MOTIVO -> Bun.which y Bun.spawn buscan en el PATH con el que arrancó el proceso si no se
+// les da otro, y nubeiro le añade su carpeta de enlaces.
+export const hayPrograma = (programa: string) => !!Bun.which(programa, { PATH: process.env.PATH ?? '' })
+
+// Suelta la terminal a un programa y espera a que acabe.
+export function enLaTerminal(args: string[], entorno?: Record<string, string>) {
+  return abrir(args[0], () => Bun.spawn(args, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit', env: { ...process.env, ...entorno } })).exited
+}
+
 export async function lanzar({ args, entorno, entrada }: Peticion, señal?: AbortSignal) {
   if (!args.length) throw new Error('petición sin programa')
   señal?.throwIfAborted()

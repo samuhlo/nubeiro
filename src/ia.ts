@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { cambiar } from './configuracion'
-import { abrir } from './lanzar'
+import { enLaTerminal, hayPrograma } from './lanzar'
 import { comoSeEntra, conQue, decirEstado, gruposDe, leerMotores, mirar, modelosDe, motorDesconocido, motorElegido, ordenDeEntrar, resolverModelo, rotulo, salir, type Mirado, type Motor } from './motores'
 import { aplicarOpcion, hogarSinEncargo, mostrarOpcion, opciones } from './opciones'
 import { mostrar } from './orden'
@@ -83,7 +83,7 @@ async function entrar(args: string[], prefs: Prefs) {
 // programa: hay inicios de sesión que terminan bien sin haber entrado.
 async function conSesion(m: Motor): Promise<Mirado> {
   const detalle = `motor: ${m.nombre}`
-  if (!Bun.which(m.programa)) falla('FALTA_PROGRAMA', 'no está instalado; instálalo y vuelve a entrar', `${detalle} · programa: ${m.programa}`)
+  if (!hayPrograma(m.programa)) falla('FALTA_PROGRAMA', 'no está instalado; instálalo y vuelve a entrar', `${detalle} · programa: ${m.programa}`)
   if (m.sesion?.orden) {
     const ya = await mirar(m)
     if (ya.sesion) return ya
@@ -92,7 +92,7 @@ async function conSesion(m: Motor): Promise<Mirado> {
   if (m.entrar) {
     const orden = ordenDeEntrar(m)
     console.log(`nubeiro · ia · entrar · ${m.nombre}\n       $ ${mostrar(orden)}`)
-    try { await abrir(orden[0], () => Bun.spawn(orden, { stdin: 'inherit', stdout: 'inherit', stderr: 'inherit' })).exited }
+    try { await enLaTerminal(orden) }
     catch (e) { falla('AGENTE_FALLA', (e as Error).message, detalle) }
   }
   const mirado = await mirar(m)

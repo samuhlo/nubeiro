@@ -8,6 +8,7 @@
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { ejecutable } from './catalogo'
+import { amarillo, gris } from './color'
 import { cabecera, pie, rellenar } from './dibujo'
 import { ordenDeEditar } from './editor'
 import { leerEnunciado } from './enunciado'
@@ -149,12 +150,12 @@ export class VistaNueva implements Vista {
   // -------------------------------------------------------------------------
 
   // Las últimas líneas del texto que caben, partidas al ancho.
-  private cuadro(columnas: number, alto: number) {
+  private cuadro(columnas: number, alto: number, pinta = (l: string) => l) {
     const n = Math.max(columnas - 6, 20), lineas = this.texto.split('\n').flatMap(l => {
       const letras = [...l], trozos = Array.from({ length: Math.max(1, Math.ceil(letras.length / n)) }, (_, i) => letras.slice(i * n, (i + 1) * n).join(''))
       return trozos
     })
-    return lineas.slice(-Math.max(alto - 15, 4)).map(l => `  │ ${l}`)
+    return lineas.slice(-Math.max(alto - 15, 4)).map(l => `  ${gris('│')} ${pinta(l)}`)
   }
 
   pintar(columnas: number, alto: number) {
@@ -166,20 +167,20 @@ export class VistaNueva implements Vista {
   private cuerpo(columnas: number, alto: number, enunciado: string): [lineas: string[], teclas: string] {
     switch (this.paso) {
       case 'elegir': return [[
-        ...maneras.map(([nombre, que], i) => (i === this.cursor ? '  ▸ ' : '    ') + rellenar(nombre, 10) + que),
-        '', '  nace borrador: la pruebas y, si te convence, la fijas; si no, la quitas',
+        ...maneras.map(([nombre, que], i) => (i === this.cursor ? '  ▸ ' : '    ') + rellenar(nombre, 10) + gris(que)),
+        '', '  ' + gris('nace borrador: la pruebas y, si te convence, la fijas; si no, la quitas'),
       ], 'j/k mover · enter elegir · esc volver · q salir']
-      case 'nombre': return [[`  nombre: ${this.receta}▏`, '  minúsculas, cifras y guiones: cola-mensajes'], 'enter seguir · esc volver']
+      case 'nombre': return [[`  nombre: ${this.receta}▏`, '  ' + gris('minúsculas, cifras y guiones: cola-mensajes')], 'enter seguir · esc volver']
       case 'texto': return [[
-        '  pega el enunciado o cuenta con tus palabras qué quieres montar.', '  también vale la ruta de un fichero con él: .txt, .md o .pdf', '',
+        '  pega el enunciado o cuenta con tus palabras qué quieres montar.', '  ' + gris('también vale la ruta de un fichero con él: .txt, .md o .pdf'), '',
         ...this.cuadro(columnas, alto).map((l, i, todas) => i === todas.length - 1 ? l + '▏' : l),
-        ...enunciado ? ['', `  ${contar(enunciado.split('\n').length, 'línea')} · ${contar(enunciado.split(/\s+/).length, 'palabra')}`] : [],
+        ...enunciado ? ['', '  ' + gris(`${contar(enunciado.split('\n').length, 'línea')} · ${contar(enunciado.split(/\s+/).length, 'palabra')}`)] : [],
       ], 'enter línea nueva · enter en una línea vacía: pedirla · ctrl+u vaciar · esc cambiar el nombre']
       case 'trabajando': return [[
-        ...this.cuadro(columnas, alto), '', `  ${girando()} la ia está escribiendo «${this.receta}» · ${Math.floor((Date.now() - this.inicio) / 1000)} s`,
-        '  lee el formato, las piezas y lo que pides, y nubeiro revisa lo que devuelve: puede tardar unos minutos',
+        ...this.cuadro(columnas, alto, gris), '', `  ${amarillo(girando())} la ia está escribiendo «${this.receta}»${gris(` · ${Math.floor((Date.now() - this.inicio) / 1000)} s`)}`,
+        '  ' + gris('lee el formato, las piezas y lo que pides, y nubeiro revisa lo que devuelve: puede tardar unos minutos'),
       ], 'esc dejar de esperar']
-      case 'rota': return [[`  ✗ ${this.rota}`, '  lo que devolvió la ia no se lee como receta: no sale en la lista'], 'r pedirla otra vez · d quitarla · esc dejarla']
+      case 'rota': return [['  ' + amarillo(`✗ ${this.rota}`), '  ' + gris('lo que devolvió la ia no se lee como receta: no sale en la lista')], 'r pedirla otra vez · d quitarla · esc dejarla']
     }
   }
 }

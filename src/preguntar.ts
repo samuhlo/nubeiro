@@ -10,7 +10,7 @@ import skill from '../skills/nubeiro/SKILL.md' with { type: 'text' }
 import { ejecutable, nombreProveedor, piezas, todas } from './catalogo'
 import { clavesDe } from './decodificar'
 import type { Ejecucion } from './ejecucion'
-import { lanzar } from './lanzar'
+import { hayPrograma, lanzar } from './lanzar'
 import { llano } from './buscar'
 import { comoSeEntra, conQue, exigirEsfuerzo, mirar, motorElegido, ordenDePreguntar, type Eleccion, type Motor } from './motores'
 import { copiable, partir } from './orden'
@@ -24,7 +24,7 @@ export type Prefs = ReturnType<typeof abrirHogar>['prefs']
 // enseñar: nunca credenciales ni ficheros de ~/.aws.
 export async function preguntar(peticion: string, prefs: Prefs, eleccion: Eleccion, señal?: AbortSignal) {
   const { args, motor } = ordenDe(prefs, eleccion), [programa] = args, detalle = `agente: ${programa}`
-  if (!Bun.which(programa)) falla('SIN_AGENTE', 'no está instalado', detalle)
+  if (!hayPrograma(programa)) falla('SIN_AGENTE', 'no está instalado', detalle)
   let r: Awaited<ReturnType<typeof lanzar>>
   try { r = await lanzar({ args, entrada: peticion }, señal) }
   catch (e) { return falla(señal?.aborted ? 'CANCELADO' : 'AGENTE_FALLA', señal?.aborted ? 'se dejó de esperar a la ia' : (e as Error).message, señal?.aborted ? '' : detalle) }
