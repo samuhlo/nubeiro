@@ -159,6 +159,7 @@ Revisar una candidata no autoriza a publicarla: el tag lo pide Samu.
 Lo que no está en los archivos y hay que repetir si se recrea el repositorio:
 
 - Pages con origen «GitHub Actions», y en el entorno `github-pages` permiso de despliegue para la rama `main` y los tags `v*`.
+- `main` protegida: para integrar exige «Construir y probar» en las dos plataformas, «Sistema limpio» en Arch y Ubuntu, y «Catálogo contra el AWS CLI de Arch». Van por nombre: si se renombra un trabajo de `candidate.yml`, hay que cambiarlo aquí o ninguna PR se podrá integrar.
 - Aviso de secretos y bloqueo al subirlos, activados.
 - Dependabot revisa cada semana las acciones y las dependencias de Bun (`.github/dependabot.yml`). Al subir una hay que poner su licencia en `LICENCIAS.txt`: `check.sh` lo exige.
 

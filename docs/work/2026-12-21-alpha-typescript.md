@@ -1,9 +1,9 @@
 # nubeiro · primera alpha en TypeScript
 
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
-Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
+Autorización: implementar la migración, probarla en el emulador, en la cuenta del instituto y en un Learner Lab, e integrar, etiquetar y publicar la 0.1.1-alpha.1 («Venga, haz lo necesario para publicar todo», 2026-12-24).
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: ver en verde la matriz del commit final, macOS incluido, y escribir el dictamen (T37). Publicar (T38) solo cuando Samu lo pida.
+Siguiente: T38. Con la matriz de este commit en verde, macOS incluido, integrar la PR #15, etiquetar `v0.1.1-alpha.1` y comprobar lo publicado.
 
 ## Pedidos
 
@@ -112,10 +112,12 @@ Siguiente: ver en verde la matriz del commit final, macOS incluido, y escribir e
 - [x] T35 · Ensayo del emulador — `scripts/ensayo-emulador.sh` entero en el Mac mini: 15 de 29, con los mismos pasos, comprobaciones, limpieza y motivos que la tabla hecha con Go; ninguna regresión
 - [x] T39 · Hallazgos del revisor — ctrl+c con la terminal cedida ya no cierra nubeiro (prueba roja y verde contra Go; 109 de pantallas y entrega, y `check.sh`); la biblioteca de Bun en TMPDIR no se da: descarta la de otro usuario y sus enlaces, visto en un contenedor
 - [x] T36 · Validación real — 27 de 29 pasadas creadas, comprobadas sin ningún «mal» y limpiadas (24 en el Learner Lab, 3 en la cuenta del instituto); inventario idéntico antes y después en las dos regiones del lab. Sin probar: `bucket-compartido`, `web-estatica` y las piezas de IAM
-- [ ] T37 · Dictamen de salida — revisar riesgos y evidencias, repetir controles tras cualquier corrección y bloquear ante huecos de paridad, datos incompatibles, limpieza pendiente o plataforma sin probar. Pedidos: P1, P2. Blocked by: T36.
+- [x] T37 · Dictamen de salida — se puede publicar en preview con la matriz del commit final en verde; riesgos y huecos, en el registro
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-24 · T37, dictamen: sin diferencias de paridad por resolver (1246 pruebas), sin limpieza pendiente y con los datos de la alpha.9 utilizables en los dos sentidos. Se aceptan, y están en las notas: el ejecutable de unos 110 MB; en macOS, no haber actualizado desde la alpha.9 real; y sin probar en AWS `bucket-compartido`, `web-estatica` e IAM. `yaml` 2.8.2 tiene un aviso moderado (GHSA-48c2-rrv3-qjmp, desbordar la pila con YAML muy anidado): no alcanza, porque antes lee `src/yaml.ts`, que corta a 10.000 niveles; subirla en la siguiente. La protección de `main` pedía un trabajo con su nombre antiguo: cambiado con permiso de Samu.
 
 2026-12-24 · «Aplica lo que tu veas necesario. Cuenta, puedes usar la del instituto, para hacer las pruebas, intentando no gastar nada o casi nada y siempre todo lo hecho en las pruebas. Luego, si necesitas un lab, lo monto y lo pruebas tambien». Se entiende que hay que borrar siempre todo lo creado. La cuenta del instituto la comparten otros alumnos y el rol solo llega a eu-south-2: allí ni máquinas, ni balanceadores, ni usuarios o roles de IAM, y solo se borra lo creado en las pruebas.
 
