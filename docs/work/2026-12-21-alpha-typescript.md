@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: subir la corrección del 2026-12-24 a la PR #15, con permiso de Samu, y ver la matriz entera en verde, macOS incluido (T31 y T34). Después T35, emulador, y T36, cuenta real, cada una con su permiso.
+Siguiente: T35, ensayar el emulador en el Mac mini, y T36, validar en una cuenta real, cada una con permiso de Samu.
 
 ## Pedidos
 
@@ -102,13 +102,13 @@ Siguiente: subir la corrección del 2026-12-24 a la PR #15, con permiso de Samu,
 - [x] T28 · Instalación limpia — `entrega.test.ts` e `installer-e2e.sh` con los adjuntos de TypeScript: canales, versiones, sumas, AWS CLI y lo ajeno sin pisar
 - [x] T29 · Actualización reversible — `reversible.test.ts`: Go → TypeScript → Go → TypeScript con los dos ejecutables y una ejecución a medias; descargas torcidas y binarios que no arrancan dejan la de antes
 - [x] T30 · Actualizar desde la pantalla — `entrega.test.ts`: aviso, novedades, caché, sin red, preferencia, volver y reapertura en la versión nueva
-- [ ] T31 · Preparar la matriz — escrita y ensayada en Linux: `installer-e2e.sh` aquí y en contenedores limpios de Arch y Ubuntu, catálogo contra el AWS CLI de Arch, y `juntar-release.sh` rechaza una plataforma que falta o una suma torcida. Falta verla en macOS: `check.sh`, el bloqueo con `ps` y la instalación. — espera: una máquina macOS de GitHub, y permiso de Samu para subir la corrección
+- [x] T31 · Preparar la matriz — matriz entera en verde en la PR #15 (`8aef69a`, ejecución 51585818146), con macOS y 1245 pruebas de paridad
 
 ### E · Cerrar paridad y lanzar solo con autorización
 
 - [x] T32 · Auditoría de paridad — `auditoria.test.ts`, todo el catálogo ejecutado, comprobado y limpiado cruzando versiones, y `heredadas.test.ts`, 317 casos sacados de las pruebas de Go; las diferencias, en tests/paridad/README.md
 - [x] T33 · Sustituir Go en la entrega — sin código Go en la rama; `check.sh`, `paridad.sh` y el ensayo del emulador construyen TypeScript, el control del catálogo da los mismos avisos que el de Go sobre las mismas erratas, ADR 0010 y `LICENCIAS.txt` en la entrega
-- [ ] T34 · Preparar la candidata — número libre, versión e instalador alineados, notas escritas (`docs/releases/0.1.1-alpha.1.md`, con macOS, emulador y cuenta real como PENDIENTE) y reversibilidad probada en Linux. Falta el binario instalado en macOS. — espera: la matriz de T31
+- [x] T34 · Preparar la candidata — instalada desde los bytes de la matriz en Linux y macOS (`installer-e2e.sh`); reversibilidad con la alpha.9 real, solo en Linux
 - [ ] T35 · Ensayo del emulador — con permiso, comparar cada pasada con la referencia en el Mac mini y justificar cada limitación sin admitir regresiones. Pedidos: P2. Blocked by: T34.
 - [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35.
 - [ ] T37 · Dictamen de salida — revisar riesgos y evidencias, repetir controles tras cualquier corrección y bloquear ante huecos de paridad, datos incompatibles, limpieza pendiente o plataforma sin probar. Pedidos: P1, P2. Blocked by: T36.
@@ -116,7 +116,7 @@ Siguiente: subir la corrección del 2026-12-24 a la PR #15, con permiso de Samu,
 
 ## Registro
 
-2026-12-24 · T31: primera matriz de la PR #15 (`0decf50`): Linux y el catálogo, bien; macOS, cancelado sin que GitHub le diera máquina; paridad, 5 fallos de 1244. Uno era de nubeiro: al pegar credenciales, el resultado salía antes de atender sus teclas y se perdía lo que se pegaba después. Los demás eran de las pruebas: el `echo` de dash parte los `\n` de un JSON (en Arch, `sh` es bash) y un cambio de minuto en la vista de sistema.
+2026-12-24 · T31: la primera matriz destapó un fallo de nubeiro al pegar credenciales y dos de las pruebas (`8aef69a`). `check.sh`, construir e instalar pasan también en el Mac mini, con permiso de Samu y sin emulador. En macOS quedan sin mirar el catálogo contra AWS CLI, la instalación de AWS CLI y la paridad.
 
 2026-12-24 · T31: `candidate.yml` pedía `oven-sh/setup-bun@v3`, que no existe; la última es v2. Los demás tags de acciones se han comprobado contra GitHub.
 
