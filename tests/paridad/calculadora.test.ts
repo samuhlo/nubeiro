@@ -141,6 +141,15 @@ for (const tamaño of [[100, 45], [80, 24]] as [number, number][]) {
   }, 90_000)
 }
 
+test('ctrl+c en un programa al que se cede la terminal no cierra nubeiro; ya de vuelta, sí', async () => {
+  const visor = `#!/bin/sh\ntrap 'echo corte' INT\necho "visor \${1##*/}"\nuntil read -r x && [ "$x" ]; do :; done\n`
+  const vistas = await conducir({ vista: 'calculadora', conAws: true, tamaño: [100, 45], entorno: 'PAGER=visor', programas: { visor }, teclas: 'Enter x t C-c a Enter v ~C-c' }, (go, ts) => {
+    for (const c of [go, ts]) expect(c.ver()).not.toContain('CALCULADO')
+  })
+  expect(vistas.join('\n')).toContain('corte')
+  expect(vistas.at(-1)).toContain('006  CALCULADO')
+}, 60_000)
+
 test('en pantalla se actualiza la tarifa y se calcula con lo guardado; y lo que falla se dice', async () => {
   const pone = (casos: string) => ({ aws: aws(casos.replaceAll('$HOME', '$AWS_FALSO_DIR')).aws, bash: `#!/bin/sh\nexec ${Bun.which('bash')} "$@"\n` })
   const vistas = await conducir({

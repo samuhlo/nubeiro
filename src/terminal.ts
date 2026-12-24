@@ -36,11 +36,14 @@ function enTrozos(texto: string) {
   return new StyledText(trozos)
 }
 
+// Las señales que cierran la pantalla. SIGINT va aparte: ver «interrumpir».
+const cierran: NodeJS.Signals[] = ['SIGTERM', 'SIGQUIT', 'SIGABRT', 'SIGHUP', 'SIGPIPE', 'SIGBUS']
+
 export async function navegar(nombre: string) {
   activarColor()
-  const conFondo = hayColor(), terminal = await createCliRenderer({ exitOnCtrlC: false, useMouse: false, consoleMode: 'disabled', openConsoleOnError: false, backgroundColor: conFondo ? fondos : 'transparent' })
+  const conFondo = hayColor(), terminal = await createCliRenderer({ exitOnCtrlC: false, exitSignals: cierran, useMouse: false, consoleMode: 'disabled', openConsoleOnError: false, backgroundColor: conFondo ? fondos : 'transparent' })
   const texto = new TextRenderable(terminal, { wrapMode: 'none', ...conFondo && { fg: claros } })
-  let otraVersion = false, pila: Vista[] = [], aviso = '', cola = Promise.resolve()
+  let otraVersion = false, cedida = false, pila: Vista[] = [], aviso = '', cola = Promise.resolve()
 
   const pantalla: Pantalla = {
     repintar,
@@ -50,9 +53,14 @@ export async function navegar(nombre: string) {
     // para la terminal de fuera, y tmux descarta esas envolturas si no se le dice.
     copiar(texto) { process.stdout.write(`\x1b]52;c;${Buffer.from(texto).toString('base64')}\x07`) },
     async soltar(args, entorno) {
-      await terminal.suspend()
-      try { return await enLaTerminal(args, entorno) }
-      finally { await terminal.resume() }
+      cedida = true
+      try {
+        await terminal.suspend()
+        return await enLaTerminal(args, entorno)
+      } finally {
+        await terminal.resume()
+        cedida = false
+      }
     },
   }
 
@@ -111,6 +119,10 @@ export async function navegar(nombre: string) {
     } catch (e) { atender({ aviso: (e as Error).message }) }
   }
 
+  // GUARD -> Con la terminal cedida, ctrl+c llega también a nubeiro, como señal: es del
+  // programa que la tiene y no cierra.
+  const interrumpir = () => { if (!cedida) terminal.destroy() }
+  process.on('SIGINT', interrumpir)
   terminal.root.add(texto)
   terminal.on('resize', repintar)
   terminal.keyInput.on('paste', evento => {
@@ -131,6 +143,7 @@ export async function navegar(nombre: string) {
   } finally {
     pila.at(-1)?.cerrar?.()
     clearInterval(reloj)
+    process.off('SIGINT', interrumpir)
     terminal.destroy()
   }
   if (otraVersion) reabrirse()
