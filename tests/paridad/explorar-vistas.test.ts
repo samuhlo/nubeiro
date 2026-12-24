@@ -48,7 +48,7 @@ test('las acciones de un recurso van con él puesto; y entrar, si su tipo dice c
   expect(vistas.join('\n')).toContain('003  RECETA')
   const ssh = '#!/bin/sh\necho "ssh ${@: -1}" >> "$AWS_FALSO_DIR/ordenes.log" 2>/dev/null; echo "dentro de la máquina"; read -r x; exit ${x:-0}\n'.replace('${@: -1}', '$#')
   await recorrer({ programas: { ...nube(), ssh }, teclas: 'f m a q u i n a s Enter Enter Enter e' })
-  await conducir({ vista: 'explorar', conAws: true, tamaño: [120, 70], programas: { ...nube(), ssh }, archivos: { '../../.ssh/labsuser.pem': 'x' }, teclas: 'f m a q u i n a s Enter Enter Enter e a Enter e 3 Enter v e Enter Escape' })
+  await conducir({ vista: 'explorar', conAws: true, tamaño: [120, 70], programas: { ...nube(), ssh }, archivos: { '../../.ssh/labsuser.pem': 'x' }, teclas: 'f m a q u i n a s Enter Enter Enter e =dentro a Enter e =dentro 3 Enter v e =dentro Enter Escape' })
 }, 240_000)
 
 test('sin aws, sin sesión y con un tipo que falla', async () => {

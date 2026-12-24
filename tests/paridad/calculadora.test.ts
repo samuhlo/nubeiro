@@ -135,7 +135,7 @@ test('la tarifa de serie actualizada queda igual que con Go', async () => {
 for (const tamaño of [[100, 45], [80, 24]] as [number, number][]) {
   test(`el resultado en pantalla, con sus cuentas, su tarifa y su informe, en ${tamaño.join('x')}`, async () => {
     const visor = '#!/bin/sh\necho "visor ${1##*/}"; read -r x; [ "$x" ] && echo "$x"\n'
-    const vistas = await conducir({ vista: 'calculadora', conAws: true, tamaño, entorno: 'PAGER=visor', programas: { visor }, teclas: 'Enter Enter j Enter x v ? v r r m t a Enter j Escape' })
+    const vistas = await conducir({ vista: 'calculadora', conAws: true, tamaño, entorno: 'PAGER=visor', programas: { visor }, teclas: 'Enter Enter j Enter x v ? v r r m t =visor a Enter j Escape' })
     expect(vistas.join('\n')).toContain('006  CALCULADO · coste de s3 · al mes · tarifas del 2026-12-04')
     expect(vistas.join('\n')).toContain('visor s3.yaml')
   }, 240_000)
@@ -143,7 +143,7 @@ for (const tamaño of [[100, 45], [80, 24]] as [number, number][]) {
 
 test('ctrl+c en un programa al que se cede la terminal no cierra nubeiro; ya de vuelta, sí', async () => {
   const visor = `#!/bin/sh\ntrap 'echo corte' INT\necho "visor \${1##*/}"\nuntil read -r x && [ "$x" ]; do :; done\n`
-  const vistas = await conducir({ vista: 'calculadora', conAws: true, tamaño: [100, 45], entorno: 'PAGER=visor', programas: { visor }, teclas: 'Enter x t C-c a Enter v ~C-c' }, (go, ts) => {
+  const vistas = await conducir({ vista: 'calculadora', conAws: true, tamaño: [100, 45], entorno: 'PAGER=visor', programas: { visor }, teclas: 'Enter x t =visor C-c a Enter v ~C-c' }, (go, ts) => {
     for (const c of [go, ts]) expect(c.ver()).not.toContain('CALCULADO')
   })
   expect(vistas.join('\n')).toContain('corte')

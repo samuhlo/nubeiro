@@ -38,7 +38,7 @@ pasos:
   - { id: calla, titulo: sin nada que enseñar, orden: "aws ec2 create-tags", deshace: "no" }
   - { id: imagen, titulo: imagen, existe: "aws ec2 describe-images", guarda_si_existe: { i: "Images[0].ImageId" }, orden: "aws x" }
 `.replace('redes: {', 'con: { tipo: si_no, defecto: no }, redes: {')),
-      teclas: `${crear} v j v V V Enter j Enter c x m ? o a Enter k G Enter Left`,
+      teclas: `${crear} v j v V V Enter j Enter c x m ? o =visor a Enter k G Enter Left`,
     }, (go, ts) => {
       mismoResultado(go, ts)
       expect(ts.ordenes()).toContain('abre https://us-west-2.console.aws.amazon.com/')

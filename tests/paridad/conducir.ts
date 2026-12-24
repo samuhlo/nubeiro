@@ -155,7 +155,8 @@ async function recorrer(escena: Escena, alAcabar: Acabada | undefined, ultima: b
         await Bun.sleep(30)
         nueva = ts.ver()
         base = sinGiros(go.ver(), nueva)
-        const enMarcha = !escena.corriendo && base.includes('ctrl+c pausa')
+        // Cargando coinciden, pero cada una acaba cuando acaba: la tecla caería en otro sitio.
+        const enMarcha = !escena.corriendo && base.includes('ctrl+c pausa') || /^  (mirando la cuenta|leyendo las recetas)…/m.test(base)
         iguales = base && base === nueva && !enMarcha ? iguales + 1 : 0
       }
       if (tecla !== escrita) continue

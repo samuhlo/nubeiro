@@ -43,7 +43,7 @@ const recorrer = async (escena: Partial<Escena> & { teclas: string }) => conduci
 for (const tamaño of [[120, 50], [80, 24], [56, 40]] as [number, number][]) {
   test(`el historial, su ficha, lo hecho y el detalle, en ${tamaño.join('x')}`, async () => {
     const visor = '#!/bin/sh\necho "visor ${1##*/}"; read -r x; [ "$x" ] && echo "$x"\n'
-    const vistas = await recorrer({ tamaño, entorno: 'TZ=Europe/Madrid PAGER=visor', programas: { ...responde(), visor }, teclas: 'j j j k G g L Enter v v o a Enter Escape s j Enter Escape e z o a Enter j Enter v Left G Enter v V Left' })
+    const vistas = await recorrer({ tamaño, entorno: 'TZ=Europe/Madrid PAGER=visor', programas: { ...responde(), visor }, teclas: 'j j j k G g L Enter v v o =visor a Enter Escape s j Enter Escape e z o =visor a Enter j Enter v Left G Enter v V Left' })
     const todo = vistas.join('\n')
     for (const texto of ['010  EJECUCIONES', 'cambiaste', '010  EJECUCIÓN 0002', '006  HECHO', 'visor ordenes.sh', 'ya está limpiada']) expect(todo).toContain(texto)
   }, 240_000)
