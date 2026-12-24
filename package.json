@@ -1,0 +1,15 @@
+{
+  "name": "nubeiro",
+  "private": true,
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "paridad": "scripts/paridad.sh"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
+  },
+  "dependencies": {
+    "@opentui/core": "0.9.19",
+    "yaml": "2.8.2"
+  }
+}

@@ -4,7 +4,7 @@ set -euo pipefail
 # Solo descarga un nubeiro de una release fijada y comprueba su SHA-256. Ese
 # binario elige la versión del canal, la baja, la comprueba y la instala, y
 # deja también AWS CLI si falta.
-bootstrap_tag="v0.1.0-alpha.9"
+bootstrap_tag="v0.1.1-alpha.1"
 canal=""
 version=""
 seco=0
@@ -34,7 +34,7 @@ case "$base" in https://*|http://127.0.0.1:*|http://localhost:*) ;; *) echo 'se 
 area="$(mktemp -d)"
 trap 'rm -rf "$area"' EXIT
 adjunto="nubeiro-${bootstrap_tag#v}-$plataforma"
-curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "$base/$adjunto" -o "$area/$adjunto"
+curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 600 "$base/$adjunto" -o "$area/$adjunto"
 curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 30 "$base/$adjunto.sha256" -o "$area/suma"
 read -r esperada nombre sobra < "$area/suma" || true
 if [[ ! "$esperada" =~ ^[0-9a-f]{64}$ || "$nombre" != "$adjunto" || -n "${sobra:-}" ]]; then echo 'suma inválida' >&2; exit 65; fi

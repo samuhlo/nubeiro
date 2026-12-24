@@ -1,5 +1,6 @@
 # construcción
 /dist/
+/node_modules/
 
 # nunca en el repositorio: claves, entornos y credenciales
 *.pem

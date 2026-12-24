@@ -138,6 +138,14 @@ nubeiro limpiar 7            # borra, en orden inverso, lo que creó la 7 y nada
 
 Nada se borra al fallar, y limpiar pide escribir el número (`--confirmar 7` sin teclado).
 
+Hay tres casos en los que nubeiro no toca una ejecución y lo dice:
+
+| Código | Qué pasa | Qué hacer |
+| :--- | :--- | :--- |
+| `OTRA_CUENTA` | El perfil entra ahora en una cuenta que no es la de la ejecución. | Conéctate a la suya: en la otra, seguir crearía de más y limpiar daría por borrado lo que no encuentra. |
+| `EN_MARCHA` | Otro nubeiro la tiene en marcha o abierta en pantalla. | Espera a que acabe o ciérralo. |
+| `A_MEDIO_LIMPIAR` | Se empezó a limpiar y no llegó al final. | `nubeiro limpiar 7` termina; ya no se puede seguir. |
+
 ## Encargos: un ejercicio hecho con varias cosas
 
 Un enunciado nuevo rara vez cabe en una sola receta: se resuelve con una receta y varias acciones sueltas, y cada una deja su ejecución. Un **encargo** las junta.

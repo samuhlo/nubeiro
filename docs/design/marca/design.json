@@ -30,6 +30,6 @@
   "implementation": {
     "file": "01-chuvia.html",
     "status": "implemented",
-    "note": "internal/marca dibuja la propuesta fotograma a fotograma (testdata/chuvia.txt); va en el inicio y en el instalador"
+    "note": "src/logo.ts dibuja la propuesta fotograma a fotograma (tests/logo.txt); va en el inicio y en el instalador"
   }
 }

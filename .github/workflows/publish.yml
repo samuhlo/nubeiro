@@ -35,7 +35,7 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           mkdir release-assets
-          cp candidate/nubeiro-"$RELEASE_VERSION"-* candidate/install.sh release-assets/
+          cp candidate/nubeiro-"$RELEASE_VERSION"-* candidate/install.sh candidate/LICENCIAS.txt release-assets/
           (cd release-assets && sha256sum -c ./*.sha256)
           grep -q "^bootstrap_tag=\"v$RELEASE_VERSION\"$" release-assets/install.sh
           chmod 755 "release-assets/nubeiro-$RELEASE_VERSION-linux-amd64"

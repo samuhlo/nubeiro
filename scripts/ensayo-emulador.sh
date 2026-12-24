@@ -30,7 +30,8 @@ fi
 
 area="$(mktemp -d)"
 nubeiro="$area/nubeiro"
-go build -o "$nubeiro" ./cmd/nubeiro
+bun install --frozen-lockfile >/dev/null
+bun compile src/nubeiro.ts --outfile "$nubeiro"
 export HOME="$area/casa"
 unset XDG_CONFIG_HOME XDG_STATE_HOME XDG_DATA_HOME XDG_CACHE_HOME
 mkdir -p "$HOME"

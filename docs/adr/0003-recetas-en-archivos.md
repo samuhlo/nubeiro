@@ -4,7 +4,7 @@ Fecha: 2026-12-04 · Estado: en vigor · Decide: Samu
 
 ## Decisión
 
-Lo que nubeiro sabe hacer no está en el código Go sino en archivos YAML editables: recetas, piezas, tipos de recurso y comprobaciones. El programa es el motor que los lee, pregunta los valores, lanza las órdenes y lleva la cuenta.
+Lo que nubeiro sabe hacer no está en el código sino en archivos YAML editables: recetas, piezas, tipos de recurso y comprobaciones. El programa es el motor que los lee, pregunta los valores, lanza las órdenes y lleva la cuenta.
 
 ## Por qué
 

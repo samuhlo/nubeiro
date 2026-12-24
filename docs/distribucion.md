@@ -110,10 +110,12 @@ Plataformas: `linux-amd64` y `darwin-arm64`. Requisitos del instalador: Bash, cu
 
 | Guion | Qué comprueba |
 | :--- | :--- |
-| `scripts/check.sh` | `VERSION` e `install.sh` dicen la misma versión, formato, `go vet`, pruebas con detector de carreras, el catálogo contra el AWS CLI instalado y los guiones de bash. |
-| `scripts/build-release.sh <versión> [salida]` | Construye los adjuntos: un binario por plataforma con su `.sha256` y el `install.sh` de esa versión. En `pruebas/` deja una versión anterior de mentira, que no se publica. |
-| `scripts/installer-e2e.sh <adjuntos> <versión>` | La orden de curl de verdad contra un servidor local, en un hogar vacío con espacios en la ruta y sin Go en el PATH: en seco, instalador con bytes cambiados, instalar, primer uso, actualizar, repetir, versión con suma ajena, volver, lo del usuario byte a byte, desinstalar y, en Linux, instalar sin AWS CLI con un instalador oficial de mentira. |
+| `scripts/check.sh` | `VERSION` e `install.sh` dicen la misma versión, el Bun de `package.json`, tipos, pruebas, los avisos de licencia, el catálogo contra el AWS CLI instalado y los guiones de bash. |
+| `scripts/build-release.sh <versión> [salida]` | Construye los adjuntos de la plataforma en que corre: su binario con su `.sha256`, el `install.sh` de esa versión y `LICENCIAS.txt`. Bun no compila para otro sistema. En `pruebas/` deja una versión anterior de mentira, que no se publica. |
+| `scripts/juntar-release.sh <versión> <salida> <carpeta>…` | Une lo de las dos plataformas y comprueba sus sumas. Si falta una, falla. |
+| `scripts/installer-e2e.sh <adjuntos> <versión>` | La orden de curl de verdad contra un servidor local, en un hogar vacío con espacios en la ruta y sin Bun ni Node en el PATH: en seco, instalador con bytes cambiados, instalar, primer uso, actualizar, repetir, versión con suma ajena, volver, lo del usuario byte a byte, desinstalar y, en Linux, instalar sin AWS CLI con un instalador oficial de mentira. |
 | `scripts/check-catalogo-aws.sh` | Cada orden `aws …` del catálogo contra los modelos del AWS CLI instalado, sin red. |
+| `scripts/paridad.sh` | La última alpha en Go, construida desde su commit, contra esta: salida, órdenes, archivos y pantallas. Media hora; pide Go y tmux. |
 
 ```bash
 scripts/check.sh
@@ -125,8 +127,10 @@ En GitHub, `check.yml` llama a `candidate.yml` en cada push a `main`, en cada PR
 
 | Trabajo | Dónde | Qué |
 | :--- | :--- | :--- |
-| Construir y probar | Ubuntu 24.04 | `check.sh`, construye los bytes candidatos una sola vez y los instala. |
-| Probar | macOS 15 arm64 | `check.sh` y la instalación con el binario de macOS de esos mismos bytes. |
+| Construir y probar | Ubuntu 24.04 y macOS 15 arm64 | `check.sh`, y cada una construye una sola vez los bytes de su plataforma. |
+| Juntar | Ubuntu 24.04 | Une los dos y comprueba sus sumas. Sin las dos plataformas no hay candidata, y sin candidata no se publica. |
+| Instalar | Ubuntu 24.04 y macOS 15 arm64 | La instalación de punta a punta con esos mismos bytes. |
+| Paridad | Ubuntu 24.04 | `paridad.sh` entero, repartido en tres trabajos: seguido pasa de 50 minutos en una máquina lenta. |
 | Sistema limpio | contenedores de Arch y Ubuntu 24.04 | El mismo binario de Linux, con un usuario sin privilegios. |
 | Catálogo | contenedor de Arch | El catálogo contra el AWS CLI que instala Arch. |
 
@@ -155,8 +159,9 @@ Revisar una candidata no autoriza a publicarla: el tag lo pide Samu.
 Lo que no está en los archivos y hay que repetir si se recrea el repositorio:
 
 - Pages con origen «GitHub Actions», y en el entorno `github-pages` permiso de despliegue para la rama `main` y los tags `v*`.
+- `main` protegida: para integrar exige «Construir y probar» en las dos plataformas, «Sistema limpio» en Arch y Ubuntu, y «Catálogo contra el AWS CLI de Arch». Van por nombre: si se renombra un trabajo de `candidate.yml`, hay que cambiarlo aquí o ninguna PR se podrá integrar.
 - Aviso de secretos y bloqueo al subirlos, activados.
-- Dependabot revisa cada semana las acciones y los módulos de Go (`.github/dependabot.yml`); Bubble Tea y Lip Gloss quedan fuera a propósito.
+- Dependabot revisa cada semana las acciones y las dependencias de Bun (`.github/dependabot.yml`). Al subir una hay que poner su licencia en `LICENCIAS.txt`: `check.sh` lo exige.
 
 ## Más adelante
 

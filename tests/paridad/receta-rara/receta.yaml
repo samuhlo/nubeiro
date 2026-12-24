@@ -1,0 +1,42 @@
+# Todo lo que una receta puede llevar y las de serie no juntan.
+receta: rara
+titulo: receta rara
+origen: MP1 · x
+describe: a
+programas: [aws, docker]
+patrones: { cosa: "C-{papel}-{alumno}", raro: "{nada}" }
+etiquetas: { proyecto: "{proyecto}", fijo: "a 'b' \"c\" $d", cuenta: "{cuenta.fin}" }
+valores:
+  proyecto: { titulo: proyecto, defecto: "" }
+  red: { titulo: red, tipo: cidr, defecto: 10.0.0.0/16 }
+  sub: { titulo: sub, tipo: cidr, defecto: 10.0.1.0/24, dentro_de: red }
+  otra: { titulo: otra, tipo: cidr, defecto: 10.0.2.0/24, dentro_de: red, sin_solape: [sub], cuando: con }
+  con: { titulo: con, tipo: si_no, defecto: no }
+  con2: { titulo: con2, tipo: si_no, defecto: sí, cuando: con }
+  num: { tipo: numero, defecto: 010, avanzado: sí }
+  tam: { titulo: tam, tipo: tamaño, defecto: 5 TB }
+  lis: { titulo: lis, tipo: lista, defecto: [a, "b c", "{red}"] }
+  ele: { titulo: ele, tipo: eleccion, de: [x, y], defecto: x }
+  reg: { titulo: reg, tipo: region, defecto: "{region}" }
+  car: { titulo: car, tipo: carpeta, crea: sí, defecto: "~/nueva" }
+  car2: { titulo: car2, tipo: carpeta, defecto: "~" }
+  nom: { titulo: nom, defecto: "{patron:cosa:x}-{perfil.defecto.disco.gib}" }
+  buc: { titulo: buc, defecto: "b-{cuenta}-{region}" }
+  dep: { titulo: dep, defecto: "{nom}/{lis}/{con}" }
+  rec: { titulo: rec, tipo: recurso, de: vpc, cuando: con }
+  proba_fecha: 
+variantes:
+  una: { describe: d, nom: "V'x\"y$z", con: sí, lis: "p, q", otra: 10.0.9.0/24 }
+  dos: { red: 192.168.0.0/16, num: 1e3, proyecto: p q }
+pasos:
+  - { id: a, titulo: uno, orden: "aws x --a {nom} --b '{nom}' --c \"{nom}\" --l {lis} --m '{lis}' {etiquetas:vpc:nom} {etiquetas:cosa}", deshace: "no" }
+  - { id: b, titulo: dos, cuando: [con, no con2], existe: "aws y {dep}", orden: "aws y  {dep}", espera: "aws wait {id}", deshace: "no", explica: "Explica LARGO de varias palabras que tiene que partirse en más de una línea porque pasa de setenta" }
+  - { id: c, titulo: tres, repite: lis, region: "{reg}", orden: "aws z {elemento} {elemento.Key} {region} {cuenta} {cuenta.fin}", opciones: { con: "--si {num}", "no con, no con2": "--no '{tam}'" }, espera: { orden: "aws q {vpc}", extrae: a, hasta: b }, etiquetas: { papel: "{elemento}" }, deshace: "no" }
+  - { id: d, titulo: mano, manual: "haz {nom}   ya {vpc}", sugiere: "ssh {car} {lis}" }
+  - { id: e, titulo: usa, usa: vpc-crear, con: { vpc_nombre: "{nom}", vpc_cidr: "{red}" }, region: us-west-2, etiquetas: { extra: "{proyecto}" } }
+  - { id: f, titulo: ficheros, orden: "aws f --u {fichero:a.sh} --b {fichero64:a.sh}", deshace: "no" }
+  - { id: h, titulo: guarda varias, orden: "aws l --x '{fichero:a.sh}' --y \"{fichero64:a.sh}\" {elemento}", guarda: { cosas: "Lista[?a=='{nom}'&&b==`{num}`]", otra_id: "'x{red}'" }, repite: lis, guarda_si_existe: { ya: "A.B", yb: C }, existe: "aws mira", espera: { orden: "aws q {ya}", extrae: "Ok", hasta: "true", falla_si: "no {con}", cada: 1m5s, maximo: 5m, guarda: { listo: Z, mas: Y } }, deshace: ["aws borra {ya}", { orden: "aws ve", extrae: "E", hasta: "F{num}" }] }
+  - { id: i, titulo: "campos 'raros'", repite: cosas, cuando: con, orden: "aws m {elemento.Key} {elemento.Id-x}", entrada: "docker pw {region}", guarda: { proba.cuenta: "Q" }, deshace: "aws n {elemento.Otra}" }
+  - { id: j, titulo: secreto, orden: "aws s {cosas}", opciones: { con: "--z {lis}" }, guarda_en_fichero: { ruta: "~/{nom}/k.pem", extrae: "K" }, guarda: { clave: W }, si_falla: { X: { cambia: nom } }, deshace: "no" }
+  - { id: k, titulo: existe solo, existe: "aws e {proyecto}", espera: "aws wait {vpc}", etiquetas: { solo: "{proyecto}" }, orden: "aws t {etiquetas:cosa}" }
+  - { id: g, titulo: docker, orden: "docker run {mi_ip} {patron:cosa:y}", deshace: "no" }

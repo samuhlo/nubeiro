@@ -1,0 +1,65 @@
+[
+  {
+    "seccion": "montar",
+    "titulo": "Recetas",
+    "atajo": "r",
+    "vista": "recetas",
+    "que": "Una práctica entera, paso a paso: eliges la receta, cambias lo que pide el enunciado y nubeiro la monta. Cada una dice qué servicios usa y lleva su esquema."
+  },
+  {
+    "seccion": "montar",
+    "titulo": "Acciones",
+    "atajo": "a",
+    "vista": "acciones",
+    "que": "Una sola operación, sin receta: crear algo suelto o tocar lo que ya hay. Van por servicio de aws, y cada una dice qué hace."
+  },
+  {
+    "seccion": "montar",
+    "titulo": "Calculadora",
+    "atajo": "p",
+    "vista": "calculadora",
+    "que": "Cuánto cuesta algo al mes, con precios de lista, antes de montarlo. No crea nada ni llama a la nube."
+  },
+  {
+    "seccion": "revisar",
+    "titulo": "Explorar",
+    "atajo": "x",
+    "vista": "explorar",
+    "que": "Lo que hay ahora en la cuenta, por servicio y tipo de recurso. Se entra en un recurso, se ve con qué está relacionado y se cambia o se borra."
+  },
+  {
+    "seccion": "revisar",
+    "titulo": "Comprobar",
+    "atajo": "b",
+    "vista": "comprobar",
+    "que": "Pasa las comprobaciones de una receta contra lo que hay en la cuenta, aunque se montara a mano: qué está bien, qué falta y qué hay que mirar a mano."
+  },
+  {
+    "seccion": "revisar",
+    "titulo": "Ejecuciones",
+    "atajo": "e",
+    "vista": "ejecuciones",
+    "que": "Lo que has hecho con nubeiro: qué receta, con qué valores y qué creó. Desde aquí se sigue una a medias y se limpia lo creado."
+  },
+  {
+    "seccion": "ajustes",
+    "titulo": "Contexto",
+    "atajo": "c",
+    "vista": "contexto",
+    "que": "Dónde cae lo que hagas: la cuenta y la región. Aquí se pegan las credenciales del lab o se inicia la sesión de sso."
+  },
+  {
+    "seccion": "ajustes",
+    "titulo": "Opciones",
+    "atajo": "o",
+    "vista": "opciones",
+    "que": "Tu nubeiro, sin abrir archivos: quién eres y con qué identidad, cómo se llaman las cosas, qué etiquetas llevan, qué se usa por defecto y con qué ia preguntas."
+  },
+  {
+    "seccion": "ajustes",
+    "titulo": "Sistema",
+    "atajo": "s",
+    "vista": "sistema",
+    "que": "El equipo: aws cli y su versión, el reloj, las carpetas y la versión de nubeiro. Instala lo que falta, dice si hay versión nueva y actualiza o vuelve a la anterior."
+  }
+]

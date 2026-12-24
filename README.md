@@ -7,9 +7,9 @@
 
   <img src="https://img.shields.io/badge/STATUS-ALPHA-FFCA40?style=for-the-badge&labelColor=000000" alt="Status" />
   <br/>
-  <img src="https://img.shields.io/badge/Go-0C0011?style=for-the-badge&logo=go&logoColor=FFCA40&labelColor=000000" alt="Go" />
+  <img src="https://img.shields.io/badge/TypeScript-0C0011?style=for-the-badge&logo=typescript&logoColor=FFCA40&labelColor=000000" alt="TypeScript" />
   <img src="https://img.shields.io/badge/AWS_CLI-0C0011?style=for-the-badge&labelColor=000000" alt="AWS CLI" />
-  <img src="https://img.shields.io/badge/Bubble_Tea-0C0011?style=for-the-badge&labelColor=000000" alt="Bubble Tea" />
+  <img src="https://img.shields.io/badge/Bun-0C0011?style=for-the-badge&logo=bun&logoColor=FFCA40&labelColor=000000" alt="Bun" />
   <br/><br/>
 
 [Releases](https://github.com/samuhlo/nubeiro/releases) ·
@@ -153,9 +153,9 @@ El formato de los archivos está en [docs/design/recetas.md](docs/design/recetas
 
 | CAPA | TECNOLOGÍA |
 | :--- | :--- |
-| **Lenguaje** | Go 1.27, un único binario estático por plataforma |
+| **Lenguaje** | TypeScript, compilado con Bun 1.5 en un único ejecutable por plataforma |
 | **Nube** | AWS CLI 2.15 o posterior como motor; ningún SDK |
-| **Pantalla** | Bubble Tea 2 y Lip Gloss 2 |
+| **Pantalla** | OpenTUI |
 | **Archivos** | YAML para recetas, piezas, recursos y tarifas; JMESPath para leer las respuestas |
 | **Entrega** | GitHub Releases con SHA-256 y procedencia firmada; `install.sh` servido por Pages |
 
@@ -164,9 +164,10 @@ El formato de los archivos está en [docs/design/recetas.md](docs/design/recetas
 ## // 07_ BLUEPRINT
 
 ```text
-cmd/nubeiro          # entrada y subórdenes
-internal/            # el motor: contextos, valores, ejecución, explorar, comprobar, pantalla, modo plano
-internal/entrega     # versiones, canales, instalar, actualizar y volver
+src/nubeiro.ts       # entrada y subórdenes
+src/                 # el motor: contextos, valores, ejecución, explorar, comprobar, modo plano
+src/vista-*.ts       # una por pantalla
+src/entrega.ts       # versiones, canales, instalar, actualizar y volver
 catalogo/aws/        # recetas, piezas, tipos de recurso y tarifas que van dentro del binario
 install.sh           # la entrada pública del instalador
 scripts/             # comprobaciones, construcción de la release y prueba de instalación
@@ -178,9 +179,10 @@ docs/                # guía, diseño, decisiones, distribución y notas de cada
 ## // 08_ DESARROLLO
 
 ```bash
-make                    # construye dist/nubeiro (necesita Go: mise use --global go@latest)
-make test               # go test ./...
-scripts/check.sh        # formato, vet, pruebas, el catálogo contra el AWS CLI instalado y los guiones
+make                    # construye dist/nubeiro (necesita Bun 1.5.0: mise use --global bun@1.5.0)
+make test               # las pruebas de tests/
+scripts/check.sh        # tipos, pruebas, el catálogo contra el AWS CLI instalado y los guiones
+scripts/paridad.sh      # la última alpha en Go contra esta, media hora (necesita Go y tmux)
 scripts/build-release.sh "$(cat VERSION)"                  # los adjuntos de una versión
 scripts/installer-e2e.sh dist/releases "$(cat VERSION)"    # instalarla en un hogar vacío, sin red
 ```
@@ -202,7 +204,7 @@ Cada push y cada PR repiten esas comprobaciones en Ubuntu, macOS y contenedores 
 | [docs/design/motores.md](docs/design/motores.md) | El formato de los motores de IA (`ia.yaml`) |
 | [docs/design/emulador.md](docs/design/emulador.md) | El formato del emulador (`emulador.yaml`) |
 | [docs/design/catalogo.md](docs/design/catalogo.md) | Todo el curso convertido en recetas, variantes y piezas |
-| [docs/adr/](docs/adr/) | Go · AWS CLI · archivos · primero mi sistema · proveedores · instalador |
+| [docs/adr/](docs/adr/) | TypeScript · AWS CLI · archivos · primero mi sistema · proveedores · instalador |
 | [docs/work/](docs/work/) | Los trabajos abiertos, tarea a tarea |
 | [GLOSSARY.md](GLOSSARY.md) · [AGENTS.md](AGENTS.md) | Vocabulario y reglas para agentes |
 
@@ -212,7 +214,7 @@ Cada push y cada PR repiten esas comprobaciones en Ubuntu, macOS y contenedores 
 
 Alpha. Las [notas de cada versión](docs/releases/) dicen qué recetas se han ejecutado y limpiado en una cuenta real y cuáles solo están comprobadas sin nube. macOS se comprueba en cada cambio, pero no tiene uso diario todavía.
 
-[MIT](LICENSE).
+[MIT](LICENSE). Lo que va dentro del ejecutable y no es de nubeiro, con sus licencias: [LICENCIAS.txt](LICENCIAS.txt).
 
 ---
 

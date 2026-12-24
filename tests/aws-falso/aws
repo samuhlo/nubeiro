@@ -71,7 +71,7 @@ clave = servicio + " " + operacion
 for par in filter(None, os.environ.get("AWS_FALSO_FALLA", "").split(",")):
     cual, _, codigo = par.partition("=")
     if cual == clave:
-        sys.stderr.write("\nAn error occurred (%s) when calling the operation: aws falso\n" % codigo)
+        sys.stderr.write("\nAn error occurred (%s) when calling the %s operation: aws falso\n" % (codigo, operacion.title().replace("-", "")))
         sys.exit(254)
 
 if operacion == "wait":
@@ -81,7 +81,7 @@ if clave == "sts get-caller-identity":
 
 # Systems Manager: la máquina está conectada y lo que se lanza dentro va bien.
 if clave == "ssm describe-instance-information":
-    decir({"InstanceInformationList": [{"PingStatus": "Online"}]})
+    decir({"InstanceInformationList": [{"PingStatus": "Online"}] * (1 if "InstanceIds" in " ".join(args) else 4)})
 if clave == "ssm send-command":
     decir({"Command": {"CommandId": nuevo("cmd")}})
 if clave == "ssm get-command-invocation":
@@ -99,7 +99,14 @@ if clave == "ec2 describe-network-interfaces":
 # Lo que se busca con filtros no existe, salvo lo que la cuenta trae de serie.
 filtros = " ".join(args)
 de_serie = "is-default" in filtros or "default-for-az" in filtros or "group-name,Values=default" in filtros
-if "--filters" in args and not de_serie:
+por_id = clave == "ec2 describe-vpc-endpoints" and "vpc-endpoint-id" in filtros
+# Lo que se busca por la vpc en la que está, sin nombre, es lo que ya tiene puesto.
+if "--filters" in args and "tag:" not in filtros and "association.subnet-id" not in filtros:
+    if clave == "ec2 describe-route-tables":
+        decir({"RouteTables": [{"RouteTableId": "rtb-serie"}]})
+    if clave == "ec2 describe-internet-gateways":
+        decir({"InternetGateways": [{"InternetGatewayId": "igw-serie"}]})
+if "--filters" in args and not de_serie and not por_id:
     decir({})
 
 if clave == "ec2 modify-volume":
@@ -143,7 +150,7 @@ hechos = estado.setdefault("hechos", {})
 
 
 def falla(codigo):
-    sys.stderr.write("\nAn error occurred (%s) when calling the operation: aws falso\n" % codigo)
+    sys.stderr.write("\nAn error occurred (%s) when calling the %s operation: aws falso\n" % (codigo, operacion.title().replace("-", "")))
     sys.exit(254)
 
 
@@ -230,10 +237,14 @@ if clave == "batch deregister-job-definition":
     guardar()
     decir({})
 if clave == "batch submit-job":
-    decir({"jobId": nuevo("job"), "jobName": opcion("--job-name")})
+    trabajo = nuevo("job")
+    # Falla el que se lanza con una definición hecha para fallar.
+    if "fallo" in opcion("--job-definition"):
+        hacer("fallidos", trabajo, True)
+    decir({"jobId": trabajo, "jobName": opcion("--job-name")})
 if clave == "batch describe-jobs":
     trabajo = opcion("--jobs")
-    decir({"jobs": [{"jobId": trabajo, "status": "SUCCEEDED", "attempts": [{}],
+    decir({"jobs": [{"jobId": trabajo, "status": "FAILED" if de("fallidos", trabajo) else "SUCCEEDED", "attempts": [{}],
                      "container": {"logStreamName": "aws-falso/default/" + trabajo}}]})
 
 if clave == "ecr describe-repositories":
@@ -279,7 +290,117 @@ if clave == "logs delete-log-group":
 if clave == "logs get-log-events":
     decir({"events": [{"message": "aws falso: lo que escribió el trabajo"}]})
 
+# -----------------------------------------------------------------------------
+# Lo demás que se busca por su nombre: existe desde que se crea hasta que se
+# borra. De cada tipo: cómo se crea (con la opción de su nombre), cómo se
+# pregunta (y en qué lista viene) y cómo se borra.
+# -----------------------------------------------------------------------------
+def dns(nombre):
+    return nombre + ".aws-falso.invalid"
+
+
+VIVOS = [
+    ("efs create-file-system", "--creation-token", "efs describe-file-systems", "FileSystems", "efs delete-file-system",
+     lambda n: {"FileSystemId": nuevo("fs"), "Name": n, "LifeCycleState": "available"}, None),
+    ("efs create-access-point", "--tags", "efs describe-access-points", "AccessPoints", "efs delete-access-point",
+     lambda n: {"AccessPointId": nuevo("fsap"), "AccessPointArn": arn("elasticfilesystem", "access-point/" + n), "LifeCycleState": "available"}, None),
+    ("efs create-mount-target", "--subnet-id", "efs describe-mount-targets", "MountTargets", "efs delete-mount-target",
+     lambda n: {"MountTargetId": nuevo("fsmt"), "SubnetId": n, "LifeCycleState": "available"}, None),
+    ("ec2 create-vpc-endpoint", "--vpc-id", "ec2 describe-vpc-endpoints", "VpcEndpoints", "ec2 delete-vpc-endpoints",
+     lambda n: {"VpcEndpointId": nuevo("vpce"), "State": "available", "DnsEntries": [{"DnsName": dns("vpce")}]}, "VpcEndpoint"),
+    ("rds create-db-instance", "--db-instance-identifier", "rds describe-db-instances", "DBInstances", "rds delete-db-instance",
+     lambda n: {"DBInstanceIdentifier": n, "DBInstanceStatus": "available", "Endpoint": {"Address": dns(n), "Port": 3306}}, "DBInstance"),
+    ("rds create-db-subnet-group", "--db-subnet-group-name", "rds describe-db-subnet-groups", "DBSubnetGroups", "rds delete-db-subnet-group",
+     lambda n: {"DBSubnetGroupName": n}, "DBSubnetGroup"),
+    ("ecs create-cluster", "--cluster-name", "ecs describe-clusters", "clusters", "ecs delete-cluster",
+     lambda n: {"clusterName": n, "clusterArn": arn("ecs", "cluster/" + n), "status": "ACTIVE"}, "cluster"),
+    ("ecs run-task", "--cluster", "ecs describe-tasks", "tasks", "ecs stop-task",
+     lambda n: {"taskArn": arn("ecs", "task/%s/%s" % (n, nuevo("t"))), "lastStatus": "RUNNING",
+                "attachments": [{"details": [{"name": "networkInterfaceId", "value": "eni-0000"}]}]}, "tasks[]"),
+    ("elbv2 create-load-balancer", "--name", "elbv2 describe-load-balancers", "LoadBalancers", "elbv2 delete-load-balancer",
+     lambda n: {"LoadBalancerName": n, "LoadBalancerArn": arn("elasticloadbalancing", "loadbalancer/app/%s/1" % n), "DNSName": dns(n), "Scheme": "internet-facing",
+                "State": {"Code": "active"}, "SecurityGroups": [opcion("--security-groups", "sg-serie")]}, "LoadBalancers[]"),
+    ("elbv2 create-target-group", "--name", "elbv2 describe-target-groups", "TargetGroups", "elbv2 delete-target-group",
+     lambda n: {"TargetGroupName": n, "TargetGroupArn": arn("elasticloadbalancing", "targetgroup/%s/1" % n)}, "TargetGroups[]"),
+    ("elbv2 create-listener", "--port", "elbv2 describe-listeners", "Listeners", "elbv2 delete-listener",
+     lambda n: {"Port": int(n or 80), "ListenerArn": arn("elasticloadbalancing", "listener/app/x/1/" + n),
+                "DefaultActions": [{"Type": "forward", "TargetGroupArn": opcion("--default-actions").rpartition("TargetGroupArn=")[2]}]}, "Listeners[]"),
+    ("autoscaling create-auto-scaling-group", "--auto-scaling-group-name", "autoscaling describe-auto-scaling-groups", "AutoScalingGroups", "autoscaling delete-auto-scaling-group",
+     lambda n: {"AutoScalingGroupName": n, "AutoScalingGroupARN": arn("autoscaling", "autoScalingGroup:" + n), "MinSize": 1, "DesiredCapacity": 1, "MaxSize": 2,
+                "Instances": [{"InstanceId": "i-asg", "LifecycleState": "InService", "HealthStatus": "Healthy"}]}, None),
+    ("ec2 create-launch-template", "--launch-template-name", "ec2 describe-launch-templates", "LaunchTemplates", "ec2 delete-launch-template",
+     lambda n: {"LaunchTemplateId": nuevo("lt"), "LaunchTemplateName": n, "DefaultVersionNumber": 1, "LatestVersionNumber": 1}, "LaunchTemplate"),
+    ("ec2 create-key-pair", "--key-name", "ec2 describe-key-pairs", "KeyPairs", "ec2 delete-key-pair",
+     lambda n: {"KeyPairId": nuevo("key"), "KeyName": n, "KeyMaterial": "aws falso: no es una clave\n"}, None),
+]
+for crea, por, mira, lista, borra, hacerlo, dentro in VIVOS:
+    tipo = "vivos " + mira
+    if clave == crea:
+        nombre = opcion(por)
+        hacer(tipo, nombre, hacerlo(nombre))
+        dato = de(tipo, nombre)
+        decir({dentro[:-2]: [dato]} if dentro and dentro.endswith("[]") else {dentro: dato} if dentro else dato)
+    if clave == mira:
+        # Por su nombre, el suyo; por un id, el que lo lleva; sin nada, todos.
+        pedidos = " ".join(args[2:])
+        ds = [d for n, d in hechos.get(tipo, {}).items() if n in pedidos.split() or any(isinstance(v, str) and v and v in pedidos for v in d.values())]
+        suelto = any(o in args for o in ("--file-system-id", "--load-balancer-arn")) and not ds
+        decir({lista: list(hechos.get(tipo, {}).values()) if suelto else ds})
+    if clave == borra:
+        pedidos = " ".join(args[2:])
+        hechos[tipo] = {n: d for n, d in hechos.get(tipo, {}).items() if not (n in pedidos.split() or any(isinstance(v, str) and v and v in pedidos for v in d.values()))}
+        guardar()
+        decir({})
+if clave == "ecs list-tasks":
+    decir({"taskArns": [d["taskArn"] for d in hechos.get("vivos ecs describe-tasks", {}).values()]})
+if clave == "s3control create-multi-region-access-point":
+    hacer("mrap", "mrap", {"Name": del_fichero("--details").get("Name"), "Alias": "aws-falso.mrap", "Status": "READY"})
+    decir({"RequestTokenARN": arn("s3", "async-request/mrap/1")})
+if clave == "s3control get-multi-region-access-point":
+    if not de("mrap", "mrap"):
+        falla("NoSuchMultiRegionAccessPoint")
+    decir({"AccessPoint": de("mrap", "mrap")})
+if clave == "s3control delete-multi-region-access-point":
+    hechos.pop("mrap", None)
+    guardar()
+    decir({})
+if clave == "elbv2 describe-target-health":
+    decir({"TargetHealthDescriptions": [{"Target": {"Id": "i-asg"}, "TargetHealth": {"State": "healthy"}}]})
+
+
+def nombrado(opcion_nombre, dentro, recurso):
+    """Lo que solo se crea y se borra: la respuesta con su nombre y su ARN."""
+    nombre = opcion(opcion_nombre)
+    return {dentro: {dentro + "Name": nombre, "Arn": "arn:aws:iam::471200008830:%s/%s" % (recurso, nombre)}}
+
+
 respuestas = {
+    "ec2 create-internet-gateway": lambda: {"InternetGateway": {"InternetGatewayId": nuevo("igw")}},
+    "ec2 create-route-table": lambda: {"RouteTable": {"RouteTableId": nuevo("rtb")}},
+    "ec2 associate-route-table": lambda: {"AssociationId": nuevo("rtbassoc")},
+    "ec2 allocate-address": lambda: {"AllocationId": nuevo("eipalloc"), "PublicIp": "198.51.100.20"},
+    "ec2 create-nat-gateway": lambda: {"NatGateway": {"NatGatewayId": nuevo("nat")}},
+    "ec2 create-network-acl": lambda: {"NetworkAcl": {"NetworkAclId": nuevo("acl")}},
+    "ec2 replace-network-acl-association": lambda: {"NewAssociationId": nuevo("aclassoc")},
+    "ec2 create-vpc-peering-connection": lambda: {"VpcPeeringConnection": {"VpcPeeringConnectionId": nuevo("pcx")}},
+    "ec2 describe-vpc-peering-connections": {"VpcPeeringConnections": [{"Status": {"Code": "active"}}]},
+    "ec2 create-launch-template-version": {"LaunchTemplateVersion": {"VersionNumber": 2}},
+    "ec2 get-password-data": {"PasswordData": "aws-falso-no-es-una-contraseña"},
+    "ecs register-task-definition": lambda: {"taskDefinition": {"taskDefinitionArn": arn("ecs", "task-definition/%s:1" % nuevo("td"))}},
+    "autoscaling put-scaling-policy": lambda: {"PolicyARN": arn("autoscaling", "scalingPolicy:" + nuevo("p"))},
+    "autoscaling describe-scaling-activities": {"Activities": []},
+    "cloudwatch describe-alarm-history": {"AlarmHistoryItems": []},
+    "sns create-topic": lambda: {"TopicArn": arn("sns", opcion("--name"))},
+    "sns subscribe": {"SubscriptionArn": "pending confirmation"},
+    "scheduler create-schedule": lambda: {"ScheduleArn": arn("scheduler", "schedule/default/" + opcion("--name"))},
+    "dynamodb create-table": lambda: {"TableDescription": {"TableName": opcion("--table-name"), "TableArn": arn("dynamodb", "table/" + opcion("--table-name"))}},
+    "iam create-group": lambda: nombrado("--group-name", "Group", "group"),
+    "iam create-user": lambda: nombrado("--user-name", "User", "user"),
+    "iam create-role": lambda: nombrado("--role-name", "Role", "role"),
+    "iam get-role": lambda: nombrado("--role-name", "Role", "role"),
+    "ssm get-parameter": {"Parameter": {"Value": "ami-0000"}},
+    "s3api put-object": {"ETag": '"aws-falso"', "VersionId": "v1"},
+    "s3api list-object-versions": {"Versions": [{"Key": "index.html", "VersionId": "v1"}]},
     "ec2 describe-vpcs": {"Vpcs": [{"VpcId": "vpc-serie", "CidrBlock": "172.31.0.0/16", "IsDefault": True}]},
     "ec2 describe-subnets": {"Subnets": [{"SubnetId": "subnet-serie", "CidrBlock": "172.31.0.0/20"}]},
     "ec2 describe-security-groups": {"SecurityGroups": [{"GroupId": "sg-serie", "GroupName": "default"}]},
