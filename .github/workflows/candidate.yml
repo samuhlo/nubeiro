@@ -1,6 +1,8 @@
 name: Candidata en cada plataforma
 # Reutilizable: la llaman check.yml (cada push y PR) y release.yml (un tag).
-# Construye una sola vez los bytes candidatos y los prueba en cada sistema.
+# Bun compila a código máquina solo para el sistema en que corre: cada plataforma
+# construye una sola vez sus bytes, se juntan y se prueban esos mismos. Si falta una,
+# no hay candidata y no se publica nada.
 on:
   workflow_call:
     inputs:
@@ -11,55 +13,99 @@ permissions:
   contents: read
 jobs:
   build:
-    name: Construir y probar (linux-amd64)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    name: Construir y probar (${{ matrix.plataforma }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plataforma: linux-amd64
+            runner: ubuntu-24.04
+          - plataforma: darwin-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: oven-sh/setup-bun@v3
         with:
-          go-version-file: go.mod
-      - name: Formato, vet, pruebas y guiones
+          bun-version-file: package.json
+      - name: Tipos, pruebas y guiones
         run: ./scripts/check.sh
       - name: Construir los bytes candidatos
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: ./scripts/build-release.sh "$RELEASE_VERSION"
-      - name: Instalar por curl en un hogar vacío, actualizar, volver y desinstalar
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: ./scripts/installer-e2e.sh dist/releases "$RELEASE_VERSION"
       - uses: actions/upload-artifact@v7
         with:
-          name: candidate
+          name: adjuntos-${{ matrix.plataforma }}
           path: dist/releases
           if-no-files-found: error
           retention-days: 14
 
-  macos:
-    name: Probar (darwin-arm64)
+  juntar:
+    name: Juntar las dos plataformas
     needs: build
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: adjuntos-*
+          path: adjuntos
+      - name: Están las dos, con su suma
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./scripts/juntar-release.sh "$RELEASE_VERSION" candidate adjuntos/adjuntos-linux-amd64 adjuntos/adjuntos-darwin-arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate
+          path: candidate
+          if-no-files-found: error
+          retention-days: 14
+
+  instalar:
+    name: Instalar (${{ matrix.runner }})
+    needs: juntar
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: Formato, vet, pruebas y guiones
-        run: ./scripts/check.sh
       - uses: actions/download-artifact@v8
         with:
           name: candidate
           path: candidate
-      - name: El mismo binario de macOS, instalado por curl en un hogar vacío
+      - name: Instalar por curl en un hogar vacío, actualizar, volver y desinstalar
         env:
           RELEASE_VERSION: ${{ inputs.version }}
         run: ./scripts/installer-e2e.sh candidate "$RELEASE_VERSION"
 
+  paridad:
+    name: Paridad con la última alpha en Go
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v3
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+      - name: La referencia sale del tag; sin ella no hay con qué comparar
+        run: |
+          sudo apt-get update && sudo apt-get install -y tmux openssh-client
+          ./scripts/paridad.sh
+
   distros:
     name: Sistema limpio (${{ matrix.distro }})
-    needs: build
+    needs: juntar
     strategy:
       fail-fast: false
       matrix:
@@ -102,13 +148,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v3
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
       - name: Cada orden del catálogo existe en el AWS CLI que instala Arch
         run: |
           docker pull archlinux:base
           docker image inspect archlinux:base --format '{{index .RepoDigests 0}}'
-          docker run --rm --init -v "$PWD:/work:ro" archlinux:base bash -euc '
-            pacman -Syu --noconfirm --needed go aws-cli-v2
+          docker run --rm --init -v "$PWD:/work:ro" -v "$(command -v bun):/usr/local/bin/bun:ro" archlinux:base bash -euc '
+            pacman -Syu --noconfirm --needed aws-cli-v2
             aws --version
             cd /work
-            GOFLAGS=-buildvcs=false NUBEIRO_EXIGE_AWS=1 ./scripts/check-catalogo-aws.sh
+            NUBEIRO_EXIGE_AWS=1 ./scripts/check-catalogo-aws.sh
           '

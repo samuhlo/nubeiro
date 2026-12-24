@@ -27,7 +27,7 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 4 | Sin recortes por plazo: entra todo el curso | Samu | catálogo |
 | 5 | Se pueden ver las órdenes y las recetas, a petición | Samu | terminal · «ver órdenes» |
 | 6 | Se llama nubeiro | Samu | — |
-| 7 | Go | propuesta, sin objeción | ADR 0001 |
+| 7 | TypeScript compilado con Bun; hasta la 0.1.0-alpha.9, Go | Samu, 2026-12-21 | ADR 0010 |
 | 8 | Una nube es un programa oficial más sus archivos; sin capa común | propuesta | ADR 0005 |
 | 9 | Estilo de terminal de n_ein | Samu | terminal |
 | 10 | Solo nube: Docker, Git, KVM y cron quedan fuera | Samu | «Lo que queda fuera» |
@@ -67,21 +67,23 @@ contexto → receta → variante y valores → lo que va a pasar → ejecutar �
 ### Piezas del programa
 
 ```
-cmd/nubeiro            entrada y subórdenes
-internal/hogar         carpetas, perfil, preferencias, identidades y opciones
-internal/contexto      perfiles de AWS CLI, pegar credenciales, sso, identidad, caducidad
-internal/orden         lanzar un programa, recoger JSON, traducir errores, apuntar lo lanzado
-internal/archivo       leer y validar recetas, piezas, recursos, proveedores
-internal/valores       tipos, patrones de nombres, variantes, validación de CIDR
-internal/ejecucion     motor: pasos, existe, guarda, espera, seguir, limpiar
-internal/explorar      listar, detalle, relaciones, acciones
-internal/comprobar     comprobaciones e informe
-internal/encargo       los encargos: qué ejecuciones van juntas y cuál está abierto
-internal/ia            los motores de ia: lanzar sus órdenes de entrar, sesión, modelos y preguntar
+src/nubeiro.ts         entrada y subórdenes
+src/hogar.ts, opciones.ts          carpetas, perfil, preferencias, identidades y opciones
+src/contextos.ts, conectar.ts      perfiles de AWS CLI, pegar credenciales, sso, identidad, caducidad
+src/lanzar.ts, orden.ts            lanzar un programa, recoger JSON, traducir errores, apuntar lo lanzado
+src/catalogo.ts, validar.ts        leer y validar recetas, piezas, recursos, proveedores
+src/yaml.ts, jmespath.ts           los dos lectores, portados de las librerías que usaba Go
+src/valores.ts, sustituir.ts       tipos, patrones de nombres, variantes, validación de CIDR
+src/motor.ts, seguir.ts, limpiar.ts    pasos, existe, guarda, espera, seguir, limpiar
+src/bloqueo.ts         que dos nubeiro no toquen a la vez la misma ejecución
+src/explorar.ts        listar, detalle, relaciones, acciones
+src/comprobar.ts       comprobaciones e informe
+src/encargos.ts        los encargos: qué ejecuciones van juntas y cuál está abierto
+src/motores.ts, preguntar.ts       los motores de ia: lanzar sus órdenes de entrar, sesión, modelos y preguntar
 skills/                la skill que enseña a un agente a manejar nubeiro, dentro del ejecutable
-internal/pantalla      vistas de pantalla completa
-internal/plano         salida línea a línea y JSON
-internal/entrega       versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)
+src/terminal.ts, vista-*.ts        vistas de pantalla completa
+src/plano.ts           salida línea a línea y JSON
+src/entrega.ts, instalar.ts        versiones, canales, instalar, actualizar y volver; instalar AWS CLI si falta (ADR 0006)
 catalogo/aws/…         los archivos que trae nubeiro, metidos en el ejecutable
 catalogo/ia.yaml       los motores de ia de serie
 ```
@@ -140,7 +142,7 @@ Los patrones se pueden cambiar por receta y por ejecución: los módulos usan es
 
 ### Dependencias
 
-Go; Bubble Tea y Lip Gloss en la versión que usa n_ein; un lector de YAML; un evaluador de JMESPath. Fuera del programa: `aws` siempre; `docker` y `curl` para las recetas que los declaran; y para el emulador, `ssh` y `curl` aquí y `docker` en el equipo del homelab donde corre (ADR 0008).
+Bun; OpenTUI para la pantalla; `yaml` para editar archivos sin perder comentarios. Leer YAML y evaluar JMESPath son ports propios (ADR 0010). Fuera del programa: `aws` siempre; `docker` y `curl` para las recetas que los declaran; y para el emulador, `ssh` y `curl` aquí y `docker` en el equipo del homelab donde corre (ADR 0008).
 
 ## Horizonte
 

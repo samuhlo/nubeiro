@@ -4,12 +4,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-  - package-ecosystem: gomod
+  - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
-    ignore:
-      # Bubble Tea y Lip Gloss van a propósito en las versiones del lanzador
-      # de n_ein (docs/work/2026-12-04-nubeiro-v1.md, «Decisiones»).
-      - dependency-name: "charm.land/*"
-      - dependency-name: "github.com/charmbracelet/*"

@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "bun@1.5.0",
   "scripts": {
-    "paridad": "test -n \"$PARIDAD\" && bun compile ./src/nubeiro.ts --outfile \"$PARIDAD/nubeiro-ts\" && bun test tests/paridad"
+    "paridad": "scripts/paridad.sh"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

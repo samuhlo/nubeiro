@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T31 y T33, la matriz por plataforma y retirar Go; después T34, la candidata. T35–T38 esperan permiso de Samu.
+Siguiente: T34, notas y batería entera sobre el código final. Falta macOS (T31), que necesita subir la rama. T35–T38 esperan permiso de Samu.
 
 ## Pedidos
 
@@ -102,12 +102,12 @@ Siguiente: T31 y T33, la matriz por plataforma y retirar Go; después T34, la ca
 - [x] T28 · Instalación limpia — `entrega.test.ts` e `installer-e2e.sh` con los adjuntos de TypeScript: canales, versiones, sumas, AWS CLI y lo ajeno sin pisar
 - [x] T29 · Actualización reversible — `reversible.test.ts`: Go → TypeScript → Go → TypeScript con los dos ejecutables y una ejecución a medias; descargas torcidas y binarios que no arrancan dejan la de antes
 - [x] T30 · Actualizar desde la pantalla — `entrega.test.ts`: aviso, novedades, caché, sin red, preferencia, volver y reapertura en la versión nueva
-- [ ] T31 · Preparar la matriz — construir una vez por plataforma, juntar adjuntos, verificar sistema limpio en Arch y Ubuntu e instalación en macOS, y bloquear publicación si falta un destino. Pedidos: P1. Blocked by: T30.
+- [ ] T31 · Preparar la matriz — escrita y ensayada en Linux: `installer-e2e.sh` aquí y en contenedores limpios de Arch y Ubuntu, catálogo contra el AWS CLI de Arch, y `juntar-release.sh` rechaza una plataforma que falta o una suma torcida. Falta verla en macOS: `check.sh`, el bloqueo con `ps` y la instalación. — espera: permiso de Samu para subir la rama y que corra la matriz
 
 ### E · Cerrar paridad y lanzar solo con autorización
 
 - [x] T32 · Auditoría de paridad — `auditoria.test.ts`, todo el catálogo ejecutado, comprobado y limpiado cruzando versiones, y `heredadas.test.ts`, 317 casos sacados de las pruebas de Go; las diferencias, en tests/paridad/README.md
-- [ ] T33 · Sustituir Go en la entrega — dejar solo TypeScript como implementación activa, mantener comparación con el tag, incluir en la entrega los avisos de licencia de las librerías portadas y usadas, adaptar controles, ADR, instrucciones, documentación y skill y repetir la suite completa. Pedidos: P1, P2. Blocked by: T32.
+- [x] T33 · Sustituir Go en la entrega — sin código Go en la rama; `check.sh`, `paridad.sh` y el ensayo del emulador construyen TypeScript, el control del catálogo da los mismos avisos que el de Go sobre las mismas erratas, ADR 0010 y `LICENCIAS.txt` en la entrega
 - [ ] T34 · Preparar la candidata — comprobar número libre, alinear versión e instalador, escribir notas y verificar binarios instalados en ambos destinos y reversibilidad desde la última Go. Pedidos: P1, P2. Blocked by: T33.
 - [ ] T35 · Ensayo del emulador — con permiso, comparar cada pasada con la referencia en el Mac mini y justificar cada limitación sin admitir regresiones. Pedidos: P2. Blocked by: T34.
 - [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35.

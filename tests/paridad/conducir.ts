@@ -148,7 +148,8 @@ async function recorrer(escena: Escena, alAcabar?: Acabada) {
       expect(nueva, cuando).toBe(base)
       const mirar = () => { const nuestros = ts.colores(); return [sinGirosDeColor(go.colores(), nuestros), nuestros] }
       let [suyos, nuestros] = mirar()
-      for (let vez = 0; suyos !== nuestros && vez < 10; vez++) {
+      // La apertura del logo dura 2,4 s y cada versión va por su fotograma.
+      for (let vez = 0; suyos !== nuestros && vez < 50; vez++) {
         await Bun.sleep(60)
         ;[suyos, nuestros] = mirar()
       }

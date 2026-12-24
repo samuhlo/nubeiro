@@ -1,37 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# [BUILD] Los adjuntos de una release: un binario por plataforma con su .sha256
-# y el install.sh que fija esa versión. En pruebas/ deja una versión anterior
-# de mentira, que no se publica, para probar la actualización.
+# [BUILD] Los adjuntos de una release para la plataforma en la que corre: su
+# binario con su .sha256, el install.sh que fija esa versión y los avisos de
+# licencia. En pruebas/ deja
+# una versión anterior de mentira, que no se publica, para probar la
+# actualización. Bun compila a código máquina solo para el sistema en que
+# corre: juntar-release.sh une lo de las dos plataformas.
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 version="${1:?uso: build-release.sh <versión> [carpeta de salida]}"
 salida="${2:-$repo/dist/releases}"
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then echo "versión inválida: $version" >&2; exit 64; fi
-plataformas=(linux-amd64 darwin-arm64)
+# MOTIVO -> «baseline» no pide AVX2: arranca en cualquier Linux de 64 bits.
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64) plataforma=darwin-arm64 destino=bun-darwin-arm64 ;;
+  Linux-x86_64) plataforma=linux-amd64 destino=bun-linux-x64-baseline ;;
+  *) echo 'plataforma no soportada: Linux x86_64 o macOS arm64' >&2; exit 69 ;;
+esac
 anterior=0.0.1-alpha.1
 if command -v sha256sum >/dev/null; then suma=(sha256sum)
 else suma=(shasum -a 256); fi
+
+cd "$repo"
+bun="$(sed -n 's/.*"packageManager": "bun@\([^"]*\)".*/\1/p' package.json)"
+[[ "$(bun --version)" == "$bun" ]] || { echo "hace falta Bun $bun y hay $(bun --version)" >&2; exit 69; }
+bun install --frozen-lockfile >/dev/null
 
 rm -rf "$salida"
 mkdir -p "$salida/pruebas"
 salida="$(cd "$salida" && pwd -P)"
 
-# construir <versión> <carpeta>: los binarios de todas las plataformas.
+# construir <versión> <carpeta>
 construir() {
-  local v="$1" carpeta="$2" p nombre
-  for p in "${plataformas[@]}"; do
-    nombre="nubeiro-$v-$p"
-    # MOTIVO -> Sin cgo el binario no depende de nada del sistema y se construye
-    # para cualquier plataforma desde cualquiera.
-    (cd "$repo" && GOOS="${p%-*}" GOARCH="${p#*-}" CGO_ENABLED=0 \
-      go build -trimpath -ldflags "-s -w -X main.inyectada=$v" -o "$carpeta/$nombre" ./cmd/nubeiro)
-    (cd "$carpeta" && "${suma[@]}" "$nombre" > "$nombre.sha256")
-  done
+  local nombre="nubeiro-$1-$plataforma"
+  bun compile src/nubeiro.ts --target="$destino" --define "VERSION_CONSTRUIDA=\"$1\"" --outfile "$2/$nombre"
+  [[ "$(env -i HOME=/nada "$2/$nombre" version)" == "nubeiro $1" ]] || { echo "$nombre no dice su versión" >&2; exit 1; }
+  (cd "$2" && "${suma[@]}" "$nombre" >"$nombre.sha256")
 }
 construir "$version" "$salida"
 construir "$anterior" "$salida/pruebas"
 
-sed "s/^bootstrap_tag=.*/bootstrap_tag=\"v$version\"/" "$repo/install.sh" > "$salida/install.sh"
+sed "s/^bootstrap_tag=.*/bootstrap_tag=\"v$version\"/" install.sh >"$salida/install.sh"
 chmod 755 "$salida/install.sh"
+cp LICENCIAS.txt "$salida/"
 grep -q "^bootstrap_tag=\"v$version\"$" "$salida/install.sh" || { echo 'install.sh no quedó fijado a la versión' >&2; exit 1; }
-echo "adjuntos de $version en $salida"
+echo "adjuntos de $version para $plataforma en $salida"

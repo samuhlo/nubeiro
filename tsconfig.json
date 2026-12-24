@@ -9,5 +9,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "tests/paridad/**/*.ts"]
+  "include": ["src/**/*.ts", "scripts/*.ts", "tests/**/*.ts"]
 }

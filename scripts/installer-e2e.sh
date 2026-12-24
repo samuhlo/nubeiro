@@ -2,7 +2,7 @@
 set -euo pipefail
 # [CHECK] El recorrido público entero con los bytes candidatos, sin red ni nube:
 # la orden de curl de verdad contra un servidor de este equipo, en un hogar
-# vacío y con un PATH donde no está Go.
+# vacío y con un PATH donde no están Bun ni Node.
 #
 #   installer-e2e.sh <carpeta de adjuntos> <versión candidata>
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -63,7 +63,7 @@ chmod 755 "$area/path/aws"
 python3_real="$(command -v python3)"
 ln_real="$(command -v ln)"
 export PATH="$area/path:$HOME/.local/bin"
-if command -v go >/dev/null || command -v nubeiro >/dev/null; then falla 'el entorno de la prueba no está limpio'; fi
+if command -v bun >/dev/null || command -v node >/dev/null || command -v nubeiro >/dev/null; then falla 'el entorno de la prueba no está limpio'; fi
 if command -v sha256sum >/dev/null; then suma=(sha256sum); else suma=(shasum -a 256); fi
 
 instalar() { curl -fsSL "$base/d/install.sh" | bash -s -- "$@"; }

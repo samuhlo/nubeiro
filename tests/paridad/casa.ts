@@ -94,8 +94,14 @@ export async function correr(bin: string, args: string[], { archivos = {}, progr
   }
 }
 
+// La skill dice de cada versión lo que hace esa versión: las líneas que han cambiado se
+// comparan como las de la referencia. Tienen que ser tantas como en ella.
+const skill = (de: string) => readFileSync(join(de, 'skills/nubeiro/SKILL.md'), 'utf8').split('\n')
+const cambiadas = (() => { const antes = skill(join(process.env.PARIDAD!, 'base')); return skill(raiz).map((l, i) => [l, antes[i]] as const).filter(([l, antes]) => l !== antes) })()
+export const conSuSkill = <T>(r: T): T => JSON.parse(cambiadas.reduce((s, [l, antes]) => s.replaceAll(JSON.stringify(l).slice(1, -1), () => JSON.stringify(antes).slice(1, -1)), JSON.stringify(r)))
+
 export async function iguales(args: string[], escenario?: Escenario, igualar = (r: Awaited<ReturnType<typeof correr>>) => r) {
-  const [base, nueva] = (await Promise.all(['go9', 'nubeiro-ts'].map(bin => correr(bin, args, escenario)))).map(igualar)
+  const [base, nueva] = (await Promise.all(['go9', 'nubeiro-ts'].map(bin => correr(bin, args, escenario)))).map(r => igualar(conSuSkill(r)))
   expect(nueva, args.join(' ')).toEqual(base)
   return base
 }
