@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T35, ensayar el emulador en el Mac mini, y T36, validar en una cuenta real, cada una con permiso de Samu.
+Siguiente: abrir el revisor sobre la PR #15 (Samu, 2026-12-24) y T36, validar en una cuenta real, con la cuenta, el alcance y el coste que diga Samu.
 
 ## Pedidos
 
@@ -109,7 +109,7 @@ Siguiente: T35, ensayar el emulador en el Mac mini, y T36, validar en una cuenta
 - [x] T32 · Auditoría de paridad — `auditoria.test.ts`, todo el catálogo ejecutado, comprobado y limpiado cruzando versiones, y `heredadas.test.ts`, 317 casos sacados de las pruebas de Go; las diferencias, en tests/paridad/README.md
 - [x] T33 · Sustituir Go en la entrega — sin código Go en la rama; `check.sh`, `paridad.sh` y el ensayo del emulador construyen TypeScript, el control del catálogo da los mismos avisos que el de Go sobre las mismas erratas, ADR 0010 y `LICENCIAS.txt` en la entrega
 - [x] T34 · Preparar la candidata — instalada desde los bytes de la matriz en Linux y macOS (`installer-e2e.sh`); reversibilidad con la alpha.9 real, solo en Linux
-- [ ] T35 · Ensayo del emulador — con permiso, comparar cada pasada con la referencia en el Mac mini y justificar cada limitación sin admitir regresiones. Pedidos: P2. Blocked by: T34.
+- [x] T35 · Ensayo del emulador — `scripts/ensayo-emulador.sh` entero en el Mac mini: 15 de 29, con los mismos pasos, comprobaciones, limpieza y motivos que la tabla hecha con Go; ninguna regresión
 - [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35.
 - [ ] T37 · Dictamen de salida — revisar riesgos y evidencias, repetir controles tras cualquier corrección y bloquear ante huecos de paridad, datos incompatibles, limpieza pendiente o plataforma sin probar. Pedidos: P1, P2. Blocked by: T36.
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
