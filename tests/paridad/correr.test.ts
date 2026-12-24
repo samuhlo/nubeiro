@@ -132,8 +132,8 @@ pasos:
   - { id: b, titulo: sigue, orden: "aws ver {hora}", guarda: { v: V }, deshace: "no" }
 `)
   // Cada pregunta gasta una línea de «respuestas».
-  const programas = aws(`"x estado") ${apunta}read -r r < "$HOME/respuestas"; n=0; while IFS= read -r l; do n=$((n+1)); [ $n = 1 ] || echo "$l"; done < "$HOME/respuestas" > "$HOME/resto"; while IFS= read -r l; do echo "$l"; done < "$HOME/resto" > "$HOME/respuestas"
-  case "$r" in "!"*) echo "An error occurred (\${r#!}) when calling the X operation: no" >&2; exit 254;; esac; echo "$r"; exit 0;;`)
+  const programas = aws(`"x estado") ${apunta}read -r r < "$HOME/respuestas"; n=0; while IFS= read -r l; do n=$((n+1)); [ $n = 1 ] || printf '%s\\n' "$l"; done < "$HOME/respuestas" > "$HOME/resto"; while IFS= read -r l; do printf '%s\\n' "$l"; done < "$HOME/resto" > "$HOME/respuestas"
+  case "$r" in "!"*) echo "An error occurred (\${r#!}) when calling the X operation: no" >&2; exit 254;; esac; printf '%s\\n' "$r"; exit 0;;`)
   const r = (e: string, mas = '') => `{"E":[{"a":"y","b":"${e}"}],"Hora":12.5${mas}}`
   for (const [mas, respuestas, codigo] of [
     ['cada: 10ms', [r('NO'), '!VpcNotFound', r('YA'), r('LISTO')], 0], ['cada: 10ms', [r('LISTO')], 0], ['cada: 10ms', [r('NO'), r('MAL', ',"Dice":"\\n se rompió\\nal final \\n"')], 1], ['cada: 10ms', [r('MAL')], 1],
@@ -153,7 +153,7 @@ pasos:
   - { id: a, titulo: clave, orden: "aws ec2 create-key-pair", guarda_en_fichero: { ruta: "~/claves/{nom}.pem", extrae: KeyMaterial }, guarda: { huella: KeyFingerprint }, deshace: "aws ec2 delete-key-pair" , si_falla: { FICHERO_EXISTE: { cambia: nom, dice: "ya tienes una" } } }
   - { id: b, titulo: entrar, entrada: "aws ecr get-login-password", orden: "docker login --password-stdin", deshace: "no" }
 `)
-  const programas = aws(`"ec2 create-key-pair") ${apunta}echo '{"KeyMaterial":"-----SECRETO-----\\nx","KeyFingerprint":"aa:bb"}'; exit 0;;`)
+  const programas = aws(`"ec2 create-key-pair") ${apunta}printf '%s\\n' '{"KeyMaterial":"-----SECRETO-----\\nx","KeyFingerprint":"aa:bb"}'; exit 0;;`)
   const bien = await iguales(['receta', 'clave', '--si', '--ordenes'], { archivos, programas })
   expect(bien.claves).toEqual({ 'mia.pem 600': '-----SECRETO-----\nx\n' })
   expect(bien.ordenes).toContain('entrada aws-falso-no-es-una-contraseña')

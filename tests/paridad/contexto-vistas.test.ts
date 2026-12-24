@@ -68,3 +68,31 @@ test('de una línea que no se reconoce no asoma nada', async () => {
     expect(p.ver().match(/│ (.*)/g)).toEqual(['│ ············', '│ ············', '│ aws_secret_access_key=············'])
   } finally { p.cerrar() }
 }, 20_000)
+
+// Go enseña el resultado y atiende sus teclas a la vez. Con la sesión tardando, un fallo a
+// la vista que aún no las atiende se traga lo que se pega después.
+test('un bloque que falla no se enseña hasta que se puede pegar otra vez', async () => {
+  const lenta = { aws: programas.aws.replace('case "$*" in', 'case "$*" in\n"sts "*) [ ! -e "$AWS_FALSO_DIR/lenta" ] || /bin/sleep 1.5;;\nesac\ncase "$*" in') }
+  const ts = abrir('nubeiro-ts', { ...base, programas: lenta, tamaño: [120, 40], teclas: '' })
+  const hasta = async (texto: string) => {
+    for (const fin = Date.now() + 8000; Date.now() < fin; await Bun.sleep(25)) if (ts.ver().includes(texto)) return ts.ver()
+    throw new Error(`no apareció «${texto}»:\n${ts.ver()}`)
+  }
+  try {
+    await hasta('▸ aula')
+    ts.pulsar('n')
+    await hasta('nombre del contexto')
+    for (const t of ['curso', 'Enter']) ts.pulsar(t)
+    await hasta('pega y pulsa enter dos veces')
+    ts.pulsar('@lenta')
+    for (const t of ['aws_secret_access_key=x', 'Enter', 'Enter']) ts.pulsar(t)
+    await hasta('guardando y comprobando')
+    await Bun.sleep(300)
+    ts.pulsar('r') // repinta mientras se comprueba
+    expect(await hasta('falta «aws_access_key_id»')).toContain('r pegar otra vez')
+    ts.pulsar('r')
+    await hasta('pega y pulsa enter dos veces')
+    ts.pulsar('aws_access_key_id=y')
+    expect(await hasta('aws_access_key_id=')).not.toContain('falta «')
+  } finally { ts.cerrar() }
+}, 30_000)

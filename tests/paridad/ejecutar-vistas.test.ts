@@ -104,7 +104,7 @@ test('una espera larga dice qué espera, y con la pausa se retoma sin repetir la
 pasos:
   - { id: uno, titulo: punto, orden: "aws x crea", guarda: { u: Id }, deshace: "no", espera: { orden: "aws x estado", extrae: E, hasta: LISTO, falla_si: MAL, dice: D, cada: 200ms, maximo: 1m } }
 `)
-  const programas = (final: string) => ({ aws: aws(`"x crea") ${apunta}echo '{"Id":"u-1"}'; exit 0;;\n"x estado") if [ -e "$AWS_FALSO_DIR/suelta" ]; then echo '${final}'; else echo '{"E":"CREANDO"}'; fi; exit 0;;`) })
+  const programas = (final: string) => ({ aws: aws(`"x crea") ${apunta}echo '{"Id":"u-1"}'; exit 0;;\n"x estado") if [ -e "$AWS_FALSO_DIR/suelta" ]; then printf '%s\\n' '${final}'; else echo '{"E":"CREANDO"}'; fi; exit 0;;`) })
   // Cuántas veces ha preguntado depende del reloj: aquí no se comparan los archivos.
   const soloPantalla = (go: Casa, ts: Casa) => { for (const c of [go, ts]) expect(c.ordenes().match(/x crea/g)).toHaveLength(1) }
   await recorrer({ archivos, programas: programas('{"E":"LISTO"}'), corriendo: true, teclas: `${crear} C-c @suelta x Left` }, soloPantalla)

@@ -106,7 +106,8 @@ export async function iguales(args: string[], escenario?: Escenario, igualar = (
   return base
 }
 
-// Un aws que contesta lo que diga cada guion y deja lo demás al doble de siempre.
+// Un aws que contesta lo que diga cada guion y deja lo demás al doble de siempre. Un «\n»
+// dentro de un JSON se escribe con printf '%s\n': el echo de dash, el sh de Ubuntu, lo parte.
 export const aws = (casos: string) => ({
   aws: `#!/bin/sh\ncase "$1 $2" in\n${casos}\nesac\nexec ${JSON.stringify(join(raiz, 'tests/aws-falso/aws'))} "$@"\n`,
 })

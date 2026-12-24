@@ -64,7 +64,7 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
         tmux('paste-buffer', '-p')
       } else tmux('send-keys', tecla)
     },
-    ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/\b(hoy|ayer) \d\d:\d\d/g, 'hoy AHORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/2026-12-01-000000-').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
+    ver: () => tmux('capture-pane', '-p').split('\n').map(enderezar).join('\n').trimEnd().replaceAll(casa, 'CASA').replace(/\b(hoy|ayer) \d\d:\d\d/g, 'hoy AHORA').replace(/(sincronizado · )\d\d:\d\d/g, '$1AHORA').replace(/comprobaciones\/[-\d]{17}-/, 'comprobaciones/2026-12-01-000000-').replace(/0\.1\.\d-alpha\.\d+/g, 'VERSION')
       // El giro y los segundos de una ejecución dependen de cuándo se mira.
       .replace(/^  [⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] /gm, '  ⠋ ').replace(/-?\d+ s$/gm, 'N s'),
     // El texto con una marca donde cambia el color de lo que se ve; los huecos los mira

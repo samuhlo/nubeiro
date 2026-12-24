@@ -272,9 +272,12 @@ class VistaPegar implements Vista {
   private async enviar() {
     this.estado = 'envía'
     this.error = ''
-    try { this.pasos = await (await this.preparar()).iniciar(this.lineas.join('\n')) } catch (e) { this.error = (e as Error).message }
+    let pasos: PasoConexion[] = [], error = ''
+    try { pasos = await (await this.preparar()).iniciar(this.lineas.join('\n')) } catch (e) { error = (e as Error).message }
     await mirarLinea(true)
-    this.estado = 'hecho'
+    // GUARD -> El resultado sale a la vez que sus teclas: a la vista antes, invita a pegar
+    // otra vez y lo pegado se pierde.
+    Object.assign(this, { pasos, error, estado: 'hecho' })
     this.pantalla?.repintar()
   }
 
