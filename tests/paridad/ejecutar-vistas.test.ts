@@ -107,7 +107,7 @@ pasos:
   const programas = (final: string) => ({ aws: aws(`"x crea") ${apunta}echo '{"Id":"u-1"}'; exit 0;;\n"x estado") if [ -e "$AWS_FALSO_DIR/suelta" ]; then printf '%s\\n' '${final}'; else echo '{"E":"CREANDO"}'; fi; exit 0;;`) })
   // Cuántas veces ha preguntado depende del reloj: aquí no se comparan los archivos.
   const soloPantalla = (go: Casa, ts: Casa) => { for (const c of [go, ts]) expect(c.ordenes().match(/x crea/g)).toHaveLength(1) }
-  await recorrer({ archivos, programas: programas('{"E":"LISTO"}'), corriendo: true, teclas: `${crear} C-c @suelta x Left` }, soloPantalla)
+  await recorrer({ archivos, programas: programas('{"E":"LISTO"}'), corriendo: true, teclas: `${crear} C-c =pausada @suelta x Left` }, soloPantalla)
   const mal = await recorrer({ archivos, programas: programas('{"E":"MAL","D":"se rompió\\nal final"}'), corriendo: true, teclas: `${crear} @suelta j` }, soloPantalla)
   expect(mal.at(-1)).toContain('la espera terminó en «MAL»: se rompió')
 }, 60_000)

@@ -11,7 +11,8 @@ export interface Escena {
   vista: string
   tamaño: [ancho: number, alto: number]
   teclas: string                          // separadas por espacios, como las nombra tmux; «@x» crea el archivo x
-                                          // «%a_b|c» pega «a b», salto y «c», y «~x» no compara tras esa tecla
+                                          // «%a_b|c» pega «a b», salto y «c», y «~x» no compara tras esa tecla;
+                                          // «=x» no pulsa nada: espera a que las dos pantallas digan x
   archivos?: Record<string, string>       // de ~/.config/nubeiro
   conAws?: boolean
   entorno?: string                        // «CLAVE=valor », delante de la orden
@@ -97,7 +98,7 @@ export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {
 }
 
 // Abren otra vista: la de Go pierde las teclas que llegan mientras la carga.
-const abren = ['Enter', 'Right', 'Left', 'l', 'x']
+const abren = ['Enter', 'Right', 'Left', 'l', 'x', 's', 'b']
 
 // Go pinta un paso mientras el motor sigue: a veces deja girando uno que ya está
 // hecho. Si TypeScript lo da por hecho y lo demás es igual, vale.
@@ -128,15 +129,20 @@ async function recorrer(escena: Escena, alAcabar?: Acabada) {
   const go = abrir('go9', escena), ts = abrir('nubeiro-ts', escena), teclas = escena.teclas.split(' ').filter(Boolean), vistas: string[] = []
   try {
     for (const [i, escrita] of ['', ...teclas].entries()) {
-      const tecla = escrita.replace(/^~/, '')
+      if (escrita.startsWith('=')) {
+        const dice = () => [go, ts].every(p => p.ver().includes(escrita.slice(1)))
+        for (const fin = Date.now() + 15_000; !dice() && Date.now() < fin;) await Bun.sleep(30)
+      }
+      const tecla = escrita.replace(/^~|^=.*/, '')
       const antes = go.ver()
       if (tecla) for (const p of [go, ts]) p.pulsar(tecla)
       if (tecla === 'Escape') await Bun.sleep(90)
       if (!tecla || escena.conAws && abren.includes(tecla)) await Bun.sleep(escena.vista === 'inicio' && !tecla ? 3200 : 450)
-      const fin = Date.now() + 3500
+      const fin = Date.now() + 15_000
       let base = '', nueva = '-'
-      // Varias lecturas seguidas iguales: que no sea la pantalla de antes.
-      for (let iguales = 0; iguales < (base === antes ? 4 : 2) && Date.now() < fin;) {
+      // Varias lecturas seguidas iguales: que no sea la pantalla de antes. Más si la tecla
+      // abre algo, que en una máquina lenta tarda en verse.
+      for (let iguales = 0; iguales < (base !== antes ? 2 : escena.conAws && abren.includes(tecla) ? 25 : 4) && Date.now() < fin;) {
         await Bun.sleep(30)
         nueva = ts.ver()
         base = sinGiros(go.ver(), nueva)
