@@ -105,9 +105,10 @@ function sinGiros(go: string, ts: string) {
   const lineas = ts.split('\n')
   return go.split('\n').map((l, i) => l.startsWith('  ⠋ ') && lineas[i]?.replace(/^  ✓ /, '  ⠋ ') === l ? lineas[i] : l).join('\n')
 }
+// Y al reintentar cuenta segundos negativos: se le quita el signo solo a ella.
 function sinGirosDeColor(go: string, ts: string) {
   const lineas = ts.split('\n'), limpia = (l = '') => l.replace(/‹[^›]*›/g, '').replace(/^ [✓⠋] /, ' ✓ ')
-  return go.split('\n').map((l, i) => /⠋/.test(l) && /^ (‹\.›)?✓/.test(lineas[i] ?? '') && limpia(l) === limpia(lineas[i]) ? lineas[i] : l).join('\n')
+  return go.replace(/-(?=N s$)/gm, '').split('\n').map((l, i) => /⠋/.test(l) && /^ (‹\.›)?✓/.test(lineas[i] ?? '') && limpia(l) === limpia(lineas[i]) ? lineas[i] : l).join('\n')
 }
 
 type Acabada = (go: ReturnType<typeof abrir>, ts: ReturnType<typeof abrir>) => void

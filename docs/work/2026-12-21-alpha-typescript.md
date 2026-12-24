@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T34, notas y batería entera sobre el código final. Falta macOS (T31), que necesita subir la rama. T35–T38 esperan permiso de Samu.
+Siguiente: con permiso de Samu, subir la rama para que corra la matriz (macOS, T31 y T34). Después T35, emulador, y T36, cuenta real, cada una con su permiso.
 
 ## Pedidos
 
@@ -108,13 +108,15 @@ Siguiente: T34, notas y batería entera sobre el código final. Falta macOS (T31
 
 - [x] T32 · Auditoría de paridad — `auditoria.test.ts`, todo el catálogo ejecutado, comprobado y limpiado cruzando versiones, y `heredadas.test.ts`, 317 casos sacados de las pruebas de Go; las diferencias, en tests/paridad/README.md
 - [x] T33 · Sustituir Go en la entrega — sin código Go en la rama; `check.sh`, `paridad.sh` y el ensayo del emulador construyen TypeScript, el control del catálogo da los mismos avisos que el de Go sobre las mismas erratas, ADR 0010 y `LICENCIAS.txt` en la entrega
-- [ ] T34 · Preparar la candidata — comprobar número libre, alinear versión e instalador, escribir notas y verificar binarios instalados en ambos destinos y reversibilidad desde la última Go. Pedidos: P1, P2. Blocked by: T33.
+- [ ] T34 · Preparar la candidata — número libre, versión e instalador alineados, notas escritas (`docs/releases/0.1.1-alpha.1.md`, con macOS, emulador y cuenta real como PENDIENTE) y reversibilidad probada en Linux. Falta el binario instalado en macOS. — espera: la matriz de T31
 - [ ] T35 · Ensayo del emulador — con permiso, comparar cada pasada con la referencia en el Mac mini y justificar cada limitación sin admitir regresiones. Pedidos: P2. Blocked by: T34.
 - [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35.
 - [ ] T37 · Dictamen de salida — revisar riesgos y evidencias, repetir controles tras cualquier corrección y bloquear ante huecos de paridad, datos incompatibles, limpieza pendiente o plataforma sin probar. Pedidos: P1, P2. Blocked by: T36.
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
 ## Registro
+
+2026-12-24 · T31: `candidate.yml` pedía `oven-sh/setup-bun@v3`, que no existe; la última es v2. Los demás tags de acciones se han comprobado contra GitHub.
 
 2026-12-24 · T08: conducir la vista 001 destapó cuatro diferencias que las pruebas de vista única no veían (cuenta real sin amarillo en la cabecera, pie cortado en terminales estrechas, sitio del aviso y marca de «caduca»). Se reescribe como las demás vistas.
 
