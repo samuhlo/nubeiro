@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración y preparar 0.1.1-alpha.1. Sin tocar datos reales, usar cuentas o el homelab, integrar, subir, etiquetar ni publicar.
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T36 en el Learner Lab, cuando Samu lo monte: las recetas y variantes con máquinas, balanceadores, contenedores o permisos del lab.
+Siguiente: ver en verde la matriz del commit final, macOS incluido, y escribir el dictamen (T37). Publicar (T38) solo cuando Samu lo pida.
 
 ## Pedidos
 
@@ -111,7 +111,7 @@ Siguiente: T36 en el Learner Lab, cuando Samu lo monte: las recetas y variantes 
 - [x] T34 · Preparar la candidata — instalada desde los bytes de la matriz en Linux y macOS (`installer-e2e.sh`); reversibilidad con la alpha.9 real, solo en Linux
 - [x] T35 · Ensayo del emulador — `scripts/ensayo-emulador.sh` entero en el Mac mini: 15 de 29, con los mismos pasos, comprobaciones, limpieza y motivos que la tabla hecha con Go; ninguna regresión
 - [x] T39 · Hallazgos del revisor — ctrl+c con la terminal cedida ya no cierra nubeiro (prueba roja y verde contra Go; 109 de pantallas y entrega, y `check.sh`); la biblioteca de Bun en TMPDIR no se da: descarta la de otro usuario y sus enlaces, visto en un contenedor
-- [ ] T36 · Validación real — con cuenta, alcance y coste autorizados, ejecutar, comprobar y limpiar las recetas y variantes, registrar pruebas pendientes y verificar que no quedan recursos. Pedidos: P2. Blocked by: T35. Hecho en la cuenta del instituto (2026-12-24, `32a6523`): `bucket`, `peering` y `etiquetar`, creadas, comprobadas y limpiadas. — espera: el lab de Samu
+- [x] T36 · Validación real — 27 de 29 pasadas creadas, comprobadas sin ningún «mal» y limpiadas (24 en el Learner Lab, 3 en la cuenta del instituto); inventario idéntico antes y después en las dos regiones del lab. Sin probar: `bucket-compartido`, `web-estatica` y las piezas de IAM
 - [ ] T37 · Dictamen de salida — revisar riesgos y evidencias, repetir controles tras cualquier corrección y bloquear ante huecos de paridad, datos incompatibles, limpieza pendiente o plataforma sin probar. Pedidos: P1, P2. Blocked by: T36.
 - [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
 
@@ -119,7 +119,7 @@ Siguiente: T36 en el Learner Lab, cuando Samu lo monte: las recetas y variantes 
 
 2026-12-24 · «Aplica lo que tu veas necesario. Cuenta, puedes usar la del instituto, para hacer las pruebas, intentando no gastar nada o casi nada y siempre todo lo hecho en las pruebas. Luego, si necesitas un lab, lo monto y lo pruebas tambien». Se entiende que hay que borrar siempre todo lo creado. La cuenta del instituto la comparten otros alumnos y el rol solo llega a eu-south-2: allí ni máquinas, ni balanceadores, ni usuarios o roles de IAM, y solo se borra lo creado en las pruebas.
 
-2026-12-24 · T36, cuenta del instituto: con recursos de verdad, `limpiar` sin confirmar no borra, `EN_MARCHA` para al segundo nubeiro y la alpha.9 limpia una VPC creada por TypeScript. Mismo inventario antes y después (red, máquinas y buckets), salvo el peering, que AWS deja un rato como `deleted`. Las piezas de IAM quedan sin probar en una cuenta real. Estado de las pruebas en `~/.local/state/nubeiro-t36`: se borra al cerrar T36.
+2026-12-24 · T36: con recursos de verdad, `limpiar` sin confirmar no borra, `EN_MARCHA` para al segundo nubeiro, `OTRA_CUENTA` impide limpiar en la del instituto lo creado en el lab, y la alpha.9 limpia una VPC creada por TypeScript. `fargate ud3-pi` falló la primera vez porque AWS estaba creando en ese segundo la clave de EFS de la cuenta; repetida, 19 bien. Lo que las recetas dejan a mano no se ha hecho.
 
 2026-12-24 · T31: la primera matriz destapó un fallo de nubeiro al pegar credenciales y dos de las pruebas (`8aef69a`). `check.sh`, construir e instalar pasan también en el Mac mini, con permiso de Samu y sin emulador. En macOS quedan sin mirar el catálogo contra AWS CLI, la instalación de AWS CLI y la paridad.
 
