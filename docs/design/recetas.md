@@ -151,7 +151,7 @@ El esquema es el dibujo, en texto, de lo que monta la receta: qué va dentro de 
 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
-Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por nombre, más «crear uno nuevo».
+Un valor de tipo `recurso` se elige entre lo que hay en la cuenta de ese tipo, por nombre, o se escribe su id.
 
 Un valor de tipo `texto` puede llevar `de` con un tipo de recurso: es un texto que puede ser el nombre o el id de uno (la `clave` de una máquina, su `ami`). Vale cualquier cosa, y si coincide con algo que crea la receta, el esquema los une.
 

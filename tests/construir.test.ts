@@ -12,6 +12,8 @@ const raiz = join(import.meta.dir, '..'), casa = mkdtempSync(join(tmpdir(), 'con
 // quien lanza las pruebas.
 for (const x of ['XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME']) process.env[x] = mkdtempSync(join(tmpdir(), 'construir-'))
 process.env.NO_COLOR = '1'
+process.env.PATH = `${join(casa, 'bin')}:${process.env.PATH}`
+process.env.AWS_FALSO_DIR = casa
 mkdirSync(join(casa, 'bin'))
 symlinkSync(join(raiz, 'tests/aws-falso/aws'), join(casa, 'bin/aws'))
 writeFileSync(join(casa, 'bin/curl'), '#!/bin/sh\necho 203.0.113.7\n', { mode: 0o755 })
@@ -26,7 +28,7 @@ const borradores = join(configuracion, 'aws/borradores')
 
 function nubeiro(...args: string[]) {
   const p = Bun.spawnSync(['bun', join(raiz, 'src/nubeiro.ts'), ...args], {
-    cwd: casa, stdin: 'ignore', env: { HOME: casa, XDG_CONFIG_HOME: dirname(configuracion), XDG_STATE_HOME: dirname(estado), TMPDIR: casa, AWS_FALSO_DIR: casa, PATH: `${join(casa, 'bin')}:${process.env.PATH}` },
+    cwd: casa, stdin: 'ignore', env: { HOME: casa, XDG_CONFIG_HOME: dirname(configuracion), XDG_STATE_HOME: dirname(estado), TMPDIR: casa, AWS_FALSO_DIR: casa, PATH: process.env.PATH },
   })
   return { codigo: p.exitCode, salida: p.stdout.toString() + p.stderr.toString() }
 }
@@ -171,6 +173,50 @@ test('lo que falta se dice, y «o» lo pone con lo que necesite', async () => {
   expect(ver(v)).toContain('a internet')
   // El grupo sigue sin dejar entrar a nadie: se avisa, pero se puede lanzar.
   expect((await pulsar(v, 'g'))?.aviso).toBe('«coja» guardada')
+})
+
+test('se conecta con lo que ya hay en la cuenta, sin escribir su id', async () => {
+  const v = nueva('ya-hecha')
+  await pulsar(v, añadir('crear una subred'))
+  expect(ver(v)).toContain('✗ falta elegir')
+  await pulsar(v, '⏎')
+  expect(ver(v)).toContain('buscar en la cuenta…')
+  await pulsar(v, '↓↓⏎')
+  expect(ver(v)).toMatch(/▸ vpc-serie/)
+  await pulsar(v, '⏎')
+  expect(ver(v)).not.toContain('✗')
+  // Con la red de esa vpc, no con la de serie.
+  expect(ver(v)).toMatch(/cidr +172\.31\.1\.0\/24/)
+  await pulsar(v, '←')
+  expect(ver(v)).toContain('vpc vpc-serie · de la cuenta')
+  expect(ver(v)).toContain('┌ vpc · vpc-serie')
+  await pulsar(v, 'g')
+  const hecha = nubeiro('receta', 'ya-hecha', '--si', '--ordenes')
+  expect(hecha.salida).toContain('hecha · 1 de 1')
+  expect(hecha.salida).toContain('create-subnet --vpc-id vpc-serie')
+  expect(hecha.salida).toContain('--cidr-block 172.31.1.0/24')
+  // La vpc no la creó ella: limpiar no la toca.
+  const n = /ejecución (\d+)/.exec(hecha.salida)![1], limpia = nubeiro('limpiar', n, '--confirmar', n).salida
+  expect(limpia).toContain('delete-subnet')
+  expect(limpia).not.toContain('delete-vpc')
+}, 60_000)
+
+test('en los valores de cualquier receta, «c» elige un recurso de la cuenta', async () => {
+  const { abrirValores } = await import('../src/vista-receta')
+  const v = (await abrirValores(catalogo.buscarPieza('grupo-crear')!)).abrir!
+  expect(ver(v)).not.toContain('elegir de la cuenta')
+  await pulsar(v, '↓')
+  expect(ver(v)).toContain('c elegir de la cuenta')
+  await pulsar(v, 'c')
+  expect(ver(v)).toMatch(/▸ vpc-serie/)
+  await pulsar(v, '⏎')
+  expect(ver(v)).toMatch(/vpc +vpc-serie +\[tú\]/)
+  // Escribirlo a mano sigue valiendo, y sin sesión se dice.
+  await pulsar(v, '⏎^u')
+  process.env.AWS_FALSO_FALLA = 'ec2 describe-vpcs=UnauthorizedOperation'
+  await pulsar(v, '←')
+  expect((await pulsar(v, 'c'))?.aviso).toContain('no se han podido mirar')
+  delete process.env.AWS_FALSO_FALLA
 })
 
 test('nada se sale del ancho, en cada paso y en terminales pequeñas', async () => {

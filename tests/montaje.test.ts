@@ -143,6 +143,22 @@ test('con algo de la cuenta se conecta igual, y su id es un valor de la receta',
   expect((await ordenes(m)).find(o => o.includes('create-subnet'))).toContain('--vpc-id vpc-0abc')
 })
 
+test('dentro de una vpc de la cuenta, se busca hueco entre lo que ya hay', () => {
+  const m = nuevo()
+  m.traer('vpc', 'vpc-0abc', 'mía', '172.31.0.0/16', ['172.31.0.0/20', '172.31.16.0/20'])
+  const a = m.añadir('subred-crear'), b = m.añadir('subred-crear')
+  expect([a, b].map(id => m.valor(id, 'subred_cidr'))).toEqual(['172.31.32.0/24', '172.31.33.0/24'])
+  expect(() => m.cambiar(a, 'subred_cidr', '10.0.0.0/24')).toThrow('no cabe en mía (172.31.0.0/16)')
+  expect(() => m.cambiar(a, 'subred_cidr', '172.31.5.0/24')).toThrow('pisa a una que ya hay en mía (172.31.0.0/20)')
+  expect(m.valor(a, 'subred_cidr')).toBe('172.31.32.0/24')
+  expect(errores(m)).toEqual([])
+  // Al volver a abrirla se sabe su red.
+  const otro = Montaje.leer(m.leer(m.texto()), m.texto(), perfil, { cuenta: '', region: '' })
+  expect(otro.texto()).toBe(m.texto())
+  expect(otro.valor(otro.añadir('subred-crear'), 'subred_cidr')).toMatch(/^172\.31\./)
+  expect(otro.nombre('vpc')).toBe('mía')
+})
+
 test('se guarda y se vuelve a abrir igual', () => {
   const { m } = red()
   m.traer('grupo-seguridad', 'sg-0abc', 'viejo: "raro" #1')

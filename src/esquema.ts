@@ -81,16 +81,17 @@ class Alcance {
 }
 
 class Montaje {
+  nombres = new Map<string, string>()                           // cómo se llama lo que ya estaba en la cuenta, por su id
   nodos: Nodo[] = []
   hilos: Hilo[] = []
   region = ''
   paso = ''
   readonly tocan = new Map<string, Nodo>()                      // los pasos que no crean nada, y sobre qué actúan
 
-  llamado(tipo: string, nombre: string) { return nombre ? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre && (!n.region || !this.region || n.region === this.region)) ?? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre) : undefined }
+  llamado(tipo: string, id: string) { const nombre = this.nombres.get(id) ?? id; return nombre ? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre && (!n.region || !this.region || n.region === this.region)) ?? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre) : undefined }
 
   nuevo(tipo: string, nombre: string, paso = '') {
-    const n: Nodo = { id: paso || `${tipo}:${nombre}`, tipo, nombre, region: this.region, paso, lleva: new Set(), notas: new Set() }
+    const n: Nodo = { id: paso || `${tipo}:${nombre}`, tipo, nombre: this.nombres.get(nombre) ?? nombre, region: this.region, paso, lleva: new Set(), notas: new Set() }
     for (let i = 2; this.nodos.some(o => o.id === n.id); i++) n.id = `${paso || `${tipo}:${nombre}`}:${i}`
     this.nodos.push(n)
     return n
@@ -201,8 +202,8 @@ function definicion(texto: string, f: Formulario) {
   return nombre ? f.valor(nombre)?.def : undefined
 }
 
-export function esquemaDe(form: Formulario, { cuenta = '', region = '' } = {}): Esquema {
-  const m = new Montaje(), a = new Alcance(form, m)
+export function esquemaDe(form: Formulario, { cuenta = '', region = '', nombres = new Map<string, string>() } = {}): Esquema {
+  const m = Object.assign(new Montaje(), { nombres }), a = new Alcance(form, m)
   for (const p of form.receta.pasos) {
     if (!form.cumple(p.cuando)) continue
     m.region = p.region ? a.resolver(p.region).texto : ''
@@ -273,7 +274,7 @@ function usar(pieza: Pieza, p: Paso, fuera: Alcance, m: Montaje, lugar: { cuenta
 
 // El esquema de una receta con estos valores, en líneas de esas columnas como mucho. Lo que
 // hace «paso» va señalado.
-export function pintarEsquema(form: Formulario, columnas: number, { cuenta = '', region = '', paso = '', ...como }: { cuenta?: string; region?: string; color?: boolean; paso?: string; alto?: number } = {}) {
-  const e = esquemaDe(form, { cuenta, region })
+export function pintarEsquema(form: Formulario, columnas: number, { cuenta = '', region = '', nombres, paso = '', ...como }: { cuenta?: string; region?: string; nombres?: Map<string, string>; color?: boolean; paso?: string; alto?: number } = {}) {
+  const e = esquemaDe(form, { cuenta, region, nombres })
   return { ...e, ...dibujar(e.cajas, e.uniones, columnas, { ...como, señalada: e.donde.get(paso) }) }
 }

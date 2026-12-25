@@ -14,10 +14,12 @@ import { leerMarcas } from './marcas'
 import { cabe, comoTexto, Formulario, redLibre, solapa, type Perfil } from './valores'
 
 type Definicion = NonNullable<Receta['valores']>[string]
+// «red» son sus direcciones, si las tiene, y «ocupadas» las que ya usa lo que lleva dentro.
+export interface DeCuenta { tipo: string; id: string; nombre: string; red?: string; ocupadas?: string[] }
 export interface Cosa {
   readonly id: string                     // también su paso, y el principio de sus valores
   readonly pieza?: Pieza
-  readonly cuenta?: { tipo: string; id: string; nombre: string }   // en vez de pieza: ya estaba en la cuenta
+  readonly cuenta?: DeCuenta              // en vez de pieza: ya estaba en la cuenta
   valores: Map<string, string>            // lo que no va de serie, como lo diría la pieza
   autos: Set<string>                      // de esos, los que puso nubeiro y puede recolocar
   usa: Map<string, string[]>              // valor → las cosas con las que está conectado
@@ -40,8 +42,8 @@ const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 const ultima = (x = '') => x.match(/\w+/g)?.at(-1) ?? ''
 
 // Los recursos que deja una pieza: de qué tipo, en qué dato queda su id y qué valor lo nombra.
-interface Hecho { tipo: string; nuevo: boolean; guarda: Record<string, string>; nombre?: string }
-function hechosDe(pieza?: Pieza): Hecho[] {
+export interface Hecho { tipo: string; nuevo: boolean; guarda: Record<string, string>; nombre?: string }
+export function hechosDe(pieza?: Pieza): Hecho[] {
   const hechos = new Map<string, Hecho>()
   for (const p of pieza?.pasos ?? []) {
     const dichos = dibujos(p), tipo = buscarRecurso(p.consola ?? dichos.find(d => d.es)?.es ?? '')?.recurso
@@ -61,13 +63,16 @@ function creaDe(tipo: string) {
 // El valor de una pieza en el que va un recurso de ese tipo: el primero.
 const sitioPara = (pieza: Pieza, tipo: string) => Object.entries(pieza.valores ?? {}).find(([, d]) => tipoDe(d) === tipo)?.[0]
 
+// Dónde guarda el id con el que se lista.
+export const idDe = (h: Hecho) => Object.keys(h.guarda).find(k => ultima(h.guarda[k]) === ultima(buscarRecurso(h.tipo)?.lista?.id))
+
 // Con qué dato de lo que deja una pieza se rellena el valor que lo pide: el que se llama
 // igual, su nombre si es lo que pide, el id con el que se lista o, a falta de otro, su nombre.
 function datoPara(h: Hecho, valor: string): { guarda: string } | { valor: string } | undefined {
-  const claves = Object.keys(h.guarda), id = buscarRecurso(h.tipo)?.lista?.id ?? ''
+  const claves = Object.keys(h.guarda)
   if (claves.includes(valor)) return { guarda: valor }
   if (h.nombre === valor) return { valor }
-  const suyo = claves.find(k => ultima(h.guarda[k]) === ultima(id)) ?? (claves.length === 1 || !h.nombre ? claves[0] : undefined)
+  const suyo = idDe(h) ?? (claves.length === 1 || !h.nombre ? claves[0] : undefined)
   return suyo ? { guarda: suyo } : h.nombre ? { valor: h.nombre } : undefined
 }
 
@@ -222,13 +227,16 @@ export class Montaje {
     return m
   }
 
+  // Los nombres de lo que ya estaba en la cuenta, por su id.
+  get nombres() { return new Map(this.cosas.flatMap(({ cuenta: c }) => c ? [[c.id, c.nombre || c.id] as const] : [])) }
+
   // Algo que ya está en la cuenta, para conectar con ello.
-  traer(tipo: string, id: string, nombre = '') {
+  traer(tipo: string, id: string, nombre = '', red?: string, ocupadas?: string[]) {
     const r = buscarRecurso(tipo)
     if (!r) throw new Error(`no hay ningún tipo de recurso «${tipo}»`)
     const ya = this.cosas.find(c => c.cuenta?.tipo === r.recurso && c.cuenta.id === id)
     if (ya) return ya.id
-    const c: Cosa = { id: this.libre(slug(r.recurso)), cuenta: { tipo: r.recurso, id, nombre: nombre || id }, valores: new Map(), autos: new Set(), usa: new Map() }
+    const c: Cosa = { id: this.libre(slug(r.recurso)), cuenta: { tipo: r.recurso, id, nombre: nombre || id, red, ocupadas }, valores: new Map(), autos: new Set(), usa: new Map() }
     this.cosas.push(c)
     this.hecha = undefined
     return c.id
@@ -255,7 +263,10 @@ export class Montaje {
     c.autos.delete(valor)
     c.valores.set(valor, comoTexto(f.valor(valor)!.dato) === f.resolver(texto) ? texto : f.valor(valor)!.texto)
     this.acomodar()
-    const mal = this.form().validar().filter(e => e.startsWith(`${this.tituloValor(c, valor)}: `))[0]
+    // Lo de la cuenta no es un valor de la receta: se mira aquí.
+    const red = this.red(c, valor), suyo = c.valores.get(valor)!, ocupada = red?.ocupadas.find(o => solapa(o, suyo))
+    const fuera = red && !red.madre && (!cabe(suyo, red.padre) ? `${this.tituloValor(c, valor)}: ${suyo} no cabe en ${red.de} (${red.padre})` : ocupada && `${this.tituloValor(c, valor)}: ${suyo} pisa a una que ya hay en ${red.de} (${ocupada})`)
+    const mal = fuera || this.form().validar().filter(e => e.startsWith(`${this.tituloValor(c, valor)}: `))[0]
     if (mal) { Object.assign(c, antes); this.acomodar(); throw new Error(mal) }
   }
 
@@ -291,7 +302,7 @@ export class Montaje {
     const vale = ({ c, k, nombra }: typeof suyos[number], texto: string) => {
       if (nombra) return !suyos.some(o => o.c !== c && o.k === k && o.c.valores.has(k) && this.valor(o.c.id, k) === texto)
       const red = this.red(c, k)
-      return !red || cabe(texto, red.padre) && !red.hermanas.some(h => solapa(h.texto, texto))
+      return !red || cabe(texto, red.padre) && ![...red.ocupadas, ...red.hermanas.map(h => h.texto)].some(o => solapa(o, texto))
     }
     // Primero se sueltan los que ya no valen: si no, uno impediría recolocar a otro.
     for (const x of [...suyos].reverse()) if (x.c.autos.has(x.k) && (!this.formDe(x.c.id).visible(x.k) || !vale(x, this.valor(x.c.id, x.k)))) { x.c.valores.delete(x.k); x.c.autos.delete(x.k) }
@@ -301,7 +312,7 @@ export class Montaje {
       const llamado = f.valor(k)!.texto, red = this.red(c, k)
       let sufijo = ''
       if (nombra) for (let i = 2; !vale(x, llamado + sufijo); i++) sufijo = `-${i}`
-      c.valores.set(k, nombra ? defecto + sufijo : red && redLibre(red.padre, llamado, red.hermanas.map(h => h.texto)) || defecto)
+      c.valores.set(k, nombra ? defecto + sufijo : red && redLibre(red.padre, llamado, [...red.ocupadas, ...red.hermanas.map(h => h.texto)]) || defecto)
       c.autos.add(k)
     }
   }
@@ -310,11 +321,11 @@ export class Montaje {
   private red(c: Cosa, valor: string) {
     if (!valor || rango(c) !== valor) return
     const [tipo] = this.tipos(c.id), sitios = buscarRecurso(tipo ?? '')?.dibujo?.dentro_de ?? []
-    const madre = [...c.usa.values()].flat().map(r => this.cosa(r)).find(m => m.pieza && this.tipos(m.id).some(t => sitios.includes(t)) && rango(m))
+    const madre = [...c.usa.values()].flat().map(r => this.cosa(r)).find(m => this.tipos(m.id).some(t => sitios.includes(t)) && (m.cuenta?.red || rango(m)))
     if (!madre) return
-    const suyo = rango(madre)!, dentro = this.cosas.filter(o => o !== c && this.tipos(o.id).includes(tipo) && [...o.usa.values()].flat().includes(madre.id) && rango(o))
+    const suyo = rango(madre), dentro = this.cosas.filter(o => o !== c && this.tipos(o.id).includes(tipo) && [...o.usa.values()].flat().includes(madre.id) && rango(o))
     return {
-      madre: this.clave(madre, suyo), padre: this.valor(madre.id, suyo),
+      madre: suyo && this.clave(madre, suyo), padre: suyo ? this.valor(madre.id, suyo) : madre.cuenta!.red!, ocupadas: madre.cuenta?.ocupadas ?? [], de: this.llamar(madre.id),
       hermanas: dentro.filter(o => o.valores.has(rango(o)!)).map(o => ({ clave: this.clave(o, rango(o)!), texto: this.valor(o.id, rango(o)!) })),
     }
   }
@@ -357,7 +368,7 @@ export class Montaje {
 
   // Las cosas a las que se llega desde fuera de la nube, según el esquema.
   private abiertas() {
-    const { cajas, uniones, donde } = esquemaDe(this.form(), this.lugar), fuera = new Set(cajas.filter(c => c.suelto).map(c => c.id)), llega = new Set(uniones.filter(u => fuera.has(u.de)).map(u => u.a))
+    const { cajas, uniones, donde } = esquemaDe(this.form(), { ...this.lugar, nombres: this.nombres }), fuera = new Set(cajas.filter(c => c.suelto).map(c => c.id)), llega = new Set(uniones.filter(u => fuera.has(u.de)).map(u => u.a))
     return new Set([...donde].filter(([, caja]) => llega.has(caja)).map(([paso]) => paso))
   }
 
@@ -462,8 +473,8 @@ export class Montaje {
     })]))
     for (const c of cosas) {
       if (c.cuenta) {
-        const { tipo, id, nombre } = c.cuenta
-        valores.push(`  ${c.id}: ${mapa([['titulo', texto(`${this.tituloDe(c.id)} ya creada · ${nombre}`)], ['tipo', 'recurso'], ['de', tipo], ['defecto', texto(id)]])}`)
+        const { tipo, id, nombre, red } = c.cuenta
+        valores.push(`  ${c.id}: ${mapa([['titulo', texto([`${this.tituloDe(c.id)} ya creada`, nombre, ...red ? [red] : []].join(' · '))], ['tipo', 'recurso'], ['de', tipo], ['defecto', texto(id)]])}`)
         continue
       }
       const dados = new Set(con.get(c.id)!.map(([k]) => k)), suyos = [...Object.keys(c.pieza!.valores ?? {})].filter(k => dados.has(k) && !c.usa.has(k))
@@ -500,7 +511,7 @@ export class Montaje {
     const plantilla = c.valores.get(k)!.replace(/\{(\w+)\}/g, (m, otro) => !Object.hasOwn(c.pieza!.valores ?? {}, otro) ? m : suyos.includes(otro) ? `{${this.clave(c, otro)}}` : this.valor(c.id, otro))
     if (def.tipo) d.push(['tipo', def.tipo])
     if (def.de) d.push(['de', def.de])
-    if (red) { d.push(['dentro_de', red.madre]); if (red.hermanas.length) d.push(['sin_solape', red.hermanas.map(h => h.clave)]) }
+    if (red) { if (red.madre) d.push(['dentro_de', red.madre]); if (red.hermanas.length) d.push(['sin_solape', red.hermanas.map(h => h.clave)]) }
     d.push(['defecto', plantilla])
     const depende = c.pieza!.valores![k].cuando, de = depende?.trim().replace(/^no +/, '')
     if (de && suyos.includes(de)) d.push(['cuando', depende!.trim().replace(de, this.clave(c, de))])
@@ -531,7 +542,7 @@ export class Montaje {
         const tipo = tipoDe(pieza!.valores?.[k]), refs = marcas.map(x => {
           const v = valores[x]
           if (!dueña.has(x) && v?.tipo === 'recurso' && typeof v.de === 'string' && x !== clave) {
-            m.cosas.push({ id: x, cuenta: { tipo: tipoDe(v) ?? '', id: comoTexto(v.defecto ?? ''), nombre: (v.titulo ?? '').split(' · ').slice(1).join(' · ') || comoTexto(v.defecto ?? '') }, valores: new Map(), autos: new Set(), usa: new Map() })
+            m.cosas.push({ id: x, cuenta: deTitulo(v), valores: new Map(), autos: new Set(), usa: new Map() })
             dueña.set(x, x)
           }
           return dueña.get(x)
@@ -552,7 +563,7 @@ export class Montaje {
     // Las de la cuenta que aún no usa nadie.
     for (const [k, v] of Object.entries(valores)) if (!dueña.has(k)) {
       if (v.tipo !== 'recurso' || !tipoDe(v)) no(`el valor «${k}» no es de ninguna pieza`)
-      m.cosas.push({ id: k, cuenta: { tipo: tipoDe(v)!, id: comoTexto(v.defecto ?? ''), nombre: (v.titulo ?? '').split(' · ').slice(1).join(' · ') }, valores: new Map(), autos: new Set(), usa: new Map() })
+      m.cosas.push({ id: k, cuenta: deTitulo(v), valores: new Map(), autos: new Set(), usa: new Map() })
     }
     m.original = texto
     const queda = m.leer(m.texto()), igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -566,6 +577,12 @@ export class Montaje {
 // una regla no lo son.
 function rango({ pieza }: Cosa) {
   return pieza && hechosDe(pieza).length ? Object.entries(pieza.valores ?? {}).find(([, d]) => d.tipo === 'cidr')?.[0] : undefined
+}
+
+// Lo de la cuenta, como se escribió: «vpc ya creada · la-mia · 172.31.0.0/16».
+function deTitulo(def: Definicion): DeCuenta {
+  const id = comoTexto(def.defecto ?? ''), partes = (def.titulo ?? '').split(' · ').slice(1), red = /^[\d.]+\/\d+$/.test(partes.at(-1) ?? '') ? partes.pop() : undefined
+  return { tipo: tipoDe(def) ?? '', id, nombre: partes.join(' · ') || id, red }
 }
 
 // El principio de los nombres de una cosa: «subred», «sg»… el de su valor de nombre o, si no

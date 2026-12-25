@@ -42,7 +42,7 @@ Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-es
 - [x] T5 · Montaje — `tests/montaje.test.ts`: una red con dos máquinas sin escribir ids, las 106 piezas que caben en una receta conectadas con todo lo que piden, y 60 montajes al azar que se vuelven a abrir igual
 - [x] T6 · Construir en pantalla — `tests/construir.test.ts`: una vpc, su subred, una máquina, su grupo y su regla solo con teclas; se guarda, se comprueba sin avisos, se lanza (5 de 5) y se limpia con el aws falso; vista a 56, 80 y 120 columnas en tmux
 - [x] T7 · Lo que falta — `tests/montaje.test.ts` y `tests/construir.test.ts`: de una máquina en una subred sin salida a una red completa solo con `o`; nada que avisar en lo que ya viene hecho; 26 avisos del catálogo que apuntan a piezas que existen
-- [ ] T8 · Lo de la cuenta — elegir un recurso que ya existe, aquí y en los valores de cualquier receta. Pedidos: P2. Blocked by: T6.
+- [x] T8 · Lo de la cuenta — `tests/construir.test.ts`: una subred en una vpc que ya existía, lanzada sin escribir ids y limpiada sin tocar la vpc; con `c`, en los valores de una acción; huecos libres entre las subredes que ya hay
 - [ ] T9 · Cierre del constructor — guía, skill, paridad y revisión. Pedidos: P1–P5. Blocked by: T7, T8.
 - [ ] T10 · Prueba real — una práctica construida en pantalla, lanzada y limpiada en un Learner Lab. Pedidos: P1, P2. Blocked by: T9. — espera: que Samu monte el lab
 

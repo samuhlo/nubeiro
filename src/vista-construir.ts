@@ -2,26 +2,28 @@
 // [UI] 018 · CONSTRUIR
 // Una receta hecha en pantalla: a la izquierda, lo que lleva, cada cosa dentro de la suya;
 // a la derecha, su esquema con lo señalado en amarillo. Se añaden acciones del catálogo y se
-// conectan entre sí. No llama a la nube: lo que sale es una receta (src/montaje.ts).
+// conectan entre sí. A la nube solo se le pregunta qué hay, si se pide; lo que sale es una receta (src/montaje.ts).
 // =============================================================================
 
 import { coincide, serviciosPieza } from './buscar'
 import { buscarPieza, buscarRecurso, comparar, piezas, serviciosNube, type Pieza } from './catalogo'
 import { amarillo, gris } from './color'
 import { cabecera, conFicha, cortar, encabezar, partir, pie, pintarFilas, ventana, type Fila } from './dibujo'
+import { recursosDe, redesDentro, tipoElegible, type DeLaCuenta } from './de-la-cuenta'
 import { pintarEsquema } from './esquema'
-import { contextoActual } from './linea'
+import { contextoActual, lineaActual } from './linea'
 import { Montaje, type Pedido } from './montaje'
 import { hogar } from './opciones'
 import { escribir, mover, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { contar } from './plano'
 import { guardarMontaje, leerPropia } from './propias'
+import { buscarTrabajo, type Trabajo } from './trabajo'
 import type { Valor } from './valores'
 import { VistaEsquema } from './vista-esquema'
 import { abrirValores } from './vista-receta'
 
 type Modo = 'lista' | 'añadir' | 'cosa' | 'elegir' | 'opciones' | 'escribir' | 'quitar' | 'salir'
-interface Opcion { texto: string; nota?: string; rotulo?: string; cosa?: string; crea?: Pieza; pieza?: Pieza; servicio?: string; conTodo?: true; nada?: true }
+interface Opcion { texto: string; nota?: string; rotulo?: string; cosa?: string; crea?: Pieza; pieza?: Pieza; servicio?: string; conTodo?: true; nada?: true; mira?: string; trae?: DeLaCuenta }
 
 const sinServicio = 'sin servicio'
 const lugar = () => { const c = contextoActual(); return { cuenta: c?.s.cuenta ?? '', region: c?.c.region ?? hogar().perfil.region ?? '' } }
@@ -36,12 +38,14 @@ export class VistaConstruir implements Vista {
   private cursor = 0                      // en la lista
   private campo = 0                       // en los datos de una cosa
   private opcion = 0                      // en lo que se elige
+  private mirando = false
   private filtro = ''
   private soloLoQueFalta = false          // se añade desde un aviso con varias salidas
   private servicio = ''                   // el abierto al añadir
   private buscando = false
   private avanzado = false
   private entrada = ''
+  private cuenta?: { t: Trabajo; tipo: string; hay: DeLaCuenta[] }   // lo que se ha mirado al elegir
   private marcadas = new Set<string>()    // al elegir varias
   private pintado?: { clave: string; form: unknown; lineas: string[]; foco: number }
   private guardado: string
@@ -99,10 +103,12 @@ export class VistaConstruir implements Vista {
     if (this.modo === 'añadir') return this.acciones()
     if (this.modo === 'opciones') return (this.valor!.def.de as string[]).map(texto => ({ texto }))
     if (this.modo !== 'elegir') return []
-    const { m } = this, id = this.actual!, p = this.pedido!, tipo = buscarRecurso(p.def.de as string)!, crean = piezas.filter(z => Montaje.sirve(z) && Montaje.ofrece(z).includes(tipo.recurso))
+    const { m } = this, id = this.actual!, p = this.pedido!, tipo = buscarRecurso(p.def.de as string)!, crean = piezas.filter(z => Montaje.sirve(z) && Montaje.ofrece(z).includes(tipo.recurso)), elegible = tipoElegible(p.valor, p.def)
     return [
       ...m.candidatas(id, p.valor).map((cosa, i) => ({ cosa, texto: m.llamar(cosa), nota: m.nombre(cosa) ? m.tituloDe(cosa) : '', rotulo: i ? undefined : 'de este montaje' })),
       ...crean.map((crea, i) => ({ crea, texto: `+ ${crea.titulo}`, rotulo: i ? undefined : 'uno nuevo' })),
+      ...elegible && !this.cuenta ? [{ mira: elegible, texto: 'buscar en la cuenta…', nota: this.mirando ? 'mirando la cuenta…' : lineaActual(), rotulo: 'ya hecho' }] : [],
+      ...(this.cuenta?.hay ?? []).map((trae, i) => ({ trae, texto: trae.texto, rotulo: i ? undefined : `de la cuenta · ${lineaActual()}` })),
       ...!p.obligatorio && p.refs.length ? [{ nada: true as const, texto: 'ninguna', rotulo: 'o' }] : [],
     ]
   }
@@ -226,26 +232,52 @@ export class VistaConstruir implements Vista {
 
   private elegir() {
     this.abrirLista('elegir')
+    this.cuenta = undefined
     const { refs } = this.pedido!
     this.marcadas = new Set(refs)
     this.opcion = Math.max(0, this.lista().findIndex(o => o.cosa && refs.includes(o.cosa)))
   }
 
-  private enElegir(t: Tecla) {
-    const lista = this.lista(), movido = mover(this.opcion, lista.length, t), o = lista[this.opcion], p = this.pedido!, id = this.actual!
+  // Pregunta a la cuenta qué hay de ese tipo. Solo lee.
+  private async mirar(tipo: string): Promise<Respuesta> {
+    this.mirando = true
+    try {
+      const { cuenta, region } = this.m.lugar, t = await buscarTrabajo(hogar().perfil, { region, exigirSesion: true })
+      // GUARD -> Los nombres y las redes del montaje son de la cuenta con la que se abrió.
+      if (cuenta && t.s.cuenta !== cuenta) return { aviso: 'el contexto entra ahora en otra cuenta: guarda y vuelve a abrir la receta' }
+      this.cuenta = { t, tipo, hay: await recursosDe(t, tipo) }
+      this.opcion = Math.max(0, this.lista().findIndex(o => o.trae))
+      return {}
+    } catch (e) { return { aviso: (e as Error).message } }
+    finally { this.mirando = false }
+  }
+
+  private async traer({ id, nombre, red }: DeLaCuenta): Promise<Respuesta | undefined> {
+    const { t, tipo } = this.cuenta!
+    return this.usar({ texto: '', cosa: this.m.traer(tipo, id, nombre, red, red ? await redesDentro(t, tipo, id) : undefined) }, true)
+  }
+
+  private enElegir(t: Tecla): Respuesta | undefined | Promise<Respuesta | undefined> {
+    const lista = this.lista(), movido = mover(this.opcion, lista.length, t), o = lista[this.opcion], p = this.pedido!
     if (movido !== undefined) this.opcion = movido
     else if (t.name === 'escape' || t.name === 'left') this.modo = 'cosa'
     else if (t.name === 'space' && p.varios && o?.cosa) { if (!this.marcadas.delete(o.cosa)) this.marcadas.add(o.cosa) }
-    else if ((t.name === 'return' || t.name === 'right') && o) {
-      let refs = o.nada ? [] : o.cosa ? p.varios ? this.marcadas.size ? [...this.marcadas] : [o.cosa] : [o.cosa] : undefined
-      if (!refs) {
-        const nueva = this.m.añadir(o.crea!.pieza, undefined, id)
-        refs = p.varios ? [...this.marcadas, nueva] : [nueva]
-        try { this.m.conectar(id, p.valor, refs) } catch (e) { this.m.quitar(nueva); throw e }
-      } else this.m.conectar(id, p.valor, refs)
-      this.señalar(id)
-      this.abrirCosa(this.m.faltas().find(f => f.cosa === id)?.valor ?? p.valor)
-    }
+    else if ((t.name === 'return' || t.name === 'right') && o?.mira) return this.mirar(o.mira)
+    else if ((t.name === 'return' || t.name === 'right') && o?.trae) return this.traer(o.trae).catch(e => ({ aviso: (e as Error).message }))
+    else if ((t.name === 'return' || t.name === 'right') && o) return this.usar(o)
+  }
+
+  // Conecta con lo elegido, o con uno nuevo.
+  private usar(o: Opcion, traida = false): undefined {
+    const p = this.pedido!, id = this.actual!
+    let refs = o.nada ? [] : o.cosa ? !p.varios ? [o.cosa] : this.marcadas.size && !traida ? [...this.marcadas] : [...new Set([...this.marcadas, o.cosa])] : undefined
+    if (!refs) {
+      const nueva = this.m.añadir(o.crea!.pieza, undefined, id)
+      refs = p.varios ? [...this.marcadas, nueva] : [nueva]
+      try { this.m.conectar(id, p.valor, refs) } catch (e) { this.m.quitar(nueva); throw e }
+    } else this.m.conectar(id, p.valor, refs)
+    this.señalar(id)
+    this.abrirCosa(this.m.faltas().find(f => f.cosa === id)?.valor ?? p.valor)
   }
 
   private enOpciones(t: Tecla) {
@@ -314,11 +346,17 @@ export class VistaConstruir implements Vista {
     if (this.pintado?.clave === clave && this.pintado.form === form) return this.pintado
     let lineas: string[] = [], foco = 0
     try {
-      const { donde, sitios, lineas: suyas } = pintarEsquema(form, columnas, { ...this.m.lugar, color: true, alto, paso: señalada }), caja = sitios.get(donde.get(señalada) ?? '')
+      const { donde, sitios, lineas: suyas } = pintarEsquema(form, columnas, { ...this.m.lugar, nombres: this.m.nombres, color: true, alto, paso: this.enElEsquema(señalada) }), caja = sitios.get(donde.get(this.enElEsquema(señalada)) ?? '')
       lineas = suyas
       if (caja) foco = caja.y + Math.min(caja.alto, Math.max(alto - 4, 1)) / 2
     } catch (e) { lineas = [gris((e as Error).message)] }
     return this.pintado = { clave, form, lineas, foco }
+  }
+
+  // Lo de la cuenta no lo hace ningún paso: en el esquema va por su tipo y su id.
+  private enElEsquema(id: string) {
+    const c = this.m.cosas.find(c => c.id === id)?.cuenta
+    return c ? `${c.tipo}:${c.id}` : id
   }
 
   // La parte del esquema que cabe, con lo señalado a la vista.

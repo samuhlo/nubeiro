@@ -12,6 +12,7 @@ import { nombreDe } from './adjuntos'
 import { esCalculo, nombreProveedor, type Pieza, type Receta } from './catalogo'
 import { prepararHogar } from './configuracion'
 import { cuentaCorta, si } from './contextos'
+import { recursosDe, teclaCuenta, tipoElegible } from './de-la-cuenta'
 import { clavesDe } from './decodificar'
 import { deshacer } from './deshacer'
 import { cabecera, partir, pie, pintarFilas, rellenar, ancho } from './dibujo'
@@ -145,6 +146,7 @@ class VistaValores implements Vista {
   private modo: 'editar' | 'guardar' | '' = ''
   private entrada = ''
   private opciones?: string[]           // si se está eligiendo de una lista
+  private ids?: string[]                // lo que vale cada una, si no es su texto: recursos de la cuenta
   private opcion = 0
   private explicadas = new Set<number>()
 
@@ -158,6 +160,7 @@ class VistaValores implements Vista {
     return [undefined, ...form.valores.filter(v => form.visible(v.nombre) && (this.avanzado || !v.avanzado))]
   }
 
+  private elegible(v?: Valor) { return v && !esCalculo(this.r.receta) ? tipoElegible(v.nombre, v.def) : undefined }
   private get hayEsquema() { return !this.comprobar && hayEsquema(this.r.form) }
 
   // Cambia algo del formulario; si no vale, dice por qué y nada cambia.
@@ -165,7 +168,7 @@ class VistaValores implements Vista {
     try { cambio() } catch (e) { return { aviso: (e as Error).message } }
   }
 
-  tecla(t: Tecla): Respuesta | undefined {
+  tecla(t: Tecla): Respuesta | undefined | Promise<Respuesta | undefined> {
     const { form } = this.r, filas = this.filas(), actual = filas[Math.min(this.cursor, filas.length - 1)]
     if (this.opciones) return this.elegir(t, actual)
     if (this.modo) return this.escribir(t, actual)
@@ -184,6 +187,7 @@ class VistaValores implements Vista {
         this.avanzado = !this.avanzado
         this.cursor = Math.min(this.cursor, this.filas().length - 1)
         return
+      case 'c': { const tipo = this.elegible(actual); return tipo ? this.deLaCuenta(actual!, tipo) : undefined }
       case 'e': return this.hayEsquema ? { abrir: new VistaEsquema(form.receta.titulo, this.r.donde, n => esquemaVivo(form, n)) } : undefined
       case 'g':
         this.modo = 'guardar'
@@ -199,9 +203,25 @@ class VistaValores implements Vista {
     }
   }
 
+  // En una lista se suma a los que ya hay.
+  private conId(v: Valor, id: string) { return v.def.tipo === 'lista' && v.texto ? [...new Set([...v.texto.split(', '), id])].join(', ') : id }
+
+  // Lo que hay en la cuenta para ese valor. Solo lee.
+  private async deLaCuenta(v: Valor, tipo: string): Promise<Respuesta | undefined> {
+    const { trabajo, contexto } = this.r
+    if (!trabajo.s.activa) return { aviso: `${contexto}: ${trabajo.s.estado}; conéctate en la vista de contexto, o escribe el id con enter` }
+    try {
+      const hay = await recursosDe(trabajo, tipo)
+      this.opciones = hay.map(x => x.texto)
+      this.ids = hay.map(x => x.id)
+      this.opcion = Math.max(0, this.ids.indexOf(v.texto))
+    } catch (e) { return { aviso: (e as Error).message } }
+  }
+
   private cambiar(actual?: Valor): Respuesta | undefined {
     const { form } = this.r, { tipo, de } = actual?.def ?? {}
     this.opcion = 0
+    this.ids = undefined
     if (!actual) {
       const nombres = clavesDe(form.receta.variantes)
       if (!nombres.length) return { aviso: 'esta receta no tiene variantes' }
@@ -219,7 +239,7 @@ class VistaValores implements Vista {
     if (movido !== undefined) this.opcion = movido
     else if (t.name === 'escape') this.opciones = undefined
     else if (t.name === 'return') {
-      const elegida = opciones[this.opcion]
+      const elegida = this.ids && actual ? this.conId(actual, this.ids[this.opcion]) : opciones[this.opcion]
       this.opciones = undefined
       return this.intentar(() => actual ? form.cambiar(actual.nombre, elegida) : form.elegirVariante(elegida))
     }
@@ -251,7 +271,7 @@ class VistaValores implements Vista {
     const cambiados = form.valores.filter(v => v.origen === 'tú').length
     lineas.push('', '  ' + gris(`${contar(form.valores.length, 'valor', 'valores')} · ${cambiados} cambiados`))
     return cabecera('receta', '003  RECETA · ' + form.receta.titulo, { ...donde, columnas, alto }) + this.conEsquema(lineas, columnas, alto).join('\n') + '\n'
-      + pie(`enter cambiar · a avanzado · g guardar variante${this.hayEsquema ? ' · e esquema' : ''} · ? explica · x seguir · esc volver`, alto ? columnas : Infinity)
+      + pie(`enter cambiar${this.elegible(this.filas()[this.cursor]) ? teclaCuenta : ''} · a avanzado · g guardar variante${this.hayEsquema ? ' · e esquema' : ''} · ? explica · x seguir · esc volver`, alto ? columnas : Infinity)
   }
 
   // Al lado de los valores si hay sitio: cambia con ellos.

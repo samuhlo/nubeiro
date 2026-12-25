@@ -263,7 +263,8 @@ Con `v` en «identidad»:
 
 - Todo viene relleno. Si el enunciado coincide, `x`.
 - La primera fila elige una **variante**: los valores de una práctica anterior. Sin variante, los nombres salen de los patrones del perfil (`VPC-samuel_l`…).
-- `enter` edita en el sitio. Si el valor es una elección (zona, AMI, tipo, una VPC que ya existe) abre una lista con lo que hay en la cuenta. Lo que cambias pasa a `[tú]`.
+- `enter` edita en el sitio, o abre la lista si solo valen unos cuantos. Lo que cambias pasa a `[tú]`.
+- `c` **elige de la cuenta**: sobre un valor que pide un recurso (una vpc, una subred, la clave de una máquina) lista los que hay, por nombre e id. Donde caben varios, se suma a los que ya están. El pie lo enseña solo ahí. Es la única tecla de esta vista que pregunta a la nube.
 - Cambiar `alumno` recalcula los nombres que salen de `[patrón]` y no has tocado.
 - Los CIDR se validan al escribir: válidos, la subred dentro de la VPC, sin pisarse entre sí ni con lo que ya hay.
 - Los «sí/no» abren o cierran sus propios valores: poner `nat gateway` a sí añade las filas del NAT.
@@ -949,7 +950,7 @@ El esquema a pantalla completa. Con `e` desde los valores de una receta.
 
 ## 018 · construir
 
-Una receta hecha eligiendo acciones del catálogo y conectándolas. Desde «receta nueva», o con `c` sobre una receta tuya hecha así. No llama a la nube.
+Una receta hecha eligiendo acciones del catálogo y conectándolas. Desde «receta nueva», o con `c` sobre una receta tuya hecha así. No crea nada en la nube.
 
 ```
   // 018  CONSTRUIR · tienda · sin guardar
@@ -973,7 +974,7 @@ Una receta hecha eligiendo acciones del catálogo y conectándolas. Desde «rece
 - **A la derecha, su esquema**, que cambia con cada tecla. Lo señalado va en amarillo y siempre a la vista. En menos de 70 columnas no cabe: se ve con `e` (017).
 - `a` **añade**. Primero salen las acciones que se conectan con lo señalado y, debajo, los servicios, que se abren con `enter`; con el montaje vacío, las que no necesitan nada. `f` busca en todas. Al añadir una se abren sus datos.
 - `enter` abre los **datos** de una cosa: arriba, con qué se conecta; debajo, sus valores, ya rellenos. `enter` cambia uno, `s` lo devuelve a lo de serie y `a` enseña los avanzados. En la clave o la ami de una máquina, que son un texto, `c` la conecta con una del montaje.
-- **Conectar no pide ids.** Se elige entre las del montaje que valen o se crea una nueva ahí mismo, que se conecta sola. Lo que solo puede ser una cosa se conecta al añadirla; si hay varias, se pregunta. Donde caben varias (las subredes de un balanceador), `espacio` las marca.
+- **Conectar no pide ids.** Se elige entre las del montaje que valen o se crea una nueva ahí mismo, que se conecta sola. Lo que solo puede ser una cosa se conecta al añadirla; si hay varias, se pregunta. `buscar en la cuenta…` enseña las que ya existen y se conecta con una, que `limpiar` no tocará; es lo único que pregunta a la nube. Una subred nueva dentro de una vpc de la cuenta usa su red y evita las que ya hay. Donde caben varias (las subredes de un balanceador), `espacio` las marca.
 - **nubeiro pone los nombres y las redes** sin repetirlos: la segunda subred es `…-2` y ocupa el siguiente hueco de su vpc. Si cambia la vpc, la siguen las que no hayas tocado.
 - **Lo que falta se avisa** (`!`): una subred sin salida con una máquina dentro, un grupo que no deja entrar a nadie, un balanceador sin listener. `o` lo pone, con todo lo que necesite; debajo dice antes qué va a añadir. Si se arregla de varias maneras, se elige. No impide guardar ni lanzar: puede ser a propósito.
 - También se avisa de dos cosas que la nube tomaría por la misma, porque la segunda se daría por hecha.
