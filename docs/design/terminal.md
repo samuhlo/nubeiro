@@ -209,21 +209,21 @@ Con `v` en «identidad»:
     cómputo                      │  una vpc con una subred que sale a internet y
     servidor web                 │  otra que no, y una máquina en cada una.
     web balanceada               │
-    windows con rdp              │   internet ── igw ──┐      vpc 10.0.0.0/16
-    contenedor en fargate        │              ┌──────┴───────┬──────────────┐
-    trabajos por lotes           │              │ pública      │ privada      │
-    almacenamiento               │              │ ec2 · web    │ ec2          │
-    bucket con ficheros          │              └──────────────┴──────────────┘
-    ↓ 6 más                      │
-                                 │  pasos      48
-                                 │  variantes  lab-9-pasos, practica-2.5
+    windows con rdp              │  esquema    entero con l
+    contenedor en fargate        │  pasos      48
+    trabajos por lotes           │  variantes  lab-9-pasos, practica-2.5
+    almacenamiento               │
+    bucket con ficheros          │  sin pantalla
+    ↓ 6 más                      │  nubeiro receta red-publica-privada
+                                 │
+                                 │  …
 
   enter abrir · l leer · e editar · n nueva · m agrupar · f buscar · esc inicio
   q salir
 ```
 
 - **Borradores.** Lo que creas desde nubeiro, a mano o con la IA, nace borrador y sale arriba del todo, en el grupo `borradores`, se agrupe como se agrupe; su ficha lo dice (`borrador · F lo fija con las demás · d lo quita`). Se abre, se lee, se edita y se lanza como cualquier receta. `F` lo fija: pasa a su grupo, con las demás. `d` quita una receta tuya, borrador o fijada: pregunta (`quitar «cola»: se borra de este equipo, y nada de la cuenta · enter quitarla · esc dejarla`) y solo `enter` la quita. El pie enseña `d quitar` y `F fijar` solo sobre una receta en la que valen. Una de serie no se quita; si era tu copia de una de serie, vuelve la de serie. No se quita una receta con una ejecución a medias o sin limpiar: seguirla y limpiarla necesitan la receta, y el aviso dice cuál. En la calculadora valen las dos teclas sobre un cálculo tuyo; en comprobar, ninguna.
-- La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, su esquema, qué monta (`describe`), cuántos pasos tiene, sus variantes y cómo lanzarla sin pantalla. El esquema va delante de la explicación: en una terminal de 24 filas es lo que no se corta; lo demás se lee con `l`.
+- La lista lleva solo los títulos; la ficha de la receta señalada dice sus servicios, de qué práctica sale, qué monta (`describe`), cuántos pasos tiene, sus variantes, cómo lanzarla sin pantalla y, al final, su esquema con los valores de serie. Si no cabe entero en el alto de la terminal, la ficha lo dice (`esquema    entero con l`). Uno escrito a mano va delante de la explicación, que es corto.
 - `m` cambia cómo se agrupan: **por tema** (redes, cómputo…), **por módulo** (MP5160… AWS Academy; al final, «sin módulo») y **por servicio** (una receta sale en cada servicio que usa). El cursor sigue en la misma receta. La manera elegida vale mientras dure la sesión; la de partida se fija en preferencias (`recetas_por: tema|módulo|servicio`).
 - `l` abre la receta como documento (pantalla 008). `e` la abre en `nvim`; si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
 - **El editor es `nvim` y nada lo cambia.** nubeiro no mira `$VISUAL` ni `$EDITOR` ni tiene opción para otro; sin `nvim` lo dice (`SIN_EDITOR`). Dentro de herdr (`HERDR_ENV=1`) lo abre en otra pestaña, `nvim · <receta>`, y espera: al cerrar el editor la pestaña se cierra sola, herdr vuelve a la de nubeiro y se sigue como siempre. Si herdr no deja abrirla, `nvim` se abre en esta terminal. Vale igual para `e` en acciones y al leer, para la receta nueva a mano y para `nubeiro receta editar|nueva`.
@@ -268,6 +268,7 @@ Con `v` en «identidad»:
 - Los CIDR se validan al escribir: válidos, la subred dentro de la VPC, sin pisarse entre sí ni con lo que ya hay.
 - Los «sí/no» abren o cierran sus propios valores: poner `nat gateway` a sí añade las filas del NAT.
 - `g` guarda los valores actuales como variante nueva, con nombre.
+- **El esquema va con los valores.** Si a la derecha quedan al menos 44 columnas, se ve ahí y cambia con cada valor: poner `nat gateway` a sí añade el NAT. `e` lo abre a pantalla completa (017), quepa o no.
 
 ## 004 · receta: lo que va a pasar
 
@@ -566,7 +567,7 @@ La receta como documento, para estudiar. Con `l` desde la lista de recetas.
   j/k mover · e editar · s exportar guion · x ejecutar · esc volver
 ```
 
-- Debajo de la descripción va el esquema de la receta, tal cual está dibujado en su archivo.
+- Debajo de la descripción va el esquema de la receta, sacado de sus pasos (`recetas.md`, «El esquema»).
 - Aquí las órdenes van con los valores sin sustituir, para ver la forma general.
 - Cada paso dice, si los tiene, cuándo se hace (`solo si «nat gateway» está a sí`), cuántas veces (`una vez por cada uno de «puertos»`), en qué región y qué pieza usa; debajo, su `existe` (`mira si ya existe; si existe, se reutiliza`), su orden, su espera y `para borrarlo: …`. De una pieza se ven sus órdenes. Al final, las comprobaciones.
 - `j/k` recorren, `espacio` avanza una página, `x` pasa a los valores para ejecutarla.
@@ -915,10 +916,34 @@ Desde la lista de recetas, con `enter` sobre `+ receta nueva` o con `n`.
 
 - Se pega (con sus saltos de línea) o se escribe; se ven las últimas líneas que caben. Una sola línea que es la ruta de un fichero que existe (`~/` vale) manda lo que dice el fichero; un pdf pide `pdftotext`.
 - `enter` en una línea vacía la pide. La pantalla no se para: `⠹ la ia está escribiendo «cola-sqs» · 42 s`, y `esc` deja de esperar sin perder el texto ni dejar nada escrito. Puede tardar unos minutos.
-- Es lo mismo que `nubeiro receta nueva <nombre> --desde`: el agente recibe el formato, la plantilla, las piezas y lo pedido; lo que devuelve pasa por el validador y, con errores o sin esquema, `describe` o `explica`, se le devuelve una vez. No lanza nada (ADR 0007).
-- Al acabar se vuelve a la lista con la receta señalada, arriba, en `borradores`, y abierta para leerla (008); encima del pie, cómo quedó: `«cola-sqs» escrita · corregida una vez · sin errores · sin avisos`, o los errores con la línea del primero, o `le falta su esquema`.
+- Es lo mismo que `nubeiro receta nueva <nombre> --desde`: el agente recibe el formato, la plantilla, las piezas y lo pedido; lo que devuelve pasa por el validador y, con errores, sin `describe` o `explica`, o con un paso que no dice qué dibuja, se le devuelve una vez. No lanza nada (ADR 0007).
+- Al acabar se vuelve a la lista con la receta señalada, arriba, en `borradores`, y abierta para leerla (008); encima del pie, cómo quedó: `«cola-sqs» escrita · corregida una vez · sin errores · sin avisos`, o los errores con la línea del primero, o `le falta su esquema entero`.
 - Si falla (no hay motor elegido, la sesión se acabó, ya hay una receta con ese nombre), lo dice y el texto se queda para volver a pedirla; `esc` vuelve al nombre.
 - Si lo que devuelve no se lee como receta, no entraría en la lista: se dice ahí mismo, con `r pedirla otra vez · d quitarla · esc dejarla`.
+
+## 017 · esquema
+
+El esquema a pantalla completa. Con `e` desde los valores de una receta.
+
+```
+  // 017  ESQUEMA · servidor web
+
+  internet     ┌ vpc · por defecto ───────┐
+         │     │ ┌ subred · por defecto ┐ │
+   22, 80│     │ │ ┌ ec2 ────────────┐  │ │
+         └─────┼─┼►│ EC2-Web-samuel_l│  │ │
+               │ │ │ t3.micro        │  │ │
+               │ │ └─────────────────┘  │ │
+               │ └──────────────────────┘ │
+               └──────────────────────────┘
+
+  j/k mover · esc volver
+```
+
+- Una caja es un recurso; dentro van sus datos y lo que contiene. Una flecha une dos, con su puerto o su destino al lado. Una línea que cruza un borde lo hace con `┼`.
+- Lo que un recurso lleva puesto va escrito dentro: su grupo de seguridad (`sg`), su tabla de rutas, su clave. Una regla entre dos grupos se ve entre las máquinas que los llevan.
+- nubeiro prueba varias maneras de colocar las cajas y se queda con la que menos se enreda en el ancho que hay. Una unión que no cabe como línea sale debajo, con palabras: `web ──► bd · 3306`.
+- Los bordes y las líneas van en gris; el texto, en claro.
 
 ## Modo plano
 

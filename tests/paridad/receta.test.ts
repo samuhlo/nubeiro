@@ -7,7 +7,7 @@ import { join } from 'node:path'
 // aws y el curl son dobles; ninguna de estas órdenes crea nada.
 
 const raiz = join(import.meta.dir, '../..')
-const patrones = readFileSync(join(raiz, 'catalogo/perfil.yaml'), 'utf8').split('\npatrones:\n')[1].split('\n\n')[0]
+const patrones = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/perfil.yaml'), 'utf8').split('\npatrones:\n')[1].split('\n\n')[0]
 const perfil = `alumno: ana\nnombre_completo: Ana Pérez\nregion: us-east-1\netiquetas: { Owner: "{alumno}", Curso: "2 daw", Vacia: "" }\npatrones:\n${patrones}\ndefecto:\n  tipo: t3.small\n  clave: vockey\n  disco: { gib: 9, tipo: gp3 }\n`
 
 interface Mas { entrada?: string; hoja?: string; contextos?: string; entorno?: Record<string, string>; sinAws?: boolean }

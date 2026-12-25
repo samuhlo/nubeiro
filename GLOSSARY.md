@@ -37,7 +37,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **simulacro** — un enunciado para practicar sin instrucciones: dice qué tiene que quedar montado, no cómo. Lo corrige la receta que lo resolvería, sobre lo que haya en la cuenta.
 - **explica** — el texto de un paso que dice qué es y por qué se hace.
 - **ficha** — lo que la pantalla enseña a la derecha de una lista sobre lo señalado: qué es, sin pulsar nada. La hay de receta, de servicio, de acción, de tipo de recurso, de ejecución y de cada entrada del inicio.
-- **esquema** — el dibujo, en texto, de lo que monta una receta. Está en su archivo y se ve en su ficha, al leerla y en el informe.
+- **esquema** — el dibujo, en texto, de lo que monta una receta: qué va dentro de qué y qué une qué. Sale de sus pasos y sus valores; se ve en su ficha, al lado de los valores, al leerla y en el informe. Uno escrito a mano en el archivo solo se usa si algún paso no dice qué monta.
 - **módulo** — la asignatura de la que sale una receta: lo primero de su `origen` (`MP5163`, `AWS Academy`). Es una de las maneras de agrupar las recetas.
 - **guion** — una receta exportada como bash con AWS CLI, que corre sin nubeiro.
 - **mías** — recursos creados en una ejecución de nubeiro.

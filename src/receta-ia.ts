@@ -9,7 +9,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import formato from '../docs/design/recetas.md' with { type: 'text' }
 import { completa, ficherosDe } from './adjuntos'
-import { clasesCatalogo, ejecutable, nombreProveedor, piezas, soloCalcula, todas, type Pieza } from './catalogo'
+import { clasesCatalogo, ejecutable, nombreProveedor, piezas, todas, type Pieza } from './catalogo'
 import { prepararHogar } from './configuracion'
 import { archivo, listar } from './contextos'
 import { clavesDe } from './decodificar'
@@ -21,6 +21,7 @@ import { contar } from './plano'
 import { preguntar, seguida, type Prefs } from './preguntar'
 import { avisosDe, escribirReceta, plantillaDe, sitioNuevo } from './propias'
 import type { Aviso } from './validar'
+import { faltaEsquema, pedirEsquema } from './ver-esquema'
 
 export interface Escrita {
   ruta: string
@@ -67,10 +68,8 @@ function faltasDe(nombre: string) {
     faltas.push('su «describe»')
     paraLaIA.push('no tiene «describe»: qué monta y cuándo se usa, en dos o tres frases')
   }
-  if (!r.esquema?.trim() && !soloCalcula(r as Parameters<typeof soloCalcula>[0])) {
-    faltas.push('su esquema')
-    paraLaIA.push('no tiene «esquema»: el dibujo en texto de lo que monta, de 44 columnas como mucho, con «esquema: |2»')
-  }
+  const esquema = faltaEsquema(r)
+  if (esquema) { faltas.push(esquema.falta); paraLaIA.push(...esquema.paraLaIA) }
   const sin = r.pasos.filter(p => !p.explica?.trim())
   if (sin.length) faltas.push('el «explica» de ' + contar(sin.length, 'paso'))
   return { faltas, paraLaIA: [...paraLaIA, ...sin.map(p => `el paso «${p.id ?? ''}» no lleva «explica»: qué es y por qué se hace`)] }
@@ -92,8 +91,7 @@ const encargo = 'Escribe una receta de nubeiro, una herramienta que monta infrae
   + 'Si el enunciado trae ficheros en un adjunto (un .zip) o manda escribirlos en una carpeta del equipo, declara esa carpeta con «tipo: carpeta» y «crea: sí», '
   + 'y pon un primer paso «manual» que diga qué ficheros copiar en ella, con «sugiere:» la orden que lo hace (por ejemplo «unzip {zip} -d {proyecto}», con el .zip como otro valor). '
   + 'Lo que el enunciado pide y la receta no puede hacer (algo de la consola, una captura), dilo en un paso «manual» o en una comprobación «manual»; no lo des por hecho. '
-  + 'La receta se explica sola: lleva «describe» (qué monta y cuándo se usa, en dos o tres frases), «resumen», «servicios» y «esquema», '
-  + 'el dibujo en texto de lo que monta, con sus cajas y quién habla con quién, de 44 columnas como mucho y escrito con «esquema: |2». '
+  + `La receta se explica sola: ${pedirEsquema}`
   + 'Cada paso lleva «explica»: qué es y por qué se hace. Todo valor lleva «defecto». Escribe en castellano. '
   + 'Devuelve solo el archivo, dentro de un bloque ```yaml, sin nada más.\n\n'
 

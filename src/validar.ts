@@ -4,6 +4,7 @@ import { completa, esReceta, fichero, nombreDe, rutaDe } from './adjuntos'
 import { buscarPieza, buscarRecurso, buscarTarifa, fuentes, listas, local, nombreProveedor, origenVariante, programa, regiones, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
 
 import { clavesDe, lineaDe } from './decodificar'
+import { avisosEsquema } from './ver-esquema'
 import { laxa, leerMarca, leerMarcas } from './marcas'
 
 export interface Aviso { ruta: string; linea: number; razon: string; leve?: boolean }
@@ -39,10 +40,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   if (servicios.length && !r.servicios?.length && !(sobre && serviciosNube.some(s => s.recursos?.includes(sobre)))) anotar(`no dice qué servicios usa (servicios: [${servicios[0]}, …]): no saldrá en ninguno`, true)
   if (servicios.length && !receta && !r.describe?.trim()) anotar('no tiene «describe»: qué hace y cuándo se usa, para su ficha', true)
   if (receta) {
-    if (!r.esquema?.trim() && r.pasos.some(p => !p.calcula)) anotar('no tiene «esquema»: el dibujo de lo que monta, para su ficha', true)
-    const ancho = Math.max(...(r.esquema ?? '').split('\n').map(l => [...l.replace(/ +$/, '')].length))
-    if (ancho > 72) anotar(`el esquema tiene ${ancho} columnas y caben 72`)
-    else if (ancho > 44) anotar(`el esquema tiene ${ancho} columnas: en la ficha de una terminal de 80 caben 44`, true)
+    for (const { razon, leve } of avisosEsquema(r)) anotar(razon, leve)
   }
   const valores = r.valores ?? {}, disponibles = new Set(claves(valores)), ids = new Set<string>()
   const programas = r.programas?.length ? r.programas : [programa]

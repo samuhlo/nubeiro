@@ -8,6 +8,10 @@ scripts/paridad.sh tests/paridad/correr.test.ts -t x  # lo que se pase a «bun t
 PARIDAD=<carpeta> scripts/paridad.sh …                # reutiliza la referencia ya construida
 ```
 
+**Se compara el programa de ahora con el catálogo de la 0.1.1-alpha.1** (`0817fba`), que dio lo mismo que Go. El catálogo sigue cambiando y Go rechaza las claves que no conoce (`dibuja`, desde los esquemas automáticos), así que `paridad.sh` compila una copia de `src/` con aquel catálogo, y las pruebas lo leen de `$PARIDAD/ts/catalogo`. Una receta o pieza nueva se prueba en `tests/`, no aquí.
+
+**Diferencia con Go: los esquemas.** Go enseña el escrito a mano en cada receta; ahora salen de los pasos (Samu, 2026-12-25). Para que las vistas se sigan comparando enteras, en esa copia `antes/ver-esquema.ts` ocupa el sitio de `src/ver-esquema.ts` y enseña los de entonces. Los de ahora, el esquema al lado de los valores y la vista 017 se prueban en `tests/esquema.test.ts` y `tests/cajas.test.ts`.
+
 Pide Bun (la versión de `package.json`), Go, `tmux` y `python3`. Compila el ejecutable de esta rama y lo compara con la referencia, cada proceso en un hogar y una carpeta vacíos, sin heredar perfiles, rutas de herramientas ni variables XDG.
 
 La prueba de terminal usa su propio servidor tmux y compara la misma secuencia en Go y TypeScript, incluidos los ajustes de `stty` antes y después. Para abrir solo la lista y la ficha de serie: `"$PARIDAD/nubeiro-ts" -vista recetas`. Flechas, `j/k`, `g/G`, Inicio y Fin mueven el cursor; `q` o Ctrl+C cierran la pantalla. La prueba sin terminal compara el hogar sin `aws`.

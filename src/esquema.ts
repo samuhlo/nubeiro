@@ -28,7 +28,6 @@ interface Resuelto { texto: string; nodos: Nodo[] }
 export interface Esquema {
   cajas: Caja[]
   uniones: Union[]
-  completo: boolean             // cada paso que lanza algo ha dicho qué es en el dibujo
 }
 
 const si = (v: unknown) => leerSiNo(String(v ?? '')) === true
@@ -85,7 +84,6 @@ class Montaje {
   hilos: Hilo[] = []
   region = ''
   paso = ''
-  completo = true
 
   llamado(tipo: string, nombre: string) { return nombre ? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre && (!n.region || !this.region || n.region === this.region)) ?? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre) : undefined }
 
@@ -184,7 +182,7 @@ class Montaje {
       ...raices.filter(n => !n.tipo).map(caja),
       ...regiones.size > 1 ? [...regiones].map(r => ({ id: `region:${r}`, titulo: `región ${r}`, dentro: de(r) })) : raices.filter(n => n.tipo && n.region).map(caja), ...de(''),
     ]
-    return { cajas, uniones: [...uniones.values()].map(u => ({ de: u.de.id, a: u.a.id, texto: [...u.textos].join(', ') || undefined })), completo: this.completo }
+    return { cajas, uniones: [...uniones.values()].map(u => ({ de: u.de.id, a: u.a.id, texto: [...u.textos].join(', ') || undefined })) }
   }
 }
 
@@ -210,18 +208,27 @@ export function esquemaDe(form: Formulario, { cuenta = '', region = '' } = {}): 
       a.elemento = elemento
       m.paso = p.id
       if (!p.usa) {
-        if (!m.apuntar(p, a, valoresUsados(p, a)) && p.orden) m.completo = false
+        m.apuntar(p, a, valoresUsados(p, a))
         continue
       }
       const pieza = buscarPieza(p.usa)
-      if (!pieza) { m.completo = false; continue }
+      if (!pieza) continue
       const guarda = usar(pieza, p, a, m, { cuenta, region: m.region || region })
-      if (!guarda) m.completo = false
-      else if (Object.keys(p.guarda ?? {}).length) for (const [k, de] of Object.entries(p.guarda!)) { const n = guarda.get(de); if (n) a.datos.set(k, n) }
+      if (!guarda) continue
+      if (Object.keys(p.guarda ?? {}).length) for (const [k, de] of Object.entries(p.guarda!)) { const n = guarda.get(de); if (n) a.datos.set(k, n) }
       else for (const [k, n] of guarda) a.datos.set(k, n)
     }
   }
   return m.acabar()
+}
+
+// Los pasos que lanzan algo y no dicen qué monta: con uno así, el esquema tiene un hueco.
+export function pasosSinDibujo(r: Receta | Pieza) {
+  const dice = (p: Paso) => !!p.consola || !!p.dibuja
+  return r.pasos.filter(p => {
+    const pieza = p.usa ? buscarPieza(p.usa) : undefined
+    return p.usa ? !pieza || !pieza.sobre && !pieza.pasos.some(dice) : p.orden && !dice(p)
+  }).map(p => p.id)
 }
 
 // Los recursos que nombra un paso con su propia orden.

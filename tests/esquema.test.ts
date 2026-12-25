@@ -28,7 +28,9 @@ const { decodificar } = await import('../src/decodificar')
 const { formatos } = await import('../src/formato')
 const { Formulario } = await import('../src/valores')
 const { hogar } = await import('../src/opciones')
-const { esquemaDe, pintarEsquema } = await import('../src/esquema')
+const { esquemaDe, pasosSinDibujo, pintarEsquema } = await import('../src/esquema')
+const { avisosEsquema, esquemaDeSerie, esquemaVivo } = await import('../src/ver-esquema')
+const { documento } = await import('../src/documento')
 
 function buscar(nombre: string) {
   if (!propias[nombre]) return todas.find(r => r.receta === nombre)!
@@ -47,7 +49,7 @@ function con(receta: string, cambios: Record<string, string> = {}, variante = ''
 
 // El esquema en frases: «web < publica < red» y «web → bd · 22».
 function frases(f: ReturnType<typeof con>) {
-  const { cajas, uniones, completo } = esquemaDe(f), nombres = new Map<string, string>(), sitios: string[] = [], notas = new Map<string, string[]>()
+  const { cajas, uniones } = esquemaDe(f), nombres = new Map<string, string>(), sitios: string[] = [], notas = new Map<string, string[]>()
   const mirar = (c: Caja, encima: string[]) => {
     const nombre = c.suelto ? c.titulo : c.dentro ? c.titulo.replace(/^.* · /, '') : c.lineas![0]
     nombres.set(c.id, nombre)
@@ -56,7 +58,7 @@ function frases(f: ReturnType<typeof con>) {
     c.dentro?.forEach(d => mirar(d, [nombre, ...encima]))
   }
   cajas.forEach(c => mirar(c, []))
-  return { sitios, notas, completo, uniones: uniones.map(u => `${nombres.get(u.de)} → ${nombres.get(u.a)}${u.texto ? ` · ${u.texto}` : ''}`).sort() }
+  return { sitios, notas, completo: !pasosSinDibujo(f.receta).length, uniones: uniones.map(u => `${nombres.get(u.de)} → ${nombres.get(u.a)}${u.texto ? ` · ${u.texto}` : ''}`).sort() }
 }
 
 test('la red pública y privada: qué va dentro de qué y quién llega a quién', () => {
@@ -114,13 +116,36 @@ test('una orden suelta que no dice qué monta deja el esquema incompleto', () =>
   expect(frases(con('suelta')).completo).toBe(false)
 })
 
+test('leer, el informe y la ficha enseñan el esquema de los pasos; uno a mano, solo si falta algo', () => {
+  const texto = (r: ReturnType<typeof buscar>) => esquemaDeSerie(r, 72).lineas.join('\n')
+  for (const r of todas) if (!r.pasos.every(p => p.calcula)) expect(texto(r), r.receta).toContain('┌ ')
+  expect(texto(buscar('servidor-web'))).toContain('subred · por defecto')
+  expect(documento(buscar('servidor-web')).join('\n')).toContain(texto(buscar('servidor-web')))
+  expect(documento(todas.find(r => r.receta === 'coste-s3')!).join('\n')).not.toContain('┌')
+  propia('a-mano', 'esquema: "\\n  a -> b"\npasos:\n  - { id: cola, orden: "aws sqs x", deshace: "no" }\n')
+  propia('de-sobra', 'esquema: "\\n  a -> b"\npasos:\n  - { id: vpc, usa: vpc-crear, con: { vpc_nombre: red } }\n')
+  expect(texto(buscar('a-mano'))).toBe('  a -> b')
+  expect(texto(buscar('de-sobra'))).toContain('red')
+  const razones = (n: string) => avisosEsquema(buscar(n)).map(a => a.razon)
+  expect(razones('suelta')).toEqual(['el esquema sale incompleto: «cola» no dice qué monta (dibuja: …)'])
+  expect(razones('a-mano')).toEqual([])
+})
+
+test('el esquema cambia con los valores', () => {
+  const f = con('red-publica-privada', { maquina_publica: 'antes' }), ver = () => esquemaVivo(f, 76).join('\n')
+  expect(ver()).toContain('antes')
+  f.cambiar('maquina_publica', 'ahora')
+  expect(ver()).toContain('ahora')
+  expect(ver()).not.toContain('antes')
+})
+
 // Todas las de serie, con cada variante y con todo lo que se puede elegir puesto a sí.
 test('las recetas de serie se dibujan enteras a 44, 76 y 120 columnas', () => {
   for (const r of todas.filter(r => !r.fuente)) {
     const casos = ['', ...Object.keys(r.variantes ?? {})].map(v => con(r.receta, {}, v)), todo = con(r.receta)
     for (const v of todo.valores) if (v.def.tipo === 'si_no') try { todo.cambiar(v.nombre, 'sí') } catch { /* no se pregunta */ }
     for (const f of [...casos, todo]) {
-      expect(esquemaDe(f).completo, r.receta).toBe(true)
+      expect(pasosSinDibujo(r), r.receta).toEqual([])
       for (const columnas of [44, 76, 120]) {
         const { lineas, uniones, palabras, sitios } = pintarEsquema(f, columnas), texto = lineas.join('\n')
         for (const l of lineas) expect(Bun.stringWidth(l), texto).toBeLessThanOrEqual(columnas)

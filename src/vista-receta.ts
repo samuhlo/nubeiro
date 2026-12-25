@@ -31,8 +31,10 @@ import { perfilDe, restaurar } from './seguir'
 import { buscarTrabajo, comprobarCuenta, lineaDe, sinContexto, type Trabajo } from './trabajo'
 import { Formulario, type Valor } from './valores'
 import { guardarVariante } from './variantes'
+import { esquemaVivo, hayEsquema } from './ver-esquema'
 import { VistaCalculado } from './vista-calculado'
 import { VistaComprobando } from './vista-comprobar'
+import { VistaEsquema } from './vista-esquema'
 import { VistaEjecutando } from './vista-ejecucion'
 
 // La receta con su formulario y el contexto en el que caería. Un cálculo no toca
@@ -156,6 +158,8 @@ class VistaValores implements Vista {
     return [undefined, ...form.valores.filter(v => form.visible(v.nombre) && (this.avanzado || !v.avanzado))]
   }
 
+  private get hayEsquema() { return !this.comprobar && hayEsquema(this.r.form) }
+
   // Cambia algo del formulario; si no vale, dice por qué y nada cambia.
   private intentar(cambio: () => void): Respuesta | undefined {
     try { cambio() } catch (e) { return { aviso: (e as Error).message } }
@@ -180,6 +184,7 @@ class VistaValores implements Vista {
         this.avanzado = !this.avanzado
         this.cursor = Math.min(this.cursor, this.filas().length - 1)
         return
+      case 'e': return this.hayEsquema ? { abrir: new VistaEsquema(form.receta.titulo, this.r.donde, n => esquemaVivo(form, n)) } : undefined
       case 'g':
         this.modo = 'guardar'
         this.entrada = ''
@@ -245,8 +250,17 @@ class VistaValores implements Vista {
     if (this.modo === 'guardar') lineas.push('', `  nombre de la variante: ${this.entrada}▏`)
     const cambiados = form.valores.filter(v => v.origen === 'tú').length
     lineas.push('', '  ' + gris(`${contar(form.valores.length, 'valor', 'valores')} · ${cambiados} cambiados`))
-    return cabecera('receta', '003  RECETA · ' + form.receta.titulo, { ...donde, columnas, alto }) + lineas.join('\n') + '\n'
-      + pie('enter cambiar · a avanzado · g guardar variante · ? explica · x seguir · esc volver', alto ? columnas : Infinity)
+    return cabecera('receta', '003  RECETA · ' + form.receta.titulo, { ...donde, columnas, alto }) + this.conEsquema(lineas, columnas, alto).join('\n') + '\n'
+      + pie(`enter cambiar · a avanzado · g guardar variante${this.hayEsquema ? ' · e esquema' : ''} · ? explica · x seguir · esc volver`, alto ? columnas : Infinity)
+  }
+
+  // Al lado de los valores si hay sitio: cambia con ellos.
+  private conEsquema(lineas: string[], columnas: number, alto: number) {
+    const izquierda = Math.max(...lineas.map(ancho)) + 3, sitio = columnas - izquierda - 3
+    if (!alto || sitio < 44 || !this.hayEsquema) return lineas
+    const filas = Math.max(alto - 8, 6), esquema = esquemaVivo(this.r.form, Math.min(sitio, 100), { alto: filas })
+    const visible = esquema.length > filas ? [...esquema.slice(0, filas - 1), gris('… e lo enseña entero')] : esquema
+    return Array.from({ length: Math.max(lineas.length, visible.length) }, (_, i) => `${rellenar(lineas[i] ?? '', izquierda)}${gris('│')}  ${visible[i] ?? ''}`.trimEnd())
   }
 }
 
@@ -349,7 +363,7 @@ class VistaLectura implements Vista {
   private desde = 0
   private lineas: string[]
 
-  constructor(private r: Abierta) { this.lineas = documento(r.receta) }
+  constructor(private r: Abierta) { this.lineas = documento(r.receta, esquemaVivo(r.form, 72)) }
 
   private pagina = 5
   private pantalla?: Pantalla

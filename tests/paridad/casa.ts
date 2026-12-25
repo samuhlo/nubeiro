@@ -8,7 +8,7 @@ import { expect } from 'bun:test'
 // lo que queda guardado y sus permisos. Los programas de la nube son dobles.
 
 const raiz = join(import.meta.dir, '../..')
-const patrones = readFileSync(join(raiz, 'catalogo/perfil.yaml'), 'utf8').split('\npatrones:\n')[1].split('\n\n')[0]
+const patrones = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/perfil.yaml'), 'utf8').split('\npatrones:\n')[1].split('\n\n')[0]
 export const perfil = `alumno: ana\nnombre_completo: Ana Pérez\nregion: us-east-1\netiquetas: { Owner: "{alumno}", Curso: "2 daw" }\npatrones:\n${patrones}\ndefecto:\n  tipo: t3.small\n  clave: vockey\n  disco: { gib: 9, tipo: gp3 }\n`
 
 export interface Escenario {
@@ -121,7 +121,7 @@ export function receta(nombre: string, texto: string, mas: Record<string, string
 export const estadoDe = (r: Awaited<ReturnType<typeof correr>>, n = '0001') => JSON.parse(r.estado[`ejecuciones/${n}/ejecucion.json 600`])
 
 // Las piezas de serie como propias, con las esperas de minutos en milisegundos.
-const dirPiezas = join(raiz, 'catalogo/aws/piezas')
+const dirPiezas = join(process.env.PARIDAD!, 'ts/catalogo/aws/piezas')
 export const piezasRapidas = Object.fromEntries(readdirSync(dirPiezas).filter(f => statSync(join(dirPiezas, f)).isFile())
   .map(f => [`.config/nubeiro/aws/piezas/${f}`, readFileSync(join(dirPiezas, f), 'utf8').replace(/\bcada: *\w+/g, 'cada: 2ms').replace(/\bmaximo: *\w+/g, 'maximo: 5ms')]))
 

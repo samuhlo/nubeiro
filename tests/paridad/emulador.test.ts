@@ -236,7 +236,7 @@ test('parar no borra los ficheros de otra carpeta ni da por cerrado un túnel qu
   expect(cierre.salida).not.toContain('cerrado')
 })
 
-const serie = readFileSync(join(import.meta.dir, '../../catalogo/aws/emulador.yaml'), 'utf8')
+const serie = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/aws/emulador.yaml'), 'utf8')
 const siembra = (orden: string) => serie.slice(0, serie.indexOf('\nsiembra:')) + `\nsiembra:\n  - titulo: propia\n    origen: EC2\n    orden: ${orden}\n`
 
 test('la siembra y la espera propias se usan, y un rechazo se dice en castellano', () => {

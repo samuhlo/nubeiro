@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/esquemas-automaticos · Tests: `scripts/check.sh`, `scripts/paridad.sh` y `tests/aws-falso`
 Autorización: construir las dos partes, seguidas («Sí, las dos partes seguidas», 2026-12-25). Integrar, etiquetar y publicar, solo cuando Samu lo pida. El lab lo monta Samu cuando toque T10.
 Objetivo: montar una receta en pantalla, pieza a pieza y conectando lo que se crea, viendo crecer su esquema; y que todas las recetas enseñen un esquema sacado de sus pasos.
-Siguiente: T3.
+Siguiente: T4.
 
 ## Pedidos
 
@@ -34,7 +34,7 @@ Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-es
 
 - [x] T1 · Dibujante — `tests/cajas.test.ts`: 120 montajes al azar a 44, 76 y 120 columnas, siguiendo cada flecha en el texto; nada se pierde ni se sale
 - [x] T2 · De los pasos al esquema — `tests/esquema.test.ts`: las recetas de serie, con cada variante y con todo activado, completas a 44, 76 y 120 columnas; `catalogo.test.ts` exige que cada pieza y orden suelta diga qué dibuja
-- [ ] T3 · Esquemas en su sitio — ficha, leer, informe y valores, con los nombres y lo activado; validador, plantilla e ia al día. Pedidos: P3. Blocked by: T2.
+- [x] T3 · Esquemas en su sitio — `tests/esquema.test.ts`, vistas 002, 003 y 017 miradas en tmux y 336 pruebas de paridad de listas, lectura y recetas propias; las órdenes de los 216 archivos del catálogo, iguales que en la 0.1.1-alpha.1
 - [ ] T4 · Cierre de los esquemas — paridad, documentación y revisión. Pedidos: P3. Blocked by: T3.
 
 ### B · Constructor

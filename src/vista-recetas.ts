@@ -12,6 +12,7 @@ import { cabecera, conFicha, cortar, encabezar, partir, pie, rellenar } from './
 import { hogar } from './opciones'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { fijarReceta, quitarReceta } from './propias'
+import { esquemaDeSerie } from './ver-esquema'
 import { VistaNueva } from './vista-nueva'
 import { abrirLectura, abrirValores, editar } from './vista-receta'
 
@@ -124,7 +125,7 @@ export class VistaRecetas implements Vista {
     })
     const actual = filas[this.cursor], r = actual?.r, busca = this.buscando || !!this.filtro
     const cuerpo = conFicha(lineas, foco, columnas, alto ? alto - 8 - (calculos ? 1 : 0) - (busca ? 2 : 0) - (this.quitando ? 2 : 0) : Infinity,
-      n => !actual ? [] : r ? ficha(r, n) : fichaNueva(n), aviso ? 2 : 0)
+      n => !actual ? [] : r ? ficha(r, n, alto - 8) : fichaNueva(n), aviso ? 2 : 0)
     if (!filas.length) cuerpo.unshift('  ' + gris('ninguna'))
     const propia = r?.fuente !== 'propia' ? '' : r.borrador ? ' · d quitar · F fijar' : ' · d quitar'
     const titulo = { recetas: `002  RECETAS · por ${this.por}`, comprobar: `009  COMPROBAR · elige la receta · por ${this.por}`, calculadora: '014  CALCULADORA · cuánto cuesta, con precios de lista' }
@@ -149,17 +150,24 @@ function fichaNueva(n: number) {
   ]
 }
 
-// El esquema va delante de la explicación: en una terminal baja es lo que no se
-// corta.
-function ficha(receta: Receta, n: number) {
+// El esquema va el último, con lo que quede de alto; si no cabe, se lee entero con «l». Uno
+// escrito a mano es corto y va delante de la explicación.
+function ficha(receta: Receta, n: number, alto: number) {
   const datos = resumen(receta), filas = encabezar(receta.titulo, datos.servicios.join(' · '), n)
   if (receta.borrador) filas.push(amarillo('borrador') + gris(cortar(' · F lo fija con las demás · d lo quita', n - 8)))
   if (datos.origen.trim()) filas.push(...partir(datos.origen, n).map(gris))
-  if (receta.esquema?.trim()) filas.push('', ...receta.esquema.replace(/^\n+|\n+$/g, '').split('\n').map(l => cortar(l.trimEnd(), n)))
+  const { lineas: esquema, delante } = esquemaDeSerie(receta, n)
+  if (delante && esquema.length) filas.push('', ...esquema.map(l => cortar(l, n)))
   if (receta.describe?.trim()) filas.push('', ...partir(receta.describe.toLowerCase(), n))
   else if (resumido(receta)) filas.push('', cortar(resumido(receta), n))
   filas.push('')
+  const datosDesde = filas.length
   if (receta.pasos.length) filas.push(gris('pasos      ') + receta.pasos.length)
   partir(datos.variantes.map(v => v.nombre).join(', ') || 'ninguna', n - 11).forEach((l, i) => filas.push(rellenar(i ? '' : gris('variantes'), 11) + l))
-  return [...filas, '', gris('sin pantalla'), cortar(esCalculo(receta) ? `nubeiro coste ${receta.receta.replace(/^coste-/, '')}` : `nubeiro receta ${receta.receta}`, n)]
+  filas.push('', gris('sin pantalla'), cortar(esCalculo(receta) ? `nubeiro coste ${receta.receta.replace(/^coste-/, '')}` : `nubeiro receta ${receta.receta}`, n))
+  if (!delante && esquema.length) {
+    if (alto > 0 && filas.length + 1 + esquema.length > alto) filas.splice(datosDesde, 0, gris('esquema    ') + cortar('entero con l', n - 11))
+    filas.push('', ...esquema)
+  }
+  return filas
 }

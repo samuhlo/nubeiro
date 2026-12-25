@@ -22,7 +22,7 @@ export interface Escena {
 }
 
 const raiz = join(import.meta.dir, '../..')
-const perfil = readFileSync(join(raiz, 'catalogo/perfil.yaml'), 'utf8').replace('{usuario}', 'ana')
+const perfil = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/perfil.yaml'), 'utf8').replace('{usuario}', 'ana')
 
 export function abrir(bin: string, { vista, tamaño: [ancho, alto], archivos = {}, conAws, entorno = '', programas = {}, instalado }: Escena) {
   const casa = mkdtempSync(join(tmpdir(), 'vista-')), dir = join(casa, '.config/nubeiro')

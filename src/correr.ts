@@ -19,6 +19,7 @@ import { escribirJSON, fallo } from './plano'
 import type { Opciones } from './receta'
 import { lineaDe, type Trabajo } from './trabajo'
 import type { Formulario } from './valores'
+import { esquemaVivo } from './ver-esquema'
 
 const largo = (s: string) => [...s].length
 const sangria = ' '.repeat(7)
@@ -111,15 +112,15 @@ export async function correr(ej: Ejecucion, f: Formulario, t: Trabajo, o: Opcion
   }
   // Un cálculo que falla no tiene nada que contar.
   if (!o.informe || calcula && error) return
-  try { console.log('informe: ' + conTilde(escribirInforme(ej, f.receta))) }
+  try { console.log('informe: ' + conTilde(escribirInforme(ej, f))) }
   catch (e) { fallo('INFORME_FALLA', (e as Error).message, '', 1) }
 }
 
 // Escribe el informe y dice dónde. El de un cálculo va con los de la calculadora,
 // por su nombre: el siguiente del mismo lo pisa.
-export function escribirInforme(ej: Ejecucion, receta?: Receta | Pieza) {
+export function escribirInforme(ej: Ejecucion, f: Formulario) {
   const calculos = calculosDe(ej), ruta = calculos.length ? join(estado, 'calculos', ej.receta + '.md') : join(carpetaDe(ej), 'informe.md')
-  const texto = calculos.map(({ paso, calculo }) => enMarkdown(calculo, `${ej.titulo} · ${paso.titulo}`)).join('') || informe(ej, receta)
+  const texto = calculos.map(({ paso, calculo }) => enMarkdown(calculo, `${ej.titulo} · ${paso.titulo}`)).join('') || informe(ej, f)
   try {
     mkdirSync(dirname(ruta), { recursive: true, mode: 0o700 })
     writeFileSync(ruta, texto, { mode: 0o600 })
@@ -162,7 +163,7 @@ function acabar(ej: Ejecucion, error: unknown, im: Impresora) {
 }
 
 // Qué monta la receta, su esquema y cómo quedó.
-function informe({ numero, titulo, estado }: Ejecucion, receta?: Receta | Pieza) {
-  const describe = receta?.describe?.trim().split(/\s+/).join(' '), esquema = receta?.esquema?.replace(/^\n+|\n+$/g, '')
-  return [`# ${titulo}`, ...describe ? [describe] : [], ...esquema?.trim() ? ['```\n' + esquema + '\n```'] : [], `Ejecución ${numero}: ${estado}.`].join('\n\n') + '\n'
+function informe({ numero, titulo, estado }: Ejecucion, f: Formulario) {
+  const describe = f.receta.describe?.trim().split(/\s+/).join(' '), esquema = esquemaVivo(f, 100, { color: false })
+  return [`# ${titulo}`, ...describe ? [describe] : [], ...esquema.length ? ['```\n' + esquema.join('\n') + '\n```'] : [], `Ejecución ${numero}: ${estado}.`].join('\n\n') + '\n'
 }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { activarColor } from '../src/color'
 import { dibujar, type Caja, type Union } from '../src/cajas'
 
 const caja = (id: string, ...dentro: Caja[]): Caja => ({ id, titulo: 'ec2', lineas: [id], ...dentro.length ? { titulo: `red ${id}`, lineas: [], dentro } : {} })
@@ -93,9 +94,22 @@ test('una unión con algo que no está falla: es un error de quien llama', () =>
   expect(() => dibujar([caja('web')], [{ de: 'web', a: 'nada' }], 44)).toThrow('nada')
 })
 
-test('la señalada se marca solo si se pide color', () => {
-  const pinta = (color: boolean) => dibujar([caja('web'), caja('bd')], [{ de: 'web', a: 'bd' }], 44, { color, señalada: 'bd' }).lineas.join('\n')
-  expect(pinta(false)).not.toContain('\x1b')
+test('con color sale el mismo dibujo, y lo señalado en amarillo', () => {
+  const { NO_COLOR, TERM } = process.env
+  delete process.env.NO_COLOR
+  process.env.TERM = 'xterm-256color'
+  activarColor()
+  const cajas = [suelto('internet'), caja('red', caja('web'), caja('bd'))], us = [{ de: 'internet', a: 'web', texto: '80' }, { de: 'web', a: 'bd', texto: '3306' }]
+  const llano = dibujar(cajas, us, 44).lineas, conColor = dibujar(cajas, us, 44, { color: true, señalada: 'bd' }).lineas
+  process.env.NO_COLOR = '1'
+  activarColor()
+  Object.assign(process.env, { TERM })
+  if (NO_COLOR === undefined) delete process.env.NO_COLOR
+  expect(llano.join('')).not.toContain('\x1b')
+  expect(conColor.map(l => Bun.stripANSI(l))).toEqual(llano)
+  const amarillas = conColor.flatMap(l => [...l.matchAll(/\x1b\[38;2;255;202;64m(.*?)\x1b\[39m/g)].map(m => m[1])).join(' ')
+  expect(amarillas).toContain('bd')
+  expect(amarillas).not.toContain('web')
 })
 
 // Montajes al azar, con semilla fija: nada se pierde y nada se sale del ancho.

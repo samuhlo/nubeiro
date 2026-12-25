@@ -286,15 +286,15 @@ class Lienzo {
   texto({ color = false, señalada = '' }) {
     return this.letras.map((fila, y) => {
       if (!color) return fila.join('').trimEnd()
-      let linea = '', trozo = '', tono = ''
+      let linea = '', trozo = '', tono = 'claro'
       const pintores: Record<string, (s: string) => string> = { claro: s => s, gris, amarillo }, soltar = () => { linea += trozo && pintores[tono](trozo); trozo = '' }
-      fila.forEach((letra, x) => {
+      fila.slice(0, fila.findLastIndex(l => l.trim()) + 1).forEach((letra, x) => {
         const suya = !!señalada && this.dueña[(y + this.corrido[1]) * this.an + x + this.corrido[0]] === señalada, t = suya ? 'amarillo' : /[─│┌┐└┘┼▲►▼◄]/.test(letra) ? 'gris' : 'claro'
         if (t !== tono && letra !== ' ') { soltar(); tono = t }
         trozo += letra
       })
       soltar()
-      return linea.trimEnd()
+      return linea
     })
   }
 }

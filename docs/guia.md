@@ -314,7 +314,7 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 `enunciado` lee un enunciado (texto, o pdf si está `pdftotext`) y te deja una hoja de valores con sus nombres y números, más la lista de requisitos con cómo se hace cada uno (la receta, una pieza, dentro de la máquina, a mano). Lo que proponga y no valga para la receta se queda fuera y se dice. La hoja se mira y se lanza como cualquier otra.
 
-`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como borrador y la pasa por el mismo validador que `receta comprobar`; si sale con errores, o sin su esquema, su `describe` o el `explica` de algún paso, se la devuelve una vez. Si aun así le falta algo de eso, la receta vale y lo dice (`[--]   le falta   su esquema`). Lo que pediste queda a su lado, en `enunciado.txt`. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
+`receta nueva --desde` le da al agente el formato, la plantilla y las piezas que hay, escribe lo que devuelve como borrador y la pasa por el mismo validador que `receta comprobar`; si sale con errores, sin su `describe`, sin el `explica` de algún paso o con uno que no dice qué pone en el esquema, se la devuelve una vez. Si aun así le falta algo de eso, la receta vale y lo dice (`[--]   le falta   su esquema entero`). Lo que pediste queda a su lado, en `enunciado.txt`. Queda sin lanzar: se mira, se ve en seco y, la primera vez, se prueba en un lab.
 
 Desde la pantalla es lo mismo sin escribir la orden: en Recetas, `+ receta nueva` (o `n`), «con ia», el nombre, y pegas el enunciado o cuentas qué quieres montar; al acabar se abre la receta para leerla, con su esquema. Ahí mismo, «a mano» la crea desde la plantilla en nvim.
 

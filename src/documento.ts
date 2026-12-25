@@ -1,6 +1,7 @@
 import { buscarPieza, ejecutable, type Paso, type Pieza, type Receta } from './catalogo'
 import { amarillo, gris } from './color'
 import { fallo } from './plano'
+import { esquemaParaLeer } from './ver-esquema'
 
 const una = (s: string) => s.trim().replace(/\s+/g, ' ')
 const lista = <T>(dato?: T | T[]): T[] => dato === undefined ? [] : Array.isArray(dato) ? dato : [dato]
@@ -32,7 +33,8 @@ function ordenes(lineas: string[], r: Receta | Pieza, p: Paso) {
   for (const d of lista(p.deshace)) if (d !== 'no') orden(o => gris('para borrarlo: ' + o), d)
 }
 
-export function documento(r: Receta | Pieza) {
+// «esquema» son sus líneas, ya con color.
+export function documento(r: Receta | Pieza, esquema: string[] = esquemaParaLeer(r)) {
   const lineas: string[] = []
   function parrafo(texto: string, sangria = '    ') {
     let actual = ''
@@ -46,7 +48,7 @@ export function documento(r: Receta | Pieza) {
     if (actual) lineas.push(sangria + actual)
   }
   if (r.describe) { parrafo(r.describe, ''); lineas.push('') }
-  if (r.esquema?.trim()) lineas.push(...r.esquema.replace(/^\n+|\n+$/g, '').split('\n').map(l => gris(l.trimEnd())), '')
+  if (esquema.length) lineas.push(...esquema, '')
   r.pasos.forEach((p, i) => {
     lineas.push(amarillo(`${i + 1} · ${p.titulo || p.id}`))
     const notas: string[] = []
