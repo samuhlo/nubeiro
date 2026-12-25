@@ -6,7 +6,7 @@ describe: >
 servicios: [batch, cloudwatch]
 grupo: contenedores y lotes
 valores:
-  log_stream: { titulo: flujo de logs del trabajo }
+  log_stream: { titulo: flujo de logs del trabajo, de: trabajo }
 pasos:
   - id: logs
     titulo: lo que escribió el trabajo

@@ -57,7 +57,7 @@ export function leerHoja(texto: string) {
 // Un dato como YAML, con comillas solo cuando las necesita.
 export function escribirDato(d: Dato) { return Array.isArray(d) ? `[${d.map(e => escalar(e, true)).join(', ')}]` : escalar(d) }
 
-function escalar(texto: string, enLista = false) {
+export function escalar(texto: string, enLista = false) {
   if (/[^\n\x20-\x7e\xa0-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd]|\n/u.test(texto)) {
     return `"${texto.replace(/[\\"]|[^\x20-\x7e\xa1-\u2027\u202a-\ud7ff\ue000-\ufefe\uff00-\ufffd]/gu, escapar)}"`
   }

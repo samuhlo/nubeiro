@@ -6,7 +6,7 @@ describe: >
 sobre: mrap
 grupo: almacenamiento
 valores:
-  mrap_alias:   { titulo: alias del punto de acceso (termina en .mrap) }
+  mrap_alias:   { titulo: alias del punto de acceso (termina en .mrap), de: mrap }
   objeto_clave: { titulo: fichero, defecto: info.txt }
 pasos:
   - id: leer

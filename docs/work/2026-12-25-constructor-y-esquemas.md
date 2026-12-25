@@ -39,7 +39,7 @@ Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-es
 
 ### B · Constructor
 
-- [ ] T5 · Montaje — añadir, conectar, cambiar y quitar piezas, y escribirlo y volver a leerlo como receta. Pedidos: P1, P2. Blocked by: T2.
+- [x] T5 · Montaje — `tests/montaje.test.ts`: una red con dos máquinas sin escribir ids, las 106 piezas que caben en una receta conectadas con todo lo que piden, y 60 montajes al azar que se vuelven a abrir igual
 - [ ] T6 · Construir en pantalla — desde receta nueva, con el esquema al lado, hasta guardar el borrador y lanzarlo. Pedidos: P1, P2, P4, P5. Blocked by: T3, T5.
 - [ ] T7 · Lo que falta — avisa de lo que deja el montaje cojo y lo añade si se acepta. Pedidos: P1. Blocked by: T6.
 - [ ] T8 · Lo de la cuenta — elegir un recurso que ya existe, aquí y en los valores de cualquier receta. Pedidos: P2. Blocked by: T6.
