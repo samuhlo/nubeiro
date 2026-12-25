@@ -3,7 +3,7 @@
 Estado: activo · Rama: feat/esquemas-automaticos · Tests: `scripts/check.sh`, `scripts/paridad.sh` y `tests/aws-falso`
 Autorización: construir las dos partes, seguidas («Sí, las dos partes seguidas», 2026-12-25). Integrar, etiquetar y publicar, solo cuando Samu lo pida. El lab lo monta Samu cuando toque T10.
 Objetivo: montar una receta en pantalla, pieza a pieza y conectando lo que se crea, viendo crecer su esquema; y que todas las recetas enseñen un esquema sacado de sus pasos.
-Siguiente: T4.
+Siguiente: T10, con un Learner Lab que monte Samu: construir en pantalla una red pública y privada con máquinas y un balanceador, lanzarla, comprobarla y limpiarla.
 
 ## Pedidos
 
@@ -35,7 +35,7 @@ Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-es
 - [x] T1 · Dibujante — `tests/cajas.test.ts`: 120 montajes al azar a 44, 76 y 120 columnas, siguiendo cada flecha en el texto; nada se pierde ni se sale
 - [x] T2 · De los pasos al esquema — `tests/esquema.test.ts`: las recetas de serie, con cada variante y con todo activado, completas a 44, 76 y 120 columnas; `catalogo.test.ts` exige que cada pieza y orden suelta diga qué dibuja
 - [x] T3 · Esquemas en su sitio — `tests/esquema.test.ts`, vistas 002, 003 y 017 miradas en tmux y 336 pruebas de paridad de listas, lectura y recetas propias; las órdenes de los 216 archivos del catálogo, iguales que en la 0.1.1-alpha.1
-- [ ] T4 · Cierre de los esquemas — paridad, documentación y revisión. Pedidos: P3. Blocked by: T3.
+- [x] T4 · Cierre de los esquemas — paridad entera con Go, 1246 pruebas sin fallos (`ee800a2`, con el catálogo de la 0.1.1-alpha.1), formato, ADR 0011 y revisión: las erratas de `dibuja` se dicen y no dejan sin esquemas
 
 ### B · Constructor
 
@@ -43,7 +43,7 @@ Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-es
 - [x] T6 · Construir en pantalla — `tests/construir.test.ts`: una vpc, su subred, una máquina, su grupo y su regla solo con teclas; se guarda, se comprueba sin avisos, se lanza (5 de 5) y se limpia con el aws falso; vista a 56, 80 y 120 columnas en tmux
 - [x] T7 · Lo que falta — `tests/montaje.test.ts` y `tests/construir.test.ts`: de una máquina en una subred sin salida a una red completa solo con `o`; nada que avisar en lo que ya viene hecho; 26 avisos del catálogo que apuntan a piezas que existen
 - [x] T8 · Lo de la cuenta — `tests/construir.test.ts`: una subred en una vpc que ya existía, lanzada sin escribir ids y limpiada sin tocar la vpc; con `c`, en los valores de una acción; huecos libres entre las subredes que ya hay
-- [ ] T9 · Cierre del constructor — guía, skill, paridad y revisión. Pedidos: P1–P5. Blocked by: T7, T8.
+- [x] T9 · Cierre del constructor — `check.sh` e `installer-e2e.sh`; el ejecutable compilado, de «receta nueva» a hecha en tmux; tres recetas construidas en el emulador; guía, README, glosario y ADR 0011. La skill no cambia: no hay órdenes nuevas
 - [ ] T10 · Prueba real — una práctica construida en pantalla, lanzada y limpiada en un Learner Lab. Pedidos: P1, P2. Blocked by: T9. — espera: que Samu monte el lab
 
 ## Registro
