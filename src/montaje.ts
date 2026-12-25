@@ -78,7 +78,9 @@ function datoPara(h: Hecho, valor: string): { guarda: string } | { valor: string
 
 export class Montaje {
   cosas: Cosa[] = []
+  // Lo que sale de las cosas como están ahora; se olvida en cuanto cambia algo.
   private hecha?: { texto: string; form: Formulario }
+  private sabido: { faltas?: Falta[]; avisos?: Aviso[] } = {}
   private original = ''                   // el texto del que se abrió
 
   constructor(readonly receta: string, readonly perfil: Perfil, readonly lugar: { cuenta: string; region: string }, public titulo = receta) {}
@@ -238,7 +240,7 @@ export class Montaje {
     if (ya) return ya.id
     const c: Cosa = { id: this.libre(slug(r.recurso)), cuenta: { tipo: r.recurso, id, nombre: nombre || id, red, ocupadas }, valores: new Map(), autos: new Set(), usa: new Map() }
     this.cosas.push(c)
-    this.hecha = undefined
+    this.olvidar()
     return c.id
   }
 
@@ -288,6 +290,8 @@ export class Montaje {
     this.acomodar()
   }
 
+  private olvidar() { this.hecha = undefined; this.sabido = {} }
+
   private libre(raiz: string) {
     let id = raiz
     for (let i = 2; this.cosas.some(c => c.id === id); i++) id = `${raiz}_${i}`
@@ -297,7 +301,7 @@ export class Montaje {
   // Da nombre a lo que lo lleva y dirección a lo que va dentro de otra red, sin repetir. Lo
   // que has escrito tú no se toca, y lo que ya puso solo cambia si ha dejado de valer.
   private acomodar() {
-    this.hecha = undefined
+    this.olvidar()
     const suyos = this.cosas.flatMap(c => c.pieza ? Object.keys(c.pieza.valores ?? {}).map(k => ({ c, k, nombra: seNombra(c.pieza!, k) })) : []).filter(x => x.nombra || rango(x.c) === x.k)
     const vale = ({ c, k, nombra }: typeof suyos[number], texto: string) => {
       if (nombra) return !suyos.some(o => o.c !== c && o.k === k && o.c.valores.has(k) && this.valor(o.c.id, k) === texto)
@@ -335,7 +339,9 @@ export class Montaje {
   // ---------------------------------------------------------------------------
 
   // Con algo de esto no se puede lanzar.
-  faltas(): Falta[] {
+  faltas() { return this.sabido.faltas ??= this.buscarFaltas() }
+
+  private buscarFaltas(): Falta[] {
     const sueltas = this.cosas.flatMap(c => {
       if (!c.pieza) return []
       const f = this.formDe(c.id)
@@ -347,7 +353,7 @@ export class Montaje {
   }
 
   // Se puede lanzar, pero no haría lo que parece.
-  avisos(): Aviso[] { return [...this.repetidas(), ...this.incompletas(), ...this.juntas()] }
+  avisos() { return this.sabido.avisos ??= [...this.repetidas(), ...this.incompletas(), ...this.juntas()] }
 
   // Lo que el catálogo dice que le conviene a cada cosa que se crea y nadie le ha dado.
   private incompletas(): Aviso[] {

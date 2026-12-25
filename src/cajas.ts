@@ -133,7 +133,7 @@ function colocar(cajas: Caja[], max: number, modo: Modo, forma: Forma, uniones: 
 const pasos = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const              // arriba, derecha, abajo, izquierda
 const trazos: Record<number, string> = { 5: '│', 10: '─', 3: '└', 6: '┌', 12: '┐', 9: '┘', 15: '┼' }
 const LIBRE = 0, TAPADO = 1, BORDE = 2                                  // un borde se cruza de frente
-interface Punto { x: number; y: number; d: number; antes?: Punto }
+interface Punto { x: number; y: number; d: number; coste: number; antes?: Punto }
 
 class Lienzo {
   readonly letras: string[][]
@@ -181,7 +181,7 @@ class Lienzo {
 
   // Los puntos de fuera, pegados a una caja, por los que una línea sale o entra.
   private puertas({ x, y, ancho: w, alto: h, suelto }: Sitio) {
-    const puntos: (Punto & { lejos: number })[] = [], mx = x + (w >> 1), my = y + (h >> 1), m = suelto ? 1 : 2
+    const puntos: { x: number; y: number; d: number; lejos: number }[] = [], mx = x + (w >> 1), my = y + (h >> 1), m = suelto ? 1 : 2
     for (let i = m; i < w - m; i++) puntos.push({ x: x + i, y: y - 1, d: 0, lejos: Math.abs(x + i - mx) }, { x: x + i, y: y + h, d: 2, lejos: Math.abs(x + i - mx) })
     for (let i = suelto ? 0 : 1; i < (suelto ? h : h - 1); i++) puntos.push({ x: x + w, y: y + i, d: 1, lejos: Math.abs(y + i - my) }, { x: x - 1, y: y + i, d: 3, lejos: Math.abs(y + i - my) })
     return puntos
@@ -196,15 +196,18 @@ class Lienzo {
     return !this.trazo[i] || this.clase[i] !== BORDE && this.trazo[i] === (d % 2 ? 5 : 10)
   }
 
-  // El camino más corto y con menos quiebros de una caja a otra, o nada.
+  // El camino más corto y con menos quiebros de una caja a otra, o nada. Se avanza primero
+  // por donde menos falta para llegar.
   camino(de: Sitio, a: Sitio) {
     const { an, al } = this, mejor = new Int32Array(an * al * 4).fill(-1), fin = new Set<number>(), cola: Punto[][] = []
     const clave = (x: number, y: number, d: number) => (y * an + x) * 4 + d
-    const meter = (p: Punto, coste: number) => { if (this.pisable(p.x, p.y, p.d)) (cola[coste] ??= []).push(p) }
+    const falta = (x: number, y: number) => Math.max(0, a.x - 1 - x, x - a.x - a.ancho) + Math.max(0, a.y - 1 - y, y - a.y - a.alto)
+    const meter = (x: number, y: number, d: number, coste: number, antes?: Punto) => { (cola[coste + falta(x, y)] ??= []).push({ x, y, d, coste, antes }) }
+    const ocupada = (x: number, y: number) => x >= 0 && y >= 0 && x < an && y < al && (this.trazo[y * an + x] > 0 || this.clase[y * an + x] > 0)
     for (const p of this.puertas(a)) fin.add(clave(p.x, p.y, (p.d + 2) % 4))
-    for (const { lejos, ...p } of this.puertas(de)) meter(p, lejos >> 1)
-    for (let coste = 0; coste < cola.length; coste++) for (const p of cola[coste] ?? []) {
-      const k = clave(p.x, p.y, p.d), i = p.y * an + p.x
+    for (const { x, y, d, lejos } of this.puertas(de)) if (this.pisable(x, y, d)) meter(x, y, d, lejos >> 1)
+    for (let lugar = 0; lugar < cola.length; lugar++) for (const p of cola[lugar] ?? []) {
+      const { coste } = p, k = clave(p.x, p.y, p.d), i = p.y * an + p.x
       if (mejor[k] >= 0) continue
       mejor[k] = coste
       if (fin.has(k) && !this.trazo[i] && this.clase[i] === LIBRE) {
@@ -220,8 +223,8 @@ class Lienzo {
         if (!this.pisable(x, y, d)) continue
         const j = y * an + x
         // Pegada a otra línea o a una caja se lee peor.
-        const junto = pasos[(d + 1) % 4], pegada = [1, -1].some(s => { const jx = x + s * junto[0], jy = y + s * junto[1]; return jx >= 0 && jy >= 0 && jx < an && jy < al && (this.trazo[jy * an + jx] || this.clase[jy * an + jx]) })
-        meter({ x, y, d, antes: p }, coste + 1 + (gira ? 5 : 0) + (this.trazo[j] ? 8 : 0) + (pegada ? 3 : 0))
+        const [jx, jy] = pasos[(d + 1) % 4], pegada = ocupada(x + jx, y + jy) || ocupada(x - jx, y - jy)
+        if (mejor[clave(x, y, d)] < 0) meter(x, y, d, coste + 1 + (gira ? 5 : 0) + (this.trazo[j] ? 8 : 0) + (pegada ? 3 : 0), p)
       }
     }
   }
@@ -303,15 +306,34 @@ class Lienzo {
 // DIBUJAR
 // -----------------------------------------------------------------------------
 
-function intentar(cajas: Caja[], uniones: Union[], n: number, forma: Forma, alto: number, nombre: (id: string) => string) {
+// Las cajas en su sitio, aún sin líneas, y lo menos que puede costar leerlo.
+function preparar(cajas: Caja[], uniones: Union[], n: number, forma: Forma, alto: number) {
   // Un pasillo alrededor, para las líneas que rodean.
-  const orilla = uniones.length ? forma.hueco : 0, { cajas: puestas, ancho: w, alto: h } = colocar(cajas, n - 2 * orilla, forma.raiz, forma, uniones)
+  const orilla = uniones.length ? forma.hueco : 0, { cajas: puestas, ancho, alto: h } = colocar(cajas, n - 2 * orilla, forma.raiz, forma, uniones), w = ancho + 2 * orilla, al = h + 2 * orilla
+  const base = puestas.reduce((s, p) => s + p.rotas, 0) * 150 + al * 4 + Math.max(0, al - alto) * 40 + Math.max(0, w - n) * 500, { sitios } = vacio(puestas, w, al, orilla)
+  return { puestas, orilla, w, al, base, minimo: base + uniones.reduce((s, u) => s + lejos(sitios.get(u.de)!, sitios.get(u.a)!), 0) }
+}
+
+function vacio(puestas: Puesta[], w: number, al: number, orilla: number) {
+  const lienzo = new Lienzo(w, al)
+  for (const p of puestas) lienzo.caja(p, orilla, orilla)
+  return lienzo
+}
+
+// Las celdas que hay entre dos sitios: ninguna línea que los una es más corta.
+function lejos(a: Sitio, b: Sitio) {
+  const hueco = (x: number, m: number, y: number, n: number) => Math.max(0, y - x - m, x - y - n)
+  return Math.max(0, hueco(a.x, a.ancho, b.x, b.ancho) + hueco(a.y, a.alto, b.y, b.alto) - 1)
+}
+
+// Traza las líneas. Nada, si ya se ve que cuesta más que «tope».
+function intentar({ puestas, orilla, w, al, base }: ReturnType<typeof preparar>, uniones: Union[], tope: number, nombre: (id: string) => string) {
   let orden = [...uniones], mejor: { lienzo: Lienzo; caminos: Map<Union, Punto[]>; faltan: Union[] } | undefined
   // La que no encuentra paso prueba a ir la primera.
   for (let vuelta = 0; vuelta < 4; vuelta++) {
-    const lienzo = new Lienzo(w + 2 * orilla, h + 2 * orilla), caminos = new Map<Union, Punto[]>(), faltan: Union[] = []
-    for (const p of puestas) lienzo.caja(p, orilla, orilla)
+    const lienzo = vacio(puestas, w, al, orilla), caminos = new Map<Union, Punto[]>(), faltan: Union[] = []
     for (const u of orden) {
+      if (!vuelta && base + lienzo.coste >= tope) return
       const c = lienzo.camino(lienzo.sitios.get(u.de)!, lienzo.sitios.get(u.a)!)
       if (c) { lienzo.trazar(c); caminos.set(u, c) } else faltan.push(u)
     }
@@ -325,33 +347,49 @@ function intentar(cajas: Caja[], uniones: Union[], n: number, forma: Forma, alto
   const palabras = uniones.filter(u => faltan.includes(u) || mudas.includes(u)).map(u => `${nombre(u.de)} ──► ${nombre(u.a)}${u.texto ? ` · ${u.texto}` : ''}`)
   // Lo que cuesta leerlo: primero, que no falte nada; luego, corto y sin rodeos.
   const cruces = lienzo.trazo.reduce((s, t) => s + (t === 15 ? 1 : 0), 0)
-  return { lienzo, palabras, coste: faltan.length * 1000 + puestas.reduce((s, p) => s + p.rotas, 0) * 150 + mudas.length * 400 + lienzo.coste + cruces * 15 + lienzo.al * 4 + Math.max(0, lienzo.al - alto) * 40 + Math.max(0, lienzo.an - n) * 500 }
+  return { lienzo, palabras, coste: base + faltan.length * 1000 + mudas.length * 400 + lienzo.coste + cruces * 15 }
 }
 
-// Con «alto», aprieta las cajas si así se acerca a esas filas; nunca quita nada.
+// Con «alto», aprieta las cajas si así se acerca a esas filas; nunca quita nada. Colocar
+// cuesta y pintar no: los últimos se guardan, y señalar otra caja no recoloca nada.
+const hechos = new Map<string, ReturnType<typeof componer>>()
 export function dibujar(cajas: Caja[], uniones: Union[], columnas: number, { color = false, señalada = '', alto = Infinity } = {}): Dibujo {
+  if (!cajas.length) return { lineas: [], sitios: new Map(), palabras: [] }
+  const clave = JSON.stringify([cajas, uniones, columnas, alto]), hecho = hechos.get(clave) ?? componer(cajas, uniones, columnas, alto), { lienzo, palabras, debajo } = hecho
+  hechos.delete(clave)
+  hechos.set(clave, hecho)
+  if (hechos.size > 12) hechos.delete(hechos.keys().next().value!)
+  return { lineas: [...lienzo.texto({ color, señalada }), ...debajo], sitios: lienzo.sitios, palabras }
+}
+
+function componer(cajas: Caja[], uniones: Union[], columnas: number, alto: number) {
   const todas = new Map<string, Caja>(), madre = new Map<string, string>()
   const apuntar = (c: Caja, de?: string) => { todas.set(c.id, c); if (de) madre.set(c.id, de); c.dentro?.forEach(d => apuntar(d, c.id)) }
   cajas.forEach(c => apuntar(c))
   for (const { de, a } of uniones) for (const id of [de, a]) if (!todas.has(id)) throw new Error(`el esquema une «${id}», que no está`)
-  if (!cajas.length) return { lineas: [], sitios: new Map(), palabras: [] }
   const nombre = (id: string) => { const c = todas.get(id)!; return c.lineas?.[0] && !c.dentro?.length ? c.lineas[0] : c.titulo }
   const envuelve = (a: string, b: string) => { for (let x = madre.get(b); x; x = madre.get(x)) if (x === a) return true; return false }
   // Una caja no se une por fuera con lo que lleva dentro, ni consigo misma.
   const dibujables = uniones.filter(u => u.de !== u.a && !envuelve(u.de, u.a) && !envuelve(u.a, u.de)), aparte = uniones.filter(u => !dibujables.includes(u))
   const modos: Modo[] = ['filas', 'columnas', 'seguido'], hondo = cajas.some(c => c.dentro?.length)
-  let mejor: ReturnType<typeof intentar> | undefined
+  let mejor: ReturnType<typeof intentar>
   // Con aire, entre dos cajas cabe el rótulo más largo.
   const rotulo = Math.min(Math.max(0, ...dibujables.map(u => ancho(u.texto ?? ''))), columnas >> 2)
+  const formas: ReturnType<typeof preparar>[] = []
   for (const [hueco, lado] of dibujables.length ? [[1, 4], [1, Math.max(6, rotulo + 5)], [2, 6], [2, Math.max(6, rotulo + 5)], [3, Math.max(8, rotulo + 6)]] : [[1, 4]]) {
     for (const raiz of modos) for (const resto of hondo ? modos : modos.slice(0, 1)) {
-      const este = intentar(cajas, dibujables, columnas, { raiz, resto, hueco, lado }, alto, nombre)
-      if (!mejor || este.coste < mejor.coste) mejor = este
+      formas.push(preparar(cajas, dibujables, columnas, { raiz, resto, hueco, lado }, alto))
     }
+  }
+  // Trazar es lo que cuesta: primero las que prometen, y las que ya no pueden ganar, ni se
+  // trazan.
+  for (const f of formas.sort((a, b) => a.minimo - b.minimo)) {
+    if (mejor && f.minimo >= mejor.coste) break
+    const este = intentar(f, dibujables, mejor?.coste ?? Infinity, nombre)
+    if (este && (!mejor || este.coste < mejor.coste)) mejor = este
   }
   const { lienzo } = mejor!, palabras = [...mejor!.palabras, ...aparte.map(u => `${nombre(u.de)} ──► ${nombre(u.a)}${u.texto ? ` · ${u.texto}` : ''}`)]
   lienzo.recortar()
-  const lineas = lienzo.texto({ color, señalada })
   const debajo = palabras.flatMap(p => partir(p, columnas - 1).map((l, i) => ' ' + (i ? '  ' + l : l)))
-  return { lineas: [...lineas, ...palabras.length ? ['', ...debajo] : []], sitios: lienzo.sitios, palabras }
+  return { lienzo, palabras, debajo: palabras.length ? ['', ...debajo] : [] }
 }

@@ -360,9 +360,10 @@ export class VistaConstruir implements Vista {
   }
 
   // La parte del esquema que cabe, con lo señalado a la vista.
-  private conLoSeñalado(n: number, alto: number, id?: string) {
-    if (!Number.isFinite(alto)) return this.esquema(n, alto, id).lineas
-    const { lineas, foco } = this.esquema(n, alto, id)
+  // «total» es lo que cabría sin nada debajo: si no, un aviso lo recolocaría todo.
+  private conLoSeñalado(n: number, alto: number, total: number, id?: string) {
+    const { lineas, foco } = this.esquema(n, total, id)
+    if (!Number.isFinite(alto)) return lineas
     if (lineas.length <= alto) return lineas
     const desde = Math.max(0, Math.min(Math.round(foco - alto / 2), lineas.length - alto)), visibles = lineas.slice(desde, desde + alto)
     if (desde) visibles[0] = gris('↑ e lo enseña entero')
@@ -413,7 +414,7 @@ export class VistaConstruir implements Vista {
     const opciones = eligiendo ? this.lista() : [], { lineas, foco } = eligiendo ? this.pintarLista(opciones) : modo === 'cosa' || modo === 'escribir' ? { lineas: this.pintarCampos(), foco: this.campo } : { lineas: this.pintarArbol(), foco: this.cursor }
     if (!m.cosas.length && !eligiendo) lineas.push('    ' + gris('nada todavía'), '', ...partir('añade lo primero con «a»: una vpc, un bucket… y ve conectando lo demás. aquí no se crea nada en la nube.', 34).map(l => '    ' + gris(l)))
     const debajo = this.debajo(columnas), espacio = alto ? alto - 8 - debajo.length : Infinity, señalada = modo === 'elegir' ? opciones[this.opcion]?.cosa ?? actual : actual, añade = modo === 'añadir' ? opciones[this.opcion] : undefined
-    const cuerpo = conFicha(lineas, foco, columnas, espacio, n => añade?.pieza ? this.fichaDe(añade.pieza, n) : añade?.servicio ? [...encabezar(añade.servicio, '', n), ...partir((serviciosNube.find(s => s.titulo === añade.servicio)?.que_es ?? '').toLowerCase(), n)] : m.cosas.length ? columnas < 70 ? [] : this.conLoSeñalado(n, espacio, señalada) : [], aviso ? 2 : 0)
+    const cuerpo = conFicha(lineas, foco, columnas, espacio, n => añade?.pieza ? this.fichaDe(añade.pieza, n) : añade?.servicio ? [...encabezar(añade.servicio, '', n), ...partir((serviciosNube.find(s => s.titulo === añade.servicio)?.que_es ?? '').toLowerCase(), n)] : m.cosas.length ? columnas < 70 ? [] : this.conLoSeñalado(n, espacio, alto ? alto - 8 : Infinity, señalada) : [], aviso ? 2 : 0)
     const detalle = modo === 'añadir' ? ' · añadir' : actual && modo !== 'lista' && modo !== 'salir' ? ` · ${m.llamar(actual)}${modo === 'elegir' ? ` · ${this.pedido!.titulo}` : modo === 'opciones' ? ` · ${this.valor!.titulo}` : ''}` : this.cambiado ? ' · sin guardar' : ''
     const titulo = `018  CONSTRUIR · ${m.receta}${detalle}`
     return cabecera('recetas', alto ? cortar(titulo, columnas - 5) : titulo, { columnas, alto, dentro: true }) + (cuerpo.length ? cuerpo : ventana(lineas, foco, espacio)).map(l => alto ? cortar(l, columnas) : l).join('\n')
