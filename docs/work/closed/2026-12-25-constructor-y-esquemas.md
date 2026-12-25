@@ -1,9 +1,9 @@
 # nubeiro · construir recetas y esquemas que se dibujan solos
 
-Estado: activo · Rama: feat/esquemas-automaticos · Tests: `scripts/check.sh`, `scripts/paridad.sh` y `tests/aws-falso`
+Estado: cerrado · Rama: feat/esquemas-automaticos (sin integrar) · Tests: `scripts/check.sh`, `scripts/paridad.sh` y `tests/aws-falso`
 Autorización: construir las dos partes, seguidas («Sí, las dos partes seguidas», 2026-12-25). Integrar, etiquetar y publicar, solo cuando Samu lo pida. El lab lo monta Samu cuando toque T10.
 Objetivo: montar una receta en pantalla, pieza a pieza y conectando lo que se crea, viendo crecer su esquema; y que todas las recetas enseñen un esquema sacado de sus pasos.
-Siguiente: T10, con un Learner Lab que monte Samu: construir en pantalla una red pública y privada con máquinas y un balanceador, lanzarla, comprobarla y limpiarla.
+Siguiente: nada de este trabajo. Subir la rama, integrar y publicar, cuando Samu lo pida.
 
 ## Pedidos
 
@@ -26,7 +26,7 @@ Sondas de lo que ya funciona: las recetas de serie lanzan las mismas órdenes qu
 - **Dibujante propio, sin dependencias.** Lo que no quepa como línea se dice debajo con palabras; nunca se pierde.
 - Fuera: navegador, ratón, y dibujar lo que hay en la cuenta.
 
-Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-esquemas.md). Prototipo: rama local `prototipo/constructor-y-esquemas`.
+Investigación: [constructor y esquemas](../../research/2026-12-25-constructor-y-esquemas.md). Prototipo: rama local `prototipo/constructor-y-esquemas`.
 
 ## Tareas
 
@@ -44,10 +44,14 @@ Investigación: [constructor y esquemas](../research/2026-12-25-constructor-y-es
 - [x] T7 · Lo que falta — `tests/montaje.test.ts` y `tests/construir.test.ts`: de una máquina en una subred sin salida a una red completa solo con `o`; nada que avisar en lo que ya viene hecho; 26 avisos del catálogo que apuntan a piezas que existen
 - [x] T8 · Lo de la cuenta — `tests/construir.test.ts`: una subred en una vpc que ya existía, lanzada sin escribir ids y limpiada sin tocar la vpc; con `c`, en los valores de una acción; huecos libres entre las subredes que ya hay
 - [x] T9 · Cierre del constructor — `check.sh` e `installer-e2e.sh`; el ejecutable compilado, de «receta nueva» a hecha en tmux; tres recetas construidas en el emulador; guía, README, glosario y ADR 0011. La skill no cambia: no hay órdenes nuevas
-- [ ] T10 · Prueba real — una práctica construida en pantalla, lanzada y limpiada en un Learner Lab. Pedidos: P1, P2. Blocked by: T9. — espera: que Samu monte el lab
+- [x] T10 · Prueba real — Learner Lab, 2026-12-25: una red pública y privada con nat y dos máquinas, construida y lanzada solo con teclas (18 de 18, la web responde y llega a la privada); un balanceador con auto scaling (19 de 19, responde); y una máquina en la vpc de la cuenta. Todo limpiado, inventario idéntico
 
 ## Registro
 
 - Petición (2026-12-25): «tengo dos feats que me parecerian una subida de nivel a la app y necesito que investigues como hacerlas bien, y que queden perfectamente integradas : - Modo construir o creacion de recetas : Poder ir seleccionando manualmente paso a paso lo que quiero ir construyendo entre las opciones de amazon, seleccionando sus propiedades / caracteristicas y ir formando una receta digamos. Asi podre hacer cosas mas especificas manualmente todo junto en vez de crear primero una VPC, luego, grupo de seguridad, luego la ec2, luego conexionnes ... Asi puedo ir conectando las cosas que vaya creando. - Esquemas : Algo que pinte los esquemas en la terminal de forma consistente y buena. Esto junto con lo anterior podria estar genial, porque segun vaya metiendo cosas y conectandolas, podria irme haciendo el esquema e ir viendo que conecta con que, que esta dentro de que ... Si es muy complciado dentro de la terminal, siempre podria abrir una pestaña de navegador e ir pintando ahi en vivo, pero me gustaria que estuviera mas integrado.»
-- 2026-12-25 · Para las notas de la versión: una receta o pieza de serie copiada con `editar` lleva las claves `dibuja`, que la 0.1.1-alpha.1 no conoce; tras `nubeiro volver`, esa copia sale como rota hasta actualizar otra vez.
-- 2026-12-25 · En el emulador, tres recetas construidas (bucket con avisos; red pública y privada con nat y dos máquinas; balanceador con auto scaling) corren, se comprueban y se limpian: 5, 18 y 15 pasos. La tercera destapó que el balanceador se creaba antes que la salida a internet de sus subredes; corregido en `26392b1`. No prueba que AWS lo acepte: eso es T10.
+- Resultado: todas las recetas dibujan su esquema desde sus pasos, y una receta se construye en pantalla conectando piezas. Lo que manda, en el ADR 0011; la vista, en `docs/design/terminal.md` (017 y 018).
+- Comprobación final: `scripts/check.sh` (80 pruebas, 655 órdenes contra AWS CLI), `installer-e2e.sh`, paridad entera (1246, `ee800a2`; después no cambia nada de lo que compara) y las pasadas de T10.
+- Lo que solo se vio fuera de las pruebas: en el emulador, el balanceador se creaba antes que la salida de sus subredes (`26392b1`); en el lab, no se limpiaba a la primera porque AWS lo da por borrado antes de quitar sus tarjetas de red (`c0ce41b`), y se afirmaba que una vpc de la cuenta no sale a internet.
+- Para las notas de la versión: una receta o pieza de serie copiada con `editar` lleva claves que la 0.1.1-alpha.1 no conoce; tras `nubeiro volver`, esa copia sale como rota hasta actualizar otra vez.
+- Queda fuera, visto y sin tocar: nubeiro reutiliza por nombre, así que dos recetas construidas con los nombres de serie no pueden estar montadas a la vez en vpc distintas: la segunda coge el internet gateway de la primera y falla sin dañarlo.
+- Commits: T1 `05ef3bf` y `e51e6fe` · T2 `8afe32a` · T3 `af63082` · T4 `62b9f23` · T5 `e214784` y `26392b1` · T6 `a457a2b` · T7 `c6e30a1` · T8 `99ac460` · T9 `ee800a2` · T10 `c0ce41b` y el siguiente.
