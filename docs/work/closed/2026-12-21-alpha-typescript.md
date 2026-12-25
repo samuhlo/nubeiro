@@ -1,9 +1,9 @@
 # nubeiro · primera alpha en TypeScript
 
-Estado: activo · Rama: feat/alpha-typescript · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
+Estado: cerrado · Rama: feat/alpha-typescript (integrada en `main` con la PR #15) · Tests: comparación de ejecutables, terminal, Bun, controles de Go e instalación de extremo a extremo
 Autorización: implementar la migración, probarla en el emulador, en la cuenta del instituto y en un Learner Lab, e integrar, etiquetar y publicar la 0.1.1-alpha.1 («Venga, haz lo necesario para publicar todo», 2026-12-24).
 Objetivo: sustituir el ejecutable Go por uno en TypeScript compilado con Bun que se instale, se maneje y permita seguir trabajando igual que la alpha actual, incluida la vuelta atrás.
-Siguiente: T38. Con la matriz de este commit en verde, macOS incluido, integrar la PR #15, etiquetar `v0.1.1-alpha.1` y comprobar lo publicado.
+Siguiente: nada de este trabajo. Publicado en la 0.1.1-alpha.1.
 
 ## Pedidos
 
@@ -22,16 +22,16 @@ Siguiente: T38. Con la matriz de este commit en verde, macOS incluido, integrar 
 - Entrega elegida: `0.1.1-alpha.1` en preview. Alinear ahora VERSION y el instalador; comprobar de nuevo en T34. Si hay otra entrega Go antes, actualizar la referencia e incorporar las diferencias. Conservar intactos los tags y adjuntos anteriores.
 - Desarrollar en paralelo al Go de referencia, no dos programas instalados permanentemente. Mantener Go operativo hasta demostrar paridad. Cerrar cada tarea con pruebas, documentación afectada y un commit. Empezar cada comportamiento por una prueba que pase en Go y revele su ausencia o diferencia en TypeScript. Mantener un informe acumulativo de casos pendientes, no una segunda lista de tareas.
 - TypeScript estricto y Bun fijado con dependencias bloqueadas. Separar el motor de las dos interfaces. Mantener el proveedor como datos y cada operación de nube como proceso `aws`, sin SDK. Conservar los formatos de configuración y estado, sin conversión irreversible ni escritura simultánea de los dos motores. No rediseñar pantallas, añadir funciones ni corregir comportamientos históricos a escondidas.
-- Probar AOT y OpenTUI antes de extender la pantalla. Compilar en cada destino; medir tamaño, arranque y memoria en el ejecutable real. Usar recorte solo si pasa los mismos controles. Si falla AOT, comparar con JIT para diagnosticar; no cambiar el objetivo de entrega ni quitar una plataforma sin acordarlo. La [investigación](../research/2026-12-21-bun-compile.md) no demuestra todavía la compatibilidad de la pantalla.
+- Probar AOT y OpenTUI antes de extender la pantalla. Compilar en cada destino; medir tamaño, arranque y memoria en el ejecutable real. Usar recorte solo si pasa los mismos controles. Si falla AOT, comparar con JIT para diagnosticar; no cambiar el objetivo de entrega ni quitar una plataforma sin acordarlo. La [investigación](../../research/2026-12-21-bun-compile.md) no demuestra todavía la compatibilidad de la pantalla.
 - Mantener las comprobaciones existentes mientras haya Go. Antes de retirarlo, trasladar sus garantías a los controles de TypeScript y conservar la referencia reproducible desde el tag. Revisar especialmente perfiles, datos, concurrencia, confirmaciones, contratos de agentes y distribución. Una diferencia de seguridad bloquea el avance aunque la referencia también falle.
-- La [distribución](../distribucion.md) conserva canales, nombres de adjuntos, sumas, procedencia y publicación de los mismos bytes comprobados en la matriz del tag. El instalador puede elegir preview si no hay estable: la alpha no es un entorno aislado. La candidata interna no se publica hasta superar todas las puertas y contar con la petición expresa de Samu.
+- La [distribución](../../distribucion.md) conserva canales, nombres de adjuntos, sumas, procedencia y publicación de los mismos bytes comprobados en la matriz del tag. El instalador puede elegir preview si no hay estable: la alpha no es un entorno aislado. La candidata interna no se publica hasta superar todas las puertas y contar con la petición expresa de Samu.
 
 ## Tareas
 
 ### A · Demostrar viabilidad antes de trasladar el motor
 
 - [x] T00 · Fijar 0.1.1-alpha.1 en versión e instalador — build-release e installer-e2e con el binario Go: 11 pasos en Linux amd64.
-- [x] T01 · Fijar la referencia — scripts/check.sh pasó en fa9e99e; [inventario](../../tests/paridad/README.md) contrastado con 45 entradas del despachador, 17 vistas y 658 declaraciones de pruebas.
+- [x] T01 · Fijar la referencia — scripts/check.sh pasó en fa9e99e; [inventario](../../../tests/paridad/README.md) contrastado con 45 entradas del despachador, 17 vistas y 658 declaraciones de pruebas.
 - [x] T02 · Comparar ejecutables — `bun check` y 4 pruebas con diferencias deliberadas
 - [x] T03 · Primera consulta en TypeScript — bun check y bun run paridad: 14 pruebas con AOT Linux, versión, ayuda y alias, errores y las 13 recetas de serie en JSON idénticas a Go.
 - [x] T04 · Primera pantalla — 24 pruebas con Bun y AOT: vista única idéntica en hogar sin aws, recorrido de lista y ficha en tmux 110×32 → 56×25 → 110×32, terminal restaurada con q y Ctrl+C en Go y TypeScript.
@@ -113,60 +113,15 @@ Siguiente: T38. Con la matriz de este commit en verde, macOS incluido, integrar 
 - [x] T39 · Hallazgos del revisor — ctrl+c con la terminal cedida ya no cierra nubeiro (prueba roja y verde contra Go; 109 de pantallas y entrega, y `check.sh`); la biblioteca de Bun en TMPDIR no se da: descarta la de otro usuario y sus enlaces, visto en un contenedor
 - [x] T36 · Validación real — 27 de 29 pasadas creadas, comprobadas sin ningún «mal» y limpiadas (24 en el Learner Lab, 3 en la cuenta del instituto); inventario idéntico antes y después en las dos regiones del lab. Sin probar: `bucket-compartido`, `web-estatica` y las piezas de IAM
 - [x] T37 · Dictamen de salida — se puede publicar en preview con la matriz del commit final en verde; riesgos y huecos, en el registro
-- [ ] T38 · Publicar preview — solo por petición expresa, integrar el commit revisado, etiquetar, verificar matriz, adjuntos, procedencia, prerelease, Pages e instalación desde la release; si falla, volver y preparar otra versión sin sobrescribir. Pedidos: P1, P2. Blocked by: T37.
+- [x] T38 · Publicar preview — matriz del tag en verde (ejecución 51681020467), sumas y procedencia de los dos ejecutables, Pages con el `install.sh` de la release, instalación en un hogar vacío y alpha.9 → 0.1.1-alpha.1 → alpha.9 → 0.1.1-alpha.1 en el equipo de Samu
 
 ## Registro
 
-2026-12-24 · T38: las matrices de `afa4a30` y `28de176` dieron 3 y 4 fallos de 1246 en máquinas más lentas. Eran de las pruebas, que iban por reloj, y de teclas que Go pierde: reproducidos ahogando los núcleos y corregidos en `tests/paridad`. Las dos últimas carreras: pulsar mientras las dos pantallas cargan, y escribir antes de que el programa tenga la terminal. La batería se reparte en tres trabajos. Después, la de `4fe12ed` dio con dos roturas de YAML que TypeScript diagnosticaba distinto: la prueba dependía del orden del disco y en cada máquina miraba casos nuevos. Romper 324.000 archivos sacó seis diferencias, todas en catálogos propios mal escritos, salvo que Go admite `{:valor}`; corregidas en `yaml.ts`, `marcas.ts`, `jmespath.ts`, `validar.ts`, `comprobar-catalogo.ts` y `decodificar.ts`. Es lo único que cambia desde lo probado en AWS (`32a6523`).
-
-2026-12-24 · T37, dictamen: sin diferencias de paridad por resolver (1246 pruebas), sin limpieza pendiente y con los datos de la alpha.9 utilizables en los dos sentidos. Se aceptan, y están en las notas: el ejecutable de unos 110 MB; en macOS, no haber actualizado desde la alpha.9 real; y sin probar en AWS `bucket-compartido`, `web-estatica` e IAM. `yaml` 2.8.2 tiene un aviso moderado (GHSA-48c2-rrv3-qjmp, desbordar la pila con YAML muy anidado): no alcanza, porque antes lee `src/yaml.ts`, que corta a 10.000 niveles; subirla en la siguiente. La protección de `main` pedía un trabajo con su nombre antiguo: cambiado con permiso de Samu.
-
-2026-12-24 · «Aplica lo que tu veas necesario. Cuenta, puedes usar la del instituto, para hacer las pruebas, intentando no gastar nada o casi nada y siempre todo lo hecho en las pruebas. Luego, si necesitas un lab, lo monto y lo pruebas tambien». Se entiende que hay que borrar siempre todo lo creado. La cuenta del instituto la comparten otros alumnos y el rol solo llega a eu-south-2: allí ni máquinas, ni balanceadores, ni usuarios o roles de IAM, y solo se borra lo creado en las pruebas.
-
-2026-12-24 · T36: con recursos de verdad, `limpiar` sin confirmar no borra, `EN_MARCHA` para al segundo nubeiro, `OTRA_CUENTA` impide limpiar en la del instituto lo creado en el lab, y la alpha.9 limpia una VPC creada por TypeScript. `fargate ud3-pi` falló la primera vez porque AWS estaba creando en ese segundo la clave de EFS de la cuenta; repetida, 19 bien. Lo que las recetas dejan a mano no se ha hecho.
-
-2026-12-24 · T31: la primera matriz destapó un fallo de nubeiro al pegar credenciales y dos de las pruebas (`8aef69a`). `check.sh`, construir e instalar pasan también en el Mac mini, con permiso de Samu y sin emulador. En macOS quedan sin mirar el catálogo contra AWS CLI, la instalación de AWS CLI y la paridad.
-
-2026-12-24 · T31: `candidate.yml` pedía `oven-sh/setup-bun@v3`, que no existe; la última es v2. Los demás tags de acciones se han comprobado contra GitHub.
-
-2026-12-24 · T08: conducir la vista 001 destapó cuatro diferencias que las pruebas de vista única no veían (cuenta real sin amarillo en la cabecera, pie cortado en terminales estrechas, sitio del aviso y marca de «caduca»). Se reescribe como las demás vistas.
-
-2026-12-24 · Para T34 y T37: el actualizador de la alpha.9 corta toda descarga a los 5 minutos y el adjunto pasa de unos 10 MB a 111 MB. Con menos de 3 Mbit/s, `nubeiro actualizar` falla con `SIN_RED` sin tocar nada; la salida es `install.sh`, que espera 10. No se puede arreglar en lo ya publicado: va en las notas.
-
-2026-12-23 · «Continua hasta acabar la migracion. Ve haciendo los commits de lo que vayas haciendo, pero continua hasta el final.»
-
-2026-12-23 · T25: diferencias para T32: crear una receta con el nombre de otra que no se lee se rechaza (Go pisa lo escrito), y editar una pieza la copia a `piezas/` (Go la copia mal, como receta, y no la abre).
-
-2026-12-23 · T19–T21: diferencias para T32: un id con espacios es un solo argumento (Go lo parte y borraría dos recursos), `ver <tipo> ""` se rechaza, y una acción lanzada desde el explorador cae en la región que se mira (Go, en la del contexto).
-
-2026-12-23 · T18: ensayado que Go, tras un borrado a medias, sigue y da por hecho lo borrado; TypeScript responde `A_MEDIO_LIMPIAR`. Diferencia de seguridad para T32 y T37.
-
-2026-12-23 · T17: Samu decide que `seguir` y `limpiar` rechacen una cuenta distinta de la de la ejecución y que un bloqueo impida dos nubeiro sobre la misma. Go no hace ninguna de las dos: diferencias de seguridad para T32 y T37.
-
-2026-12-23 · T16: diferencias para T32: `seguir --en-seco` se rechaza (Go crea) y una lista de piezas con `guarda` se puede seguir (Go se cae).
-
-2026-12-23 · T15b: `d` deshacer avisa de que falta (T17). El inicio ya cuenta las ejecuciones, adelantado de T18. Dos fallos propios corregidos al revisar: crear tras cerrar la pantalla y contar como fallo del paso no poder apuntarlo.
-
-2026-12-23 · T15a: `receta <nombre>` ya crea. Con un encargo abierto o una receta que calcula, se niega antes de crear (T22, T14). Diferencia de seguridad para T32 y T37: en el emulador se rechaza una orden con otro `--endpoint-url` o que cambie el perfil; Go la lanza.
-
-2026-12-23 · T13c: la pantalla pasa a una pila de vistas (`src/terminal.ts`), con la línea de contexto común (`src/linea.ts`), que antes decía siempre «sin conectar». La sonda destapó tres fallos de Go que no se copian: ver tests/paridad/README.md.
-
-2026-12-23 · T09l: la guardia dejaba pasar `aws configure set endpoint_url` sobre el perfil del emulador; se veta en `no_lanza`. Siguen rechazados en una definición propia el equipo, la imagen, el contenedor, el túnel, el perfil y los nombres. El ADR 0008 prevé cambiar el nombre del equipo en una copia propia y Go lo admite; Samu acepta mantener el rechazo (2026-12-23, «Lo que recomiendes»).
-
-2026-12-23 · T10e: TypeScript ignoraba las claves desconocidas de perfil y preferencias, rechazaba archivos vacíos y editaba con una aproximación de `editar.go` sin comprobar que solo cambiara lo pedido. Se porta. Diferencia de seguridad para T32 y T37: un contexto con el perfil vacío o que empieza por guion se rechaza; Go lo usa.
-
-2026-12-23 · T09k: con las librerías `yaml` y `@jmespath-community/jmespath`, 184 de 453 archivos rotos daban otra línea u otra razón, y se aceptaban expresiones que Go rechaza (`a.mi-clave` como resta). Se portan los analizadores que usa Go. `yaml` queda solo para escribir y editar sin perder comentarios. Diferencia aceptada para T32: Go puede cortar una letra con tilde al citar un texto largo.
-
-2026-12-23 · T09j: diferencia de seguridad para T32 y T37. En Go, un contexto de emulador sigue al proveedor propio; con otro programa, otro nombre u otra forma de `--profile`, la guardia deja de reconocerlo (leído en `internal/contexto/emulador.go`, sin ensayar). TypeScript usa siempre lo de serie en esos contextos y evita el proxy del entorno.
-
-2026-12-23 · T09i: al contrastar respuestas raras aparecieron huecos en T11, ya cerrada: `conectar` y `contexto` no daban el motivo en castellano, las órdenes no llevaban el entorno del proveedor y una respuesta sin JSON impedía conectar. Corregidos. Las tareas cerradas no garantizan los casos de error: repetir ese contraste en T32.
-
-2026-12-22 · T12d: en hogares temporales sin contexto guardado, Go alpha.9 siembra y consulta STS sin verificar el destino recién escrito. TypeScript exige la comprobación adicional y revisa también los perfiles ya conocidos antes de reponerlos. Conservar estas diferencias de seguridad para el dictamen de T32 y T37.
-
-2026-12-22 · T11a: reproducido en hogares desechables que Go alpha.9 borra la sección de un perfil fijo si `aws configure list-profiles` falla. TypeScript debe rechazarlo; también comprueba que no quede la sección si el listado está vacío. Diferencia de seguridad explícita para T32 y T37: no igualar el borrado ni cambiar el tag. Queda pendiente el dictamen de paridad.
-
-2026-12-21 · «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
-
-2026-12-21 · T06: AOT normal en los dos destinos, sin recorte: ahorra 2 MB y no acelera. Linux 106,60 MB y 4,46 ms; macOS 87,52 MB y 7,62 ms.
-
-2026-12-21 · «Cambia la version, a 0.1.1 porque es un salgo gordo, y empieza a trabajar.» Elección: «0.1.1-alpha.1». Sustituye la propuesta 0.1.0-alpha.10; no cambia el canal ni la referencia.
+- Petición (2026-12-21): «Tengo ahora mismo tiempo y suscripciones de IA para hacer las migraciones. Por lo que me gustaria empezar. Monta un plan para lanzar la nueva version alpha en typescript y que funcione todo igual que en la version actual.»
+- 2026-12-21: «Cambia la version, a 0.1.1 porque es un salgo gordo, y empieza a trabajar.» Elección: `0.1.1-alpha.1`.
+- 2026-12-23: Samu decide que `seguir` y `limpiar` rechacen otra cuenta y que un bloqueo impida dos nubeiro sobre la misma ejecución, y acepta que una copia propia no pueda cambiar el equipo del emulador (ADR 0008).
+- 2026-12-24: «Venga, haz lo necesario para publicar todo».
+- Resultado: nubeiro es un ejecutable TypeScript por plataforma, publicado en preview el 2026-12-25 desde `0817fba`, con seis adjuntos. Las diferencias con Go, casi todas de seguridad, están en `tests/paridad/README.md`; lo que cambia para quien actualiza, en `docs/releases/0.1.1-alpha.1.md`.
+- Comprobación final (2026-12-25), con lo publicado: `gh attestation verify` da el tag y `0817fba` en los dos ejecutables. En el equipo de Samu, historial, encargos, opciones, contexto, recetas y piezas salen iguales en las dos versiones, y configuración, estado y `~/.aws` quedan byte a byte como estaban.
+- Queda pendiente: probar en AWS `bucket-compartido`, `web-estatica` y las piezas de IAM; actualizar un macOS desde la alpha.9 real; y subir `yaml` a 2.9.1 (PR #16, falla porque falta su licencia en `LICENCIAS.txt`): el aviso GHSA-48c2-rrv3-qjmp no alcanza a nubeiro, porque antes lee `src/yaml.ts`, que corta a 10.000 niveles.
+- Commits: T00 `cf46d25` · T01 `6dea0ff` · T02 `8ff5267` · T03 `41714ca` · T04 `2bbdf84` · T05 `160369a` · T06 `44217c9` · T07 `536ee98` · T08a `6d72184` · T08 `326dc50` · T09a `296b177` · T09b `99435b5` · T09c `cf9bd14` · T09d `55f9ca5` · T09e `dc3c24c` · T09f `1b8babc` · T09g `fe360ae` · T09h `8c48af3` · T09i `e3b4fce` · T09j `9cce3ca` · T09k `4448e71` · T09l `3eb5b46` · T09m y T09 `701c260` · T10a `5f09842` · T10b `87368ce` · T10c `46a9d87` · T10d `8acd773` · T10 `d16b30a` · T10e `2ff066e` · T11a `0b0351d` · T11b `0ae6530` · T11c `bff2a7f` · T11 `c358818` · T12a `98d09a9` · T12b `5b070c1` · T12c `28396b3` · T12d `93dd6ea` · T12e `44753ca` · T12 `0b3ab49` · T13a y T13b `cc4734f` · T13c y T13 `2e3b0e9` · T14 `e8098d4` · T15a `efb9f94` · T15b y T15 `679886e` · T16 `6de1b6a` · T17 `28fddb4` · T18 `56b98ee` · T19, T20 y T21 `6a2f555` · T22 `72156a5` · T23 `c88f6bf` · T24 y T25 `79cc6b9` · T26 a T30 y T32 `326dc50` · T33 `8344df0` · T31 y T34 `0decf50`, `8aef69a` y `e738f7d` · T35 `b0fd035` · T39 `32a6523` · T36 `3593c14` y `8b86327` · T37 `afa4a30` · T38 `28de176`, `26c2744`, `4fe12ed`, `4607b71` y el tag en `0817fba`.

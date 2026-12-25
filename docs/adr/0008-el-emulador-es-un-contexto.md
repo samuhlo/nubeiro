@@ -32,4 +32,4 @@ El perfil no cambia según dónde corra: siempre apunta a `127.0.0.1`, y por eso
 - El certificado solo vale para `localhost` y `127.0.0.1`, y el emulador solo escucha en el `127.0.0.1` de su equipo, como pide AWS: desde otro equipo se llega por un túnel, nunca abriendo el puerto. El túnel es un proceso de `ssh` que queda abierto hasta `parar`; si el emulador se para solo, el túnel sigue ahí hasta entonces y nubeiro lo da por parado.
 - Pasar en el emulador no prueba el lab: no niega nada por permisos, no separa regiones, y las comprobaciones que piden una web o una sesión quedan a mano. La regla de `AGENTS.md` sigue: una receta está hecha cuando corrió y se limpió en una cuenta real.
 - nubeiro usa dos programas más fuera: `ssh` aquí y `docker` en el equipo del emulador. En ese equipo no se instala nada de nubeiro.
-- Si el nombre del equipo cambia, se cambia en el catálogo (o en una copia propia de `emulador.yaml`).
+- Si el nombre del equipo cambia, se cambia en el catálogo de serie. Una copia propia de `emulador.yaml` con otro equipo se rechaza (Samu, 2026-12-23): así ninguna definición propia lo arranca en otro sitio.
