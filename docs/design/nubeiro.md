@@ -36,6 +36,7 @@ Nace de las prácticas del máster (todo lo hecho en MP5160–MP5164 tiene que e
 | 13 | Dentro de las máquinas: entrar, copiar y piezas cortas; nada más | Samu, 2026-12-06 | «Lo que queda fuera» |
 | 14 | Un apartado de opciones: identidades, nombres, etiquetas y valores por defecto, sin abrir archivos | Samu, 2026-12-06 | `docs/work/closed/2026-12-06-opciones-e-ia.md` |
 | 15 | La IA se elige desde opciones: entrar con la suscripción de Claude y de OpenAI, modelo y esfuerzo | Samu, 2026-12-06 | ADR 0007 |
+| 16 | Las recetas se pueden construir en pantalla, pieza a pieza, y el esquema sale de los pasos | Samu, 2026-12-25 | ADR 0011 |
 
 Decisiones de diseño menores, propuestas aquí y abiertas a cambio:
 
