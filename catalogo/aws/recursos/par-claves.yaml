@@ -6,6 +6,7 @@ que_es: >
   es con la que entras.
 plural: pares de claves
 grupo: cómputo
+dibujo: { nombre: clave, puesto: sí }
 orden: 5
 servicio: EC2
 lista:

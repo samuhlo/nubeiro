@@ -11,16 +11,6 @@ describe: >
   AWS Batch con Fargate: un entorno de cómputo, una cola y una definición
   de trabajo, y un trabajo enviado y esperado hasta que acaba. Lo demás se
   elige: programarlo, un trabajo que falla con reintentos y leer los logs.
-esquema: |2
-   definición de trabajo
-            │
-         trabajo ──► cola ──► entorno de
-                              cómputo
-                              (fargate)
-                                 │
-                          logs del trabajo
-   a elegir: programarlo, y uno que falla
-   con reintentos
 
 valores:
   zona:              { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
@@ -81,6 +71,7 @@ variantes:
 pasos:
   - id: vpc
     titulo: vpc por defecto
+    dibuja: { es: vpc, nombre: por defecto }
     explica: >
       Las cuentas traen una VPC por defecto en cada región; se busca su id
       para crear lo demás dentro. No se crea ni se borra.
@@ -89,12 +80,14 @@ pasos:
     deshace: "no"
   - id: subred
     titulo: subred por defecto de la zona
+    dibuja: { es: subred, nombre: por defecto }
     explica: Fargate baja la imagen de internet; la subred por defecto tiene salida.
     orden: aws ec2 describe-subnets --filters Name=vpc-id,Values={vpc_id} Name=availability-zone,Values={zona} Name=default-for-az,Values=true
     guarda: { subred_id: "Subnets[0].SubnetId" }
     deshace: "no"
   - id: grupo
     titulo: grupo por defecto de la vpc
+    dibuja: { es: grupo-seguridad, nombre: por defecto }
     explica: >
       Cada VPC trae un grupo de seguridad «default». Batch lo pone a sus
       contenedores: deja salir todo, que es lo que necesitan para bajar la

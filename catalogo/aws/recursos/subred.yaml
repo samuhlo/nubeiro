@@ -6,6 +6,10 @@ que_es: >
   privada según su tabla de rutas.
 plural: subredes
 grupo: redes
+dibujo: { dentro_de: [vpc] }
+conviene:
+  - { pieza: [tabla-asociar], en_nuevo: sí, si_dentro: [maquina, nat-gateway, tarea, entorno-batch], dice: "usa la tabla principal de su vpc, que no sale a internet: lo de dentro no podrá instalar nada" }
+  - { pieza: [subred-ip-publica], si_abierto: sí, dice: "lo de dentro no tiene ip pública: desde fuera no se llega" }
 orden: 2
 servicio: EC2
 lista:

@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: vpc
     titulo: vpc
+    dibuja: { nota: "{vpc_cidr}" }
     explica: >
       Una VPC es tu red privada dentro de AWS. El bloque CIDR dice cuántas
       direcciones tiene; de él salen después las subredes.

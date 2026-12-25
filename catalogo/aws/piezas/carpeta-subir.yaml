@@ -20,6 +20,7 @@ valores:
 pasos:
   - id: subir
     titulo: subir la carpeta
+    dibuja: { nota: "ficheros en /{prefijo}" }
     explica: >
       «s3 sync» compara la carpeta con el bucket y sube solo lo que falta o
       ha cambiado; cada subcarpeta pasa a ser parte de la clave. Se puede

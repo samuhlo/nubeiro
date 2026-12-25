@@ -61,6 +61,25 @@ test('una práctica se monta, se sigue sin repetir nada y se limpia del todo', (
   expect(JSON.parse(nubeiro('ejecuciones', '--json').salida.split('\n')[0]).estado).toBe('limpiada')
 }, 30_000)
 
+test('una errata en cómo se dibuja se dice, y los esquemas siguen saliendo', () => {
+  const aws = join(casa, '.config/nubeiro/aws'), serie = (f: string) => readFileSync(join(raiz, 'catalogo/aws', f), 'utf8')
+  mkdirSync(join(aws, 'recursos'), { recursive: true })
+  writeFileSync(join(aws, 'proveedor.yaml'), serie('proveedor.yaml').replace("si: '^tcp '", "si: '^tcp ('"))
+  writeFileSync(join(aws, 'recursos/subred.yaml'), serie('recursos/subred.yaml').replace('dentro_de: [vpc]', 'dentro_de: [vpc, nadie]'))
+  const { codigo, salida } = nubeiro('receta', 'comprobar')
+  expect(codigo).toBe(1)
+  expect(salida).toContain('«dibujo.cambia»: «^tcp (» no es una expresión regular')
+  expect(salida).toContain('el tipo de recurso «subred» va dentro de «nadie», que no es un tipo de recurso')
+  expect(nubeiro('receta', 'leer', 'servidor-web').salida).toContain('┌ subred · por defecto')
+}, 20_000)
+
+test('el informe lleva el esquema con los valores de esa ejecución', () => {
+  expect(nubeiro('receta', 'servidor-web', '--si', '--informe', '--hasta', 'grupo', '--valor', 'maquina_nombre=la-mia').codigo).toBe(0)
+  const informe = readFileSync(join(casa, '.local/state/nubeiro/ejecuciones/0001/informe.md'), 'utf8')
+  expect(informe).toMatch(/```\n[^`]*│ la-mia[^`]*```/)
+  expect(informe).not.toContain('\x1b')
+}, 20_000)
+
 test('la skill y la ayuda van dentro, y una orden que no existe sale con 2', () => {
   expect(nubeiro('skill').salida).toStartWith('---\nname: nubeiro\n')
   expect(nubeiro('ayuda').salida).toContain('nubeiro receta')

@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: enviar
     titulo: orden por ssm
+    dibuja: "no"
     explica: >
       Systems Manager lanza la orden dentro de la máquina sin ssh ni puerto
       abierto: hace falta que tenga el agente (Amazon Linux lo trae) y un

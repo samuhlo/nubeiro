@@ -6,6 +6,10 @@ que_es: >
   grupo se le permite a cada uno de los que están dentro.
 plural: grupos de iam
 grupo: varios
+dibujo: { nombre: grupo iam }
+conviene:
+  - { pieza: [iam-politica-a-grupo], dice: "no da ningún permiso" }
+  - { pieza: [iam-usuario-a-grupo], dice: "no tiene a nadie" }
 orden: 5
 servicio: IAM
 global: sí

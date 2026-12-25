@@ -25,6 +25,7 @@ pasos:
     deshace: "no"
   - id: version
     titulo: versión nueva
+    dibuja: { nota: "pasa a {tipo}" }
     explica: >
       Una plantilla no se edita: se le añaden versiones. La nueva copia la de
       partida y cambia solo el tipo y el user-data.

@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: asociar
     titulo: asociar la tabla
+    dibuja: { en: "{subred_id}", lleva: "{tabla_id}" }
     explica: >
       Una subred usa la tabla principal de la VPC hasta que se le asocia
       otra. Asociar la tabla con la ruta a internet la hace pública.

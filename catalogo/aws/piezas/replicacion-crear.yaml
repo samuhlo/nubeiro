@@ -15,6 +15,7 @@ valores:
 pasos:
   - id: replicacion
     titulo: regla de replicación
+    dibuja: { de: "{bucket_nombre}", a: "{destino}", texto: "réplica {prefijo}" }
     explica: >
       S3 copia al otro bucket lo que se sube al origen bajo el prefijo, a
       partir de ahora (lo de antes no). Exige versionado en los dos. La

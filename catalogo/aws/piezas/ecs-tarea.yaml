@@ -14,6 +14,7 @@ valores:
 pasos:
   - id: tarea
     titulo: tarea
+    dibuja: { nombre: "{familia}" }
     explica: >
       Una tarea es la definición corriendo. En Fargate tiene su propia
       tarjeta de red en la subred; con IP pública se le llega desde fuera.

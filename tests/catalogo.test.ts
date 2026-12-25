@@ -98,6 +98,34 @@ test('la pieza que crea un recurso guarda el id con el que se lista', () => {
   }
 })
 
+// El esquema sale de los pasos: uno que no dice qué es dejaría un hueco sin avisar.
+test('cada pieza y cada orden suelta dice qué pone en el esquema', () => {
+  for (const z of piezas) expect(z.pasos.some(p => p.consola || p.dibuja), z.pieza).toBe(true)
+  for (const r of todas) for (const p of r.pasos) if (p.orden) expect(p.consola || p.dibuja, `${r.receta} · ${p.id}`).toBeTruthy()
+  for (const { recurso, dibujo } of recursos) for (const t of dibujo?.dentro_de ?? []) expect(buscarRecurso(t), `${recurso} dentro de ${t}`).toBeTruthy()
+})
+
+// Lo que un tipo pide en un montaje tiene que poder conectarse con él.
+test('lo que le conviene a cada tipo de recurso existe y actúa sobre él', () => {
+  let cuantas = 0
+  for (const { recurso, conviene } of recursos) for (const { pieza, si_dentro, dice } of conviene ?? []) {
+    cuantas++
+    expect(dice, recurso).toBeTruthy()
+    for (const p of pieza ?? []) expect(Object.values(buscarPieza(p)?.valores ?? {}).some(v => v.de === recurso), `${recurso} · ${p}`).toBe(true)
+    for (const t of si_dentro ?? []) expect(buscarRecurso(t)?.dibujo?.dentro_de, `${recurso} · ${t}`).toContain(recurso)
+  }
+  expect(cuantas).toBeGreaterThan(15)
+})
+
+// En el lab, el balanceador se daba por borrado al segundo y sus tarjetas de red, con ip
+// pública, no dejaban quitar el internet gateway.
+test('borrar un balanceador espera a que se vayan sus tarjetas de red', () => {
+  const [borra, , espera] = [buscarPieza('balanceador-crear')!.pasos[0].deshace].flat() as [string, string, { orden: string; hasta: string }]
+  expect(borra).toContain('delete-load-balancer')
+  expect(espera.orden).toContain('ELB app/{alb_nombre}/')
+  expect(espera.hasta).toBe('0')
+})
+
 test('nubeiro sabe instalar el programa de la nube en cada plataforma que publica', () => {
   expect(ordenVersion.orden && ordenVersion.patron).toBeTruthy()
   for (const plataforma of ['linux-amd64', 'darwin-arm64']) {

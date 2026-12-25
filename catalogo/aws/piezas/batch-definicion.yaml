@@ -12,7 +12,7 @@ valores:
   vcpu:              { titulo: vcpu, tipo: eleccion, de: ["0.25", "0.5", "1"], defecto: "0.25" }
   memoria:           { titulo: memoria (mib), tipo: eleccion, de: ["512", "1024", "2048"], defecto: "512" }
   intentos:          { titulo: intentos, tipo: numero, defecto: 1, explica: "Con más de uno, Batch lo reintenta si falla." }
-  rol_arn:           { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí, explica: "En Learner Lab no se crean roles: se usa LabRole." }
+  rol_arn:           { titulo: rol, de: rol-iam, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí, explica: "En Learner Lab no se crean roles: se usa LabRole." }
 pasos:
   - id: definicion
     titulo: definición de trabajo

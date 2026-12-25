@@ -6,6 +6,9 @@ que_es: >
   Recuerda las conexiones, así que las respuestas pasan solas.
 plural: grupos de seguridad
 grupo: redes
+dibujo: { nombre: sg, puesto: sí, dentro_de: [vpc] }
+conviene:
+  - { pieza: [regla-mi-ip, regla-anadir, regla-desde-grupo], dice: "no deja entrar a nadie" }
 orden: 7
 servicio: EC2
 lista:

@@ -20,6 +20,9 @@ valores:
 pasos:
   - id: auto_scaling
     titulo: grupo de auto scaling
+    dibuja:
+      - { nota: "de {minimo} a {maximo} máquinas" }
+      - { de: "{tg_arn}" }
     explica: >
       El grupo mantiene entre el mínimo y el máximo de máquinas, lanzadas
       desde la plantilla y repartidas por las subredes. Las registra solo en

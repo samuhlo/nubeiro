@@ -6,7 +6,7 @@ import { join } from 'node:path'
 // Un proveedor.yaml propio sustituye entero al de serie: programa, consultas,
 // clases, credenciales y opciones. Los contextos de emulador no lo siguen.
 
-const serie = readFileSync(join(import.meta.dir, '../../catalogo/aws/proveedor.yaml'), 'utf8')
+const serie = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/aws/proveedor.yaml'), 'utf8')
 const falso = join(import.meta.dir, '../aws-falso/aws')
 const bloque = 'aws_access_key_id=EJEMPLO1234\naws_secret_access_key=dos\naws_session_token=tres\n'
 const aula = '  curso: {proveedor: aws, perfil: academy, clase: learner lab, region: us-east-1, real: no}\n'

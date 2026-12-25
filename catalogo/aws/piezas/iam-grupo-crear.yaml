@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: grupo
     titulo: grupo
+    dibuja: { nombre: "{grupo_iam}" }
     explica: >
       Los permisos se dan a grupos y no a personas: quien entra en el grupo
       los recibe y quien sale los pierde, sin tocar usuario por usuario.

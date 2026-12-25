@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: suscripcion
     titulo: suscripción por correo
+    dibuja: { a: "{correo}", fuera: sí }
     explica: >
       La suscripción queda «pendiente de confirmar» hasta que se pulsa el
       enlace del correo que manda AWS; hasta entonces no llega ningún aviso.

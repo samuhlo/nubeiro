@@ -13,7 +13,7 @@ function ejecutar(programa: string, hogar: string, args: string[], xdg?: string)
 for (const caso of ['emulador incompleto', 'equipo y órdenes', 'clave desconocida', 'servicios repetidos', 'proveedor mal escrito', 'clase sin emulador', 'sin servicios', 'puerto inválido', 'servicios como mapa', 'claves como mapa', 'tipo de recurso como mapa', 'emulador válido']) test(`comprobar valida el catálogo propio: ${caso}`, () => {
   const casa = mkdtempSync(join(tmpdir(), 'catalogo-'))
   const dir = join(casa, '.config/nubeiro/aws')
-  const serie = (nombre: string) => readFileSync(join(import.meta.dir, '../../catalogo/aws', nombre), 'utf8')
+  const serie = (nombre: string) => readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/aws', nombre), 'utf8')
   try {
     mkdirSync(dir, { recursive: true })
     const archivo = join(dir, 'emulador.yaml')

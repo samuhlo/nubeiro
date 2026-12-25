@@ -6,6 +6,10 @@ que_es: >
   destino.
 plural: tablas de rutas
 grupo: redes
+dibujo: { nombre: tabla, puesto: sí, dentro_de: [vpc] }
+conviene:
+  - { pieza: [ruta-internet, ruta-nat, ruta-peering, endpoint-s3], dice: "no tiene rutas: no lleva fuera de su vpc" }
+  - { pieza: [tabla-asociar], dice: "ninguna subred la usa" }
 orden: 3
 servicio: EC2
 lista:

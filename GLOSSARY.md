@@ -15,7 +15,8 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **orden** — una línea de `aws …` (u otro programa declarado) que nubeiro lanza. Es lo que enseña la tecla `v`. Una **orden libre** es una que escribes tú entera (`nubeiro orden -- aws …`), para lo que el catálogo no tiene: queda apuntada como una ejecución.
 - **pieza** — archivo que describe una operación sobre una sola cosa. Se lanza sola o dentro de una receta; en la pantalla se ve como **acción**.
 - **receta** — archivo que describe una práctica entera como secuencia de pasos.
-- **borrador** — una receta creada desde nubeiro, a mano o con la IA, que aún no has fijado. Vive aparte (`~/.config/nubeiro/aws/borradores/`), sale arriba en la lista, en su grupo, y se abre, se ensaya, se edita y se lanza como cualquier receta. **Fijar** un borrador lo pasa con las demás recetas tuyas; es lo que se hace con el que convence. Ser borrador es estar en ese sitio, no una clave del archivo. Ver ADR 0009.
+- **borrador** — una receta creada desde nubeiro, a mano, con la IA o construyéndola, que aún no has fijado. Vive aparte (`~/.config/nubeiro/aws/borradores/`), sale arriba en la lista, en su grupo, y se abre, se ensaya, se edita y se lanza como cualquier receta. **Fijar** un borrador lo pasa con las demás recetas tuyas; es lo que se hace con el que convence. Ser borrador es estar en ese sitio, no una clave del archivo. Ver ADR 0009.
+- **montaje** — una receta mientras se construye en pantalla: sus cosas (cada una, una pieza con sus datos) y con qué está conectada cada una. Al guardarlo es una receta como las demás. **Conectar** es dar a una pieza algo que otra crea, sin escribir su id.
 - **paso** — unidad de ejecución de una receta: una orden o una pieza, con su `explica`, su `espera` y su `deshace`. Un paso **a mano** es algo que haces tú: la ejecución para ahí, lo dice y sigue cuando se lo pides.
 - **valor** — un dato que la receta necesita. Siempre tiene valor por defecto y origen.
 - **origen** — de dónde sale un valor: `[perfil]`, `[receta]`, `[variante]`, `[patrón]`, `[detectado]`, `[encargo]` (lo último que el encargo abierto creó de ese tipo), `[tú]`.
@@ -37,7 +38,7 @@ Palabras con un significado fijo en nubeiro. Se usan igual en el código, en la 
 - **simulacro** — un enunciado para practicar sin instrucciones: dice qué tiene que quedar montado, no cómo. Lo corrige la receta que lo resolvería, sobre lo que haya en la cuenta.
 - **explica** — el texto de un paso que dice qué es y por qué se hace.
 - **ficha** — lo que la pantalla enseña a la derecha de una lista sobre lo señalado: qué es, sin pulsar nada. La hay de receta, de servicio, de acción, de tipo de recurso, de ejecución y de cada entrada del inicio.
-- **esquema** — el dibujo, en texto, de lo que monta una receta. Está en su archivo y se ve en su ficha, al leerla y en el informe.
+- **esquema** — el dibujo, en texto, de lo que monta una receta: qué va dentro de qué y qué une qué. Sale de sus pasos y sus valores; se ve en su ficha, al lado de los valores, al leerla y en el informe. Uno escrito a mano en el archivo solo se usa si algún paso no dice qué monta.
 - **módulo** — la asignatura de la que sale una receta: lo primero de su `origen` (`MP5163`, `AWS Academy`). Es una de las maneras de agrupar las recetas.
 - **guion** — una receta exportada como bash con AWS CLI, que corre sin nubeiro.
 - **mías** — recursos creados en una ejecución de nubeiro.

@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: dns
     titulo: nombres dns
+    dibuja: "no"
     explica: >
       Con los nombres DNS activos, cada máquina con IP pública tiene también
       un nombre (ec2-…amazonaws.com). Lo necesitan, por ejemplo, los

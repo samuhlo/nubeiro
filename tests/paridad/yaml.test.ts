@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import casos from './jmespath.json'
 import { consultar } from '../../src/jmespath'
 
-const catalogo = join(import.meta.dir, '../../catalogo/aws')
+const catalogo = join(process.env.PARIDAD!, 'ts/catalogo/aws')
 
 // Comprueba muchos archivos propios de una vez con las dos versiones.
 function comparar(archivos: Record<string, string>) {

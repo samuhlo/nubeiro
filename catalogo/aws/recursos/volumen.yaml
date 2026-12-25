@@ -5,6 +5,9 @@ que_es: >
   Un disco de EBS. Vive en una zona y se adjunta a una máquina de esa zona.
 plural: volúmenes
 grupo: cómputo
+dibujo: { nombre: disco, puesto: sí }
+conviene:
+  - { pieza: [volumen-adjuntar], dice: "no está en ninguna máquina" }
 orden: 2
 servicio: EC2
 lista:

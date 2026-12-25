@@ -7,6 +7,7 @@ que_es: >
   (LabRole).
 plural: roles de iam
 grupo: varios
+dibujo: { nombre: rol, puesto: sí }
 orden: 6
 servicio: IAM
 global: sí

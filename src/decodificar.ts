@@ -105,6 +105,12 @@ export const ordenes = propio('Lineas', n => {
   malo(n, 'aquí va una orden o una lista de órdenes')
 })
 
+// «dibuja: "no"», o lo que pone un paso en el esquema: una cosa o varias.
+export const dibuja = propio('Dibuja', n => {
+  if (n.clase === 'texto') return n.valor.trim() === 'no' ? 'no' : malo(n, '«dibuja» es «no» o lo que el paso pone en el esquema')
+  return n.clase === 'lista' ? decodificarNodo(n, lista(trazo)) : [decodificarNodo(n, trazo)]
+})
+
 export const cuando = propio('Cuando', n => {
   const razon = '«cuando» es un sí/no o una lista de ellos'
   if (n.clase === 'texto') return n.valor.trim() ? n.valor : null
@@ -166,6 +172,7 @@ export const variante = propio('Variante', n => {
   return leido
 })
 
+const trazo = forma('Trazo', { ...textos('es nombre dentro nota lleva va_en en de a texto quita'), fuera: siNo, cuando })
 const pregunta = forma('esperaPregunta', { ...textosSiempre('orden extrae hasta'), ...textos('falla_si dice'), cada: duracion, maximo: duracion, guarda: ordenado(texto) })
 export const espera = propio('Espera', n => {
   if (n.clase === 'texto') return n.valor

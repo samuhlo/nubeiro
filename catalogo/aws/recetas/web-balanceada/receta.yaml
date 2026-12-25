@@ -11,16 +11,6 @@ describe: >
   Un balanceador de aplicación en dos zonas que reparte entre servidores
   web lanzados desde una plantilla: dos máquinas fijas o un grupo de auto
   scaling. Los servidores solo reciben el 80 desde el grupo del balanceador.
-esquema: |2
-   internet ── 80 ──► balanceador (alb)
-                    ┌───────┴───────┐
-                 zona a          zona b
-                 ┌─────┐         ┌─────┐
-                 │ ec2 │         │ ec2 │
-                 └─────┘         └─────┘
-   las máquinas salen de una plantilla:
-   dos fijas o un grupo de auto scaling.
-   solo oyen al balanceador
 
 valores:
   # MOTIVO -> De serie, en una vpc nueva: las subredes 10.0.1.0/24 y
@@ -143,6 +133,7 @@ pasos:
     con: { vpc_nombre: "{vpc_nombre}", vpc_cidr: "{vpc_cidr}" }
   - id: vpc_defecto
     titulo: vpc por defecto
+    dibuja: { es: vpc, nombre: por defecto }
     explica: >
       Las cuentas traen una VPC por defecto en cada región; se busca su id
       para crear lo demás dentro. No se crea ni se borra.
@@ -157,6 +148,7 @@ pasos:
     con: { vpc_id: "{vpc_id}", igw_nombre: "{igw_nombre}" }
   - id: igw_defecto
     titulo: internet gateway de la vpc por defecto
+    dibuja: { es: internet-gateway, nombre: el de la vpc }
     explica: >
       La VPC por defecto ya trae su internet gateway; se busca su id para la
       ruta a internet de las subredes nuevas.
@@ -210,6 +202,7 @@ pasos:
     guarda: { asociacion_b: asociacion_id }
   - id: subred_a_defecto
     titulo: subred por defecto de la zona a
+    dibuja: { es: subred, nombre: "por defecto, {zona_a}" }
     explica: >
       El balanceador necesita subredes en dos zonas. Se usa la subred por
       defecto de la primera; no se crea ni se borra.
@@ -219,6 +212,7 @@ pasos:
     deshace: "no"
   - id: subred_b_defecto
     titulo: subred por defecto de la zona b
+    dibuja: { es: subred, nombre: "por defecto, {zona_b}" }
     explica: >
       Y la de la segunda zona.
     cuando: subredes_defecto
@@ -320,6 +314,7 @@ pasos:
   # esperar, el balanceador da 502 durante un minuto o dos (visto en el lab).
   - id: destinos_sanos
     titulo: los destinos están sanos
+    dibuja: "no"
     explica: >
       El balanceador solo manda tráfico a un destino que pasa su prueba de
       salud. Hasta que el user-data instala Apache, no la pasa.

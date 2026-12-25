@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: regla
     titulo: regla desde mi ip
+    dibuja: { de: mi ip, a: "{grupo_id}", texto: "{puerto}", fuera: sí }
     explica: >
       Solo desde la IP pública desde la que trabajas ahora (con /32: una sola
       dirección). Si cambias de red, hay que volver a ponerla.

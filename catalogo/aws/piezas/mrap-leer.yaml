@@ -6,11 +6,12 @@ describe: >
 sobre: mrap
 grupo: almacenamiento
 valores:
-  mrap_alias:   { titulo: alias del punto de acceso (termina en .mrap) }
+  mrap_alias:   { titulo: alias del punto de acceso (termina en .mrap), de: mrap }
   objeto_clave: { titulo: fichero, defecto: info.txt }
 pasos:
   - id: leer
     titulo: leer por el punto de acceso
+    dibuja: "no"
     explica: >
       Por el MRAP se lee con su ARN en lugar del nombre del bucket; lo que
       responde depende de qué bucket está más cerca.

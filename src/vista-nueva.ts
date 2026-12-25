@@ -1,8 +1,8 @@
 // =============================================================================
 // [UI] 016 · RECETA NUEVA
-// Con la ia, que la escribe a partir de un enunciado pegado o de lo que se le cuente, o
-// a mano, desde la plantilla y en el editor. Las dos piden el nombre y dejan un
-// borrador. La ia propone y no lanza nada (ADR 0007).
+// Con la ia, que la escribe a partir de un enunciado pegado o de lo que se le cuente;
+// construyéndola en pantalla (018); o a mano, desde la plantilla y en el editor. Las tres
+// piden el nombre y dejan un borrador. La ia propone y no lanza nada (ADR 0007).
 // =============================================================================
 
 import { statSync } from 'node:fs'
@@ -15,12 +15,14 @@ import { leerEnunciado } from './enunciado'
 import { hogar } from './opciones'
 import { escribir, girando, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { contar } from './plano'
-import { crearReceta, cuenta, decirComoQueda, quitarReceta, valeNombre } from './propias'
+import { crearReceta, cuenta, decirComoQueda, quitarReceta, sitioNuevo, valeNombre } from './propias'
 import { crearConIA } from './receta-ia'
+import { ofrecer, VistaConstruir } from './vista-construir'
 import { abrirLectura } from './vista-receta'
 
 const maneras = [
   ['con ia', 'pegas un enunciado o cuentas qué quieres montar, y la ia la escribe'],
+  ...ofrecer.maneras,
   ['a mano', 'parte de la plantilla y se abre en nvim'],
 ]
 
@@ -42,7 +44,7 @@ export class VistaNueva implements Vista {
   cerrar() { this.peticion?.abort() }
   get escribiendo() { return this.paso === 'nombre' || this.paso === 'texto' }
   get animando() { return this.paso === 'trabajando' }
-  private get conIA() { return !this.cursor }
+  private get manera() { return maneras[this.cursor][0] }
   private get enunciado() { return this.texto.trim() }
 
   // Al pegar, las terminales mandan cada salto como un retorno de carro.
@@ -63,7 +65,11 @@ export class VistaNueva implements Vista {
         if (t.name !== 'return') { this.receta = escribir(this.receta, t); return }
         this.receta = this.receta.trim()
         if (!valeNombre(this.receta)) return { aviso: 'el nombre va en minúsculas, con cifras y guiones: cola-mensajes' }
-        if (!this.conIA) return this.aMano()
+        if (this.manera === 'a mano') return this.aMano()
+        if (this.manera === 'construir') {
+          try { sitioNuevo(this.receta) } catch (e) { return { aviso: (e as Error).message } }
+          return { cambiar: VistaConstruir.nueva(this.receta, this.alCrear) }
+        }
         this.paso = 'texto'
         return
       case 'texto':
@@ -159,7 +165,7 @@ export class VistaNueva implements Vista {
   }
 
   pintar(columnas: number, alto: number) {
-    const { paso, receta, enunciado } = this, detalle = paso === 'elegir' ? [] : [this.conIA ? 'con ia' : 'a mano', ...paso === 'nombre' ? [] : [receta]]
+    const { paso, receta, enunciado } = this, detalle = paso === 'elegir' ? [] : [this.manera, ...paso === 'nombre' ? [] : [receta]]
     const [lineas, teclas] = this.cuerpo(columnas, alto, enunciado)
     return cabecera('recetas', ['016  RECETA NUEVA', ...detalle].join(' · '), { columnas, alto, dentro: true }) + lineas.join('\n') + '\n\n' + pie(teclas, alto ? columnas : Infinity)
   }
@@ -167,7 +173,7 @@ export class VistaNueva implements Vista {
   private cuerpo(columnas: number, alto: number, enunciado: string): [lineas: string[], teclas: string] {
     switch (this.paso) {
       case 'elegir': return [[
-        ...maneras.map(([nombre, que], i) => (i === this.cursor ? '  ▸ ' : '    ') + rellenar(nombre, 10) + gris(que)),
+        ...maneras.map(([nombre, que], i) => (i === this.cursor ? '  ▸ ' : '    ') + rellenar(nombre, Math.max(...maneras.map(m => m[0].length)) + 4) + gris(que)),
         '', '  ' + gris('nace borrador: la pruebas y, si te convence, la fijas; si no, la quitas'),
       ], 'j/k mover · enter elegir · esc volver · q salir']
       case 'nombre': return [[`  nombre: ${this.receta}▏`, '  ' + gris('minúsculas, cifras y guiones: cola-mensajes')], 'enter seguir · esc volver']

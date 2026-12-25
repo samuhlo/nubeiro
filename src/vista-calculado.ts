@@ -57,7 +57,7 @@ export class VistaCalculado implements Vista {
         case 'r': return await this.alternarRecuperacion()
         case 't': return await this.verTarifa()
         case 'a': return await this.actualizar()
-        case 'm': return this.ej && { aviso: 'informe en ' + conTilde(escribirInforme(this.ej, this.r.receta)) }
+        case 'm': return this.ej && { aviso: 'informe en ' + conTilde(escribirInforme(this.ej, this.r.form)) }
       }
     } catch (e) { return { aviso: (e as Error).message } }
   }

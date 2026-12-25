@@ -12,7 +12,7 @@ valores:
   grupo_id:         { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
   maquina_nombre:   { titulo: máquina · nombre, defecto: "{patron:instancia:Web}" }
   tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
-  clave:            { titulo: clave, defecto: "{perfil.defecto.clave}" }
+  clave:            { titulo: clave, de: par-claves, defecto: "{perfil.defecto.clave}" }
   disco_gib:        { titulo: disco · gib, tipo: numero, defecto: "{perfil.defecto.disco.gib}" }
   disco_tipo:       { titulo: disco · tipo, defecto: "{perfil.defecto.disco.tipo}", avanzado: sí }
   ip_fija:          { titulo: ip privada fija, tipo: si_no, defecto: no }
@@ -20,13 +20,16 @@ valores:
   perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: sí, explica: "Para que la máquina hable con AWS (SSM, S3) sin claves. En Learner Lab no se crean roles: se usa LabInstanceProfile." }
   perfil_instancia: { titulo: perfil de instancia · nombre, defecto: LabInstanceProfile, avanzado: sí, cuando: perfil_lab }
   web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
-  ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público: AWS lo cambia por la última Amazon Linux 2023 de la región." }
+  ami:              { titulo: ami, de: imagen, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público: AWS lo cambia por la última Amazon Linux 2023 de la región." }
   montar_disco:     { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí, explica: "El user-data espera a que se adjunte, lo formatea si está vacío y lo monta." }
   disco_punto:      { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
   disco_fs:         { titulo: sistema de archivos, tipo: eleccion, de: [xfs, ext4], defecto: xfs, cuando: montar_disco }
 pasos:
   - id: maquina
     titulo: máquina
+    dibuja:
+      - { nota: "{tipo}" }
+      - { de: "{ami}" }
     explica: >
       Una máquina virtual. El user-data es un guion que corre al arrancar:
       instala Apache y deja una página. IMDSv2 obligatorio (HttpTokens

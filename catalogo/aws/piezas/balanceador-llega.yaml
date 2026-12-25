@@ -16,6 +16,7 @@ valores:
 pasos:
   - id: balanceador
     titulo: balanceador
+    dibuja: "no"
     explica: >
       Solo se lee: su nombre de dns y los grupos de seguridad que lleva.
     existe: aws elbv2 describe-load-balancers --load-balancer-arns {balanceador_arn}

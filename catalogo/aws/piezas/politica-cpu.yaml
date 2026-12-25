@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: politica
     titulo: política de escalado
+    dibuja: { nota: "cpu al {cpu_objetivo} %" }
     explica: >
       Target tracking: el grupo añade máquinas si la CPU media pasa del
       objetivo y las quita si baja, sin salirse del mínimo ni del máximo.

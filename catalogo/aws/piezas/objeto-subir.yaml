@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: objeto
     titulo: fichero en el bucket
+    dibuja: { nota: "{objeto_clave}" }
     explica: >
       Un objeto es un fichero dentro del bucket; su «clave» es el nombre,
       que puede llevar barras como si fueran carpetas.

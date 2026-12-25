@@ -6,7 +6,7 @@
 // una clave del archivo (ADR 0009).
 // =============================================================================
 
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import plantilla from '../catalogo/aws/plantilla-receta.yaml' with { type: 'text' }
 import { esReceta, ficherosDe } from './adjuntos'
@@ -47,6 +47,24 @@ export function escribirReceta(ruta: string, texto: string) {
     writeFileSync(ruta, texto, { mode: 0o600 })
   } catch (e) { throw new ErrorOpcion('RECETA_NO_SE_ESCRIBE', razonFichero(e, ruta), '', 1) }
   recargar()
+}
+
+// Guarda lo construido en pantalla: una nueva nace borrador y una ya escrita se queda donde
+// estaba. «antes» es como se leyó.
+export function guardarMontaje(nombre: string, texto: string, antes?: { ruta: string; texto: string }) {
+  const ruta = antes?.ruta ?? join(sitioNuevo(nombre), 'receta.yaml')
+  // GUARD -> La ha podido cambiar otro (nvim en otra pestaña): no se pisa.
+  if (antes && textoDe(ruta) !== antes.texto) falla('HA_CAMBIADO', nombre, `«${nombre}» ha cambiado fuera desde que se abrió; vuelve a abrirla`)
+  escribirReceta(ruta, texto)
+  return { ruta, texto }
+}
+
+const textoDe = (ruta: string) => { try { return readFileSync(ruta, 'utf8') } catch { return undefined } }
+
+// Una receta tuya, con su archivo tal como está.
+export function leerPropia(nombre: string) {
+  const { r, dir } = suReceta(nombre, 'haz antes una copia con «e»'), ruta = join(dir, 'receta.yaml'), texto = textoDe(ruta)
+  return texto === undefined ? falla('NO_SE_LEE', nombre, `no se puede leer ${conTilde(ruta)}`) : { r, ruta, texto }
 }
 
 export function crearReceta(nombre: string) {

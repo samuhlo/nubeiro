@@ -40,6 +40,7 @@ pasos:
       --ownership-controls file://{fichero:acls-apagadas.json}
   - id: web
     titulo: alojamiento de web
+    dibuja: { nota: "web · {indice}" }
     explica: >
       El bucket sirve sus ficheros por http en
       http://<bucket>.s3-website-<región>.amazonaws.com, con el documento

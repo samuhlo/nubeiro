@@ -6,6 +6,9 @@ que_es: >
   variables. Cada cambio es una revisión nueva.
 plural: definiciones de tarea
 grupo: contenedores y lotes
+dibujo: { nombre: definición, puesto: sí }
+conviene:
+  - { pieza: [ecs-tarea], dice: "ninguna tarea la usa" }
 orden: 3
 servicio: ECS
 lista:

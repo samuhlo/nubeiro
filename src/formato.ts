@@ -4,16 +4,16 @@
 // es cada una. Lo explican docs/design/recetas.md, motores.md y emulador.md.
 // =============================================================================
 
-import { apartarEs, conLinea, cuando, dato, decimal, duracion, entero, espera, forma, leerPreguntas, etiquetas, fecha, libre, lista, mapa, ordenado, ordenes, siempre, siNo, texto, textos, textosSiempre, variante } from './decodificar'
+import { apartarEs, conLinea, cuando, dato, decimal, dibuja, duracion, entero, espera, forma, leerPreguntas, etiquetas, fecha, libre, lista, mapa, ordenado, ordenes, siempre, siNo, texto, textos, textosSiempre, variante } from './decodificar'
 
 const listaTextos = lista(texto)
 
 const valor = conLinea('Valor', {
-  ...textos('titulo tipo cuando dentro_de explica'), defecto: dato, avanzado: siNo, de: dato, sin_solape: dato, crea: siNo,
+  ...textos('titulo tipo cuando dentro_de explica distintas'), defecto: dato, avanzado: siNo, de: dato, sin_solape: dato, crea: siNo,
 })
 
 const paso = conLinea('Paso', {
-  ...textosSiempre('id'), ...textos('titulo explica region repite existe orden manual sugiere entrada consola usa'), cuando,
+  ...textosSiempre('id'), ...textos('titulo explica region repite existe orden manual sugiere entrada consola usa'), cuando, dibuja,
   guarda_si_existe: ordenado(texto), opciones: ordenado(texto), etiquetas: ordenado(texto), guarda: ordenado(texto),
   espera, deshace: ordenes, con: ordenado(dato),
   calcula: forma('Calcula', {
@@ -67,6 +67,8 @@ export const formatos = {
   variantes: ordenado(variante),
   recurso: forma('Recurso', {
     ...textosSiempre('titulo'), ...textos('recurso plural que_es grupo servicio consola etiquetar desetiquetar explica llega'), orden: entero, global: siNo, borrar: ordenes,
+    conviene: lista(forma('Conviene', { pieza: listaTextos, dice: texto, si_dentro: listaTextos, si_abierto: siNo, en_nuevo: siNo })),
+    dibujo: forma('DibujoRecurso', { nombre: texto, dentro_de: listaTextos, puesto: siNo }),
     lista: forma('ListaRecurso', { ...textos('orden region desde elementos id nombre'), columnas: ordenado(texto) }),
     detalle: lista(forma('DetalleRecurso', { ...textosSiempre('titulo'), ...textos('recurso filtro') })),
     ver: forma('VerRecurso', {
@@ -97,7 +99,7 @@ export const formatos = {
   }),
   proveedor: forma('Proveedor', {
     ...textos('proveedor programa version_minima consola mi_ip solo_lee'), version, regiones: listaTextos, grupos: listaTextos,
-    entorno: mapa(texto), palabras: mapa(texto),
+    entorno: mapa(texto), palabras: mapa(texto), dibujo: forma('DibujoNube', { cambia: campos('CambiaTexto', 'si pon') }),
     quien_soy: forma('QuienSoyOrden', textos('orden cuenta identidad corta origen')),
     etiquetas: forma('Etiquetas', textos('opcion forma una')),
     guion: forma('Guion', { ...textos('nulo si no'), extrae: listaTextos, quita: listaTextos }),

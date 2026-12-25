@@ -59,7 +59,8 @@ nubeiro guarda cada práctica como una receta. Pide solo lo que cambia, hace el 
 | PIEZA | QUÉ ES |
 | :--- | :--- |
 | **Contextos** | Dónde caen las operaciones: un perfil de AWS CLI con su región. Learner Lab pegando las credenciales, SSO o una cuenta propia. Un contexto real avisa y pide confirmación. |
-| **Recetas y acciones** | Una práctica entera o una sola operación, ordenadas por servicio de AWS. Cada receta dice qué servicios usa y lleva su esquema; cada acción, qué hace. Valores por defecto, patrones de nombres, variantes guardadas y reanudación desde el paso que falló. |
+| **Recetas y acciones** | Una práctica entera o una sola operación, ordenadas por servicio de AWS. Cada receta dice qué servicios usa y dibuja su esquema con tus valores; cada acción, qué hace. Valores por defecto, patrones de nombres, variantes guardadas y reanudación desde el paso que falló. |
+| **Construir** | Una receta tuya, eligiendo cosas de AWS en pantalla y conectándolas sin escribir ids, mientras su esquema crece al lado. Avisa de lo que falta y lo pone si quieres. |
 | **Explorar** | Lo que hay en la cuenta por servicio y tipo de recurso, con qué es cada cosa, lo que tiene relacionado y acciones sobre ello: etiquetar, cambiar, borrar. |
 | **Comprobar** | Las comprobaciones de una receta contra lo que hay en la cuenta, aunque se haya montado a mano. Con informe. |
 | **Enseñar** | Las órdenes de cualquier paso, su explicación, la receta como documento o como guion de bash que corre sin nubeiro. |

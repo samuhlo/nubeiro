@@ -6,6 +6,9 @@ que_es: >
   paga por hora y por tráfico.
 plural: nat gateways
 grupo: redes
+dibujo: { nombre: nat, dentro_de: [subred] }
+conviene:
+  - { pieza: [ruta-nat], dice: "ninguna tabla de rutas manda a él: la subred privada sigue sin salir" }
 orden: 5
 servicio: EC2
 lista:

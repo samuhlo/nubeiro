@@ -8,6 +8,7 @@ grupo: varios
 pasos:
   - id: quien
     titulo: identidad
+    dibuja: "no"
     explica: >
       Con qué cuenta y qué identidad (usuario o rol) habla AWS CLI con este
       perfil. Antes de tocar nada, para no tocarlo en otra cuenta.

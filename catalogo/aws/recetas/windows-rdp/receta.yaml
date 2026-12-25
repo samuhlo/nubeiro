@@ -11,13 +11,6 @@ describe: >
   Una máquina Windows Server en la VPC por defecto, con escritorio remoto
   (RDP) abierto solo a tu IP, un par de claves propio y la contraseña de
   Administrator descifrada en un fichero que solo lees tú.
-esquema: |2
-   mi ip ── rdp 3389 ──► ┌ grupo ────────┐
-                         │ ec2 · windows │
-                         └───────────────┘
-   par de claves propio
-        └─► contraseña de administrator,
-            descifrada en un fichero tuyo
 
 valores:
   zona:           { titulo: zona, tipo: eleccion, de: zonas, defecto: "{region}a" }
@@ -40,6 +33,7 @@ variantes:
 pasos:
   - id: vpc
     titulo: vpc por defecto
+    dibuja: { es: vpc, nombre: por defecto }
     explica: >
       Las cuentas traen una VPC por defecto en cada región; se busca su id
       para crear lo demás dentro. No se crea ni se borra.
@@ -48,6 +42,7 @@ pasos:
     deshace: "no"
   - id: subred
     titulo: subred por defecto de la zona
+    dibuja: { es: subred, nombre: por defecto }
     explica: >
       La VPC por defecto trae una subred pública en cada zona, con IP pública
       automática y ruta a internet. Se usa la de la zona elegida; no se crea

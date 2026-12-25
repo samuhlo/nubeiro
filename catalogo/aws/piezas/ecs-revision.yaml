@@ -11,7 +11,7 @@ valores:
   imagen:      { titulo: imagen (uri:etiqueta) }
   cpu:         { titulo: cpu (unidades), tipo: eleccion, de: ["256", "512", "1024"], defecto: "256" }
   memoria:     { titulo: memoria (mib), tipo: eleccion, de: ["512", "1024", "2048"], defecto: "512" }
-  rol_arn:     { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", explica: "En Learner Lab no se crean roles: la tarea usa LabRole." }
+  rol_arn:     { titulo: rol, de: rol-iam, defecto: "arn:aws:iam::{cuenta}:role/LabRole", explica: "En Learner Lab no se crean roles: la tarea usa LabRole." }
   app_titulo:  { titulo: APP_TITULO, defecto: "web de {perfil.alumno}" }
   app_version: { titulo: APP_VERSION, defecto: config-A }
   con_efs:     { titulo: con efs en /datos, tipo: si_no, defecto: no }
@@ -20,6 +20,9 @@ valores:
 pasos:
   - id: definicion
     titulo: definición de tarea
+    dibuja:
+      - { nombre: "{familia}" }
+      - { de: "{imagen}", texto: imagen }
     explica: >
       Una revisión nueva con otras variables (APP_VERSION); las tareas que ya corren no cambian: hay que pararlas y lanzar otras.
     orden: aws ecs register-task-definition

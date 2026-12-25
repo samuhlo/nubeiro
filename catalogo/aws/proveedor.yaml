@@ -5,6 +5,17 @@ version_minima: "2.15"
 version:
   orden: aws --version
   patron: 'aws-cli/([0-9.]+)'
+dibujo:
+  # cómo se dicen en un esquema algunos textos de aws; en orden, cada uno sobre
+  # lo que dejó el anterior
+  cambia:
+    - { si: '\b0\.0\.0\.0/0$', pon: internet }
+    - { si: '^icmp -1$', pon: ping }
+    - { si: '^-1( -?\d+)?$', pon: todo }
+    - { si: '^tcp ', pon: "" }
+    - { si: '^arn:aws:iam::(aws|\d*|<cuenta>):policy/', pon: "" }
+    - { si: '^cambios en $', pon: cambios }
+    - { si: '^réplica $', pon: réplica }
 # cómo llama la consola de AWS a lo que el catálogo dice en castellano: con
 # esto, buscar «target group» encuentra «grupo de destino».
 palabras:

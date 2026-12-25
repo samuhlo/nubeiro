@@ -6,6 +6,7 @@ que_es: >
   cuando pasa de un umbral.
 plural: alarmas
 grupo: varios
+dibujo: { puesto: sí }
 orden: 1
 servicio: CloudWatch
 lista:

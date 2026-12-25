@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: soltar
     titulo: soltar
+    dibuja: { nota: se suelta }
     explica: Desmóntalo antes dentro de la máquina, o puede perder datos.
     orden: aws ec2 detach-volume --volume-id {volumen_id}
     espera: aws ec2 wait volume-available --volume-ids {volumen_id}

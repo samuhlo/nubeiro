@@ -74,8 +74,15 @@ export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string }>()
 
 type Espera = string | { orden: string; extrae: string; hasta: string; cada?: string; maximo?: string; guarda?: Record<string, string>; falla_si?: string; dice?: string }
+// Lo que un paso pone en el esquema: algo creado o encontrado («es»), una nota, algo que se
+// lleva puesto, una línea, o algo que se quita. Sin «en», «de» o «a», es lo del paso.
+export interface Dibuja {
+  es?: string; nombre?: string; dentro?: string; nota?: string; lleva?: string; va_en?: string; en?: string
+  de?: string; a?: string; texto?: string; fuera?: string | boolean; quita?: string; cuando?: string | string[]
+}
 export interface Paso {
   id: string
+  dibuja?: 'no' | Dibuja | Dibuja[]
   titulo?: string
   explica?: string
   cuando?: string | string[]
@@ -107,7 +114,7 @@ interface Cabecera {
   programas?: string[]
   patrones?: Record<string, string>
   etiquetas?: Record<string, string>
-  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; explica?: string; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
+  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; explica?: string; dentro_de?: string; distintas?: string; sin_solape?: string | string[]; de?: string | string[] }>
   pasos: Paso[]
   comprobaciones?: { titulo: string; cuando?: string | string[]; pista?: string; variante?: string; region?: string; contiene?: string; extrae?: string; con?: Record<string, string>; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
 }
@@ -148,6 +155,12 @@ const piezasSerie = Object.values(import.meta.glob<Pieza>('../catalogo/aws/pieza
 })).sort((a, b) => comparar(a.pieza, b.pieza))
 
 export const serviciosNube: { servicio: string; titulo: string; recursos?: string[]; grupo: string; que_es: string }[] = proveedor.servicios ?? []
+// Cómo se dicen en un esquema algunos textos: «tcp 80» es «80».
+// Las que no valen como expresión se dejan fuera, y «receta comprobar» las dice.
+export const cambiosDibujo: { si: RegExp; pon: string }[] = [], cambiosRotos: string[] = []
+for (const { si = '', pon = '' } of (proveedor.dibujo?.cambia ?? []) as { si?: string; pon?: string }[]) {
+  try { cambiosDibujo.push({ si: new RegExp(si || '$^'), pon }) } catch { cambiosRotos.push(si) }
+}
 export const palabras: Record<string, string> = proveedor.palabras ?? {}
 export const grupos: string[] = proveedor.grupos ?? []
 const servicios = new Map<string, string>()
@@ -179,6 +192,9 @@ export interface Recurso {
     orden?: string; elemento?: string; campos?: { titulo: string; valor?: string; recurso?: string }[]
     listas?: { titulo?: string; elementos?: string; texto?: string }[]
   }
+  // Lo que le suele hacer falta en un montaje: alguna de esas piezas, sobre él.
+  conviene?: { pieza?: string[]; dice?: string; si_dentro?: string[]; si_abierto?: string | boolean; en_nuevo?: string | boolean }[]
+  dibujo?: { nombre?: string; dentro_de?: string[]; puesto?: string | boolean }
   consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string; llega?: string
   // Cómo se entra por ssh. Sin él, a los de este tipo no se entra.
   entrar?: {

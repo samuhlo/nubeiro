@@ -16,6 +16,7 @@ valores:
 pasos:
   - id: regla
     titulo: regla de entrada de la nacl
+    dibuja: "no"
     explica: >
       Sin estado: si abres la entrada al 80, abre también la salida a los
       puertos efímeros (1024-65535) para que vuelva la respuesta.

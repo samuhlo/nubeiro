@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: regla
     titulo: ping (salida) en la nacl
+    dibuja: "no"
     explica: >
       El ping es ICMP (protocolo 1); una regla de nacl para ICMP dice qué
       tipos y códigos deja pasar: -1 es todos.

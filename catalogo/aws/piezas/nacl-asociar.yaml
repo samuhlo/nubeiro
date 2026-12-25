@@ -22,6 +22,7 @@ pasos:
     deshace: "no"
   - id: asociar
     titulo: asociar
+    dibuja: { en: "{subred_id}", lleva: "{nacl_id}" }
     explica: >
       Desde ahora el tráfico de la subred pasa por estas reglas. Al deshacer,
       la subred vuelve a la NACL que tenía y esta queda libre para borrarse.

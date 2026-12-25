@@ -15,6 +15,7 @@ valores:
 pasos:
   - id: capacidad
     titulo: capacidad
+    dibuja: "no"
     explica: >
       Solo se lee: el mínimo, el deseado y el máximo del grupo, y cuántas
       máquinas tiene en servicio ahora.

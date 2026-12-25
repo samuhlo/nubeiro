@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: ami
     titulo: ami de amazon linux 2023
+    dibuja: "no"
     explica: >
       AWS publica el id de la última AMI de Amazon Linux en un parámetro
       público de SSM. Así no hay que buscarlo a mano. El id es distinto en

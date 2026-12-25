@@ -11,18 +11,19 @@ valores:
   grupo_id:         { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
   tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: "{perfil.defecto.tipo}" }
   con_clave:        { titulo: con clave (y ssh), tipo: si_no, defecto: sí }
-  clave:            { titulo: clave, defecto: "{perfil.defecto.clave}", cuando: con_clave }
+  clave:            { titulo: clave, de: par-claves, defecto: "{perfil.defecto.clave}", cuando: con_clave }
   perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: sí }
   perfil_instancia: { titulo: perfil de instancia · nombre, defecto: LabInstanceProfile, avanzado: sí, cuando: perfil_lab }
   imds:             { titulo: imdsv2, tipo: eleccion, de: [required, optional], defecto: required, avanzado: sí, explica: "required: los metadatos de la máquina solo se leen con token (IMDSv2)." }
   web_texto:        { titulo: texto de la página, defecto: "{perfil.alumno}" }
-  ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público que AWS resuelve al lanzar." }
+  ami:              { titulo: ami, de: imagen, defecto: "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64", avanzado: sí, explica: "Un id de ami, o «resolve:ssm:» y un parámetro público que AWS resuelve al lanzar." }
   montar_disco:     { titulo: montar un segundo disco, tipo: si_no, defecto: no, avanzado: sí }
   disco_punto:      { titulo: dónde montarlo, defecto: /datos, cuando: montar_disco }
   disco_fs:         { titulo: sistema de archivos, tipo: eleccion, de: [xfs, ext4], defecto: xfs, cuando: montar_disco }
 pasos:
   - id: plantilla
     titulo: plantilla de lanzamiento
+    dibuja: { nota: "{tipo}" }
     explica: >
       Una plantilla de lanzamiento guarda cómo es una máquina (AMI, tipo,
       grupo, user-data) para que el auto scaling lance todas iguales.

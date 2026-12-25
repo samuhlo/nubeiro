@@ -34,6 +34,7 @@ pasos:
     deshace: "no"
   - id: enviar
     titulo: formatear y montar
+    dibuja: { nota: "monta {punto}" }
     explica: >
       Un disco recién adjuntado está vacío: hay que darle un sistema de
       archivos y montarlo. En fstab va por UUID y con nofail: no depende del

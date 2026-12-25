@@ -49,7 +49,7 @@ const anidada = { FALSO_CODIGO: '0', FALSO_SALIDA: '{"Sesion":{"Cuentas":["12345
 for (const [patron, esperado] of [['^equipo/(.+)$', 'alumna'], ['[', 'equipo/alumna'], ['otro/(.+)', 'equipo/alumna'],
   ['(?i)^EQUIPO/(?P<quien>.+)$', 'alumna'], ['(nadie)?equipo', '']]) {
   test(`conectar: identidad y cuenta anidadas del proveedor propio, patrón ${patron}`, () => {
-    const propio = readFileSync(join(import.meta.dir, '../../catalogo/aws/proveedor.yaml'), 'utf8')
+    const propio = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/aws/proveedor.yaml'), 'utf8')
       .replace('cuenta: Account', 'cuenta: Sesion.Cuentas[0]').replace('identidad: Arn', 'identidad: Sesion.Nombre')
       .replace(/  corta: .+/, () => `  corta: '${patron}'`).replace('origen: STS', 'origen: Directorio')
     const probar = (bin: string) => ejecutar(bin, ['--ordenes'], '', '', 'sso', propio, anidada)
@@ -101,7 +101,7 @@ for (const respuesta of ['', 'hola', '{"Account":', '["a"]', '{"Account":1234567
 
 for (const [dura, esperado] of [['90m', '1 h 30 min'], ['2h', '2 h'], ['1h0m30s', '1 h'], ['45m', '45 min']]) {
   test(`conectar: duración propia de la clase, ${dura}`, () => {
-    const propio = readFileSync(join(import.meta.dir, '../../catalogo/aws/proveedor.yaml'), 'utf8').replace('dura: 4h', `dura: ${dura}`)
+    const propio = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/aws/proveedor.yaml'), 'utf8').replace('dura: 4h', `dura: ${dura}`)
     const probar = (bin: string) => ejecutar(bin, [], bloque, '', 'learner lab', propio)
     const base = probar('go9')
     expect(base.salida).toContain(`en unas ${esperado}, contadas desde ahora`)

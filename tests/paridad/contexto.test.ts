@@ -137,7 +137,7 @@ for (const codigo of [0, 1]) test(`un listado vacío con salida ${codigo} nunca 
 })
 
 const lab = 'actual: curso\ncontextos:\n  curso: { proveedor: aws, perfil: academy, clase: learner lab, region: us-west-2, real: sí }\n'
-const original = readFileSync(join(import.meta.dir, '../../catalogo/aws/proveedor.yaml'), 'utf8')
+const original = readFileSync(join(process.env.PARIDAD!, 'ts/catalogo/aws/proveedor.yaml'), 'utf8')
 for (const vista of [false, true]) test(`el proveedor propio decide la clase y el origen de los perfiles, vista: ${vista}`, () => {
   const propio = original.replace('temporal: sí', 'temporal: no').replace('donde: ~/.aws', 'donde: perfiles locales')
   const base = ensayar('go9', lab, '', undefined, vista, {}, propio)

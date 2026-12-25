@@ -6,6 +6,7 @@ que_es: >
   y las que hagas tú.
 plural: imágenes
 grupo: cómputo
+dibujo: { nombre: ami }
 orden: 4
 servicio: EC2
 explica: Una AMI propia, hecha a partir de una máquina.

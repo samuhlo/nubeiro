@@ -13,6 +13,7 @@ valores:
 pasos:
   - id: regla
     titulo: regla de entrada
+    dibuja: { de: "{origen}", a: "{grupo_id}", texto: "{protocolo} {puerto}", fuera: sí }
     explica: >
       Los grupos de seguridad tienen estado: al dejar entrar, la respuesta
       sale sola, sin regla de salida.

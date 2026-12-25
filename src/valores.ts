@@ -213,8 +213,8 @@ export class Formulario {
     if (v.def.tipo !== 'cidr' || Array.isArray(dato)) return
     const suyo = leerCidr(dato)
     if (!suyo) return
-    const padre = this.por.get(v.def.dentro_de ?? ''), red = padre && leerCidr(padre.texto)
-    if (red && (suyo.bits < red.bits || base(suyo.ip, red.bits) !== base(red.ip, red.bits))) {
+    const padre = this.por.get(v.def.dentro_de ?? '')
+    if (padre && !cabe(dato, padre.texto)) {
       throw new Error(`${v.titulo}: ${dato} no cabe en ${padre.titulo} (${padre.texto})`)
     }
     for (const nombre of lista(v.def.sin_solape)) {
@@ -356,6 +356,27 @@ function leerCidr(texto: string) {
 }
 
 const base = (ip: number, bits: number) => bits ? (ip & (0xffffffff << (32 - bits))) >>> 0 : 0
+
+// Si una red va dentro de otra. Lo que no es una red no se compara.
+export function cabe(red: string, padre: string) {
+  const suya = leerCidr(red), otra = leerCidr(padre)
+  return !suya || !otra || suya.bits >= otra.bits && base(suya.ip, otra.bits) === base(otra.ip, otra.bits)
+}
+
+// La siguiente red libre dentro de otra, empezando por «desde» si cabe en ella.
+export function redLibre(padre: string, desde: string, ocupadas: string[]) {
+  const red = leerCidr(padre), primera = leerCidr(desde)
+  if (!red || !primera) return
+  const bits = Math.max(primera.bits, red.bits), paso = 2 ** (32 - bits), dentro = (ip: number) => base(ip, red.bits) === base(red.ip, red.bits)
+  const escrita = (ip: number) => `${[24, 16, 8, 0].map(n => ip >>> n & 255).join('.')}/${bits}`
+  const cuantas = 2 ** (bits - red.bits)
+  // La de serie (10.0.1.0/24) lleva la misma posición a otra red: 192.168.1.0/24.
+  const salto = dentro(primera.ip) ? (primera.ip - base(red.ip, red.bits)) / paso : Math.min(1, cuantas - 1)
+  for (let i = 0; i < Math.min(cuantas, 4096); i++) {
+    const libre = escrita(base(red.ip, red.bits) + (Math.floor(salto) + i) % cuantas * paso)
+    if (!ocupadas.some(o => solapa(o, libre))) return libre
+  }
+}
 
 export function solapa(a: string, b: string) {
   const x = leerCidr(a), y = leerCidr(b)

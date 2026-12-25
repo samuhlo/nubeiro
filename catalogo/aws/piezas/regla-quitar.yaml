@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: regla
     titulo: quitar la regla
+    dibuja: { nota: "sin {protocolo} {puerto} desde {origen}" }
     explica: >
       Hay que dar la regla exacta (protocolo, puerto y origen): AWS busca
       una igual y la quita. Desde ahí no entra nada nuevo por ella; una

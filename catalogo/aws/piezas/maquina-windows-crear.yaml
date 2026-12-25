@@ -13,7 +13,7 @@ valores:
   maquina_nombre:   { titulo: máquina · nombre, defecto: "{patron:instancia:Windows}" }
   ami:              { titulo: ami, defecto: "resolve:ssm:/aws/service/ami-windows-latest/Windows_Server-2025-English-Full-Base", explica: "Un id de ami, o «resolve:ssm:» y el parámetro público de la versión de Windows." }
   tipo:             { titulo: tipo, tipo: eleccion, de: tipos-instancia, defecto: t3.micro }
-  clave:            { titulo: "clave (propia: con ella se descifra la contraseña)" }
+  clave:            { titulo: "clave (propia: con ella se descifra la contraseña)" , de: par-claves}
   disco_gib:        { titulo: disco · gib, tipo: numero, defecto: 30, explica: "Windows pide 30 GiB por lo menos." }
   disco_tipo:       { titulo: disco · tipo, tipo: eleccion, de: [gp3, gp2], defecto: gp3 }
   perfil_lab:       { titulo: perfil de instancia, tipo: si_no, defecto: no }
@@ -21,6 +21,7 @@ valores:
 pasos:
   - id: maquina
     titulo: máquina windows
+    dibuja: { nota: "windows · {tipo}" }
     explica: >
       Windows Server tarda más que Linux en arrancar. Al primer arranque
       genera la contraseña de Administrator y AWS la guarda cifrada con la

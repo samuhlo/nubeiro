@@ -4,6 +4,7 @@ import { completa, esReceta, fichero, nombreDe, rutaDe } from './adjuntos'
 import { buscarPieza, buscarRecurso, buscarTarifa, fuentes, listas, local, nombreProveedor, origenVariante, programa, regiones, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
 
 import { clavesDe, lineaDe } from './decodificar'
+import { avisosEsquema } from './ver-esquema'
 import { laxa, leerMarca, leerMarcas } from './marcas'
 
 export interface Aviso { ruta: string; linea: number; razon: string; leve?: boolean }
@@ -39,10 +40,7 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
   if (servicios.length && !r.servicios?.length && !(sobre && serviciosNube.some(s => s.recursos?.includes(sobre)))) anotar(`no dice qué servicios usa (servicios: [${servicios[0]}, …]): no saldrá en ninguno`, true)
   if (servicios.length && !receta && !r.describe?.trim()) anotar('no tiene «describe»: qué hace y cuándo se usa, para su ficha', true)
   if (receta) {
-    if (!r.esquema?.trim() && r.pasos.some(p => !p.calcula)) anotar('no tiene «esquema»: el dibujo de lo que monta, para su ficha', true)
-    const ancho = Math.max(...(r.esquema ?? '').split('\n').map(l => [...l.replace(/ +$/, '')].length))
-    if (ancho > 72) anotar(`el esquema tiene ${ancho} columnas y caben 72`)
-    else if (ancho > 44) anotar(`el esquema tiene ${ancho} columnas: en la ficha de una terminal de 80 caben 44`, true)
+    for (const { razon, leve } of avisosEsquema(r)) anotar(razon, leve)
   }
   const valores = r.valores ?? {}, disponibles = new Set(claves(valores)), ids = new Set<string>()
   const programas = r.programas?.length ? r.programas : [programa]
@@ -206,6 +204,16 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
       else s.expresion(g.extrae)
       if (!p.orden) s.mal('«guarda_en_fichero» solo vale con «orden»')
     }
+    // Lo que dibuja puede nombrar lo que este mismo paso guarda.
+    const conLoSuyo = new Set(disponibles)
+    for (const k of guardados(p)) disponibles.add(k)
+    for (const d of p.dibuja === 'no' ? [] : lista(p.dibuja)) {
+      if (d.es && !recurso(d.es)) s.mal(`«dibuja»: «es: ${d.es}» no es un tipo de recurso`)
+      if (!Object.keys(d).some(k => !['cuando', 'texto', 'fuera', 'en'].includes(k))) s.mal('«dibuja» no dice qué pone en el esquema')
+      s.cuando(d.cuando)
+      for (const t of [d.nombre, d.dentro, d.nota, d.lleva, d.va_en, d.en, d.de, d.a, d.texto, d.quita]) s.texto(t)
+    }
+    for (const k of guardados(p)) if (!conLoSuyo.has(k)) disponibles.delete(k)
     if (p.consola && !recurso(p.consola)) s.mal(`«consola: ${p.consola}» no es un tipo de recurso`)
     for (const codigo of claves(p.si_falla).sort()) {
       const cambia = p.si_falla![codigo].cambia

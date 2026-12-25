@@ -15,6 +15,7 @@ valores:
 pasos:
   - id: poner
     titulo: elemento
+    dibuja: { nota: con un elemento }
     explica: >
       Un elemento es un conjunto de atributos; tiene que traer los de la
       clave de la tabla. Poner uno con una clave que ya existe lo sustituye

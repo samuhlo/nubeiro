@@ -5,6 +5,8 @@ que_es: >
   Una conexión entre dos VPC para que sus máquinas se hablen por IP privada.
 plural: peerings
 grupo: redes
+conviene:
+  - { pieza: [ruta-peering], dice: "ninguna tabla de rutas manda por él" }
 orden: 10
 servicio: EC2
 lista:

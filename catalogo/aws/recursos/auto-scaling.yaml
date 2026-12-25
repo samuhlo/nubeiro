@@ -6,6 +6,7 @@ que_es: >
   y repone si alguna se cae.
 plural: grupos de auto scaling
 grupo: balanceo
+dibujo: { nombre: asg, dentro_de: [vpc] }
 orden: 3
 servicio: AutoScaling
 lista:

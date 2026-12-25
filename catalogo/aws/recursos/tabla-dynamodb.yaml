@@ -6,6 +6,7 @@ que_es: >
   esquema fijo para lo demás. No hay servidor que mantener.
 plural: tablas de dynamodb
 grupo: almacenamiento
+dibujo: { nombre: dynamodb }
 orden: 5
 servicio: DynamoDB
 lista:

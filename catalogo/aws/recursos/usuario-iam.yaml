@@ -6,6 +6,7 @@ que_es: >
   con sus claves y los permisos que le den sus grupos y sus políticas.
 plural: usuarios de iam
 grupo: varios
+dibujo: { nombre: usuario }
 orden: 4
 servicio: IAM
 global: sí

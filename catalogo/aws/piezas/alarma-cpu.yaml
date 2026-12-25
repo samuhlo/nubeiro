@@ -13,6 +13,9 @@ valores:
 pasos:
   - id: alarma
     titulo: alarma
+    dibuja:
+      - { nota: "cpu > {umbral} %" }
+      - { va_en: "{maquina_id}" }
     explica: >
       CloudWatch mira la CPU media cada 5 minutos y pasa a «ALARM» si supera
       el umbral dos veces seguidas.

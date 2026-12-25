@@ -17,7 +17,7 @@ function comparar(...casos: string[]) {
   }
 }
 
-const catalogo = new URL('../../catalogo/aws/', import.meta.url)
+const catalogo = new URL(`file://${dir}/ts/catalogo/aws/`)
 const recetas = readdirSync(new URL('recetas/', catalogo))
 const piezas = readdirSync(new URL('piezas/', catalogo)).filter(n => n.endsWith('.yaml')).map(n => 'aws/piezas/' + n.slice(0, -5))
 comparar('receta', 'receta leer', 'receta leer desconocida', 'receta leer bucket-crear', ...[...recetas, ...piezas].map(n => `receta leer ${n}`))

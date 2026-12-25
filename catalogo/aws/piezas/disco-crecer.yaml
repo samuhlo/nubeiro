@@ -32,6 +32,7 @@ pasos:
     deshace: "no"
   - id: enviar
     titulo: agrandar
+    dibuja: "no"
     explica: >
       Ampliar un volumen no agranda lo de dentro: falta decírselo al
       sistema de archivos. xfs se agranda con xfs_growfs y ext4 con resize2fs;

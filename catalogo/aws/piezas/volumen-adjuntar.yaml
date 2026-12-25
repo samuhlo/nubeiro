@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: adjuntar
     titulo: adjuntar
+    dibuja: { en: "{maquina_id}", lleva: "{volumen_id}" }
     explica: >
       El disco aparece en la máquina, sin formato. Formatearlo y montarlo
       pasa dentro de la máquina (mkfs, mount, /etc/fstab).

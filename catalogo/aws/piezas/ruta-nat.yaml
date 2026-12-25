@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: ruta
     titulo: ruta por el nat
+    dibuja: { de: "{tabla_id}", a: "{nat_id}", texto: "a {destino}" }
     explica: >
       La subred privada sale a internet por el NAT gateway: puede descargar
       actualizaciones, pero nadie de fuera puede entrar.

@@ -12,6 +12,8 @@ import { cabecera, conFicha, cortar, encabezar, partir, pie, rellenar } from './
 import { hogar } from './opciones'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { fijarReceta, quitarReceta } from './propias'
+import { esquemaDeSerie } from './ver-esquema'
+import { ofrecer, VistaConstruir } from './vista-construir'
 import { VistaNueva } from './vista-nueva'
 import { abrirLectura, abrirValores, editar } from './vista-receta'
 
@@ -74,6 +76,10 @@ export class VistaRecetas implements Vista {
 
   private crear(): Respuesta { return { abrir: new VistaNueva(nombre => this.señalar(nombre)) } }
 
+  private construir(r: Receta): Respuesta {
+    try { return { abrir: VistaConstruir.abrir(r.receta, nombre => this.señalar(nombre)) } } catch (e) { return { aviso: (e as Error).message } }
+  }
+
   tecla(t: Tecla): ReturnType<Vista['tecla']> {
     if (this.quitando) {
       const { receta } = this.quitando
@@ -102,6 +108,7 @@ export class VistaRecetas implements Vista {
       case 'return': case 'right': return r ? abrirValores(r, this.nombre === 'comprobar') : fila && this.crear()
       case 'l': return r && abrirLectura(r)
       case 'e': return r && this.pantalla && editar(r.receta, this.pantalla).finally(() => this.señalar(''))
+      case 'c': return r && this.nombre === 'recetas' ? this.construir(r) : undefined
       case 'n': return this.nombre === 'recetas' ? this.crear() : undefined
       case 'd': case 'f':
         if (!r || this.nombre === 'comprobar') return
@@ -124,12 +131,12 @@ export class VistaRecetas implements Vista {
     })
     const actual = filas[this.cursor], r = actual?.r, busca = this.buscando || !!this.filtro
     const cuerpo = conFicha(lineas, foco, columnas, alto ? alto - 8 - (calculos ? 1 : 0) - (busca ? 2 : 0) - (this.quitando ? 2 : 0) : Infinity,
-      n => !actual ? [] : r ? ficha(r, n) : fichaNueva(n), aviso ? 2 : 0)
+      n => !actual ? [] : r ? ficha(r, n, alto - 8) : fichaNueva(n), aviso ? 2 : 0)
     if (!filas.length) cuerpo.unshift('  ' + gris('ninguna'))
     const propia = r?.fuente !== 'propia' ? '' : r.borrador ? ' · d quitar · F fijar' : ' · d quitar'
     const titulo = { recetas: `002  RECETAS · por ${this.por}`, comprobar: `009  COMPROBAR · elige la receta · por ${this.por}`, calculadora: '014  CALCULADORA · cuánto cuesta, con precios de lista' }
     const teclas = {
-      recetas: `enter abrir · l leer · e editar · n nueva${propia} · m agrupar`, comprobar: 'enter elegir · l leer · m agrupar', calculadora: `enter calcular · l leer · e editar${propia}`,
+      recetas: `enter abrir · l leer · e editar · n nueva${propia && ofrecer.tecla}${propia} · m agrupar`, comprobar: 'enter elegir · l leer · m agrupar', calculadora: `enter calcular · l leer · e editar${propia}`,
     }[this.nombre] + ' · f buscar · esc inicio · q salir'
     return cabecera(this.nombre, titulo[this.nombre], { columnas, alto }) + cuerpo.join('\n')
       + (this.quitando ? `\n\n  ${amarillo(`quitar «${this.quitando.receta}»: se borra de este equipo, y nada de la cuenta`)}${gris(' · enter quitarla · esc dejarla')}` : '') + (busca ? `\n\n  ${amarillo('f')} ${this.filtro}${this.buscando ? '▏' : ''}` : '')
@@ -142,24 +149,32 @@ function resumido(r: Receta) { return r.resumen || r.pasos.map(p => p.titulo).fi
 
 function fichaNueva(n: number) {
   return [
-    amarillo('RECETA NUEVA'), 'una receta tuya, de dos maneras:', '',
+    amarillo('RECETA NUEVA'), `una receta tuya, de ${ofrecer.cuantas} maneras:`, '',
     ...partir('con ia: pegas un enunciado o cuentas con tus palabras qué quieres montar, y la ia la escribe con las piezas del catálogo, su esquema y su explicación.', n), '',
+    ...ofrecer.ficha.flatMap(f => [...partir(f, n), '']),
     ...partir('a mano: parte de la plantilla y se abre en nvim.', n), '',
     ...partir('nace borrador: la pruebas y, si te convence, la fijas.', n),
   ]
 }
 
-// El esquema va delante de la explicación: en una terminal baja es lo que no se
-// corta.
-function ficha(receta: Receta, n: number) {
+// El esquema va el último, con lo que quede de alto; si no cabe, se lee entero con «l». Uno
+// escrito a mano es corto y va delante de la explicación.
+function ficha(receta: Receta, n: number, alto: number) {
   const datos = resumen(receta), filas = encabezar(receta.titulo, datos.servicios.join(' · '), n)
   if (receta.borrador) filas.push(amarillo('borrador') + gris(cortar(' · F lo fija con las demás · d lo quita', n - 8)))
   if (datos.origen.trim()) filas.push(...partir(datos.origen, n).map(gris))
-  if (receta.esquema?.trim()) filas.push('', ...receta.esquema.replace(/^\n+|\n+$/g, '').split('\n').map(l => cortar(l.trimEnd(), n)))
+  const { lineas: esquema, delante } = esquemaDeSerie(receta, n)
+  if (delante && esquema.length) filas.push('', ...esquema.map(l => cortar(l, n)))
   if (receta.describe?.trim()) filas.push('', ...partir(receta.describe.toLowerCase(), n))
   else if (resumido(receta)) filas.push('', cortar(resumido(receta), n))
   filas.push('')
+  const datosDesde = filas.length
   if (receta.pasos.length) filas.push(gris('pasos      ') + receta.pasos.length)
   partir(datos.variantes.map(v => v.nombre).join(', ') || 'ninguna', n - 11).forEach((l, i) => filas.push(rellenar(i ? '' : gris('variantes'), 11) + l))
-  return [...filas, '', gris('sin pantalla'), cortar(esCalculo(receta) ? `nubeiro coste ${receta.receta.replace(/^coste-/, '')}` : `nubeiro receta ${receta.receta}`, n)]
+  filas.push('', gris('sin pantalla'), cortar(esCalculo(receta) ? `nubeiro coste ${receta.receta.replace(/^coste-/, '')}` : `nubeiro receta ${receta.receta}`, n))
+  if (!delante && esquema.length) {
+    if (alto > 0 && filas.length + 1 + esquema.length > alto) filas.splice(datosDesde, 0, gris('esquema    ') + cortar('entero con l', n - 11))
+    filas.push('', ...esquema)
+  }
+  return filas
 }

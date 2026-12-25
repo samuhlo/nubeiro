@@ -14,6 +14,7 @@ valores:
 pasos:
   - id: subred
     titulo: subred
+    dibuja: { nota: "{subred_cidr}" }
     explica: >
       Una subred es un trozo del CIDR de la VPC en una sola zona. Que sea
       pública o privada no lo decide ella: lo decide su tabla de rutas.

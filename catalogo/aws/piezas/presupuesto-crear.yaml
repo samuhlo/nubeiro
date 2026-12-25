@@ -14,6 +14,9 @@ valores:
 pasos:
   - id: presupuesto
     titulo: presupuesto
+    dibuja:
+      - { nota: "{importe} usd al mes" }
+      - { a: "{correo}", texto: "al {umbral} %", fuera: sí }
     explica: >
       AWS Budgets compara lo gastado en el mes con el importe y avisa por
       correo al pasar el porcentaje. No corta nada: solo avisa. Es de toda

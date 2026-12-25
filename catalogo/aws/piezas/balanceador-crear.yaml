@@ -9,11 +9,12 @@ grupo: balanceo
 resumen: alb público en dos o más zonas
 valores:
   alb_nombre: { titulo: balanceador · nombre, defecto: "ALB-Web-{perfil.alumno}", explica: "Hasta 32 letras, cifras y guiones." }
-  subredes:   { titulo: subredes (dos zonas al menos), tipo: lista, de: subred }
+  subredes:   { titulo: subredes (dos zonas al menos), tipo: lista, de: subred, distintas: zona }
   grupo_id:   { titulo: grupo de seguridad, tipo: recurso, de: grupo-seguridad }
 pasos:
   - id: balanceador
     titulo: balanceador
+    dibuja: { nota: "en {subredes}" }
     explica: >
       Un balanceador de aplicación (ALB) recibe las peticiones en un nombre
       DNS y las reparte entre las máquinas sanas. AWS exige subredes en dos
@@ -30,4 +31,11 @@ pasos:
     deshace:
       - aws elbv2 delete-load-balancer --load-balancer-arn {alb_arn}
       - aws elbv2 wait load-balancers-deleted --load-balancer-arns {alb_arn}
+      # MOTIVO -> AWS lo da por borrado antes de quitar sus tarjetas de red, y con ellas
+      # no se puede soltar el internet gateway ni borrar las subredes.
+      - orden: aws ec2 describe-network-interfaces --filters 'Name=description,Values=ELB app/{alb_nombre}/*'
+        extrae: "length(NetworkInterfaces)"
+        hasta: "0"
+        cada: 10s
+        maximo: 10m
     consola: balanceador

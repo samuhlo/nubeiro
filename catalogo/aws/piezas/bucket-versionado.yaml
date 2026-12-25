@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: versionado
     titulo: versionado
+    dibuja: { nota: versionado }
     explica: >
       Con versionado, subir un fichero con el mismo nombre no pisa el
       anterior: guarda otra versión, y borrar deja un marcador. La

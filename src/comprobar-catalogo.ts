@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { clasesCatalogo, emuladorCatalogo, erroresCatalogo, fuentes, listas, nombreProveedor, piezas, programa, recursos, serviciosNube, simulacros, tarifas, todas } from './catalogo'
+import { buscarPieza, buscarRecurso, cambiosRotos, clasesCatalogo, emuladorCatalogo, erroresCatalogo, fuentes, listas, nombreProveedor, piezas, programa, recursos, serviciosNube, simulacros, tarifas, todas } from './catalogo'
 import { hogar } from './opciones'
 import { prepararHogar } from './configuracion'
 import { fallo, contar } from './plano'
@@ -24,6 +24,16 @@ function revisarServicios(avisos: Aviso[]) {
     }
   }
   for (const { recurso } of recursos) if (!dueños.has(recurso)) anotar(`ningún servicio lleva el tipo de recurso «${recurso}» (servicios · recursos)`, true)
+}
+
+function revisarDibujo(avisos: Aviso[]) {
+  for (const si of cambiosRotos) avisos.push({ ruta: `${nombreProveedor}/proveedor.yaml`, linea: 0, razon: `«dibujo.cambia»: «${si}» no es una expresión regular` })
+  for (const r of recursos) for (const p of r.conviene?.flatMap(c => c.pieza ?? []) ?? []) {
+    if (!buscarPieza(p)) avisos.push({ ruta: fuentes.get(r)?.ruta ?? `${nombreProveedor}/recursos/${r.recurso}.yaml`, linea: 0, razon: `al tipo de recurso «${r.recurso}» le conviene «${p}», que no es una pieza` })
+  }
+  for (const r of recursos) for (const t of r.dibujo?.dentro_de ?? []) {
+    if (!buscarRecurso(t)) avisos.push({ ruta: fuentes.get(r)?.ruta ?? `${nombreProveedor}/recursos/${r.recurso}.yaml`, linea: 0, razon: `el tipo de recurso «${r.recurso}» va dentro de «${t}», que no es un tipo de recurso` })
+  }
 }
 
 export function revisarEmulador(avisos: Aviso[]) {
@@ -148,6 +158,7 @@ export function comprobarCatalogo(nombre: string | undefined, temporal: string) 
       avisos.push({ ruta, linea: Number(inicio?.[1] ?? 0), razon: razon.slice(inicio?.[0].length ?? 0) })
     }
     revisarServicios(avisos)
+    revisarDibujo(avisos)
     revisarEmulador(avisos)
     for (const r of [...todas, ...piezas]) avisos.push(...validar(r, patrones))
     revisarSueltos(avisos)

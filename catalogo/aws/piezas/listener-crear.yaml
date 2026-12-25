@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: listener
     titulo: listener
+    dibuja: { de: "{alb_arn}", a: "{tg_arn}", texto: "{puerto}" }
     explica: >
       El listener es la puerta del balanceador: escucha en un puerto y
       manda lo que llega al grupo de destino.

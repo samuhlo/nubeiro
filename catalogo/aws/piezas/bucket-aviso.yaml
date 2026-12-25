@@ -23,6 +23,7 @@ pasos:
     deshace: "no"
   - id: aviso
     titulo: aviso de objetos creados y borrados
+    dibuja: { de: "{bucket_nombre}", a: "{tema_arn}", texto: "cambios en {prefijo}" }
     explica: >
       S3 publica en el tema cada vez que se crea (s3:ObjectCreated:*) o se
       borra (s3:ObjectRemoved:*) un objeto bajo el prefijo. Al ponerlo, S3

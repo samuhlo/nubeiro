@@ -5,6 +5,9 @@ que_es: >
   Un canal de avisos: lo que se publica en él llega a todos los suscritos.
 plural: temas de sns
 grupo: varios
+dibujo: { nombre: sns }
+conviene:
+  - { pieza: [sns-correo], dice: "nadie recibe sus avisos" }
 orden: 3
 servicio: SNS
 explica: Un tema reparte lo que se le publica a quien esté suscrito. Su id es su ARN.

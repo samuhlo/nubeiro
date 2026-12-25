@@ -6,6 +6,9 @@ que_es: >
   etiquetas.
 plural: repositorios ecr
 grupo: contenedores y lotes
+dibujo: { nombre: ecr }
+conviene:
+  - { pieza: [imagen-subir], dice: "está vacío: no hay imagen que lanzar" }
 orden: 1
 servicio: ECR
 lista:

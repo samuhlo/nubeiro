@@ -6,6 +6,9 @@ que_es: >
   zonas distintas.
 plural: balanceadores
 grupo: balanceo
+dibujo: { nombre: alb, dentro_de: [vpc] }
+conviene:
+  - { pieza: [listener-crear], dice: "sin un listener no atiende a nadie" }
 orden: 2
 servicio: ELB
 lista:

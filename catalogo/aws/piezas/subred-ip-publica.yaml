@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: ip
     titulo: ip pública automática
+    dibuja: { nota: con ip pública }
     explica: >
       Las máquinas que arranquen en esta subred reciben una IP pública sin
       pedirla. Es lo que hace «pública» a una subred, junto con la ruta al

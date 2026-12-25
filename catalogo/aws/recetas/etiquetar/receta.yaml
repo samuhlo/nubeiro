@@ -12,15 +12,6 @@ describe: >
   poner una etiqueta, cambiarla y quitarla, enseñando cómo queda tras
   cada paso. No crea nada. Para otros recursos, el explorador etiqueta
   cualquiera (t).
-esquema: |2
-   quién soy (sts)
-        │
-   una vpc que ya existe
-        ├─ poner la etiqueta
-        ├─ cambiarla
-        └─ quitarla
-   no crea nada: enseña cómo queda
-   tras cada paso
 
 valores:
   vpc:          { titulo: vpc (nombre o id), defecto: "{patron:vpc}" }
@@ -43,6 +34,7 @@ pasos:
     usa: quien-soy
   - id: vpc
     titulo: la vpc
+    dibuja: { es: vpc, nombre: "{vpc}" }
     explica: >
       Solo se lee: se busca la VPC por su nombre o por su id, y lo que se
       etiqueta es su id.

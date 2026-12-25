@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: ampliar
     titulo: ampliar
+    dibuja: { nota: "pasa a {gib} gib" }
     explica: >
       Un volumen EBS solo crece. Después, dentro de la máquina, hay que
       ampliar la partición y el sistema de ficheros (growpart, xfs_growfs).
