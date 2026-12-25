@@ -155,6 +155,8 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 
 Un valor de tipo `texto` puede llevar `de` con un tipo de recurso: es un texto que puede ser el nombre o el id de uno (la `clave` de una máquina, su `ami`). Vale cualquier cosa, y si coincide con algo que crea la receta, el esquema los une.
 
+Un valor que pide varios recursos puede llevar `distintas: zona`: al construir en pantalla se avisa si todos tienen el mismo dato en ese valor suyo (las dos subredes de un balanceador, en la misma zona).
+
 ### Claves de un paso
 
 | Clave | Para qué |
@@ -404,6 +406,7 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
 
   Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh. Con `huella`, antes de entrar compara la del par con la de cada fichero que encuentra (y la del que se diga con `--clave`): usa el que coincide y, si ninguno coincide, falla con `CLAVE_NO_VALE` y la pista de `si_otra_clave`. Sabe hacer las dos cuentas con las que se dan esas huellas (sha1 de la clave privada en pkcs8, la de un par creado por la nube, y md5 de la clave pública, la de uno subido) sobre claves rsa en pem; lo que no sabe leer, o una huella de otra forma, no lo da por malo: sigue con el primer fichero que exista.
 - `dibujo` dice cómo sale en un esquema: `nombre`, el rótulo de su caja (sin él, su `titulo`); `dentro_de`, los tipos que pueden contenerlo, del preferido al último (`[subred, vpc]`); y `puesto: sí` para lo que no es una caja sino algo que otro lleva (un grupo de seguridad, una tabla de rutas, un par de claves): sale como una línea dentro de quien lo lleva, o en su caja si no lo lleva nadie.
+- `conviene` dice, para quien construye en pantalla, qué le suele hacer falta a un recurso recién creado: `{ pieza: [regla-mi-ip, regla-anadir], dice: "no deja entrar a nadie" }`. Si ninguna de esas piezas actúa sobre él, el montaje avisa y las ofrece, en ese orden. Con `si_dentro: [maquina]` solo cuenta si lleva dentro alguno de esos tipos; con `si_abierto: sí`, si a algo de dentro se llega desde fuera de la nube.
 - `llega: maquina-llega` señala la pieza que mira por qué no se llega a un recurso de ese tipo. Es una pieza cuyos pasos solo leen (`existe` igual a `orden`, para recoger la subred y los grupos) y cuyo trabajo está en sus `comprobaciones`, cada una con su `pista`. `nubeiro llega <recurso>` la pasa con el recurso puesto en el valor que es de su tipo.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).

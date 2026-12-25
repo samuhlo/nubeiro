@@ -5,8 +5,9 @@
 // escribe como una receta cualquiera, y se vuelve a leer de ella.
 // =============================================================================
 
-import { buscarPieza, buscarRecurso, fuentes, nombreProveedor, programa, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
+import { buscarPieza, buscarRecurso, fuentes, nombreProveedor, piezas, programa, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
 import { decodificar, leerSiNo } from './decodificar'
+import { esquemaDe } from './esquema'
 import { formatos } from './formato'
 import { escalar } from './hoja'
 import { leerMarcas } from './marcas'
@@ -24,6 +25,7 @@ export interface Cosa {
   titulo?: string
 }
 export interface Falta { cosa: string; valor?: string; razon: string }
+export interface Aviso extends Falta { ofrece?: string[] }                  // las piezas que lo arreglan
 export interface Pedido { valor: string; def: Definicion; titulo: string; refs: string[]; obligatorio: boolean; varios: boolean }
 
 const si = (v: unknown) => leerSiNo(String(v ?? '')) === true
@@ -38,17 +40,26 @@ const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 const ultima = (x = '') => x.match(/\w+/g)?.at(-1) ?? ''
 
 // Los recursos que deja una pieza: de qué tipo, en qué dato queda su id y qué valor lo nombra.
-interface Hecho { tipo: string; guarda: Record<string, string>; nombre?: string }
-function hechosDe(pieza: Pieza): Hecho[] {
+interface Hecho { tipo: string; nuevo: boolean; guarda: Record<string, string>; nombre?: string }
+function hechosDe(pieza?: Pieza): Hecho[] {
   const hechos = new Map<string, Hecho>()
-  for (const p of pieza.pasos) {
+  for (const p of pieza?.pasos ?? []) {
     const dichos = dibujos(p), tipo = buscarRecurso(p.consola ?? dichos.find(d => d.es)?.es ?? '')?.recurso
     if (!tipo || hechos.has(tipo)) continue
     const dicho = /^\{(\w+)\}$/.exec(dichos.find(d => d.nombre)?.nombre ?? '')?.[1]
-    hechos.set(tipo, { tipo, guarda: guardados(p), nombre: dicho ?? Object.keys(pieza.valores ?? {}).find(k => k.endsWith('_nombre') && !tipoDe(pieza.valores![k])) })
+    hechos.set(tipo, { tipo, nuevo: lista(p.deshace)[0] !== 'no', guarda: guardados(p), nombre: dicho ?? Object.keys(pieza!.valores ?? {}).find(k => k.endsWith('_nombre') && !tipoDe(pieza!.valores![k])) })
   }
   return [...hechos.values()]
 }
+
+// La pieza que crea uno de ese tipo pidiendo menos: la que se propone.
+function creaDe(tipo: string) {
+  const pide = (p: Pieza) => Object.values(p.valores ?? {}).filter(conexion).length
+  return piezas.filter(p => Montaje.sirve(p) && hechosDe(p).some(h => h.tipo === tipo && h.nuevo)).sort((a, b) => pide(a) - pide(b))[0]
+}
+
+// El valor de una pieza en el que va un recurso de ese tipo: el primero.
+const sitioPara = (pieza: Pieza, tipo: string) => Object.entries(pieza.valores ?? {}).find(([, d]) => tipoDe(d) === tipo)?.[0]
 
 // Con qué dato de lo que deja una pieza se rellena el valor que lo pide: el que se llama
 // igual, su nombre si es lo que pide, el id con el que se lista o, a falta de otro, su nombre.
@@ -186,6 +197,31 @@ export class Montaje {
     return c.id
   }
 
+  // Lo que habría que crear también para que esa pieza, puesta sobre esa cosa, no se quede a
+  // medias: de lo que pide, lo que no hay.
+  conLoSuyo(nombre: string, desde: string): Pieza[] {
+    const m = this.copia(), antes = new Set(m.cosas.map(c => c.id)), id = m.aceptar(nombre, desde)
+    return m.cosas.filter(c => !antes.has(c.id) && c.id !== id).flatMap(c => c.pieza ?? [])
+  }
+
+  // Añade una pieza con todo lo que necesita y no está. Si hay varias que valen, eso queda
+  // por elegir.
+  aceptar(nombre: string, desde?: string, para?: string): string {
+    const id = this.añadir(nombre, desde, para)
+    for (const p of this.pide(id)) {
+      if (!conexion(p.def) || p.refs.length || this.candidatas(id, p.valor).length) continue
+      const crea = creaDe(tipoDe(p.def)!)
+      if (crea) this.conectar(id, p.valor, [this.aceptar(crea.pieza, undefined, id)])
+    }
+    return id
+  }
+
+  private copia() {
+    const m = new Montaje(this.receta, this.perfil, this.lugar, this.titulo)
+    m.cosas = this.cosas.map(c => ({ ...c, valores: new Map(c.valores), autos: new Set(c.autos), usa: new Map(c.usa) }))
+    return m
+  }
+
   // Algo que ya está en la cuenta, para conectar con ello.
   traer(tipo: string, id: string, nombre = '') {
     const r = buscarRecurso(tipo)
@@ -299,10 +335,45 @@ export class Montaje {
     return [...sueltas, ...mal]
   }
 
-  // Se puede lanzar, pero no haría lo que parece: antes de crear, cada paso mira si ya
-  // existe, y dos que buscan lo mismo acaban siendo uno.
-  avisos(): Falta[] {
-    const vistos = new Map<string, string>(), avisos: Falta[] = []
+  // Se puede lanzar, pero no haría lo que parece.
+  avisos(): Aviso[] { return [...this.repetidas(), ...this.incompletas(), ...this.juntas()] }
+
+  // Lo que el catálogo dice que le conviene a cada cosa que se crea y nadie le ha dado.
+  private incompletas(): Aviso[] {
+    let abiertas: Set<string> | undefined
+    return this.cosas.flatMap(c => hechosDe(c.pieza).filter(h => h.nuevo).flatMap(h => (buscarRecurso(h.tipo)!.conviene ?? []).flatMap(({ pieza = [], dice = '', si_dentro, si_abierto }): Aviso[] => {
+      const dentro = this.cosas.filter(o => this.dentroDe(o.id, c.id))
+      if (si_dentro && !dentro.some(o => this.tipos(o.id).some(t => si_dentro.includes(t)))) return []
+      if (si(si_abierto) && !dentro.some(o => (abiertas ??= this.abiertas()).has(o.id))) return []
+      const dada = this.cosas.some(o => pieza.includes(o.pieza?.pieza ?? '') && o.usa.get(sitioPara(o.pieza!, h.tipo) ?? '')?.includes(c.id))
+      return dada ? [] : [{ cosa: c.id, razon: dice, ofrece: pieza.filter(p => buscarPieza(p)) }]
+    })))
+  }
+
+  private dentroDe(id: string, madre: string) {
+    for (let m = this.tipos(id).length ? this.madre(id) : undefined; m; m = this.madre(m)) if (m === madre) return true
+    return false
+  }
+
+  // Las cosas a las que se llega desde fuera de la nube, según el esquema.
+  private abiertas() {
+    const { cajas, uniones, donde } = esquemaDe(this.form(), this.lugar), fuera = new Set(cajas.filter(c => c.suelto).map(c => c.id)), llega = new Set(uniones.filter(u => fuera.has(u.de)).map(u => u.a))
+    return new Set([...donde].filter(([, caja]) => llega.has(caja)).map(([paso]) => paso))
+  }
+
+  // Las que tendrían que ir en sitios distintos y van en el mismo: dos subredes de una zona.
+  private juntas(): Aviso[] {
+    return this.cosas.flatMap(c => Object.entries(c.pieza?.valores ?? {}).flatMap(([k, def]): Aviso[] => {
+      const refs = (c.usa.get(k) ?? []).filter(r => def.distintas && this.cosa(r).pieza?.valores?.[def.distintas]), en = refs.map(r => this.valor(r, def.distintas!))
+      if (refs.length < 2 || new Set(en).size > 1) return []
+      const nombres = refs.map(r => `«${this.llamar(r)}»`)
+      return [{ cosa: c.id, valor: k, razon: `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)} están en la misma ${def.distintas} (${en[0]}): cambia una` }]
+    }))
+  }
+
+  // Antes de crear, cada paso mira si ya existe: dos que buscan lo mismo acaban siendo uno.
+  private repetidas(): Aviso[] {
+    const vistos = new Map<string, string>(), avisos: Aviso[] = []
     for (const c of this.cosas) if (c.pieza) {
       const f = this.formDe(c.id), poner = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => c.usa.get(k)?.map(r => '@' + r).join() ?? (f.valor(k) ? f.valor(k)!.texto : m))
       for (const p of c.pieza.pasos) {

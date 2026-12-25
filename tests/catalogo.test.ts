@@ -105,6 +105,18 @@ test('cada pieza y cada orden suelta dice qué pone en el esquema', () => {
   for (const { recurso, dibujo } of recursos) for (const t of dibujo?.dentro_de ?? []) expect(buscarRecurso(t), `${recurso} dentro de ${t}`).toBeTruthy()
 })
 
+// Lo que un tipo pide en un montaje tiene que poder conectarse con él.
+test('lo que le conviene a cada tipo de recurso existe y actúa sobre él', () => {
+  let cuantas = 0
+  for (const { recurso, conviene } of recursos) for (const { pieza, si_dentro, dice } of conviene ?? []) {
+    cuantas++
+    expect(dice, recurso).toBeTruthy()
+    for (const p of pieza ?? []) expect(Object.values(buscarPieza(p)?.valores ?? {}).some(v => v.de === recurso), `${recurso} · ${p}`).toBe(true)
+    for (const t of si_dentro ?? []) expect(buscarRecurso(t)?.dibujo?.dentro_de, `${recurso} · ${t}`).toContain(recurso)
+  }
+  expect(cuantas).toBeGreaterThan(15)
+})
+
 test('nubeiro sabe instalar el programa de la nube en cada plataforma que publica', () => {
   expect(ordenVersion.orden && ordenVersion.patron).toBeTruthy()
   for (const plataforma of ['linux-amd64', 'darwin-arm64']) {

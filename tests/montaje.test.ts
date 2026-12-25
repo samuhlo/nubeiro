@@ -194,6 +194,62 @@ test('cada pieza de serie se añade, se conecta con lo que pide y deja una recet
   }
 })
 
+// -----------------------------------------------------------------------------
+// LO QUE FALTA
+// -----------------------------------------------------------------------------
+
+test('una máquina abierta a internet en una subred que no sale: se dice, y se arregla aceptando', () => {
+  const m = nuevo()
+  m.añadir('vpc-crear')
+  const subred = m.añadir('subred-crear'), grupo = m.añadir('grupo-crear')
+  expect(m.avisos().filter(a => a.cosa === subred)).toEqual([])
+  const maquina = m.añadir('maquina-crear'), de = (id: string) => m.avisos().filter(a => a.cosa === id).map(a => a.ofrece?.[0])
+  expect(de(grupo)).toEqual(['regla-mi-ip'])
+  expect(de(subred)).toEqual(['tabla-asociar'])
+  m.añadir('regla-anadir', grupo)
+  expect(de(grupo)).toEqual([])
+  // Ahora se puede entrar desde fuera: hace falta la ip pública.
+  expect(de(subred)).toEqual(['tabla-asociar', 'subred-ip-publica'])
+  m.añadir('subred-ip-publica', subred)
+  // Aceptar pone también lo que eso necesita: la tabla, y luego la puerta a internet.
+  expect(m.conLoSuyo('tabla-asociar', subred).map(p => p.pieza)).toEqual(['tabla-crear'])
+  m.aceptar('tabla-asociar', subred)
+  expect(m.avisos().map(a => [a.cosa, a.ofrece?.[0]])).toEqual([['tabla', 'ruta-internet']])
+  m.aceptar('ruta-internet', 'tabla')
+  expect(m.avisos()).toEqual([])
+  expect(m.faltas()).toEqual([])
+  expect(m.cosas.map(c => c.id)).toEqual(['vpc', subred, grupo, maquina, 'regla_anadir', 'subred_ip_publica', 'tabla_asociar', 'tabla', 'ruta_internet', 'igw'])
+})
+
+test('lo que solo se habla por dentro no pide salida ni ip pública', () => {
+  const { m, privada, bd } = red()
+  expect(m.avisos().filter(a => a.cosa === privada).map(a => a.ofrece?.[0])).toEqual(['tabla-asociar'])
+  expect(m.avisos().filter(a => a.cosa === bd)).toEqual([])
+})
+
+test('lo que ya viene hecho en la cuenta no necesita nada', () => {
+  const m = nuevo()
+  m.añadir('red-por-defecto'); m.añadir('maquina-crear')
+  expect(m.avisos()).toEqual([])
+  const n = nuevo(), s = n.traer('subred', 'subnet-0a'), g = n.traer('grupo-seguridad', 'sg-0a')
+  n.conectar(n.añadir('maquina-crear', s), 'grupo_id', [g])
+  expect(n.avisos()).toEqual([])
+})
+
+test('un balanceador pide listener, y subredes en dos zonas', () => {
+  const m = nuevo()
+  m.añadir('vpc-crear')
+  const [a, b] = [m.añadir('subred-crear'), m.añadir('subred-crear')], alb = (m.añadir('grupo-crear'), m.añadir('balanceador-crear'))
+  const razones = () => m.avisos().filter(x => x.cosa === alb).map(x => x.razon)
+  expect(razones().join()).toContain('listener')
+  expect(razones().join()).toContain(`«${m.nombre(a)}» y «${m.nombre(b)}» están en la misma zona`)
+  m.cambiar(b, 'zona', 'us-east-1b')
+  m.aceptar('listener-crear', alb)
+  expect(razones()).toEqual([])
+  // El grupo de destino nuevo no tiene a quién mandar.
+  expect(m.avisos().find(x => x.cosa === 'tg')?.ofrece).toEqual(['destinos-registrar', 'auto-scaling-crear'])
+})
+
 // Lo que haría cualquiera: añadir, conectar, cambiar y quitar sin orden, con semilla fija.
 test('en montajes al azar, lo que se escribe siempre se vuelve a abrir igual y vale', async () => {
   let semilla = 3

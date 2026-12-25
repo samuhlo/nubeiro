@@ -7,6 +7,9 @@ que_es: >
 plural: grupos de destino
 grupo: balanceo
 dibujo: { nombre: destinos, dentro_de: [vpc] }
+conviene:
+  - { pieza: [destinos-registrar, auto-scaling-crear], dice: "no tiene máquinas a las que mandar" }
+  - { pieza: [listener-crear], dice: "ningún balanceador le manda nada" }
 orden: 1
 servicio: ELB
 lista:

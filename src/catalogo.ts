@@ -114,7 +114,7 @@ interface Cabecera {
   programas?: string[]
   patrones?: Record<string, string>
   etiquetas?: Record<string, string>
-  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; explica?: string; dentro_de?: string; sin_solape?: string | string[]; de?: string | string[] }>
+  valores?: Record<string, { titulo?: string; tipo?: string; defecto?: string | string[]; cuando?: string; crea?: string | boolean; avanzado?: string | boolean; explica?: string; dentro_de?: string; distintas?: string; sin_solape?: string | string[]; de?: string | string[] }>
   pasos: Paso[]
   comprobaciones?: { titulo: string; cuando?: string | string[]; pista?: string; variante?: string; region?: string; contiene?: string; extrae?: string; con?: Record<string, string>; orden?: string; usa?: string; manual?: string; total?: { grupo: string; escenario: string }; es?: unknown }[]
 }
@@ -192,6 +192,8 @@ export interface Recurso {
     orden?: string; elemento?: string; campos?: { titulo: string; valor?: string; recurso?: string }[]
     listas?: { titulo?: string; elementos?: string; texto?: string }[]
   }
+  // Lo que le suele hacer falta en un montaje: alguna de esas piezas, sobre él.
+  conviene?: { pieza?: string[]; dice?: string; si_dentro?: string[]; si_abierto?: string | boolean }[]
   dibujo?: { nombre?: string; dentro_de?: string[]; puesto?: string | boolean }
   consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string; llega?: string
   // Cómo se entra por ssh. Sin él, a los de este tipo no se entra.

@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Respuesta, Vista } from '../src/pantalla'
 
 // La pantalla de construir, tecla a tecla, y lo que sale de ella lanzado con nubeiro contra
@@ -10,9 +10,7 @@ import type { Respuesta, Vista } from '../src/pantalla'
 const raiz = join(import.meta.dir, '..'), casa = mkdtempSync(join(tmpdir(), 'construir-'))
 // GUARD -> Antes de cargar nada: el catálogo lee también lo propio, y no puede ser lo de
 // quien lanza las pruebas.
-process.env.XDG_CONFIG_HOME = join(casa, '.config')
-process.env.XDG_STATE_HOME = join(casa, '.local/state')
-process.env.XDG_DATA_HOME = join(casa, '.local/share')
+for (const x of ['XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME']) process.env[x] = mkdtempSync(join(tmpdir(), 'construir-'))
 process.env.NO_COLOR = '1'
 mkdirSync(join(casa, 'bin'))
 symlinkSync(join(raiz, 'tests/aws-falso/aws'), join(casa, 'bin/aws'))
@@ -22,10 +20,13 @@ const { VistaConstruir } = await import('../src/vista-construir')
 const { VistaNueva } = await import('../src/vista-nueva')
 const { VistaRecetas } = await import('../src/vista-recetas')
 const catalogo = await import('../src/catalogo')
+// Con varios archivos de prueba en un proceso, manda la carpeta del primero que cargó.
+const { configuracion, estado } = await import('../src/hogar')
+const borradores = join(configuracion, 'aws/borradores')
 
 function nubeiro(...args: string[]) {
   const p = Bun.spawnSync(['bun', join(raiz, 'src/nubeiro.ts'), ...args], {
-    cwd: casa, stdin: 'ignore', env: { HOME: casa, TMPDIR: casa, AWS_FALSO_DIR: casa, PATH: `${join(casa, 'bin')}:${process.env.PATH}` },
+    cwd: casa, stdin: 'ignore', env: { HOME: casa, XDG_CONFIG_HOME: dirname(configuracion), XDG_STATE_HOME: dirname(estado), TMPDIR: casa, AWS_FALSO_DIR: casa, PATH: `${join(casa, 'bin')}:${process.env.PATH}` },
   })
   return { codigo: p.exitCode, salida: p.stdout.toString() + p.stderr.toString() }
 }
@@ -80,7 +81,8 @@ test('una práctica entera solo con teclas: se ve crecer, se guarda, se lanza y 
   expect(hecha.salida).toContain('hecha · 5 de 5')
   const ordenes = readFileSync(join(casa, 'ordenes.log'), 'utf8')
   expect(ordenes).toMatch(/run-instances .*--subnet-id subnet-\S+ --security-group-ids sg-/)
-  expect(nubeiro('limpiar', '1', '--confirmar', '0001').salida).toContain('limpiada')
+  const n = /ejecución (\d+)/.exec(hecha.salida)![1]
+  expect(nubeiro('limpiar', n, '--confirmar', n).salida).toContain('limpiada')
 }, 60_000)
 
 test('al salir con cambios pregunta, y sin guardar no deja nada', async () => {
@@ -92,10 +94,10 @@ test('al salir con cambios pregunta, y sin guardar no deja nada', async () => {
   expect(ver(v)).toContain('tiene cambios sin guardar')
   expect((await pulsar(v, '←'))?.volver).toBeUndefined()
   expect(await pulsar(v, '←s')).toMatchObject({ volver: true })
-  expect(existsSync(join(casa, '.config/nubeiro/aws/borradores/olvidada'))).toBe(false)
+  expect(existsSync(join(borradores, 'olvidada'))).toBe(false)
   const otra = nueva('recordada')
   expect(await pulsar(otra, añadir('crear un bucket') + '←←g')).toMatchObject({ volver: true })
-  expect(existsSync(join(casa, '.config/nubeiro/aws/borradores/recordada/receta.yaml'))).toBe(true)
+  expect(existsSync(join(borradores, 'recordada/receta.yaml'))).toBe(true)
 })
 
 test('un dato que no vale se dice y se sigue escribiendo; lo que se elige sale de su lista', async () => {
@@ -142,7 +144,7 @@ test('una receta tuya hecha de piezas se vuelve a abrir con «c»; una de serie,
   expect(r?.abrir && ver(r.abrir)).toContain('018  CONSTRUIR · tienda')
   await pulsar(r!.abrir!, añadir('crear un bucket') + '←')
   // Si otro la ha cambiado mientras tanto, no se pisa.
-  const ruta = join(casa, '.config/nubeiro/aws/borradores/tienda/receta.yaml'), antes = readFileSync(ruta, 'utf8')
+  const ruta = join(borradores, 'tienda/receta.yaml'), antes = readFileSync(ruta, 'utf8')
   writeFileSync(ruta, antes + '# otro\n')
   expect((await pulsar(r!.abrir!, 'g'))?.aviso).toContain('ha cambiado fuera')
   expect(readFileSync(ruta, 'utf8')).toBe(antes + '# otro\n')
@@ -150,6 +152,25 @@ test('una receta tuya hecha de piezas se vuelve a abrir con «c»; una de serie,
   expect((await pulsar(r!.abrir!, 'g'))?.aviso).toContain('guardada')
   expect(readFileSync(ruta, 'utf8')).toContain('bucket-crear')
   expect(() => VistaConstruir.abrir('peering', () => {})).toThrow('es de serie')
+})
+
+test('lo que falta se dice, y «o» lo pone con lo que necesite', async () => {
+  const v = nueva('coja')
+  await pulsar(v, añadir('crear una vpc') + '←' + añadir('crear una subred') + '←' + añadir('lanzar una máquina') + '⏎⏎←↑')
+  expect(ver(v)).toContain('no sale a internet')
+  expect(ver(v)).toContain('o asociar una tabla a una subred, y antes crear una tabla de rutas')
+  expect((await pulsar(v, 'o'))?.aviso).toBe('añadido: asociar una tabla a una subred, crear una tabla de rutas')
+  // La tabla no lleva a ningún sitio, y hay varias maneras: se elige.
+  await pulsar(v, 'G')
+  expect(ver(v)).toContain('no tiene rutas')
+  await pulsar(v, 'o')
+  expect(ver(v)).toContain('para arreglarlo')
+  expect(ver(v)).toMatch(/▸ añadir ruta a internet/)
+  await pulsar(v, '⏎←')
+  expect(ver(v)).toContain('internet gateway IGW-')
+  expect(ver(v)).toContain('a internet')
+  // El grupo sigue sin dejar entrar a nadie: se avisa, pero se puede lanzar.
+  expect((await pulsar(v, 'g'))?.aviso).toBe('«coja» guardada')
 })
 
 test('nada se sale del ancho, en cada paso y en terminales pequeñas', async () => {

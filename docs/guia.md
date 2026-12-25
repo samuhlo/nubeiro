@@ -318,7 +318,7 @@ nubeiro arreglo 7                                      # por qué falló la ejec
 
 Desde la pantalla es lo mismo sin escribir la orden: en Recetas, `+ receta nueva` (o `n`), «con ia», el nombre, y pegas el enunciado o cuentas qué quieres montar; al acabar se abre la receta para leerla, con su esquema. Ahí mismo, «a mano» la crea desde la plantilla en nvim.
 
-«Construir» es la tercera manera: vas añadiendo cosas (una vpc, una subred, una máquina…) y nubeiro las conecta o te da a elegir con cuál, sin escribir ids, mientras el esquema crece al lado. Le pone a cada una un nombre y una red que no se repitan, y ordena los pasos. `a` añade, `enter` abre lo señalado para cambiarlo, `d` quita, `g` guarda el borrador y `x` lo lanza. Con `c`, en Recetas, se vuelve a abrir para seguir.
+«Construir» es la tercera manera: vas añadiendo cosas (una vpc, una subred, una máquina…) y nubeiro las conecta o te da a elegir con cuál, sin escribir ids, mientras el esquema crece al lado. Le pone a cada una un nombre y una red que no se repitan, y ordena los pasos. `a` añade, `enter` abre lo señalado para cambiarlo, `d` quita, `g` guarda el borrador y `x` lo lanza. Si algo se queda cojo (una máquina en una subred sin salida a internet, un grupo que no deja entrar a nadie), lo avisa, y `o` lo arregla. Con `c`, en Recetas, se vuelve a abrir para seguir.
 
 La IA propone y no lanza nada: si `arreglo` sugiere cambiar un valor, nubeiro mira que valga para la receta y te da la orden para seguir; seguir lo decides tú. No se le mandan credenciales ni nada de `~/.aws`. Sin motor elegido ni `agente`, nubeiro no llama a nadie. El porqué de esta forma está en [adr/0007-ia-como-programa.md](adr/0007-ia-como-programa.md).
 

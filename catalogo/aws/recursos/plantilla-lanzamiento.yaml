@@ -7,6 +7,8 @@ que_es: >
 plural: plantillas de lanzamiento
 grupo: cómputo
 dibujo: { nombre: plantilla, puesto: sí }
+conviene:
+  - { pieza: [auto-scaling-crear, maquina-desde-plantilla], dice: "nadie lanza máquinas con ella" }
 orden: 6
 servicio: EC2
 lista:

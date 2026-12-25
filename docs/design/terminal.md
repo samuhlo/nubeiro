@@ -975,6 +975,8 @@ Una receta hecha eligiendo acciones del catálogo y conectándolas. Desde «rece
 - `enter` abre los **datos** de una cosa: arriba, con qué se conecta; debajo, sus valores, ya rellenos. `enter` cambia uno, `s` lo devuelve a lo de serie y `a` enseña los avanzados. En la clave o la ami de una máquina, que son un texto, `c` la conecta con una del montaje.
 - **Conectar no pide ids.** Se elige entre las del montaje que valen o se crea una nueva ahí mismo, que se conecta sola. Lo que solo puede ser una cosa se conecta al añadirla; si hay varias, se pregunta. Donde caben varias (las subredes de un balanceador), `espacio` las marca.
 - **nubeiro pone los nombres y las redes** sin repetirlos: la segunda subred es `…-2` y ocupa el siguiente hueco de su vpc. Si cambia la vpc, la siguen las que no hayas tocado.
+- **Lo que falta se avisa** (`!`): una subred sin salida con una máquina dentro, un grupo que no deja entrar a nadie, un balanceador sin listener. `o` lo pone, con todo lo que necesite; debajo dice antes qué va a añadir. Si se arregla de varias maneras, se elige. No impide guardar ni lanzar: puede ser a propósito.
+- También se avisa de dos cosas que la nube tomaría por la misma, porque la segunda se daría por hecha.
 - `d` quita, y antes dice qué depende de ella: `enter` quita solo eso y lo demás queda por conectar; `t` lo quita todo.
 - `g` **guarda** un borrador, aunque le falte algo. `x` guarda y pasa a sus valores (003), como cualquier receta; si falta algo, lo dice y lleva a ello. Al salir con cambios pregunta.
 - El orden de los pasos lo pone nubeiro: lo que prepara una red (rutas, tablas, reglas) va antes que las máquinas de dentro, se añada cuando se añada.

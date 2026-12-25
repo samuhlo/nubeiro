@@ -7,6 +7,8 @@ que_es: >
 plural: colas
 grupo: contenedores y lotes
 dibujo: { nombre: cola }
+conviene:
+  - { pieza: [batch-enviar, batch-programacion], dice: "nadie le manda trabajos" }
 orden: 6
 servicio: Batch
 lista:

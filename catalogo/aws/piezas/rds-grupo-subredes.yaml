@@ -8,7 +8,7 @@ grupo: almacenamiento
 resumen: dos subredes de zonas distintas para rds
 valores:
   grupo_subredes: { titulo: grupo de subredes · nombre, defecto: "bd-{perfil.alumno}" }
-  subredes:       { titulo: subredes, tipo: lista, de: subred, defecto: [], explica: "Los ids de al menos dos subredes de zonas distintas, separados por comas." }
+  subredes:       { titulo: subredes, tipo: lista, de: subred, distintas: zona, defecto: [], explica: "Los ids de al menos dos subredes de zonas distintas, separados por comas." }
 pasos:
   - id: grupo
     titulo: grupo de subredes

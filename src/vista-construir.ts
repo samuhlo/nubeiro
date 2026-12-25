@@ -6,7 +6,7 @@
 // =============================================================================
 
 import { coincide, serviciosPieza } from './buscar'
-import { buscarRecurso, comparar, piezas, serviciosNube, type Pieza } from './catalogo'
+import { buscarPieza, buscarRecurso, comparar, piezas, serviciosNube, type Pieza } from './catalogo'
 import { amarillo, gris } from './color'
 import { cabecera, conFicha, cortar, encabezar, partir, pie, pintarFilas, ventana, type Fila } from './dibujo'
 import { pintarEsquema } from './esquema'
@@ -21,7 +21,7 @@ import { VistaEsquema } from './vista-esquema'
 import { abrirValores } from './vista-receta'
 
 type Modo = 'lista' | 'añadir' | 'cosa' | 'elegir' | 'opciones' | 'escribir' | 'quitar' | 'salir'
-interface Opcion { texto: string; nota?: string; rotulo?: string; cosa?: string; crea?: Pieza; pieza?: Pieza; servicio?: string; nada?: true }
+interface Opcion { texto: string; nota?: string; rotulo?: string; cosa?: string; crea?: Pieza; pieza?: Pieza; servicio?: string; conTodo?: true; nada?: true }
 
 const sinServicio = 'sin servicio'
 const lugar = () => { const c = contextoActual(); return { cuenta: c?.s.cuenta ?? '', region: c?.c.region ?? hogar().perfil.region ?? '' } }
@@ -37,6 +37,7 @@ export class VistaConstruir implements Vista {
   private campo = 0                       // en los datos de una cosa
   private opcion = 0                      // en lo que se elige
   private filtro = ''
+  private soloLoQueFalta = false          // se añade desde un aviso con varias salidas
   private servicio = ''                   // el abierto al añadir
   private buscando = false
   private avanzado = false
@@ -108,15 +109,23 @@ export class VistaConstruir implements Vista {
 
   // Primero lo que encaja con lo señalado y, debajo, los servicios: cada uno se abre con las
   // suyas. Buscando salen todas.
+  private ofrecidas(id: string) { return [...new Set(this.m.avisos().filter(a => a.cosa === id).flatMap(a => a.ofrece ?? []))].flatMap(p => buscarPieza(p) ?? []) }
+
   private acciones(): Opcion[] {
     const { m, actual } = this, valen = piezas.filter(Montaje.sirve), tipos = actual ? m.tipos(actual) : [], servicios = [...serviciosNube.map(s => s.titulo), sinServicio]
     const pide = (p: Pieza) => Object.values(p.valores ?? {}).filter(v => (v.tipo === 'recurso' || v.tipo === 'lista') && typeof v.de === 'string').map(v => buscarRecurso(v.de as string)?.recurso)
     const suServicio = (p: Pieza) => serviciosPieza(p)[0] ?? sinServicio, peso = (p: Pieza) => (Montaje.ofrece(p).length ? 0 : 1000) + servicios.indexOf(suServicio(p))
-    const grupo = (rotulo: string, suyas: Pieza[]) => [...suyas].sort((a, b) => peso(a) - peso(b) || comparar(a.titulo, b.titulo)).map((pieza, i): Opcion => ({ pieza, texto: pieza.titulo, rotulo: i ? undefined : rotulo }))
+    const seguidas = (rotulo: string, suyas: Pieza[]) => suyas.map((pieza, i): Opcion => ({ pieza, texto: pieza.titulo, rotulo: i ? undefined : rotulo }))
+    const grupo = (rotulo: string, suyas: Pieza[]) => seguidas(rotulo, [...suyas].sort((a, b) => peso(a) - peso(b) || comparar(a.titulo, b.titulo)))
     if (this.filtro) return grupo('', valen.filter(p => coincide([p.pieza, p.titulo, p.resumen, p.describe, serviciosPieza(p).join(' ')].join(' '), this.filtro)))
     if (this.servicio) return grupo(this.servicio, valen.filter(p => suServicio(p) === this.servicio))
     const cuantas = servicios.map(s => [s, valen.filter(p => suServicio(p) === s).length] as const).filter(([, n]) => n)
+    // Lo que le falta a lo señalado se añade con todo lo que necesite. Va como lo dice el
+    // catálogo: primero lo más corriente.
+    const falta = actual ? this.ofrecidas(actual) : []
+    if (this.soloLoQueFalta) return seguidas('para arreglarlo', falta).map(o => ({ ...o, conTodo: true }))
     return [
+      ...seguidas('le vendría bien', falta).map(o => ({ ...o, conTodo: true as const })),
       ...m.cosas.length ? grupo(`con «${actual ? m.llamar(actual) : ''}»`, valen.filter(p => pide(p).some(t => t && tipos.includes(t)))) : grupo('para empezar', valen.filter(p => !pide(p).length && Montaje.ofrece(p).length)),
       ...cuantas.map(([servicio, n], i): Opcion => ({ servicio, texto: servicio, nota: String(n), rotulo: i ? undefined : 'por servicio' })),
     ]
@@ -135,6 +144,7 @@ export class VistaConstruir implements Vista {
     this.modo = modo
     this.opcion = 0
     this.filtro = this.servicio = ''
+    this.soloLoQueFalta = false
     this.buscando = false
   }
 
@@ -149,6 +159,7 @@ export class VistaConstruir implements Vista {
         else if (m.cosa(actual).cuenta) return { aviso: `«${m.llamar(actual)}» ya está en la cuenta: aquí no se cambia` }
         else this.abrirCosa()
         return
+      case 'o': return actual ? this.arreglar(actual) : undefined
       case 'e': return m.cosas.length ? { abrir: new VistaEsquema(m.titulo, { dentro: true }, n => this.esquema(n).lineas) } : undefined
       case 'd': if (actual) this.modo = 'quitar'; return
       case 'g': return this.guardar()
@@ -157,6 +168,17 @@ export class VistaConstruir implements Vista {
         if (this.cambiado) { this.modo = 'salir'; return }
         return t.name === 'q' ? { salir: true } : { volver: true }
     }
+  }
+
+  // Pone lo que pide el primer aviso de lo señalado; si se puede arreglar de varias maneras,
+  // se elige.
+  private arreglar(id: string): Respuesta | undefined {
+    const [aviso] = this.m.avisos().filter(a => a.cosa === id && a.ofrece?.length)
+    if (!aviso) return
+    if (aviso.ofrece!.length > 1) { this.abrirLista('añadir'); this.soloLoQueFalta = true; return }
+    const [pieza] = aviso.ofrece!, mas = this.m.conLoSuyo(pieza, id), nueva = this.m.aceptar(pieza, id)
+    this.señalar(id)
+    return { aviso: `añadido: ${[buscarPieza(pieza)!, ...mas].map(p => p.titulo).join(', ')}${this.m.faltas().some(f => f.cosa === nueva) ? ' · le falta algo por elegir' : ''}` }
   }
 
   // Con el cursor en ese dato o, sin decirlo, en el primero que se escribe: el nombre.
@@ -178,9 +200,9 @@ export class VistaConstruir implements Vista {
     else if (t.sequence === '/' || t.name === 'f') this.buscando = true
     else if (t.name === 'escape' || t.name === 'left') { if (this.filtro || this.servicio) this.abrirLista('añadir'); else this.modo = 'lista' }
     else if ((t.name === 'return' || t.name === 'right') && lista[this.opcion]) {
-      const { servicio, pieza } = lista[this.opcion]
+      const { servicio, pieza, conTodo } = lista[this.opcion]
       if (servicio) { this.servicio = servicio; this.opcion = 0; return }
-      const id = this.m.añadir(pieza!.pieza, this.actual), falta = this.m.faltas().find(f => f.cosa === id)
+      const id = conTodo ? this.m.aceptar(pieza!.pieza, this.actual) : this.m.añadir(pieza!.pieza, this.actual), falta = this.m.faltas().find(f => f.cosa === id)
       this.señalar(id)
       this.abrirCosa(falta?.valor)
     }
@@ -369,18 +391,23 @@ export class VistaConstruir implements Vista {
       const van = m.dependen(actual!)
       return linea(`quitar «${m.llamar(actual!)}»${van.length ? `: ${van.length === 1 ? 'depende' : 'dependen'} de ella ${cortar(van.map(v => m.llamar(v)).join(', '), 200)}` : ''}`)
     }
-    const dicho = [...m.faltas(), ...m.avisos()].filter(f => f.cosa === actual).map(f => f.razon)
+    const avisos = m.avisos().filter(a => a.cosa === actual), dicho = [...m.faltas().filter(f => f.cosa === actual), ...avisos].map(f => f.razon)
     if (modo === 'cosa' || modo === 'escribir') {
       const explica = (this.valor?.def ?? this.pedido?.def)?.explica
       return explica ? ['', ...partir(explica.trim().toLowerCase(), Math.max(columnas - 4, 20)).map(l => '  ' + gris(l))] : []
     }
-    return modo === 'lista' && dicho.length ? linea(`${m.llamar(actual!)}: ${[...new Set(dicho)].join(' · ')}`) : []
+    if (modo !== 'lista' || !dicho.length) return []
+    const [ofrece] = avisos.flatMap(a => a.ofrece?.length ? [a.ofrece] : []), mas = ofrece?.length === 1 ? m.conLoSuyo(ofrece[0], actual!) : []
+    return [
+      ...linea(`${m.llamar(actual!)}: ${[...new Set(dicho)].join(' · ')}`),
+      ...ofrece ? partir(`o ${ofrece.map(p => buscarPieza(p)!.titulo).join(', o ')}${mas.length ? `, y antes ${mas.map(p => p.titulo).join(' y ')}` : ''}`, Math.max(columnas - 4, 20)).map(l => '  ' + gris(l)) : [],
+    ]
   }
 
   private teclas() {
     const cosa = this.modo === 'cosa', valor = cosa ? this.valor : undefined, pedido = cosa ? this.pedido : undefined
     switch (this.modo) {
-      case 'lista': return this.m.cosas.length ? 'a añadir · enter abrir · d quitar · e esquema · g guardar · x lanzar · esc salir' : 'a añadir · esc salir'
+      case 'lista': return this.m.cosas.length ? `a añadir · enter abrir${this.actual && this.ofrecidas(this.actual).length ? ' · o arreglarlo' : ''} · d quitar · e esquema · g guardar · x lanzar · esc salir` : 'a añadir · esc salir'
       case 'añadir': return this.buscando ? 'enter dejar el filtro · esc quitarlo' : `enter ${this.lista()[this.opcion]?.servicio ? 'abrir' : 'añadir'} · f buscar en todas · esc volver`
       case 'cosa': return !valor && !pedido ? 'esc volver' : `enter ${valor ? 'cambiar' : 'conectar'}${valor && pedido ? ' · c conectar' : ''}${valor && this.m.cosa(this.actual!).valores.has(valor.nombre) ? ' · s lo de serie' : ''} · a avanzado · esc volver`
       case 'elegir': return `${this.pedido!.varios ? 'espacio marcar · ' : ''}enter elegir · esc volver`

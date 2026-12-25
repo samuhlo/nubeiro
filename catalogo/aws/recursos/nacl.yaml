@@ -7,6 +7,10 @@ que_es: >
 plural: nacl
 grupo: redes
 dibujo: { puesto: sí, dentro_de: [vpc] }
+conviene:
+  - { pieza: [nacl-asociar], dice: "ninguna subred la usa" }
+  - { pieza: [nacl-regla-entrada, nacl-regla-ping-entrada], dice: "sin reglas no deja entrar nada" }
+  - { pieza: [nacl-regla-salida, nacl-regla-ping-salida], dice: "sin reglas no deja salir nada: tampoco las respuestas" }
 orden: 8
 servicio: EC2
 explica: Una NACL no tiene estado; hay que abrir también la vuelta (puertos efímeros 1024-65535).

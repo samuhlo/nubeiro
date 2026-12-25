@@ -7,6 +7,8 @@ que_es: >
 plural: sistemas efs
 grupo: almacenamiento
 dibujo: { dentro_de: [vpc] }
+conviene:
+  - { pieza: [efs-montaje], dice: "sin un destino de montaje no se llega a él" }
 orden: 3
 servicio: EFS
 lista:

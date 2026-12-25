@@ -7,6 +7,8 @@ que_es: >
 plural: internet gateways
 grupo: redes
 dibujo: { nombre: igw, dentro_de: [vpc] }
+conviene:
+  - { pieza: [ruta-internet], dice: "ninguna tabla de rutas manda a él" }
 orden: 4
 servicio: EC2
 lista:

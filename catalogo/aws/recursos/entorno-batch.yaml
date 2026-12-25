@@ -7,6 +7,8 @@ que_es: >
 plural: entornos de cómputo
 grupo: contenedores y lotes
 dibujo: { nombre: entorno, dentro_de: [subred] }
+conviene:
+  - { pieza: [batch-cola], dice: "ninguna cola le manda trabajos" }
 orden: 5
 servicio: Batch
 lista:

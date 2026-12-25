@@ -9,7 +9,7 @@ import { apartarEs, conLinea, cuando, dato, decimal, dibuja, duracion, entero, e
 const listaTextos = lista(texto)
 
 const valor = conLinea('Valor', {
-  ...textos('titulo tipo cuando dentro_de explica'), defecto: dato, avanzado: siNo, de: dato, sin_solape: dato, crea: siNo,
+  ...textos('titulo tipo cuando dentro_de explica distintas'), defecto: dato, avanzado: siNo, de: dato, sin_solape: dato, crea: siNo,
 })
 
 const paso = conLinea('Paso', {
@@ -67,6 +67,7 @@ export const formatos = {
   variantes: ordenado(variante),
   recurso: forma('Recurso', {
     ...textosSiempre('titulo'), ...textos('recurso plural que_es grupo servicio consola etiquetar desetiquetar explica llega'), orden: entero, global: siNo, borrar: ordenes,
+    conviene: lista(forma('Conviene', { pieza: listaTextos, dice: texto, si_dentro: listaTextos, si_abierto: siNo })),
     dibujo: forma('DibujoRecurso', { nombre: texto, dentro_de: listaTextos, puesto: siNo }),
     lista: forma('ListaRecurso', { ...textos('orden region desde elementos id nombre'), columnas: ordenado(texto) }),
     detalle: lista(forma('DetalleRecurso', { ...textosSiempre('titulo'), ...textos('recurso filtro') })),
