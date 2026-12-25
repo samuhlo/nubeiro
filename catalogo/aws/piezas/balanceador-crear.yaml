@@ -31,4 +31,11 @@ pasos:
     deshace:
       - aws elbv2 delete-load-balancer --load-balancer-arn {alb_arn}
       - aws elbv2 wait load-balancers-deleted --load-balancer-arns {alb_arn}
+      # MOTIVO -> AWS lo da por borrado antes de quitar sus tarjetas de red, y con ellas
+      # no se puede soltar el internet gateway ni borrar las subredes.
+      - orden: aws ec2 describe-network-interfaces --filters 'Name=description,Values=ELB app/{alb_nombre}/*'
+        extrae: "length(NetworkInterfaces)"
+        hasta: "0"
+        cada: 10s
+        maximo: 10m
     consola: balanceador

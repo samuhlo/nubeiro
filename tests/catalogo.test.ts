@@ -117,6 +117,15 @@ test('lo que le conviene a cada tipo de recurso existe y actúa sobre él', () =
   expect(cuantas).toBeGreaterThan(15)
 })
 
+// En el lab, el balanceador se daba por borrado al segundo y sus tarjetas de red, con ip
+// pública, no dejaban quitar el internet gateway.
+test('borrar un balanceador espera a que se vayan sus tarjetas de red', () => {
+  const [borra, , espera] = [buscarPieza('balanceador-crear')!.pasos[0].deshace].flat() as [string, string, { orden: string; hasta: string }]
+  expect(borra).toContain('delete-load-balancer')
+  expect(espera.orden).toContain('ELB app/{alb_nombre}/')
+  expect(espera.hasta).toBe('0')
+})
+
 test('nubeiro sabe instalar el programa de la nube en cada plataforma que publica', () => {
   expect(ordenVersion.orden && ordenVersion.patron).toBeTruthy()
   for (const plataforma of ['linux-amd64', 'darwin-arm64']) {

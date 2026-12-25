@@ -163,7 +163,7 @@ export class VistaConstruir implements Vista {
       case 'return': case 'right':
         if (!actual) this.abrirLista('añadir')
         else if (m.cosa(actual).cuenta) return { aviso: `«${m.llamar(actual)}» ya está en la cuenta: aquí no se cambia` }
-        else this.abrirCosa()
+        else this.abrirCosa(m.faltas().find(f => f.cosa === actual)?.valor)
         return
       case 'o': return actual ? this.arreglar(actual) : undefined
       case 'e': return m.cosas.length ? { abrir: new VistaEsquema(m.titulo, { dentro: true }, n => this.esquema(n).lineas) } : undefined

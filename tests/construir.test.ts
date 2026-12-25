@@ -114,6 +114,13 @@ test('un dato que no vale se dice y se sigue escribiendo; lo que se elige sale d
   expect(ver(v)).toContain('10.0.0.0/16')
 })
 
+test('al abrir algo a medias, el cursor va a lo que le falta', async () => {
+  const v = nueva('medias')
+  await pulsar(v, añadir('crear una vpc') + '←' + añadir('crear una subred') + '←' + añadir('lanzar una máquina') + '←')
+  await pulsar(v, '⏎')
+  expect(ver(v)).toMatch(/▸ grupo de seguridad +✗ falta elegir/)
+})
+
 test('quitar dice qué depende de ello y deja elegir', async () => {
   const v = nueva('quitar')
   await pulsar(v, añadir('crear una vpc') + '←' + añadir('crear una subred') + '←')
