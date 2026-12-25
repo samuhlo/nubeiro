@@ -156,7 +156,11 @@ const piezasSerie = Object.values(import.meta.glob<Pieza>('../catalogo/aws/pieza
 
 export const serviciosNube: { servicio: string; titulo: string; recursos?: string[]; grupo: string; que_es: string }[] = proveedor.servicios ?? []
 // Cómo se dicen en un esquema algunos textos: «tcp 80» es «80».
-export const cambiosDibujo: { si: string; pon: string }[] = (proveedor.dibujo?.cambia ?? []).map((c: Record<string, string>) => ({ si: String(c.si ?? '$^'), pon: String(c.pon ?? '') }))
+// Las que no valen como expresión se dejan fuera, y «receta comprobar» las dice.
+export const cambiosDibujo: { si: RegExp; pon: string }[] = [], cambiosRotos: string[] = []
+for (const { si = '', pon = '' } of (proveedor.dibujo?.cambia ?? []) as { si?: string; pon?: string }[]) {
+  try { cambiosDibujo.push({ si: new RegExp(si || '$^'), pon }) } catch { cambiosRotos.push(si) }
+}
 export const palabras: Record<string, string> = proveedor.palabras ?? {}
 export const grupos: string[] = proveedor.grupos ?? []
 const servicios = new Map<string, string>()

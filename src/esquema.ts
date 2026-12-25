@@ -35,7 +35,7 @@ const lista = <T>(d?: T | T[] | null): T[] => Array.isArray(d) ? d : d == null ?
 const dibujoDe = (tipo: string) => buscarRecurso(tipo)?.dibujo ?? {}
 const rotulo = (tipo: string) => dibujoDe(tipo).nombre || buscarRecurso(tipo)?.titulo || tipo
 const puesto = (n: Nodo) => si(dibujoDe(n.tipo).puesto)
-const cambiar = (texto: string) => cambiosDibujo.reduce((t, { si, pon }) => t.replace(new RegExp(si), pon), texto.trim().replace(/\s+/g, ' '))
+const cambiar = (texto: string) => cambiosDibujo.reduce((t, { si, pon }) => t.replace(si, pon), texto.trim().replace(/\s+/g, ' '))
 const guardados = (p: Paso) => [...Object.keys(p.guarda ?? {}), ...Object.keys(p.guarda_si_existe ?? {}), ...typeof p.espera === 'object' ? Object.keys(p.espera?.guarda ?? {}) : []]
 
 // Lo que se ve desde una receta, o desde una pieza a la que se le han dado sus valores.
