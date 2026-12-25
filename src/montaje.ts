@@ -5,7 +5,7 @@
 // escribe como una receta cualquiera, y se vuelve a leer de ella.
 // =============================================================================
 
-import { buscarPieza, buscarRecurso, fuentes, nombreProveedor, piezas, programa, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
+import { buscarPieza, buscarRecurso, fuentes, nombreProveedor, piezas, programa, recursos, serviciosNube, type Paso, type Pieza, type Receta } from './catalogo'
 import { decodificar, leerSiNo } from './decodificar'
 import { esquemaDe } from './esquema'
 import { formatos } from './formato'
@@ -432,7 +432,7 @@ export class Montaje {
   // guion corre una vez, al arrancar.
   orden() {
     const antes = new Map<string, Set<string>>(), sitio = (tipo: string) => { const d = buscarRecurso(tipo)?.dibujo; return si(d?.puesto) || sitios.has(tipo) }
-    const sitios = new Set(this.cosas.flatMap(c => this.tipos(c.id)).flatMap(t => buscarRecurso(t)?.dibujo?.dentro_de ?? []))
+    const sitios = new Set(recursos.flatMap(r => r.dibujo?.dentro_de ?? []))
     const crea = (c: Cosa) => this.tipos(c.id).length > 0
     for (let cambia = true; cambia;) {
       cambia = false

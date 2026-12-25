@@ -67,6 +67,18 @@ test('lo que prepara la red va antes que las máquinas, se añada cuando se aña
   expect(en('create-route ')).toBeGreaterThan(en('create-internet-gateway'))
 })
 
+// En el emulador, un balanceador sin nada dentro de sus subredes se creaba antes que su salida:
+// «VPC has no internet gateway».
+test('un balanceador espera a que sus subredes salgan a internet', async () => {
+  const m = nuevo()
+  m.añadir('vpc-crear')
+  const [a, b] = [m.añadir('subred-crear'), m.añadir('subred-crear')]
+  m.añadir('grupo-crear'); m.añadir('balanceador-crear')
+  m.aceptar('tabla-asociar', a); m.aceptar('ruta-internet', 'tabla'); m.añadir('tabla-asociar', b)
+  const lanza = await ordenes(m), en = (t: string) => lanza.findLastIndex(o => o.includes(t))
+  for (const antes of ['attach-internet-gateway', 'create-route ', 'associate-route-table']) expect(en(antes), antes).toBeLessThan(en('create-load-balancer'))
+})
+
 test('dos del mismo tipo no se llaman igual ni pisan sus direcciones', () => {
   const m = nuevo()
   m.añadir('vpc-crear')
