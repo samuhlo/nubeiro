@@ -74,6 +74,8 @@ src/lanzar.ts, orden.ts            lanzar un programa, recoger JSON, traducir er
 src/catalogo.ts, validar.ts        leer y validar recetas, piezas, recursos, proveedores
 src/yaml.ts, jmespath.ts           los dos lectores, portados de las librerías que usaba Go
 src/valores.ts, sustituir.ts       tipos, patrones de nombres, variantes, validación de CIDR
+src/esquema.ts, cajas.ts           de los pasos a su esquema, y cómo se dibuja
+src/montaje.ts         construir una receta conectando piezas
 src/motor.ts, seguir.ts, limpiar.ts    pasos, existe, guarda, espera, seguir, limpiar
 src/bloqueo.ts         que dos nubeiro no toquen a la vez la misma ejecución
 src/explorar.ts        listar, detalle, relaciones, acciones

@@ -138,6 +138,16 @@ export class Montaje {
     return [...van]
   }
 
+  // Dónde se enseña: lo que crea, dentro de lo que lo contiene; lo demás, en aquello sobre lo
+  // que actúa.
+  madre(id: string) {
+    const c = this.cosa(id), sitios = this.tipos(id).flatMap(t => buscarRecurso(t)?.dibujo?.dentro_de ?? []), suyas = [...this.necesita(id)]
+    for (const t of sitios) { const m = suyas.find(x => this.tipos(x).includes(t)); if (m) return m }
+    if (this.tipos(id).length || !c.pieza) return
+    const sobre = Object.keys(c.pieza.valores ?? {}).find(k => c.usa.has(k) && (!c.pieza!.sobre || tipoDe(c.pieza!.valores![k]) === c.pieza!.sobre)) ?? [...c.usa.keys()][0]
+    return c.usa.get(sobre)?.[0]
+  }
+
   // Todo lo que una cosa necesita, directamente o no.
   private necesita(id: string, mas: Map<string, Set<string>> = new Map()) {
     const vistas = new Set<string>()
@@ -156,19 +166,19 @@ export class Montaje {
   // ---------------------------------------------------------------------------
 
   // Añade una pieza y conecta lo que solo puede ser una cosa. «desde» es lo señalado: se
-  // prefiere, y también lo que ella usa.
-  añadir(nombre: string, desde?: string) {
+  // prefiere, y también lo que ella usa. «para» es la que la va a usar: no se conecta con ella.
+  añadir(nombre: string, desde?: string, para?: string) {
     const pieza = buscarPieza(nombre)
     if (!pieza) throw new Error(`no hay ninguna acción «${nombre}»`)
     if (!Montaje.sirve(pieza)) throw new Error(`«${pieza.titulo}» repite un paso y no se puede usar dentro de una receta`)
     const c: Cosa = { id: this.libre(raiz(pieza)), pieza, valores: new Map(), autos: new Set(), usa: new Map() }
     this.cosas.push(c)
-    const cerca = desde ? [desde, ...this.necesita(desde)] : []
+    const cerca = [desde, para].flatMap(x => x ? [x, ...this.necesita(x)] : []), vetadas = para ? [para, ...this.dependen(para)] : []
     for (const { valor, obligatorio, varios } of this.pide(c.id)) {
       if (!obligatorio) continue
       // Los dos extremos de una regla o de una réplica no son el mismo.
       const puestas = [...c.usa].filter(([k]) => tipoDe(pieza.valores![k]) === tipoDe(pieza.valores![valor])).flatMap(([, refs]) => refs)
-      const todas = this.candidatas(c.id, valor).filter(x => !puestas.includes(x))
+      const todas = this.candidatas(c.id, valor).filter(x => !puestas.includes(x) && !vetadas.includes(x))
       const cercanas = todas.filter(x => cerca.includes(x)), elegidas = todas.includes(desde ?? '') && !varios ? [desde!] : varios ? todas : cercanas.length ? cercanas : todas
       if (varios ? elegidas.length : elegidas.length === 1) c.usa.set(valor, elegidas)
     }

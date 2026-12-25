@@ -227,7 +227,7 @@ Con `v` en «identidad»:
 - `m` cambia cómo se agrupan: **por tema** (redes, cómputo…), **por módulo** (MP5160… AWS Academy; al final, «sin módulo») y **por servicio** (una receta sale en cada servicio que usa). El cursor sigue en la misma receta. La manera elegida vale mientras dure la sesión; la de partida se fija en preferencias (`recetas_por: tema|módulo|servicio`).
 - `l` abre la receta como documento (pantalla 008). `e` la abre en `nvim`; si es de serie, antes hace una copia propia, con sus ficheros, en `~/.config/nubeiro/aws/recetas/<nombre>/`, que gana a la de serie. Al cerrar el editor, la comprueba y lo dice encima del pie (`«red»: sin errores · sin avisos`, o el primer error con su línea).
 - **El editor es `nvim` y nada lo cambia.** nubeiro no mira `$VISUAL` ni `$EDITOR` ni tiene opción para otro; sin `nvim` lo dice (`SIN_EDITOR`). Dentro de herdr (`HERDR_ENV=1`) lo abre en otra pestaña, `nvim · <receta>`, y espera: al cerrar el editor la pestaña se cierra sola, herdr vuelve a la de nubeiro y se sigue como siempre. Si herdr no deja abrirla, `nvim` se abre en esta terminal. Vale igual para `e` en acciones y al leer, para la receta nueva a mano y para `nubeiro receta editar|nueva`.
-- **Crear una receta está a la vista.** La primera fila, en amarillo y fuera de los grupos, es `+ receta nueva`; su ficha dice las dos maneras de hacerla. El cursor empieza en la primera receta, no en ella: está a un `g` o a una flecha, y `n` la abre desde cualquier fila. Abre la pantalla 016. Buscando no sale, y en comprobar y en la calculadora tampoco: esas listas son para elegir.
+- **Crear una receta está a la vista.** La primera fila, en amarillo y fuera de los grupos, es `+ receta nueva`; su ficha dice las tres maneras de hacerla. El cursor empieza en la primera receta, no en ella: está a un `g` o a una flecha, y `n` la abre desde cualquier fila. Abre la pantalla 016. Buscando no sale, y en comprobar y en la calculadora tampoco: esas listas son para elegir.
 - En modo plano: `nubeiro recetas --por tema|modulo|servicio`, `nubeiro receta editar <nombre>` y `nubeiro receta nueva <nombre>`, que al cerrar el editor escriben lo mismo que `receta comprobar`; y `nubeiro receta fijar <nombre>` y `nubeiro receta quitar <nombre>`.
 - `f` filtra mientras escribes, también por módulo y por servicio (`f` `s3`); `enter` deja el filtro y `esc` lo quita.
 
@@ -884,15 +884,17 @@ Desde la lista de recetas, con `enter` sobre `+ receta nueva` o con `n`.
 
   // 016  RECETA NUEVA
 
-  ▸ con ia    pegas un enunciado o cuentas qué quieres montar, y la ia la escribe
-    a mano    parte de la plantilla y se abre en nvim
+  ▸ con ia       pegas un enunciado o cuentas qué quieres montar, y la ia la escribe
+    construir    eliges cosas de la nube y las conectas, viendo crecer el esquema
+    a mano       parte de la plantilla y se abre en nvim
 
   nace borrador: la pruebas y, si te convence, la fijas; si no, la quitas
 
   j/k mover · enter elegir · esc volver · q salir
 ```
 
-- Las dos maneras piden después el nombre (minúsculas, cifras y guiones) y dejan un borrador en `~/.config/nubeiro/aws/borradores/<nombre>/`.
+- Las tres maneras piden después el nombre (minúsculas, cifras y guiones) y dejan un borrador en `~/.config/nubeiro/aws/borradores/<nombre>/`.
+- **Construir** abre la vista 018 con ese nombre. No escribe nada hasta que se guarda.
 - **A mano** crea la receta desde la plantilla del proveedor (`catalogo/aws/plantilla-receta.yaml`), que ya pasa `comprobar`, y la abre en el editor. Al cerrarlo se vuelve a la lista, con cómo quedó encima del pie.
 - **Con ia** abre un cuadro para el texto:
 
@@ -944,6 +946,39 @@ El esquema a pantalla completa. Con `e` desde los valores de una receta.
 - Lo que un recurso lleva puesto va escrito dentro: su grupo de seguridad (`sg`), su tabla de rutas, su clave. Una regla entre dos grupos se ve entre las máquinas que los llevan.
 - nubeiro prueba varias maneras de colocar las cajas y se queda con la que menos se enreda en el ancho que hay. Una unión que no cabe como línea sale debajo, con palabras: `web ──► bd · 3306`.
 - Los bordes y las líneas van en gris; el texto, en claro.
+
+## 018 · construir
+
+Una receta hecha eligiendo acciones del catálogo y conectándolas. Desde «receta nueva», o con `c` sobre una receta tuya hecha así. No llama a la nube.
+
+```
+  // 018  CONSTRUIR · tienda · sin guardar
+
+    vpc VPC-samuel_l                   │  ┌ vpc · VPC-samuel_l ───────────────┐
+      subred Subred-Publica-samuel_l   │  │ 10.0.0.0/16                       │
+  ▸     máquina EC2-Web-samuel_l       │  │ ┌ subred · Subred-Publica-samuel… │
+      grupo de seguridad SG-Web-samue… │  │ │ 10.0.1.0/24                   │ │
+                                       │  │ │      ┌ ec2 ────────────┐      │ │
+                                       │  │ │      │ EC2-Web-samuel_l│      │ │
+                                       │  │ │      │ sg SG-Web-…     │      │ │
+                                       │  │ │      └─────────────────┘      │ │
+                                       │  │ └───────────────────────────────┘ │
+                                       │  └───────────────────────────────────┘
+
+  a añadir · enter abrir · d quitar · e esquema · g guardar · x lanzar
+  esc salir
+```
+
+- **A la izquierda, lo que lleva**, cada cosa dentro de la que la contiene; lo que no crea nada (una regla, una ruta), bajo aquello sobre lo que actúa. `✗` es que le falta algo, `!` que hay un aviso; con el cursor encima se dice cuál, debajo.
+- **A la derecha, su esquema**, que cambia con cada tecla. Lo señalado va en amarillo y siempre a la vista. En menos de 70 columnas no cabe: se ve con `e` (017).
+- `a` **añade**. Primero salen las acciones que se conectan con lo señalado y, debajo, los servicios, que se abren con `enter`; con el montaje vacío, las que no necesitan nada. `f` busca en todas. Al añadir una se abren sus datos.
+- `enter` abre los **datos** de una cosa: arriba, con qué se conecta; debajo, sus valores, ya rellenos. `enter` cambia uno, `s` lo devuelve a lo de serie y `a` enseña los avanzados. En la clave o la ami de una máquina, que son un texto, `c` la conecta con una del montaje.
+- **Conectar no pide ids.** Se elige entre las del montaje que valen o se crea una nueva ahí mismo, que se conecta sola. Lo que solo puede ser una cosa se conecta al añadirla; si hay varias, se pregunta. Donde caben varias (las subredes de un balanceador), `espacio` las marca.
+- **nubeiro pone los nombres y las redes** sin repetirlos: la segunda subred es `…-2` y ocupa el siguiente hueco de su vpc. Si cambia la vpc, la siguen las que no hayas tocado.
+- `d` quita, y antes dice qué depende de ella: `enter` quita solo eso y lo demás queda por conectar; `t` lo quita todo.
+- `g` **guarda** un borrador, aunque le falte algo. `x` guarda y pasa a sus valores (003), como cualquier receta; si falta algo, lo dice y lleva a ello. Al salir con cambios pregunta.
+- El orden de los pasos lo pone nubeiro: lo que prepara una red (rutas, tablas, reglas) va antes que las máquinas de dentro, se añada cuando se añada.
+- `c`, en la lista de recetas, vuelve a abrir una tuya. Solo si está hecha de piezas y al guardarla saldría igual; si no (una orden suelta, un `cuando`, comentarios entre los pasos), dice por qué, y se edita con `e`. Lo escrito a mano fuera de los pasos y los valores se conserva. Si el archivo ha cambiado desde que se abrió, no se pisa.
 
 ## Modo plano
 

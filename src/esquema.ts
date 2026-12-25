@@ -28,6 +28,7 @@ interface Resuelto { texto: string; nodos: Nodo[] }
 export interface Esquema {
   cajas: Caja[]
   uniones: Union[]
+  donde: Map<string, string>    // cada paso, la caja en la que se ve lo que hace
 }
 
 const si = (v: unknown) => leerSiNo(String(v ?? '')) === true
@@ -84,6 +85,7 @@ class Montaje {
   hilos: Hilo[] = []
   region = ''
   paso = ''
+  readonly tocan = new Map<string, Nodo>()                      // los pasos que no crean nada, y sobre qué actúan
 
   llamado(tipo: string, nombre: string) { return nombre ? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre && (!n.region || !this.region || n.region === this.region)) ?? this.nodos.findLast(n => n.tipo === tipo && n.nombre === nombre) : undefined }
 
@@ -182,7 +184,9 @@ class Montaje {
       ...raices.filter(n => !n.tipo).map(caja),
       ...regiones.size > 1 ? [...regiones].map(r => ({ id: `region:${r}`, titulo: `región ${r}`, dentro: de(r) })) : raices.filter(n => n.tipo && n.region).map(caja), ...de(''),
     ]
-    return { cajas, uniones: [...uniones.values()].map(u => ({ de: u.de.id, a: u.a.id, texto: [...u.textos].join(', ') || undefined })) }
+    const donde = new Map(this.nodos.map(n => [n.paso || n.id, this.visibles(n)[0].id]))
+    for (const [paso, n] of this.tocan) if (!donde.has(paso)) donde.set(paso, this.visibles(n)[0].id)
+    return { cajas, donde, uniones: [...uniones.values()].map(u => ({ de: u.de.id, a: u.a.id, texto: [...u.textos].join(', ') || undefined })) }
   }
 }
 
@@ -258,6 +262,7 @@ function usar(pieza: Pieza, p: Paso, fuera: Alcance, m: Montaje, lugar: { cuenta
   }
   const usa = [...new Set([...a.datos.values()].flat())], pide = form.valores.find(v => v.def.tipo === 'recurso' && (!pieza.sobre || v.def.de === pieza.sobre))
   const sobre = pide && a.datos.get(pide.nombre)?.[0]
+  if (sobre) m.tocan.set(p.id, sobre)
   let dicho = false
   for (const sp of form.receta.pasos) if (form.cumple(sp.cuando)) dicho = m.apuntar(sp, a, usa, sobre) || dicho
   // Una pieza tuya que no dice cómo se dibuja: se apunta en lo que toca.
@@ -266,8 +271,9 @@ function usar(pieza: Pieza, p: Paso, fuera: Alcance, m: Montaje, lugar: { cuenta
   return dicho ? new Map([...a.datos].filter(([k]) => form.receta.pasos.some(p => guardados(p).includes(k)))) : undefined
 }
 
-// El esquema de una receta con estos valores, en líneas de esas columnas como mucho.
-export function pintarEsquema(form: Formulario, columnas: number, { cuenta = '', region = '', ...como }: { cuenta?: string; region?: string; color?: boolean; señalada?: string; alto?: number } = {}) {
+// El esquema de una receta con estos valores, en líneas de esas columnas como mucho. Lo que
+// hace «paso» va señalado.
+export function pintarEsquema(form: Formulario, columnas: number, { cuenta = '', region = '', paso = '', ...como }: { cuenta?: string; region?: string; color?: boolean; paso?: string; alto?: number } = {}) {
   const e = esquemaDe(form, { cuenta, region })
-  return { ...e, ...dibujar(e.cajas, e.uniones, columnas, como) }
+  return { ...e, ...dibujar(e.cajas, e.uniones, columnas, { ...como, señalada: e.donde.get(paso) }) }
 }

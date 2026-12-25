@@ -13,6 +13,7 @@ import { hogar } from './opciones'
 import { escribir, mover, type Pantalla, type Respuesta, type Tecla, type Vista } from './pantalla'
 import { fijarReceta, quitarReceta } from './propias'
 import { esquemaDeSerie } from './ver-esquema'
+import { ofrecer, VistaConstruir } from './vista-construir'
 import { VistaNueva } from './vista-nueva'
 import { abrirLectura, abrirValores, editar } from './vista-receta'
 
@@ -75,6 +76,10 @@ export class VistaRecetas implements Vista {
 
   private crear(): Respuesta { return { abrir: new VistaNueva(nombre => this.señalar(nombre)) } }
 
+  private construir(r: Receta): Respuesta {
+    try { return { abrir: VistaConstruir.abrir(r.receta, nombre => this.señalar(nombre)) } } catch (e) { return { aviso: (e as Error).message } }
+  }
+
   tecla(t: Tecla): ReturnType<Vista['tecla']> {
     if (this.quitando) {
       const { receta } = this.quitando
@@ -103,6 +108,7 @@ export class VistaRecetas implements Vista {
       case 'return': case 'right': return r ? abrirValores(r, this.nombre === 'comprobar') : fila && this.crear()
       case 'l': return r && abrirLectura(r)
       case 'e': return r && this.pantalla && editar(r.receta, this.pantalla).finally(() => this.señalar(''))
+      case 'c': return r && this.nombre === 'recetas' ? this.construir(r) : undefined
       case 'n': return this.nombre === 'recetas' ? this.crear() : undefined
       case 'd': case 'f':
         if (!r || this.nombre === 'comprobar') return
@@ -130,7 +136,7 @@ export class VistaRecetas implements Vista {
     const propia = r?.fuente !== 'propia' ? '' : r.borrador ? ' · d quitar · F fijar' : ' · d quitar'
     const titulo = { recetas: `002  RECETAS · por ${this.por}`, comprobar: `009  COMPROBAR · elige la receta · por ${this.por}`, calculadora: '014  CALCULADORA · cuánto cuesta, con precios de lista' }
     const teclas = {
-      recetas: `enter abrir · l leer · e editar · n nueva${propia} · m agrupar`, comprobar: 'enter elegir · l leer · m agrupar', calculadora: `enter calcular · l leer · e editar${propia}`,
+      recetas: `enter abrir · l leer · e editar · n nueva${propia && ofrecer.tecla}${propia} · m agrupar`, comprobar: 'enter elegir · l leer · m agrupar', calculadora: `enter calcular · l leer · e editar${propia}`,
     }[this.nombre] + ' · f buscar · esc inicio · q salir'
     return cabecera(this.nombre, titulo[this.nombre], { columnas, alto }) + cuerpo.join('\n')
       + (this.quitando ? `\n\n  ${amarillo(`quitar «${this.quitando.receta}»: se borra de este equipo, y nada de la cuenta`)}${gris(' · enter quitarla · esc dejarla')}` : '') + (busca ? `\n\n  ${amarillo('f')} ${this.filtro}${this.buscando ? '▏' : ''}` : '')
@@ -143,8 +149,9 @@ function resumido(r: Receta) { return r.resumen || r.pasos.map(p => p.titulo).fi
 
 function fichaNueva(n: number) {
   return [
-    amarillo('RECETA NUEVA'), 'una receta tuya, de dos maneras:', '',
+    amarillo('RECETA NUEVA'), `una receta tuya, de ${ofrecer.cuantas} maneras:`, '',
     ...partir('con ia: pegas un enunciado o cuentas con tus palabras qué quieres montar, y la ia la escribe con las piezas del catálogo, su esquema y su explicación.', n), '',
+    ...ofrecer.ficha.flatMap(f => [...partir(f, n), '']),
     ...partir('a mano: parte de la plantilla y se abre en nvim.', n), '',
     ...partir('nace borrador: la pruebas y, si te convence, la fijas.', n),
   ]

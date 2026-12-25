@@ -29,7 +29,7 @@ pasos:
     deshace: "no"
   - id: grupo
     titulo: grupo de seguridad por defecto
-    dibuja: { es: grupo-seguridad, nombre: por defecto }
+    dibuja: { es: grupo-seguridad, nombre: por defecto, dentro: "{vpc_id}" }
     explica: >
       Cada VPC trae un grupo de seguridad «default», que deja salir todo y
       solo deja entrar a lo que lleva el mismo grupo.
