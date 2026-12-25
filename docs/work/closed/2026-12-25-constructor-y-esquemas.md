@@ -1,9 +1,9 @@
 # nubeiro · construir recetas y esquemas que se dibujan solos
 
-Estado: cerrado · Rama: feat/esquemas-automaticos (sin integrar) · Tests: `scripts/check.sh`, `scripts/paridad.sh` y `tests/aws-falso`
+Estado: cerrado · Rama: feat/esquemas-automaticos (publicada en la 0.1.1-alpha.2) · Tests: `scripts/check.sh`, `scripts/paridad.sh` y `tests/aws-falso`
 Autorización: construir las dos partes, seguidas («Sí, las dos partes seguidas», 2026-12-25). Integrar, etiquetar y publicar, solo cuando Samu lo pida. El lab lo monta Samu cuando toque T10.
 Objetivo: montar una receta en pantalla, pieza a pieza y conectando lo que se crea, viendo crecer su esquema; y que todas las recetas enseñen un esquema sacado de sus pasos.
-Siguiente: nada de este trabajo. Subir la rama, integrar y publicar, cuando Samu lo pida.
+Siguiente: nada de este trabajo. Sale en la 0.1.1-alpha.2.
 
 ## Pedidos
 
