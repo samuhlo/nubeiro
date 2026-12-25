@@ -262,6 +262,13 @@ test('lo que ya viene hecho en la cuenta no necesita nada', () => {
   const n = nuevo(), s = n.traer('subred', 'subnet-0a'), g = n.traer('grupo-seguridad', 'sg-0a')
   n.conectar(n.añadir('maquina-crear', s), 'grupo_id', [g])
   expect(n.avisos()).toEqual([])
+  // Una subred nueva en una vpc de la cuenta: no se sabe si su tabla principal sale (la de la
+  // vpc por defecto, sí), y no se afirma.
+  const o = nuevo()
+  o.traer('vpc', 'vpc-0a', '', '172.31.0.0/16'); o.traer('grupo-seguridad', 'sg-0a')
+  o.añadir('maquina-crear', o.añadir('subred-crear'))
+  expect(o.faltas()).toEqual([])
+  expect(o.avisos()).toEqual([])
 })
 
 test('un balanceador pide listener, y subredes en dos zonas', () => {

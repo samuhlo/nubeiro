@@ -193,7 +193,7 @@ export interface Recurso {
     listas?: { titulo?: string; elementos?: string; texto?: string }[]
   }
   // Lo que le suele hacer falta en un montaje: alguna de esas piezas, sobre él.
-  conviene?: { pieza?: string[]; dice?: string; si_dentro?: string[]; si_abierto?: string | boolean }[]
+  conviene?: { pieza?: string[]; dice?: string; si_dentro?: string[]; si_abierto?: string | boolean; en_nuevo?: string | boolean }[]
   dibujo?: { nombre?: string; dentro_de?: string[]; puesto?: string | boolean }
   consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string; llega?: string
   // Cómo se entra por ssh. Sin él, a los de este tipo no se entra.

@@ -67,7 +67,7 @@ export const formatos = {
   variantes: ordenado(variante),
   recurso: forma('Recurso', {
     ...textosSiempre('titulo'), ...textos('recurso plural que_es grupo servicio consola etiquetar desetiquetar explica llega'), orden: entero, global: siNo, borrar: ordenes,
-    conviene: lista(forma('Conviene', { pieza: listaTextos, dice: texto, si_dentro: listaTextos, si_abierto: siNo })),
+    conviene: lista(forma('Conviene', { pieza: listaTextos, dice: texto, si_dentro: listaTextos, si_abierto: siNo, en_nuevo: siNo })),
     dibujo: forma('DibujoRecurso', { nombre: texto, dentro_de: listaTextos, puesto: siNo }),
     lista: forma('ListaRecurso', { ...textos('orden region desde elementos id nombre'), columnas: ordenado(texto) }),
     detalle: lista(forma('DetalleRecurso', { ...textosSiempre('titulo'), ...textos('recurso filtro') })),

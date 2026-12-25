@@ -358,14 +358,18 @@ export class Montaje {
   // Lo que el catálogo dice que le conviene a cada cosa que se crea y nadie le ha dado.
   private incompletas(): Aviso[] {
     let abiertas: Set<string> | undefined
-    return this.cosas.flatMap(c => hechosDe(c.pieza).filter(h => h.nuevo).flatMap(h => (buscarRecurso(h.tipo)!.conviene ?? []).flatMap(({ pieza = [], dice = '', si_dentro, si_abierto }): Aviso[] => {
+    return this.cosas.flatMap(c => hechosDe(c.pieza).filter(h => h.nuevo).flatMap(h => (buscarRecurso(h.tipo)!.conviene ?? []).flatMap(({ pieza = [], dice = '', si_dentro, si_abierto, en_nuevo }): Aviso[] => {
       const dentro = this.cosas.filter(o => this.dentroDe(o.id, c.id))
+      // De lo que contiene a este y ya estaba en la cuenta no se sabe qué lleva.
+      if (si(en_nuevo) && !this.esNueva(this.madre(c.id))) return []
       if (si_dentro && !dentro.some(o => this.tipos(o.id).some(t => si_dentro.includes(t)))) return []
       if (si(si_abierto) && !dentro.some(o => (abiertas ??= this.abiertas()).has(o.id))) return []
       const dada = this.cosas.some(o => pieza.includes(o.pieza?.pieza ?? '') && o.usa.get(sitioPara(o.pieza!, h.tipo) ?? '')?.includes(c.id))
       return dada ? [] : [{ cosa: c.id, razon: dice, ofrece: pieza.filter(p => buscarPieza(p)) }]
     })))
   }
+
+  private esNueva(id?: string) { return !!id && hechosDe(this.cosa(id).pieza).some(h => h.nuevo) }
 
   private dentroDe(id: string, madre: string) {
     for (let m = this.tipos(id).length ? this.madre(id) : undefined; m; m = this.madre(m)) if (m === madre) return true
