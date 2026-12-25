@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: cola
     titulo: cola de trabajos
+    dibuja: { a: "{entorno_arn}" }
     explica: >
       Los trabajos se envían a una cola y esperan ahí a que el entorno tenga
       capacidad. Con varias colas en el mismo entorno, gana la de más

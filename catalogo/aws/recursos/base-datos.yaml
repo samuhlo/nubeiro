@@ -6,6 +6,7 @@ que_es: >
   mantiene: copias, parches y arranque. Se le llega por su endpoint.
 plural: bases de datos
 grupo: almacenamiento
+dibujo: { nombre: rds, dentro_de: [vpc] }
 orden: 4
 servicio: RDS
 lista:

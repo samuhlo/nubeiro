@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: arrancar
     titulo: arrancar
+    dibuja: { nota: arranca }
     explica: >
       Arranca una máquina parada. Si no tiene IP elástica, recibe otra IP
       pública; la privada y los discos siguen igual.

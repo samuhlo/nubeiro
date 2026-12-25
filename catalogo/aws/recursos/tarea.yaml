@@ -6,6 +6,7 @@ que_es: >
   tarea.
 plural: tareas
 grupo: contenedores y lotes
+dibujo: { dentro_de: [subred] }
 orden: 4
 servicio: ECS
 explica: Se listan dentro de cada clúster; desde un clúster se ven las suyas.

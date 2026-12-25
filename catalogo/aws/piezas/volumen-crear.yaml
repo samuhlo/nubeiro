@@ -13,6 +13,7 @@ valores:
 pasos:
   - id: volumen
     titulo: volumen
+    dibuja: { nota: "{gib} gib" }
     explica: Un disco EBS. Vive en una zona y solo se adjunta a máquinas de esa zona.
     existe: aws ec2 describe-volumes --filters Name=tag:Name,Values={volumen_nombre} Name=status,Values=creating,available,in-use
     guarda_si_existe: { volumen_id: "Volumes[0].VolumeId" }

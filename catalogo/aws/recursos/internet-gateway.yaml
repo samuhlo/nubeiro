@@ -6,6 +6,7 @@ que_es: >
   rutas manda 0.0.0.0/0 hacia él.
 plural: internet gateways
 grupo: redes
+dibujo: { nombre: igw, dentro_de: [vpc] }
 orden: 4
 servicio: EC2
 lista:

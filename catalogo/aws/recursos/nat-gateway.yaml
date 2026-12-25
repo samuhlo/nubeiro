@@ -6,6 +6,7 @@ que_es: >
   paga por hora y por tráfico.
 plural: nat gateways
 grupo: redes
+dibujo: { nombre: nat, dentro_de: [subred] }
 orden: 5
 servicio: EC2
 lista:

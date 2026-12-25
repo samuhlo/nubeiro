@@ -15,6 +15,7 @@ valores:
 pasos:
   - id: access_point
     titulo: access point
+    dibuja: { nota: "{ruta}" }
     explica: >
       Un access point es una puerta a una carpeta del EFS con un usuario
       fijo (uid y gid): quien entra por él ve esa carpeta como raíz y escribe

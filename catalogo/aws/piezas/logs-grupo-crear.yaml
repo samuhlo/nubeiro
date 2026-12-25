@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: grupo
     titulo: grupo de registros
+    dibuja: "no"
     explica: >
       Lo que los contenedores escriben por pantalla se guarda en un grupo de
       registros, en un flujo por contenedor. El grupo no cuesta por existir,

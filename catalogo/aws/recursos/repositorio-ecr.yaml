@@ -6,6 +6,7 @@ que_es: >
   etiquetas.
 plural: repositorios ecr
 grupo: contenedores y lotes
+dibujo: { nombre: ecr }
 orden: 1
 servicio: ECR
 lista:

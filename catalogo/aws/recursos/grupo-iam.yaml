@@ -6,6 +6,7 @@ que_es: >
   grupo se le permite a cada uno de los que están dentro.
 plural: grupos de iam
 grupo: varios
+dibujo: { nombre: grupo iam }
 orden: 5
 servicio: IAM
 global: sí

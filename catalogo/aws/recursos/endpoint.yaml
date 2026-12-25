@@ -6,6 +6,7 @@ que_es: >
   pasa por internet.
 plural: endpoints
 grupo: redes
+dibujo: { dentro_de: [subred, vpc] }
 orden: 9
 servicio: EC2
 lista:

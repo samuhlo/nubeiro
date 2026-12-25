@@ -14,6 +14,9 @@ valores:
 pasos:
   - id: montaje
     titulo: destino de montaje
+    dibuja:
+      - { en: "{efs_id}", dentro: "{subred_id}" }
+      - { en: "{efs_id}", lleva: "{grupo_id}" }
     explica: >
       Un destino de montaje pone el EFS en una subred con una IP privada.
       Su grupo de seguridad tiene que dejar entrar el 2049 (NFS) desde quien

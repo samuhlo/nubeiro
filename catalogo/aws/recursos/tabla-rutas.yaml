@@ -6,6 +6,7 @@ que_es: >
   destino.
 plural: tablas de rutas
 grupo: redes
+dibujo: { nombre: tabla, puesto: sí, dentro_de: [vpc] }
 orden: 3
 servicio: EC2
 lista:

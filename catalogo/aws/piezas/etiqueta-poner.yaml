@@ -13,6 +13,7 @@ valores:
 pasos:
   - id: poner
     titulo: etiqueta
+    dibuja: { en: "{recurso_id}", nota: "{clave}={valor}" }
     explica: >
       Una etiqueta es un par clave=valor pegado a un recurso. Poner una que
       ya existe cambia su valor.

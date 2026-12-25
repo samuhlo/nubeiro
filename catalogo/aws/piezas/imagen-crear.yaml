@@ -30,6 +30,7 @@ pasos:
     deshace: "no"
   - id: imagen
     titulo: ami
+    dibuja: { de: "{maquina_id}" }
     explica: >
       Una AMI es una foto de la máquina (sus discos) para lanzar copias
       iguales. AWS reinicia la máquina para que la foto quede limpia.

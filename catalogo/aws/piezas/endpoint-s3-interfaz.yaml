@@ -14,6 +14,7 @@ valores:
 pasos:
   - id: endpoint
     titulo: endpoint de s3 de interfaz
+    dibuja: { nombre: s3 · interfaz }
     explica: >
       Un endpoint de interfaz pone una tarjeta de red con IP privada en la
       subred; S3 se alcanza por ella sin salir a internet, con el grupo de

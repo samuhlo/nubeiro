@@ -30,6 +30,7 @@ pasos:
     deshace: "no"
   - id: enviar
     titulo: orden por ssm en el grupo
+    dibuja: "no"
     explica: >
       La orden va a todas las máquinas que llevan la etiqueta del grupo
       (aws:autoscaling:groupName). No se espera: sirve para lanzar algo que

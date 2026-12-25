@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: contrasena
     titulo: contraseña de administrador
+    dibuja: "no"
     explica: >
       Windows genera la contraseña de Administrator al arrancar y AWS la
       guarda cifrada con tu clave pública. Con la privada se descifra. Tarda

@@ -6,6 +6,7 @@ que_es: >
   discos y sus grupos de seguridad.
 plural: máquinas
 grupo: cómputo
+dibujo: { nombre: ec2, dentro_de: [subred] }
 orden: 1
 servicio: EC2
 lista:

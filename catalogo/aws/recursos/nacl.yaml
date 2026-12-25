@@ -6,6 +6,7 @@ que_es: >
   salida. No recuerda las conexiones.
 plural: nacl
 grupo: redes
+dibujo: { puesto: sí, dentro_de: [vpc] }
 orden: 8
 servicio: EC2
 explica: Una NACL no tiene estado; hay que abrir también la vuelta (puertos efímeros 1024-65535).

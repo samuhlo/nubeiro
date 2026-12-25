@@ -6,6 +6,7 @@ que_es: >
   data), guardado con versiones.
 plural: plantillas de lanzamiento
 grupo: cómputo
+dibujo: { nombre: plantilla, puesto: sí }
 orden: 6
 servicio: EC2
 lista:

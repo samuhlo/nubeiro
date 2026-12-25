@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: logs
     titulo: lo que escribió el trabajo
+    dibuja: { en: "{log_stream}", nota: con sus logs }
     explica: >
       Lo que un trabajo escribe por pantalla va a CloudWatch Logs, al grupo
       /aws/batch/job, en un flujo por intento.

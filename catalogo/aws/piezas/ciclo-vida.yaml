@@ -16,6 +16,9 @@ valores:
 pasos:
   - id: ciclo
     titulo: dos reglas de ciclo de vida
+    dibuja:
+      - { nota: "a ia a los {dias_ia} días" }
+      - { nota: "se borra a los {dias_borrar}" }
     explica: >
       S3 mira las reglas una vez al día. Una versión deja de ser la actual
       cuando se sube otra o se borra el objeto; desde ese día cuenta. La

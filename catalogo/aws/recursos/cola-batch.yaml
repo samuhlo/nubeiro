@@ -6,6 +6,7 @@ que_es: >
   los ejecute.
 plural: colas
 grupo: contenedores y lotes
+dibujo: { nombre: cola }
 orden: 6
 servicio: Batch
 lista:

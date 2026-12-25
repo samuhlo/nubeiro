@@ -14,10 +14,13 @@ valores:
   trabajo_nombre:      { titulo: trabajo · nombre, defecto: "pedidos-programado-{perfil.alumno}" }
   cola_arn:            { titulo: cola, tipo: recurso, de: cola-batch }
   definicion_arn:      { titulo: definición, tipo: recurso, de: definicion-trabajo }
-  rol_arn:             { titulo: rol, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí }
+  rol_arn:             { titulo: rol, de: rol-iam, defecto: "arn:aws:iam::{cuenta}:role/LabRole", avanzado: sí }
 pasos:
   - id: programacion
     titulo: programación
+    dibuja:
+      - { nota: "{expresion}" }
+      - { a: "{cola_arn}" }
     explica: >
       EventBridge Scheduler envía el trabajo a la cola cada vez que toca,
       con el rol que se le da. Sigue enviando hasta que se borra.

@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: ruta
     titulo: ruta a internet
+    dibuja: { de: "{tabla_id}", a: "{igw_id}", texto: "a {destino}" }
     explica: >
       0.0.0.0/0 es «todo lo demás»: lo que no va a la propia VPC sale por el
       internet gateway. Con esta ruta, la subred es pública.

@@ -14,6 +14,10 @@ valores:
 pasos:
   - id: mrap
     titulo: punto de acceso multirregión
+    dibuja:
+      - { es: mrap, nombre: "{mrap_nombre}" }
+      - { a: "{bucket_a}" }
+      - { a: "{bucket_b}" }
     region: us-west-2
     explica: >
       Un punto de acceso multirregión (MRAP) es una sola dirección para

@@ -22,6 +22,7 @@ valores:
 pasos:
   - id: bd
     titulo: base de datos
+    dibuja: { nota: "{motor}" }
     explica: >
       Una instancia de RDS: AWS pone la máquina, el motor y el disco, y se le
       llega por su endpoint. Aquí va pequeña y barata: una sola zona y sin

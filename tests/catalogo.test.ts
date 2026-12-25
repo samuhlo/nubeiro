@@ -98,6 +98,13 @@ test('la pieza que crea un recurso guarda el id con el que se lista', () => {
   }
 })
 
+// El esquema sale de los pasos: uno que no dice qué es dejaría un hueco sin avisar.
+test('cada pieza y cada orden suelta dice qué pone en el esquema', () => {
+  for (const z of piezas) expect(z.pasos.some(p => p.consola || p.dibuja), z.pieza).toBe(true)
+  for (const r of todas) for (const p of r.pasos) if (p.orden) expect(p.consola || p.dibuja, `${r.receta} · ${p.id}`).toBeTruthy()
+  for (const { recurso, dibujo } of recursos) for (const t of dibujo?.dentro_de ?? []) expect(buscarRecurso(t), `${recurso} dentro de ${t}`).toBeTruthy()
+})
+
 test('nubeiro sabe instalar el programa de la nube en cada plataforma que publica', () => {
   expect(ordenVersion.orden && ordenVersion.patron).toBeTruthy()
   for (const plataforma of ['linux-amd64', 'darwin-arm64']) {

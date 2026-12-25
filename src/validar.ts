@@ -206,6 +206,16 @@ export function validar(r: Receta | Pieza, patrones: string[]) {
       else s.expresion(g.extrae)
       if (!p.orden) s.mal('«guarda_en_fichero» solo vale con «orden»')
     }
+    // Lo que dibuja puede nombrar lo que este mismo paso guarda.
+    const conLoSuyo = new Set(disponibles)
+    for (const k of guardados(p)) disponibles.add(k)
+    for (const d of p.dibuja === 'no' ? [] : lista(p.dibuja)) {
+      if (d.es && !recurso(d.es)) s.mal(`«dibuja»: «es: ${d.es}» no es un tipo de recurso`)
+      if (!Object.keys(d).some(k => !['cuando', 'texto', 'fuera', 'en'].includes(k))) s.mal('«dibuja» no dice qué pone en el esquema')
+      s.cuando(d.cuando)
+      for (const t of [d.nombre, d.dentro, d.nota, d.lleva, d.va_en, d.en, d.de, d.a, d.texto, d.quita]) s.texto(t)
+    }
+    for (const k of guardados(p)) if (!conLoSuyo.has(k)) disponibles.delete(k)
     if (p.consola && !recurso(p.consola)) s.mal(`«consola: ${p.consola}» no es un tipo de recurso`)
     for (const codigo of claves(p.si_falla).sort()) {
       const cambia = p.si_falla![codigo].cambia

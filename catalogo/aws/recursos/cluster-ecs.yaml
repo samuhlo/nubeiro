@@ -5,6 +5,7 @@ que_es: >
   El grupo lógico de ECS donde corren las tareas (los contenedores).
 plural: clústeres ecs
 grupo: contenedores y lotes
+dibujo: { nombre: clúster, puesto: sí }
 orden: 2
 servicio: ECS
 lista:

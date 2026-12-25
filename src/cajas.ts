@@ -24,8 +24,8 @@ export interface Dibujo {
 
 const ancho = (s: string) => Bun.stringWidth(s)
 type Modo = 'filas' | 'columnas' | 'seguido'
-interface Forma { raiz: Modo; resto: Modo; hueco: number }
-interface Puesta extends Sitio { caja: Caja; titulo: string; lineas: string[]; dentro: Puesta[] }
+interface Forma { raiz: Modo; resto: Modo; hueco: number; lado: number }   // «lado»: el hueco a lo ancho
+interface Puesta extends Sitio { caja: Caja; titulo: string; lineas: string[]; dentro: Puesta[]; rotas: number }   // «rotas»: palabras partidas
 
 // Parte por palabras y, si una sola no cabe, por donde toque.
 function partir(texto: string, n: number) {
@@ -78,11 +78,11 @@ function escalones(cajas: Caja[], uniones: Union[]) {
 function poner(c: Caja, max: number, forma: Forma, uniones: Union[]): Puesta {
   if (c.suelto) {
     const lineas = partir(c.titulo, Math.max(max - 2, 6))
-    return { caja: c, titulo: '', lineas, dentro: [], x: 0, y: 0, ancho: Math.max(...lineas.map(ancho)) + 2, alto: lineas.length, suelto: true }
+    return { caja: c, titulo: '', lineas, dentro: [], rotas: 0, x: 0, y: 0, ancho: Math.max(...lineas.map(ancho)) + 2, alto: lineas.length, suelto: true }
   }
   const util = Math.max(max - 4, 6), cabe = ancho(c.titulo) <= util
   const lineas = [...cabe ? [] : partir(c.titulo, util), ...(c.lineas ?? []).flatMap(l => partir(l, util))]
-  const p: Puesta = { caja: c, titulo: cabe ? c.titulo : '', lineas, dentro: [], x: 0, y: 0, ancho: Math.max(cabe ? ancho(c.titulo) + 4 : 0, ...lineas.map(l => ancho(l) + 4), 8), alto: 2 + lineas.length }
+  const p: Puesta = { caja: c, titulo: cabe ? c.titulo : '', lineas, dentro: [], rotas: [c.titulo, ...c.lineas ?? []].join(' ').split(/\s+/).filter(l => ancho(l) > util).length, x: 0, y: 0, ancho: Math.max(cabe ? ancho(c.titulo) + 4 : 0, ...lineas.map(l => ancho(l) + 4), 8), alto: 2 + lineas.length }
   if (!c.dentro?.length) { if (!lineas.length) p.alto++; return p }
   const lado = 1 + forma.hueco, { cajas, ancho: w, alto: h } = colocar(c.dentro, max - 2 * lado, forma.resto, forma, uniones)
   p.ancho = Math.max(p.ancho, w + 2 * lado)
@@ -90,11 +90,12 @@ function poner(c: Caja, max: number, forma: Forma, uniones: Union[]): Puesta {
   p.alto = arriba + h + 1 + (forma.hueco > 1 ? 1 : 0)
   for (const d of cajas) { d.x += lado + holgura; d.y += arriba }
   p.dentro = cajas
+  p.rotas += cajas.reduce((s, d) => s + d.rotas, 0)
   return p
 }
 
 function colocar(cajas: Caja[], max: number, modo: Modo, forma: Forma, uniones: Union[]) {
-  const huecoX = 2 + 2 * forma.hueco, huecoY = forma.hueco, niveles = escalones(cajas, uniones), puestas: Puesta[] = []
+  const huecoX = forma.lado, huecoY = forma.hueco, niveles = escalones(cajas, uniones), puestas: Puesta[] = []
   // Cada tanda es una fila; en columnas, un escalón es una pila y todas van en una fila.
   let y = 0, w = 0
   const filas: { x: number; alto: number; suyas: Puesta[] }[] = []
@@ -324,7 +325,7 @@ function intentar(cajas: Caja[], uniones: Union[], n: number, forma: Forma, alto
   const palabras = uniones.filter(u => faltan.includes(u) || mudas.includes(u)).map(u => `${nombre(u.de)} ──► ${nombre(u.a)}${u.texto ? ` · ${u.texto}` : ''}`)
   // Lo que cuesta leerlo: primero, que no falte nada; luego, corto y sin rodeos.
   const cruces = lienzo.trazo.reduce((s, t) => s + (t === 15 ? 1 : 0), 0)
-  return { lienzo, palabras, coste: faltan.length * 1000 + mudas.length * 120 + lienzo.coste + cruces * 15 + lienzo.al * 4 + Math.max(0, lienzo.al - alto) * 40 + Math.max(0, lienzo.an - n) * 500 }
+  return { lienzo, palabras, coste: faltan.length * 1000 + puestas.reduce((s, p) => s + p.rotas, 0) * 150 + mudas.length * 400 + lienzo.coste + cruces * 15 + lienzo.al * 4 + Math.max(0, lienzo.al - alto) * 40 + Math.max(0, lienzo.an - n) * 500 }
 }
 
 // Con «alto», aprieta las cajas si así se acerca a esas filas; nunca quita nada.
@@ -340,9 +341,11 @@ export function dibujar(cajas: Caja[], uniones: Union[], columnas: number, { col
   const dibujables = uniones.filter(u => u.de !== u.a && !envuelve(u.de, u.a) && !envuelve(u.a, u.de)), aparte = uniones.filter(u => !dibujables.includes(u))
   const modos: Modo[] = ['filas', 'columnas', 'seguido'], hondo = cajas.some(c => c.dentro?.length)
   let mejor: ReturnType<typeof intentar> | undefined
-  for (const hueco of dibujables.length ? [1, 2, 3] : [1]) {
+  // Con aire, entre dos cajas cabe el rótulo más largo.
+  const rotulo = Math.min(Math.max(0, ...dibujables.map(u => ancho(u.texto ?? ''))), columnas >> 2)
+  for (const [hueco, lado] of dibujables.length ? [[1, 4], [1, Math.max(6, rotulo + 5)], [2, 6], [2, Math.max(6, rotulo + 5)], [3, Math.max(8, rotulo + 6)]] : [[1, 4]]) {
     for (const raiz of modos) for (const resto of hondo ? modos : modos.slice(0, 1)) {
-      const este = intentar(cajas, dibujables, columnas, { raiz, resto, hueco }, alto, nombre)
+      const este = intentar(cajas, dibujables, columnas, { raiz, resto, hueco, lado }, alto, nombre)
       if (!mejor || este.coste < mejor.coste) mejor = este
     }
   }

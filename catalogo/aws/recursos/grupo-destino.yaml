@@ -6,6 +6,7 @@ que_es: >
   de salud.
 plural: grupos de destino
 grupo: balanceo
+dibujo: { nombre: destinos, dentro_de: [vpc] }
 orden: 1
 servicio: ELB
 lista:

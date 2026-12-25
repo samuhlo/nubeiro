@@ -82,6 +82,7 @@ pasos:
     con: { bucket_nombre: "{bucket_nombre}", carpeta: "{carpeta}", prefijo: "" }
   - id: subidas
     titulo: versiones subidas
+    dibuja: "no"
     region: "{region_web}"
     explica: >
       Solo se lee: la versión de cada fichero recién subido. Con versionado,
@@ -92,6 +93,7 @@ pasos:
     deshace: "no"
   - id: apuntar
     titulo: cada versión, para limpiar
+    dibuja: "no"
     region: "{region_web}"
     repite: subidas
     explica: >

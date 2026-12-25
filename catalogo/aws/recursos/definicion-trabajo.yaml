@@ -6,6 +6,7 @@ que_es: >
   ejecuta.
 plural: definiciones de trabajo
 grupo: contenedores y lotes
+dibujo: { nombre: definición, puesto: sí }
 orden: 7
 servicio: Batch
 lista:

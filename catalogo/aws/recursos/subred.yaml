@@ -6,6 +6,7 @@ que_es: >
   privada según su tabla de rutas.
 plural: subredes
 grupo: redes
+dibujo: { dentro_de: [vpc] }
 orden: 2
 servicio: EC2
 lista:

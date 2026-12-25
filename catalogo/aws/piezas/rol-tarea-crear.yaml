@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: rol
     titulo: rol de la tarea
+    dibuja: { es: rol-iam, nombre: "{rol_nombre}" }
     explica: >
       ECS usa un rol para bajar la imagen y escribir los logs. En Learner
       Lab no se pueden crear roles (se usa LabRole); en una cuenta propia,

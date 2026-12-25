@@ -14,6 +14,7 @@ valores:
 pasos:
   - id: balanceador
     titulo: balanceador
+    dibuja: { nota: "en {subredes}" }
     explica: >
       Un balanceador de aplicación (ALB) recibe las peticiones en un nombre
       DNS y las reparte entre las máquinas sanas. AWS exige subredes en dos

@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: registrar
     titulo: registrar la máquina
+    dibuja: { de: "{tg_arn}", a: "{maquina_id}" }
     explica: >
       Con máquinas fijas se registran a mano. Con auto scaling no hace
       falta: el grupo registra las que lanza. Se espera a que el chequeo de

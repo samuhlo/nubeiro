@@ -308,6 +308,7 @@ pasos:
     guarda: { datos_version: objeto_version }
   - id: replica
     titulo: la réplica llega a la región b
+    dibuja: "no"
     cuando: [replicacion, ficheros]
     region: "{region_b}"
     explica: >

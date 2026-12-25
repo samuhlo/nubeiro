@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: ruta
     titulo: ruta por el peering
+    dibuja: { de: "{tabla_id}", a: "{peering_id}", texto: "a {destino}" }
     explica: >
       Para llegar a la otra VPC, el tráfico hacia su CIDR va por la conexión
       de peering. Hace falta la ruta en los dos sentidos.

@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: quitar
     titulo: quitar la etiqueta
+    dibuja: { en: "{recurso_id}", nota: "sin {clave}" }
     explica: >
       Se quita por su clave, tenga el valor que tenga. Quitar una que no
       está no da error: por eso después se mira cuántas quedan.

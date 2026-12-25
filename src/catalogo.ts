@@ -74,8 +74,15 @@ export const regiones: string[] = proveedor.regiones ?? []
 export const fuentes = new WeakMap<object, { ruta: string; declarado: string }>()
 
 type Espera = string | { orden: string; extrae: string; hasta: string; cada?: string; maximo?: string; guarda?: Record<string, string>; falla_si?: string; dice?: string }
+// Lo que un paso pone en el esquema: algo creado o encontrado («es»), una nota, algo que se
+// lleva puesto, una línea, o algo que se quita. Sin «en», «de» o «a», es lo del paso.
+export interface Dibuja {
+  es?: string; nombre?: string; dentro?: string; nota?: string; lleva?: string; va_en?: string; en?: string
+  de?: string; a?: string; texto?: string; fuera?: string | boolean; quita?: string; cuando?: string | string[]
+}
 export interface Paso {
   id: string
+  dibuja?: 'no' | Dibuja | Dibuja[]
   titulo?: string
   explica?: string
   cuando?: string | string[]
@@ -148,6 +155,8 @@ const piezasSerie = Object.values(import.meta.glob<Pieza>('../catalogo/aws/pieza
 })).sort((a, b) => comparar(a.pieza, b.pieza))
 
 export const serviciosNube: { servicio: string; titulo: string; recursos?: string[]; grupo: string; que_es: string }[] = proveedor.servicios ?? []
+// Cómo se dicen en un esquema algunos textos: «tcp 80» es «80».
+export const cambiosDibujo: { si: string; pon: string }[] = (proveedor.dibujo?.cambia ?? []).map((c: Record<string, string>) => ({ si: String(c.si ?? '$^'), pon: String(c.pon ?? '') }))
 export const palabras: Record<string, string> = proveedor.palabras ?? {}
 export const grupos: string[] = proveedor.grupos ?? []
 const servicios = new Map<string, string>()
@@ -179,6 +188,7 @@ export interface Recurso {
     orden?: string; elemento?: string; campos?: { titulo: string; valor?: string; recurso?: string }[]
     listas?: { titulo?: string; elementos?: string; texto?: string }[]
   }
+  dibujo?: { nombre?: string; dentro_de?: string[]; puesto?: string | boolean }
   consola?: string; borrar?: string | string[]; etiquetar?: string; desetiquetar?: string; llega?: string
   // Cómo se entra por ssh. Sin él, a los de este tipo no se entra.
   entrar?: {

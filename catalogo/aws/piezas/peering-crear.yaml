@@ -12,6 +12,9 @@ valores:
 pasos:
   - id: peering
     titulo: conexión de peering
+    dibuja:
+      - { de: "{vpc_id}" }
+      - { a: "{otra_vpc_id}" }
     explica: >
       Una conexión de peering une dos VPC para que se hablen con IP
       privadas. Una la pide y la otra la acepta; después hacen falta rutas

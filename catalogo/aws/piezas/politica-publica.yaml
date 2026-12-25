@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: politica
     titulo: política de lectura pública
+    dibuja: { de: internet, a: "{bucket_nombre}", texto: lee, fuera: sí }
     explica: >
       Una política del bucket que deja a cualquiera, sin cuenta, leer sus
       objetos (s3:GetObject sobre bucket/*): lo que se suba después también

@@ -54,11 +54,6 @@ Las llaves son de nubeiro. Cuando una orden necesita JSON o la forma abreviada d
 receta: red-publica-privada
 titulo: red pública y privada
 servicios: [vpc, ec2]         # los que usa, de proveedor.yaml; el principal primero
-esquema: |2                   # el dibujo de lo que monta; «|2» deja empezar una línea con espacios
-   internet ── igw ──┐
-              ┌──────┴───────┬──────────────┐
-              │ pública      │ privada      │
-              └──────────────┴──────────────┘
 proveedor: aws
 origen: MP5163 · laboratorio VPC en 9 pasos
 programas: [aws, curl]
@@ -124,11 +119,31 @@ Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas 
 
 ### El esquema
 
-`esquema` es el dibujo, en texto, de lo que monta la receta: las cajas, quién habla con quién y qué es opcional. Se enseña en la ficha de la receta, al leerla (`receta leer`) y en el informe. Se dibuja a mano: uno generado desde los pasos no explicaría la arquitectura.
+El esquema es el dibujo, en texto, de lo que monta la receta: qué va dentro de qué, quién habla con quién y con qué nombres. nubeiro lo saca de los pasos y de los valores, así que cambia con lo que se elige. **No se escribe a mano:** un paso con `usa` ya se sabe dibujar por su pieza, y a uno con su propia `orden` se le pone `dibuja`:
 
-- Hasta 44 columnas cabe entero en la ficha de una terminal de 80; `receta comprobar` avisa si pasa de ahí y da error por encima de 72.
-- Una receta que monta algo y no tiene esquema es un aviso. Una que solo calcula no lo necesita.
-- Se escribe con `|2` para que una línea pueda empezar con espacios.
+```yaml
+  - id: vpc
+    titulo: vpc por defecto
+    dibuja: { es: vpc, nombre: por defecto }
+    orden: aws ec2 describe-vpcs --filters Name=is-default,Values=true
+    guarda: { vpc_id: "Vpcs[0].VpcId" }
+```
+
+`dibuja` es una cosa, una lista de ellas, o `"no"` si el paso no cambia nada que se vea (leer una ip):
+
+| Clave | Qué pone |
+|---|---|
+| `es`, `nombre`, `dentro` | un recurso creado o encontrado, su nombre y, si no se deduce, dónde está. Un paso con `consola` ya lo es, de ese tipo, y se llama como el primer valor acabado en `_nombre`. Lo que el paso guarda pasa a ser ese recurso |
+| `nota`, `en` | una línea dentro de su caja: `{ nota: versionado }`, `{ en: "{recurso_id}", nota: "{clave}={valor}" }` |
+| `de`, `a`, `texto` | una flecha con su rótulo: `{ de: "{alb_arn}", a: "{tg_arn}", texto: "{puerto}" }`. Con `fuera: sí`, una punta puede no ser un recurso (`de: internet`, `a: "{correo}"`) |
+| `lleva`, `en` · `va_en` | algo que otro lleva puesto: `{ en: "{subred_id}", lleva: "{tabla_id}" }`, o este recurso en otro, `{ va_en: "{maquina_id}" }` |
+| `quita` | un recurso que deja de estar |
+| `cuando` | solo si ese sí/no se cumple |
+
+- Sin `en`, `de` o `a` es el recurso del paso o, si no crea ninguno, aquel sobre el que actúa la pieza.
+- Una flecha a algo que se lleva puesto (un grupo de seguridad, una tabla de rutas) sale en quien lo lleva: una regla entre dos grupos se ve entre sus máquinas.
+- Lo que no cabe como línea se dice debajo, con palabras.
+- `esquema: |2` escribe el dibujo a mano. Solo se usa si algún paso lanza una orden que no dice qué monta; hasta 44 columnas cabe en la ficha de una terminal de 80, y `receta comprobar` da error por encima de 72.
 
 ### Claves de un valor
 
@@ -137,6 +152,8 @@ Una receta (y una pieza) puede llevar además `resumen` (lo que lleva, en pocas 
 Un valor de tipo `tamaño` se escribe con su unidad (`500 GB`, `5 TB`) y se guarda en GB; cuántos GB tiene un TB lo dice la tarifa.
 
 Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por nombre, más «crear uno nuevo».
+
+Un valor de tipo `texto` puede llevar `de` con un tipo de recurso: es un texto que puede ser el nombre o el id de uno (la `clave` de una máquina, su `ami`). Vale cualquier cosa, y si coincide con algo que crea la receta, el esquema los une.
 
 ### Claves de un paso
 
@@ -161,6 +178,7 @@ Un valor de tipo `recurso` ofrece lo que ya hay en la cuenta de ese tipo, por no
 | `sugiere` | solo en un paso `manual`: una orden que se enseña en su propia línea, con sus datos puestos, para copiarla (`unzip {zip} -d {proyecto}`). nubeiro no la lanza ni mira que su programa esté declarado |
 | `calcula` | en vez de `orden`: multiplica cantidades por una tarifa y enseña la tabla (ver «Tarifa y cálculo»). No toca la nube |
 | `guarda_en_fichero` | un dato secreto de la respuesta (una clave privada, una contraseña) va a un fichero que solo lees tú, y no a lo guardado: `{ ruta: "~/.ssh/{clave_nombre}.pem", extrae: KeyMaterial }`. Si el fichero ya existe, no se pisa y el paso falla antes de lanzar nada; si el dato viene vacío (la contraseña de Windows tarda unos minutos), falla sin escribir nada y se puede volver a intentar. La línea del paso dice dónde quedó. «limpiar» lo borra al terminar, cuando ya no queda nada en la nube para lo que sirva |
+| `dibuja` | qué pone el paso en el esquema (ver «El esquema»). Hace falta en un paso con su propia `orden`; uno con `usa` ya lo sabe por su pieza |
 | `si_falla` | arreglos propuestos por código de error: `UnauthorizedOperation: { cambia: tipo, dice: este lab no deja usar ese tipo }` |
 
 ### Varias regiones
@@ -358,6 +376,7 @@ detalle:                      # lo relacionado: la lista de ese tipo con este fi
   - { titulo: subredes, recurso: subred, filtro: "--filters Name=vpc-id,Values={id}" }
   - { titulo: tablas de rutas, recurso: tabla-rutas, filtro: "--filters Name=vpc-id,Values={id}" }
 consola: "vpcconsole/home?region={region}#VpcDetails:VpcId={id}"
+dibujo: { nombre: vpc }       # cómo sale en un esquema
 borrar: aws ec2 delete-vpc --vpc-id {id}            # o una lista de órdenes
 etiquetar: aws ec2 create-tags --resources {id} --tags Key={clave},Value={valor}
 desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
@@ -384,6 +403,7 @@ desetiquetar: aws ec2 delete-tags --resources {id} --tags Key={clave}
   ```
 
   Con eso `nubeiro entrar` y `nubeiro copiar` arman el `ssh` y el `scp`. El motor no sabe nada de máquinas de AWS: solo de ssh. Con `huella`, antes de entrar compara la del par con la de cada fichero que encuentra (y la del que se diga con `--clave`): usa el que coincide y, si ninguno coincide, falla con `CLAVE_NO_VALE` y la pista de `si_otra_clave`. Sabe hacer las dos cuentas con las que se dan esas huellas (sha1 de la clave privada en pkcs8, la de un par creado por la nube, y md5 de la clave pública, la de uno subido) sobre claves rsa en pem; lo que no sabe leer, o una huella de otra forma, no lo da por malo: sigue con el primer fichero que exista.
+- `dibujo` dice cómo sale en un esquema: `nombre`, el rótulo de su caja (sin él, su `titulo`); `dentro_de`, los tipos que pueden contenerlo, del preferido al último (`[subred, vpc]`); y `puesto: sí` para lo que no es una caja sino algo que otro lleva (un grupo de seguridad, una tabla de rutas, un par de claves): sale como una línea dentro de quien lo lleva, o en su caja si no lo lleva nadie.
 - `llega: maquina-llega` señala la pieza que mira por qué no se llega a un recurso de ese tipo. Es una pieza cuyos pasos solo leen (`existe` igual a `orden`, para recoger la subred y los grupos) y cuyo trabajo está en sus `comprobaciones`, cada una con su `pista`. `nubeiro llega <recurso>` la pasa con el recurso puesto en el valor que es de su tipo.
 - Un campo con `recurso: subred` lleva a ese recurso con `→` (su valor es el id).
 - Una lista dentro de un recurso (`listas`) escribe cada elemento con `texto` (JMESPath, por ejemplo las reglas de un grupo).
@@ -653,7 +673,7 @@ servicios:
     recursos: [vpc, subred, tabla-rutas]   # sus tipos de recurso
 ```
 
-Con los servicios va lo que hace didáctico al catálogo, y `receta comprobar` avisa de lo que falta: una pieza sin `describe` (qué hace y cuándo se usa, para su ficha en Acciones), un tipo de recurso sin `que_es` (qué es, para su ficha en Explorar) y una receta que monta algo sin `esquema`. Son avisos y solo en un proveedor que declara servicios: una pieza propia sin ellos funciona igual.
+Con los servicios va lo que hace didáctico al catálogo, y `receta comprobar` avisa de lo que falta: una pieza sin `describe` (qué hace y cuándo se usa, para su ficha en Acciones), un tipo de recurso sin `que_es` (qué es, para su ficha en Explorar) y una receta con una orden suelta que no dice qué dibuja. Son avisos y solo en un proveedor que declara servicios: una pieza propia sin ellos funciona igual.
 
 Una receta o una pieza dice los que usa con `servicios: [vpc, ec2]`, el principal primero. Una pieza con `sobre` que no los dice lleva el del tipo de recurso sobre el que actúa; si es de otro (lanzar una máquina es `sobre: subred`, pero es de EC2), lo dice. `receta comprobar` da error con un servicio que no existe, con un tipo de recurso en dos servicios o con un servicio sin `titulo`, `grupo` o `que_es`, y avisa de la receta o la pieza a la que no se le conoce ninguno y del tipo de recurso que ningún servicio lleva.
 
@@ -669,6 +689,15 @@ instalacion:
 ```
 
 En `escribe` y en `ordenes`, `{descarga}` es lo descargado (la carpeta, si era un zip), `{carpeta}` donde queda instalado (`~/.local/share/nubeiro/programas/<programa>`), `{enlaces}` donde van los enlaces (`~/.local/bin`) y `{fichero}` el fichero de `escribe`. Al terminar tiene que haber en `{enlaces}` un enlace con el nombre del programa que apunte a `{carpeta}`; si no, la instalación cuenta como fallida y no deja nada.
+
+Cómo se dicen en un esquema algunos textos suyos, con expresiones regulares que se aplican en orden:
+
+```yaml
+dibujo:
+  cambia:
+    - { si: '\b0\.0\.0\.0/0$', pon: internet }
+    - { si: '^tcp ', pon: "" }
+```
 
 Y cómo llama su consola a las cosas, para buscar con esas palabras:
 

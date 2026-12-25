@@ -16,6 +16,7 @@ valores:
 pasos:
   - id: maquina
     titulo: máquina
+    dibuja: "no"
     explica: >
       Solo se lee: dónde está la máquina (su subred y su VPC) y qué grupos de
       seguridad lleva. Con eso se mira lo demás.

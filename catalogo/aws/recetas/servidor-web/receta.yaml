@@ -114,6 +114,7 @@ pasos:
   # --- dónde: la vpc por defecto ---
   - id: vpc
     titulo: vpc por defecto
+    dibuja: { es: vpc, nombre: por defecto }
     explica: >
       Las cuentas traen una VPC por defecto con una subred pública en cada
       zona; aquí no se crea red.
@@ -122,6 +123,7 @@ pasos:
     deshace: "no"
   - id: subred
     titulo: subred por defecto de la zona
+    dibuja: { es: subred, nombre: por defecto }
     explica: >
       La VPC por defecto trae una subred pública en cada zona, con IP pública
       automática y ruta a internet. Se usa la de la zona elegida; no se crea
@@ -178,6 +180,9 @@ pasos:
     con: { volumen_id: "{disco2_id}", maquina_id: "{base_id}", dispositivo: /dev/sdf }
   - id: raiz
     titulo: disco raíz
+    dibuja:
+      - { es: volumen, nombre: raíz }
+      - { va_en: "{base_id}" }
     explica: >
       Solo se lee: el id del disco raíz de la máquina, que es el que se
       amplía.
@@ -218,6 +223,7 @@ pasos:
     con: { maquina_id: "{base_id}", tipo: "{tipo_nuevo}" }
   - id: ip_nueva
     titulo: ip pública tras arrancar
+    dibuja: "no"
     explica: >
       Al parar y arrancar, la máquina recibe otra IP pública (si no es
       elástica). Se lee la nueva.
@@ -270,6 +276,7 @@ pasos:
   # (visto en el lab con a1).
   - id: copia_disco2
     titulo: el segundo disco de la copia se borra con ella
+    dibuja: "no"
     explica: >
       Al lanzar desde la AMI, el segundo disco de la copia no se borra al
       terminarla. Se le cambia para que se borre con ella y no quede un
@@ -286,6 +293,9 @@ pasos:
   # son otros que los de la máquina: salen de las instantáneas de la AMI.
   - id: copia_raiz
     titulo: disco raíz de la copia
+    dibuja:
+      - { es: volumen, nombre: raíz }
+      - { va_en: "{copia_id}" }
     explica: >
       Solo se lee: el id del disco raíz de la copia. No es el de la máquina:
       la copia tiene discos propios, creados desde las instantáneas de la AMI.
@@ -302,6 +312,9 @@ pasos:
     con: { volumen_id: "{copia_raiz_id}", gib: "{raiz_gib_nuevo}" }
   - id: copia_disco2_leer
     titulo: segundo disco de la copia
+    dibuja:
+      - { es: volumen, nombre: "{disco2_nombre}" }
+      - { va_en: "{copia_id}" }
     explica: >
       Solo se lee: el id del segundo disco de la copia, el que la AMI trae en
       /dev/sdf. Es el que se amplía, no el de la máquina.
@@ -323,6 +336,7 @@ pasos:
     con: { maquina_id: "{copia_id}", tipo: "{tipo_nuevo}" }
   - id: copia_ip_nueva
     titulo: ip pública de la copia tras arrancar
+    dibuja: "no"
     explica: >
       Al parar y arrancar, la copia recibe otra IP pública (si no es
       elástica). Se lee la nueva.

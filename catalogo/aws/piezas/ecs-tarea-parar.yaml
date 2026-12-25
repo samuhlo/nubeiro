@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: parar
     titulo: parar la tarea
+    dibuja: { quita: "{tarea_arn}" }
     explica: Lo que la tarea guardó dentro del contenedor se pierde; lo de un EFS montado, no.
     orden: aws ecs stop-task --cluster {cluster_nombre} --task {tarea_arn}
     espera: aws ecs wait tasks-stopped --cluster {cluster_nombre} --tasks {tarea_arn}

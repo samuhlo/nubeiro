@@ -40,6 +40,7 @@ variantes:
 pasos:
   - id: vpc
     titulo: vpc por defecto
+    dibuja: { es: vpc, nombre: por defecto }
     explica: >
       Las cuentas traen una VPC por defecto en cada región; se busca su id
       para crear lo demás dentro. No se crea ni se borra.
@@ -48,6 +49,7 @@ pasos:
     deshace: "no"
   - id: subred
     titulo: subred por defecto de la zona
+    dibuja: { es: subred, nombre: por defecto }
     explica: >
       La VPC por defecto trae una subred pública en cada zona, con IP pública
       automática y ruta a internet. Se usa la de la zona elegida; no se crea

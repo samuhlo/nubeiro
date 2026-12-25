@@ -38,6 +38,7 @@ pasos:
     deshace: "no"
   - id: subir
     titulo: subir la imagen
+    dibuja: { nota: "imagen {etiqueta}" }
     explica: >
       La imagen sube al repositorio de ECR con su etiqueta. Desde ahí la bajan
       ECS o Batch para correrla.

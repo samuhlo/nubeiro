@@ -32,6 +32,7 @@ pasos:
     deshace: "no"
   - id: enviar
     titulo: lanzar la carga
+    dibuja: "no"
     explica: >
       Un «yes» por cada cpu, con salida a /dev/null y un límite de tiempo:
       la cpu sube al cien por cien y baja sola. No hace tráfico ni toca el

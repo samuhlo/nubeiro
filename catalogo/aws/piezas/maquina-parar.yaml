@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: parar
     titulo: parar
+    dibuja: { nota: se para }
     explica: >
       Apaga la máquina. Mientras está parada no se paga por ella, solo por
       sus discos, que se quedan. Al volver a arrancar, la IP pública cambia

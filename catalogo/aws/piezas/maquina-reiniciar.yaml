@@ -10,6 +10,7 @@ valores:
 pasos:
   - id: reiniciar
     titulo: reiniciar
+    dibuja: { nota: reinicia }
     explica: >
       Reinicia el sistema de la máquina, como apagar y encender dentro de
       ella. No es parar: conserva la IP pública y lo que hay en sus discos.

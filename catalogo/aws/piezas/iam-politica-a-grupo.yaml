@@ -13,6 +13,7 @@ valores:
 pasos:
   - id: adjuntar
     titulo: política del grupo
+    dibuja: { nota: "{politica_arn}" }
     explica: >
       Una política dice qué acciones se permiten sobre qué recursos. Las
       gestionadas por AWS cubren los casos comunes; adjuntarla a un grupo se

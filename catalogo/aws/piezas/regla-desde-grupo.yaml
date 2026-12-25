@@ -13,6 +13,7 @@ valores:
 pasos:
   - id: regla
     titulo: regla desde otro grupo
+    dibuja: { de: "{desde_id}", a: "{grupo_id}", texto: "{protocolo} {puerto}" }
     explica: >
       En vez de una IP, se deja entrar a las máquinas que están en otro
       grupo (los servidores, solo desde el balanceador; la privada, solo

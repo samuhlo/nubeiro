@@ -24,6 +24,7 @@ pasos:
     deshace: aws ec2 release-address --allocation-id {eip_id}
   - id: nat
     titulo: nat gateway
+    dibuja: { nota: ip elástica }
     explica: >
       Un NAT gateway deja salir a internet a lo que no tiene IP pública (la
       subred privada), sin dejar que entren desde fuera. Va en la subred

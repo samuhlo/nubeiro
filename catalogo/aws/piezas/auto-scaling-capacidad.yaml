@@ -11,6 +11,7 @@ valores:
 pasos:
   - id: capacidad
     titulo: capacidad deseada
+    dibuja: { nota: "pasa a {deseado}" }
     explica: >
       Cuántas máquinas quieres ahora, entre el mínimo y el máximo. El grupo
       lanza o termina las que sobren; una política de escalado lo puede

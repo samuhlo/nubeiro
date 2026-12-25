@@ -12,6 +12,7 @@ valores:
 pasos:
   - id: grupo
     titulo: grupo de subredes
+    dibuja: "no"
     explica: >
       RDS no se pone en una subred suelta: se le da un grupo de subredes de la
       misma VPC, en al menos dos zonas, y elige dentro. Privadas, si a la base

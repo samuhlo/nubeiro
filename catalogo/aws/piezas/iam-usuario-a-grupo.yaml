@@ -13,6 +13,7 @@ valores:
 pasos:
   - id: meter
     titulo: usuario en el grupo
+    dibuja: { de: "{usuario_nombre}", a: "{grupo_iam}" }
     explica: >
       Un usuario puede estar en varios grupos y recibe los permisos de todos.
     orden: aws iam add-user-to-group --group-name {grupo_iam} --user-name {usuario_nombre}

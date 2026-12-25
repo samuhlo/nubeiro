@@ -14,6 +14,9 @@ valores:
 pasos:
   - id: trabajo
     titulo: trabajo
+    dibuja:
+      - { es: trabajo, nombre: "{trabajo_nombre}" }
+      - { a: "{cola_arn}" }
     explica: >
       El trabajo pasa por SUBMITTED, RUNNABLE, STARTING y RUNNING hasta
       SUCCEEDED o FAILED. Con Fargate, arrancar tarda un par de minutos.
