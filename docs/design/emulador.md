@@ -76,7 +76,7 @@ Lo que va a cada equipo:
 - Tras arrancar se abre el túnel (o se deja el que hay) y se traen los ficheros de `trae` a la misma ruta de aquí, con permisos 0600. `parar` cierra el túnel y los borra.
 - Si el túnel no abre, lo recién arrancado se para: no queda un emulador encendido al que no se llega.
 - `{zocalo}` va en la carpeta de ejecución del usuario (`$XDG_RUNTIME_DIR`): ssh no admite una ruta de más de unos cien bytes.
-- `equipo` solo vale si es un nombre de equipo (el de `~/.ssh/config`, o `usuario@equipo`): acaba como argumento de ssh.
+- `equipo` solo vale si es un nombre de equipo (el de `~/.ssh/config`, o `usuario@equipo`): acaba como argumento de ssh. En una copia propia tiene que ser el de serie: con otro, `CATALOGO_ROTO`.
 - `arrancar` saca cada paso según termina, y avisa antes de lo que tarda (construir la imagen, esperar a la salud) con `[..]`.
 - Fallos propios: `EQUIPO_NO_CONTESTA` (ssh no llega o no entra), `TUNEL_NO_ABRE` (el puerto de aquí está cogido), y `FALTA_PROGRAMA` dice en qué equipo falta.
 
